@@ -12,6 +12,7 @@ const state = {
   html: templates[0].html,
   css: templates[0].css,
   js: templates[0].js,
+  content: { ...templates[0].contentFields },
   previewWidth: "desktop",
   notice: "Choose a template, edit its code and preview your changes."
 };
@@ -29,7 +30,7 @@ function currentTemplate() {
 function buildPreviewDocument() {
   const safeJs = state.js.replace(/<\/script/gi, "<\\/script");
   const csp = "default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${state.css}</style></head><body>${state.html}<script>${safeJs}<\/script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${state.css}</style></head><body>${renderedHtml}<script>${safeJs}<\/script></body></html>`;
 }
 
 function renderPreview() {
@@ -67,6 +68,9 @@ function render() {
             <div class="preview-controls"><button data-width="desktop" class="${state.previewWidth==="desktop"?"active":""}">Desktop</button><button data-width="mobile" class="${state.previewWidth==="mobile"?"active":""}">Mobile</button></div>
           </div>
           ${state.mode==="visual" ? `
+            <div class="visual-fields">
+              ${Object.entries(state.content).map(([key, value]) => `<label><span>${escapeHtml(key==="headline"?"Page heading":key==="description"?"Introduction":"Call-to-action text")}</span><input data-content-field="${escapeHtml(key)}" value="${escapeHtml(value)}"></label>`).join("")}
+            </div>
             <div class="visual-toolbar"><span>Live preview</span><button id="refresh-preview">Refresh preview</button></div>
             <div class="preview-stage"><iframe id="site-preview" title="Website preview" sandbox="allow-scripts"></iframe></div>
           ` : `
@@ -91,6 +95,7 @@ function render() {
     state.html = selected.html;
     state.css = selected.css;
     state.js = selected.js;
+    state.content = { ...selected.contentFields };
     state.notice = `Loaded ${selected.name}. You can customize it now.`;
     render();
   });
@@ -115,6 +120,10 @@ function render() {
     });
   } else {
     root.querySelector("#refresh-preview").addEventListener("click", renderPreview);
+    root.querySelectorAll("[data-content-field]").forEach(input => input.addEventListener("input", event => {
+      state.content[event.target.dataset.contentField] = event.target.value;
+      renderPreview();
+    }));
     renderPreview();
   }
   const frame = root.querySelector("#site-preview");
@@ -138,6 +147,7 @@ function saveDraft() {
     html: state.html,
     css: state.css,
     js: state.js,
+    content: state.content,
     savedAt: new Date().toISOString()
   };
   try {
@@ -171,6 +181,7 @@ function restoreDraft() {
     state.html = saved.html || "";
     state.css = saved.css || "";
     state.js = saved.js || "";
+    state.content = saved.content && typeof saved.content === "object" ? saved.content : { ...templates.find(t => t.id === saved.templateId).contentFields };
     state.notice = "Restored the draft saved in this browser.";
   } catch {
     state.notice = "A saved draft could not be read; starting with a template.";
