@@ -45,7 +45,7 @@ function serviceCard(service) {
       <p>${safe(description)}</p>
       <div class="card-footer">
         <span class="service-type">${safe(service.type ?? "Barkalmo service")}</span>
-${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : '<span class="coming-soon">Integration roadmap <span aria-hidden="true">↗</span></span>'}
+${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Try studio preview <span aria-hidden="true">↗</span></a>' : '<span class="coming-soon">Integration roadmap <span aria-hidden="true">↗</span></span>'}
       </div>
     </article>
   `;
