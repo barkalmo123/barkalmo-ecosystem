@@ -38,3 +38,17 @@ test("new creation products remain opt-in until integration is approved", async 
   assert.equal(DEFAULT_FLAGS.SERVICE_WEBSITE_BUILDER, false);
   assert.equal(DEFAULT_FLAGS.SERVICE_CREATIVE_STUDIO, false);
 });
+
+test("ecosystem registry covers the main platform and every declared product area", async () => {
+  const catalogue = (await import("../config/services.example.json", { with: { type: "json" } })).default;
+  const ids = new Set(catalogue.services.map(service => service.id));
+  for (const id of [
+    "main-platform", "hybrid-cyber", "academy", "lms-school", "code-studio",
+    "barkalmo-ai", "community-hub", "building-with-barkalmo",
+    "barkalmo-creative-studio", "careers", "ordering", "investor-platform",
+    "cybersecurity", "data-analytics"
+  ]) assert.ok(ids.has(id), `Missing service catalogue entry: ${id}`);
+  const main = catalogue.services.find(service => service.id === "main-platform");
+  assert.equal(main.publicUrl, "https://barkalmo.co.ke/");
+  assert.equal(main.status, "available");
+});
