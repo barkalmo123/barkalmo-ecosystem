@@ -24,6 +24,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [x] Define event, notification and payment event contracts.
 - [x] Define audit-event schema.
 - [ ] Define payment callback verification and idempotency contract.
+- [x] Add adapter-based Fetch gateway handler foundation with route allowlist, injected authz, rate-limit and dispatch contracts.
 - [ ] Add architecture decision records for approved choices.
 
 ## Phase 2 — Ecosystem shell and shared operations
