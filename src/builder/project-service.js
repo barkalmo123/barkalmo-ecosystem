@@ -109,7 +109,7 @@ export function createWebsiteProjectService({ store, idFactory, now = () => new 
 
   async function get(identity, projectId) {
     const ownerAccountId = requireIdentity(identity);
-    const project = await store.getProjectById(projectId);
+    const project = await store.getProjectById({ projectId, ownerAccountId });
     if (!project || project.ownerAccountId !== ownerAccountId) return null;
     return project;
   }
