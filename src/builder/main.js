@@ -29,6 +29,10 @@ function currentTemplate() {
 
 function buildPreviewDocument() {
   const safeJs = state.js.replace(/<\/script/gi, "<\\/script");
+  const renderedHtml = Object.entries(state.content).reduce(
+    (html, [key, value]) => html.replaceAll(`{{${key}}}`, escapeHtml(value)),
+    state.html
+  );
   const csp = "default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${state.css}</style></head><body>${renderedHtml}<script>${safeJs}<\/script></body></html>`;
 }
