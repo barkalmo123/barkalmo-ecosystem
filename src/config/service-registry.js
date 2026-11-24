@@ -38,14 +38,15 @@ export function validateRegistry(registry) {
   return errors;
 }
 
-export function getVisibleServices(registry, flags = {}) {
+export function getVisibleServices(registry) {
   const errors = validateRegistry(registry);
   if (errors.length) throw new Error(`Invalid service registry: ${errors.join(" ")}`);
-  return registry.services.filter((service) => {
-    if (service.status === "retired") return false;
-    if (service.featureFlag && flags[service.featureFlag] !== true) return false;
-    return true;
-  });
+  // Catalogue visibility is separate from operational activation.
+  return registry.services.filter((service) => service.status !== "retired");
+}
+
+export function isServiceEnabled(service, flags = {}) {
+  return !service.featureFlag || flags[service.featureFlag] === true;
 }
 
 export function getServiceById(registry, id) {
