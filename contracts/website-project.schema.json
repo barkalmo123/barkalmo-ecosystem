@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/website-project.schema.json",
+  "title": "Building with Barkalmo Website Project",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["projectId", "ownerAccountId", "name", "mode", "status", "createdAt", "updatedAt"],
+  "properties": {
+    "projectId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "templateId": { "type": "string", "maxLength": 120 },
+    "mode": { "type": "string", "enum": ["visual", "custom-code", "hybrid"] },
+    "status": { "type": "string", "enum": ["draft", "building", "preview", "published", "suspended", "archived"] },
+    "customCodeEnabled": { "type": "boolean", "default": true },
+    "publishedVersion": { "type": ["string", "null"], "maxLength": 120 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}
