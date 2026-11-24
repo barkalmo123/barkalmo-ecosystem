@@ -31,7 +31,7 @@ function cleanFilename(value) {
 }
 
 function requireDependencies({ repository, objectStorage, scanner }) {
-  const repositoryMethods = ["getUsageByOwner", "createPendingAsset", "getAssetById", "markAssetScanResult", "listAssetsByOwner", "deleteAssetById"];
+  const repositoryMethods = ["reserveUploadAndCreatePendingAsset", "getAssetById", "markAssetScanResult", "listAssetsByOwner", "deleteAssetById"];
   if (!repository || repositoryMethods.some(name => typeof repository[name] !== "function")) {
     throw new TypeError("Asset repository is incomplete.");
   }
@@ -69,22 +69,11 @@ export function createWebsiteAssetService({
       error.status = 413;
       throw error;
     }
-    const usage = await repository.getUsageByOwner({ ownerAccountId });
-    if (!usage || !Number.isSafeInteger(usage.usedBytes) || usage.usedBytes < 0) {
-      throw new Error("Storage usage could not be verified.");
-    }
-    if (usage.usedBytes + sizeBytes > quotaBytes) {
-      const error = new Error("Storage quota reached. Upgrade your plan or remove unused assets.");
-      error.status = 413;
-      error.code = "STORAGE_QUOTA_EXCEEDED";
-      throw error;
-    }
-
     const assetId = idFactory();
     if (typeof assetId !== "string" || !/^[A-Za-z0-9_-]{12,160}$/.test(assetId)) {
       throw new TypeError("idFactory must return a safe asset identifier.");
     }
-    const objectKey = `website-assets/${ownerAccountId}/${projectId}/${assetId}`;
+    const objectKey = `website-assets/${encodeURIComponent(ownerAccountId)}/${projectId}/${assetId}`;
     const upload = await objectStorage.createUploadUrl({
       objectKey,
       contentType,
@@ -94,6 +83,7 @@ export function createWebsiteAssetService({
     let uploadUrl;
     try { uploadUrl = new URL(upload?.url); } catch { uploadUrl = null; }
     if (!upload || !uploadUrl || uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
+      await objectStorage.deleteObject({ objectKey }).catch(() => {});
       throw new Error("Storage provider returned an invalid upload URL.");
     }
 
@@ -108,10 +98,18 @@ export function createWebsiteAssetService({
       status: "pending_scan",
       createdAt: now().toISOString()
     };
+    let reservation;
     try {
-      await repository.createPendingAsset({ asset });
+      reservation = await repository.reserveUploadAndCreatePendingAsset({ asset, quotaBytes });
     } catch (error) {
       await objectStorage.deleteObject({ objectKey }).catch(() => {});
+      throw error;
+    }
+    if (!reservation || reservation.accepted !== true) {
+      await objectStorage.deleteObject({ objectKey }).catch(() => {});
+      const error = new Error("Storage quota reached. Upgrade your plan or remove unused assets.");
+      error.status = 413;
+      error.code = "STORAGE_QUOTA_EXCEEDED";
       throw error;
     }
     return { asset, uploadUrl: upload.url, expiresAt: upload.expiresAt };
@@ -128,7 +126,7 @@ export function createWebsiteAssetService({
     }
     const metadata = await objectStorage.headObject({ objectKey: asset.objectKey });
     if (!metadata || metadata.contentLength !== asset.sizeBytes || metadata.contentType !== asset.contentType) {
-      await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: "metadata_mismatch" });
+      await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: "metadata_mismatch" });\n      await objectStorage.deleteObject({ objectKey: asset.objectKey });
       const error = new Error("Uploaded file metadata does not match the approved upload.");
       error.status = 422;
       throw error;
