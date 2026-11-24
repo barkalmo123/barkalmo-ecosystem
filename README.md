@@ -49,11 +49,12 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the architecture and governance foundation. The website builder is an early browser prototype; registrar integration, Creative Studio, product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
+This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Registrar integration, cloud storage, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product catalogue](docs/PRODUCT-CATALOG.md)
+- [Creative Studio foundation](docs/CREATIVE-STUDIO-FOUNDATION.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
