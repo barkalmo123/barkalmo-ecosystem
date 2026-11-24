@@ -45,7 +45,7 @@ function serviceCard(service) {
       <p>${safe(description)}</p>
       <div class="card-footer">
         <span class="service-type">${safe(service.type ?? "Barkalmo service")}</span>
-${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Try studio preview <span aria-hidden="true">↗</span></a>' : '<span class="coming-soon">Integration roadmap <span aria-hidden="true">↗</span></span>'}
+${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Try studio preview <span aria-hidden="true">↗</span></a>' : '<button class="details-trigger" type="button" data-service="${safe(service.id)}">View service profile <span aria-hidden="true">→</span></button>'}
       </div>
     </article>
   `;
@@ -155,6 +155,54 @@ function render() {
     button.addEventListener("click", () => {
       state.category = button.dataset.category;
       render();
+    });
+  });
+
+
+  app.querySelectorAll("[data-service]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const service = registry.services.find((item) => item.id === button.dataset.service);
+      if (!service) return;
+      const statusText = {
+        available: "Available",
+        "in-progress": "In progress",
+        planned: "Planned",
+        maintenance: "Under maintenance",
+        retired: "Retired"
+      }[service.status] ?? "Status not verified";
+      const accessUrl = service.publicUrl
+        ?? (service.id === "building-with-barkalmo" ? "/builder.html"
+        : service.id === "barkalmo-creative-studio" ? "/studio.html" : null);
+      const accessLabel = service.publicUrl ? "Open Barkalmo platform"
+        : service.id === "building-with-barkalmo" ? "Open builder preview"
+        : service.id === "barkalmo-creative-studio" ? "Open studio preview" : "";
+      const dialog = document.createElement("dialog");
+      dialog.className = "service-dialog";
+      dialog.innerHTML = `
+        <div class="dialog-top">
+          <span class="service-icon" aria-hidden="true">${safe(service.icon ?? "✦")}</span>
+          <button class="dialog-close" type="button" aria-label="Close service profile">×</button>
+        </div>
+        <div class="eyebrow">BARKALMO SERVICE PROFILE</div>
+        <h2>${safe(service.name)}</h2>
+        <p class="dialog-description">${safe(service.description ?? "Service details are being prepared.")}</p>
+        <dl class="service-facts">
+          <div><dt>Readiness</dt><dd>${safe(statusText)}</dd></div>
+          <div><dt>Integration approach</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-", " "))}</dd></div>
+          <div><dt>Account requirement</dt><dd>${service.requiresAuthentication ? "Sign-in required when enabled" : "No sign-in specified"}</dd></div>
+        </dl>
+        <p class="dialog-notice">${service.status === "available"
+          ? "This entry is marked available in the service registry. This does not imply that every ecosystem feature is connected."
+          : "This product is listed in the ecosystem plan, but it is not being represented as a live integrated service."}</p>
+        ${accessUrl ? `<a class="button-primary dialog-action" href="${safe(accessUrl)}"${service.publicUrl ? ' target="_blank" rel="noreferrer"' : ""}>${safe(accessLabel)} ↗</a>` : '<span class="dialog-unavailable">No active access route is configured yet.</span>'}
+      `;
+      app.append(dialog);
+      dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog.addEventListener("close", () => dialog.remove(), { once: true });
+      dialog.showModal();
     });
   });
 
