@@ -20,6 +20,10 @@ function setup() {
       calls.push(["requestUpload", identity.subject, input]);
       return { asset, uploadUrl: "https://storage.example.test/signed-put", expiresAt: 1795565100 };
     },
+    async getPreviewUrl(identity, assetId) {
+      calls.push(["getPreviewUrl", identity.subject, assetId]);
+      return assetId === asset.assetId ? { url: "https://storage.example.test/preview", expiresAt: 1795565100 } : null;
+    },
     async completeUpload(identity, assetId) {
       calls.push(["completeUpload", identity.subject, assetId]);
       return assetId === asset.assetId ? { ...asset, status: "ready", checksum: "sha256:abc" } : null;
@@ -81,6 +85,14 @@ test("asset list is scoped by verified identity and project route", async () => 
   const response = await handlers.handle(request("/projects/project-1/assets?limit=10"));
   assert.equal(response.status, 200);
   assert.deepEqual(calls[0], ["list", "account-A", { projectId: "project-1", limit: 10 }]);
+});
+
+test("preview route delegates to the scan-gated service", async () => {
+  const { handlers, calls } = setup();
+  const response = await handlers.handle(request("/assets/asset-identifier-0001/preview"));
+  assert.equal(response.status, 200);
+  assert.match((await response.json()).data.url, /^https:/);
+  assert.deepEqual(calls[0], ["getPreviewUrl", "account-A", "asset-identifier-0001"]);
 });
 
 test("complete route verifies uploaded asset and returns its scan state", async () => {
