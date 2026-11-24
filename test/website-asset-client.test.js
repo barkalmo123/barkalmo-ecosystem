@@ -17,11 +17,18 @@ function setup({ uploadStatus = 200, previewUrl = "https://storage.example.test/
     }
   };
   const uploads = [];
-  const fetchImpl = async (url, options) => {
-    uploads.push({ url, options });
-    return { ok: uploadStatus >= 200 && uploadStatus < 300, status: uploadStatus };
+  const uploadImpl = async (url, file, onProgress) => {
+    uploads.push({ url, file });
+    onProgress?.({ loaded: file.size / 2, total: file.size, percent: 50 });
+    onProgress?.({ loaded: file.size, total: file.size, percent: 100 });
+    if (uploadStatus < 200 || uploadStatus >= 300) {
+      const error = new Error(`File upload failed with status ${uploadStatus}.`);
+      error.status = uploadStatus;
+      throw error;
+    }
+    return { ok: true, status: uploadStatus };
   };
-  return { client: createWebsiteAssetClient({ api, fetchImpl }), calls, uploads };
+  return { client: createWebsiteAssetClient({ api, uploadImpl }), calls, uploads };
 }
 
 test("cloud asset client requests intent, uploads privately and completes scan workflow", async () => {
@@ -31,10 +38,8 @@ test("cloud asset client requests intent, uploads privately and completes scan w
   const result = await client.upload("project-1", file, { onProgress: value => progress.push(value) });
   assert.equal(result.status, "ready");
   assert.equal(calls.length, 2);
-  assert.equal(uploads[0].options.method, "PUT");
-  assert.equal(uploads[0].options.headers["Content-Type"], "image/png");
-  assert.equal(uploads[0].options.credentials, "omit");
-  assert.deepEqual(progress, [{ loaded: 2048, total: 2048, percent: 100 }]);
+  assert.equal(uploads[0].file.type, "image/png");
+  assert.deepEqual(progress.map(item => item.percent), [50, 100]);
 });
 
 test("cloud asset client lists, previews and deletes assets", async () => {
