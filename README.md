@@ -49,7 +49,7 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter, authenticated asset HTTP handler contracts and short-lived owner-checked preview URLs for security-approved files. The database migrations remain unapplied; no bucket, SDK client, production scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
+This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter, authenticated asset HTTP handler contracts, short-lived owner-checked preview URLs for security-approved files and a local-session builder media-library UI. The database migrations remain unapplied; no bucket, SDK client, production scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
@@ -58,6 +58,7 @@ See:
 - [Website project storage](docs/WEBSITE-PROJECT-STORAGE.md)
 - [Website asset storage](docs/WEBSITE-ASSET-STORAGE.md)
 - [Website asset HTTP API](docs/WEBSITE-ASSET-HTTP-API.md)
+- [Website builder media library](docs/WEBSITE-BUILDER-MEDIA-LIBRARY.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
