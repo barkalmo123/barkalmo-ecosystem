@@ -38,12 +38,13 @@ test("custom domain registration requires explicit confirmation and verified pay
     projectId: "site-1",
     hostname: "example.com",
     termYears: 1,
-    quote: { quoteId: "quote-1", hostname: "example.com", termYears: 1, expiresAt: "2027-01-01T00:00:00.000Z" },
-    verifyPayment: async () => ({ status: "verified", quoteId: "quote-1", reference: "pay-1" }),
+    quote: { quoteId: "quote-1", hostname: "example.com", termYears: 1, amountMinor: 1200, currency: "KES", expiresAt: "2027-01-01T00:00:00.000Z" },
+    verifyPayment: async () => ({ status: "verified", quoteId: "quote-1", amountMinor: 1200, currency: "KES", reference: "pay-1" }),
     registrar: { registerDomain: async () => ({ status: "registered", providerReference: "reg-1" }) },
     recordPendingRegistration: async () => ({ id: "domain-record-1" })
   };
   assert.equal((await registerQuotedDomain({ ...base, customerConfirmed: false })).status, "confirmation-required");
   assert.equal((await registerQuotedDomain({ ...base, customerConfirmed: true })).status, "registered");
   assert.equal((await registerQuotedDomain({ ...base, customerConfirmed: true, verifyPayment: async () => ({ status: "pending" }) })).status, "payment-not-verified");
+  assert.equal((await registerQuotedDomain({ ...base, customerConfirmed: true, verifyPayment: async () => ({ status: "verified", quoteId: "quote-1", amountMinor: 1000, currency: "KES" }) })).status, "payment-not-verified");
 });
