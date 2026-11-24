@@ -14,6 +14,7 @@
 ## Project storage foundation
 
 - `src/builder/project-service.js` defines account-owned project operations and immutable version-history semantics through an injected persistence adapter.
+- `src/builder/postgres-project-store.js` implements a PostgreSQL pool adapter with owner-scoped queries and transactional version writes.
 - `src/builder/project-handlers.js` defines authenticated Fetch API handlers for create/list/read/save/version-history operations. It requires a server-side access-token verifier and never trusts an owner ID from the request body.
 - `database/migrations/001_builder_project_storage.sql` proposes a private backend-only schema with RLS enabled and direct browser grants revoked.
 - `test/website-project-service.test.js` and `test/website-project-handlers.test.js` cover ownership boundaries and optimistic concurrency.
