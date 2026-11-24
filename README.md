@@ -1,0 +1,49 @@
+# Barkalmo Digital Ecosystem
+
+**Motto:** Learn, innovate, hybrid cyber services.
+
+Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo's independently maintained digital products and service lines. It is a coordinated platform—not a monolithic rewrite and not a container for the separate database project.
+
+## Guiding principles
+
+- Keep each product independently owned, versioned, deployable and maintainable.
+- Integrate through documented, authenticated APIs and explicit contracts.
+- Preserve the existing Barkalmo main website and its Pory.io implementation.
+- Treat the Academy and LMS School as distinct products.
+- Give every service a clear user journey, access policy and operational owner.
+- Build security, accessibility, observability and data protection into the foundation.
+- Do not claim an integration is live until it has been implemented and verified.
+
+## Product landscape
+
+| Product / service | Responsibility |
+|---|---|
+| Main Barkalmo Digital Platform | Public gateway, navigation, account entry points and service discovery |
+| Hybrid Cyber Services | Online and physical cyber-service requests, job tracking and customer support |
+| Barkalmo Academy | Course catalogue, enrolment, learning materials, assessments and certificates |
+| LMS School | Separate school-focused learning and administration product |
+| Code Studio | Programming workspace and supported execution environments |
+| Barkalmo AI | AI assistant capabilities exposed through controlled service interfaces |
+| Community Hub | Groups, messaging, calls, file sharing and community experiences |
+| Careers | Vacancies, applications and recruitment workflows |
+| Ordering Platform | Product/service orders, fulfilment and payment status |
+| Investor Platform | Investment and business-opportunity workflows |
+| Cybersecurity | Security services, education and supported security workflows |
+| Data & Analytics | Data preparation, analysis, modelling, machine learning and reporting |
+
+## Repository boundaries
+
+This repository contains ecosystem architecture, integration contracts, shared experience foundations and orchestration code as it is implemented. It does **not** absorb the independent Barkalmo Database v1.0 repository, nor does it replace the independent product repositories.
+
+The database service is integrated only through approved APIs. No product receives unrestricted access to another product's data store.
+
+## Current status
+
+This is the initial architecture and governance foundation. Product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
+
+See:
+- [Architecture](docs/ARCHITECTURE.md)
+- [Product catalogue](docs/PRODUCT-CATALOG.md)
+- [Delivery roadmap](docs/ROADMAP.md)
+- [Security principles](SECURITY.md)
+- [Decision records](docs/decisions/README.md)
