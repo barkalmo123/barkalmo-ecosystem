@@ -4,7 +4,7 @@
 
 The service registry is public metadata, not an authorization system. It describes products, their status, integration mode and feature-flag key. The portal validates registry shape before rendering it.
 
-Feature flags are opt-in. A product remains hidden unless its flag is explicitly enabled. Enabling a flag only exposes its portal entry; it does not grant access to that product or make the product operational.
+Feature flags are opt-in and control operational entry points, not catalogue visibility. The catalogue can list planned products while their launch actions remain disabled. Enabling a flag does not grant access to that product or make the product operational; product-side authentication and authorization remain mandatory.
 
 ## API boundary
 
