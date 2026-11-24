@@ -6,8 +6,12 @@ function setup({ scanResult = { clean: true }, usedBytes = 0 } = {}) {
   const assets = new Map();
   const objects = new Map();
   const repository = {
-    async getUsageByOwner() { return { usedBytes }; },
-    async createPendingAsset({ asset }) { assets.set(asset.assetId, structuredClone(asset)); },
+    async reserveUploadAndCreatePendingAsset({ asset, quotaBytes }) {
+      const reserved = [...assets.values()].filter(a => a.ownerAccountId === asset.ownerAccountId).reduce((sum, a) => sum + a.sizeBytes, usedBytes);
+      if (reserved + asset.sizeBytes > quotaBytes) return { accepted: false };
+      assets.set(asset.assetId, structuredClone(asset));
+      return { accepted: true };
+    },
     async getAssetById({ assetId, ownerAccountId }) {
       const asset = assets.get(assetId);
       return asset?.ownerAccountId === ownerAccountId ? structuredClone(asset) : null;
