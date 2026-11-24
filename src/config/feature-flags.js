@@ -29,5 +29,11 @@ export function createFeatureFlags(overrides = {}) {
   return Object.freeze(flags);
 }
 
-export const featureFlags = createFeatureFlags(import.meta.env ?? {});
+const viteOverrides = Object.fromEntries(
+  Object.entries(import.meta.env ?? {})
+    .filter(([key]) => key.startsWith("VITE_SERVICE_"))
+    .map(([key, value]) => [key.slice(5), value])
+);
+
+export const featureFlags = createFeatureFlags(viteOverrides);
 export { DEFAULT_FLAGS };
