@@ -32,7 +32,9 @@ The repository must implement:
 - `getAssetById({ assetId, ownerAccountId })`
 - `markAssetScanResult(...)`
 - `listAssetsByOwner({ ownerAccountId, projectId, limit })`
-- `deleteAssetById({ assetId, ownerAccountId })`
+- `deleteAssetById({ assetId, ownerAccountId })` — also releases any reserved quota for the pending or stored asset.
+
+The upload quota reservation is committed before a signed URL is issued. If URL creation fails, the service removes the pending record and releases its reservation. The database implementation must make this cleanup idempotent.
 
 The object-storage adapter must use a private bucket, generate short-lived upload URLs restricted to one object key, and enforce the supplied content-type and maximum size. Never accept a browser-supplied object key or owner ID. Production must also ensure quota reservation is atomic to prevent concurrent uploads exceeding a user's allowance.
 
