@@ -23,13 +23,12 @@ The asset service is provider-neutral and dependency-injected. Its lifecycle is:
 
 SVG, HTML, JavaScript, archives and executable files are not accepted as uploaded assets in this first version. This avoids treating active content as a passive media upload. A future code deployment pipeline must handle source files separately and build them in an isolated worker.
 
-The default account quota in the service is 100 MiB. Production plans must inject their entitlement-derived quota and enforce aggregate reservations atomically in the repository. The default is a development baseline, not a published commercial plan.
+The default account quota in the service is 100 MiB. Production plans must inject their entitlement-derived quota. The repository must atomically check current usage, reserve bytes and create the pending asset in one transaction so concurrent uploads cannot exceed the allowance. The default is a development baseline, not a published commercial plan.
 
 ## Adapter requirements
 
 The repository must implement:
-- `getUsageByOwner({ ownerAccountId })`
-- `createPendingAsset({ asset })`
+- `reserveUploadAndCreatePendingAsset({ asset, quotaBytes })` — one atomic database transaction that checks current usage, reserves the bytes and creates the pending asset; it returns `{ accepted: true }` or `{ accepted: false }`.
 - `getAssetById({ assetId, ownerAccountId })`
 - `markAssetScanResult(...)`
 - `listAssetsByOwner({ ownerAccountId, projectId, limit })`
