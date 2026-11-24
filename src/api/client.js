@@ -95,13 +95,15 @@ export function createApiClient({
             : await response.text();
 
         if (!response.ok) {
-          const message = payload && typeof payload === "object" && typeof payload.message === "string"
-            ? payload.message
+          const envelope = payload && typeof payload === "object" && payload.error && typeof payload.error === "object"
+            ? payload.error
+            : payload;
+          const message = envelope && typeof envelope.message === "string"
+            ? envelope.message
             : `API request failed with status ${response.status}.`;
-          const code = payload && typeof payload === "object" && typeof payload.code === "string"
-            ? payload.code
-            : "HTTP_ERROR";
-          throw new ApiError(message, { status: response.status, code, payload, requestId });
+          const code = envelope && typeof envelope.code === "string" ? envelope.code : "HTTP_ERROR";
+          const responseRequestId = envelope && typeof envelope.requestId === "string" ? envelope.requestId : requestId;
+          throw new ApiError(message, { status: response.status, code, payload, requestId: responseRequestId });
         }
         return payload;
       } finally {
