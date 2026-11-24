@@ -110,6 +110,26 @@
       "integrationMode": "link",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_CYBERSECURITY"
+    },
+    {
+      "id": "building-with-barkalmo",
+      "name": "Building with Barkalmo",
+      "category": "technology",
+      "description": "Website builder with templates, visual editing, custom code, free hosted subdomains and custom-domain registration/connection.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_WEBSITE_BUILDER"
+    },
+    {
+      "id": "barkalmo-creative-studio",
+      "name": "Barkalmo Creative Studio",
+      "category": "technology",
+      "description": "CV and resume creation, AI-assisted application letters and image editing with free usage limits and paid upgrades.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_CREATIVE_STUDIO"
     }
   ]
 }
