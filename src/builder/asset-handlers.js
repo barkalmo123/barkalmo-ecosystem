@@ -59,7 +59,7 @@ function publicAsset(asset) {
 }
 
 function routeSegments(path) {
-  if (!path.startsWith(BASE_PATH)) return null;
+  if (path !== BASE_PATH && !path.startsWith(`${BASE_PATH}/`)) return null;
   const suffix = path.slice(BASE_PATH.length);
   return suffix ? suffix.split("/").filter(Boolean).map(segment => decodeURIComponent(segment)) : [];
 }
@@ -98,7 +98,7 @@ export function createWebsiteAssetHandlers({ service, verifyAccessToken } = {}) 
       }
 
       try {
-        if (segments.length === 4 && segments[0] === "projects" &&
+        if (segments.length === 3 && segments[0] === "projects" &&
             segments[2] === "assets" && request.method === "POST") {
           const body = await readJson(request);
           const result = await service.requestUpload(identity, {
