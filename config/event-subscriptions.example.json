@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0.0",
+  "subscriptions": [
+    {
+      "id": "notifications-payment-status",
+      "consumerService": "notifications",
+      "eventTypes": ["payments.payment.succeeded", "payments.payment.failed", "payments.payment.refunded"],
+      "requiredScopes": ["events:payments:read"]
+    },
+    {
+      "id": "lms-enrolment-sync",
+      "consumerService": "lms-school",
+      "eventTypes": ["academy.enrolment.created", "academy.enrolment.completed"],
+      "requiredScopes": ["events:academy:enrolments:read"]
+    },
+    {
+      "id": "community-notification",
+      "consumerService": "community-hub",
+      "eventTypes": ["notifications.delivery.completed"],
+      "requiredScopes": ["events:notifications:read"]
+    }
+  ],
+  "note": "Illustrative allowlist only. A real broker/dispatcher must authenticate the consumer workload and supply trusted scopes."
+}
