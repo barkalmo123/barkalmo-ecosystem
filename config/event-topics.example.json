@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.0",
+  "topics": [
+    {
+      "id": "payment.events",
+      "owner": "payments",
+      "description": "Payment lifecycle events; provider callbacks must be verified server-side."
+    },
+    {
+      "id": "academy.enrolment.events",
+      "owner": "academy",
+      "description": "Course enrolment and completion events owned by the Academy product."
+    },
+    {
+      "id": "community.message.events",
+      "owner": "community-hub",
+      "description": "Community message lifecycle events; do not publish message bodies by default."
+    },
+    {
+      "id": "code-studio.job.events",
+      "owner": "code-studio",
+      "description": "Code execution job status events; never include source secrets or runtime credentials."
+    },
+    {
+      "id": "notification.delivery.events",
+      "owner": "notifications",
+      "description": "Email, SMS, in-app and push delivery status events."
+    }
+  ],
+  "note": "Illustrative catalogue only. No broker, topic, subscription, queue, or worker is provisioned by this file."
+}
