@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/usage-meter-event.schema.json",
+  "title": "Barkalmo Product Usage Meter Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["usageEventId", "accountId", "productId", "meter", "quantity", "unit", "occurredAt", "idempotencyKey"],
+  "properties": {
+    "usageEventId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "accountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "productId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "meter": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "quantity": { "type": "number", "exclusiveMinimum": 0 },
+    "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "resourceId": { "type": "string", "maxLength": 200 },
+    "metadata": { "type": "object" }
+  }
+}
