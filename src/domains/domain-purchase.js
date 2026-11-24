@@ -24,6 +24,8 @@ export async function registerQuotedDomain({
   if (customerConfirmed !== true) return { status: "confirmation-required" };
   if (!quote || quote.hostname !== normalized || quote.termYears !== termYears ||
       typeof quote.quoteId !== "string" || !quote.quoteId ||
+      !Number.isInteger(quote.amountMinor) || quote.amountMinor < 0 ||
+      typeof quote.currency !== "string" || !/^[A-Z]{3}$/.test(quote.currency) ||
       !Number.isFinite(Date.parse(quote.expiresAt)) || Date.parse(quote.expiresAt) <= Date.now()) {
     throw new TypeError("A valid, unexpired quote for this domain and term is required.");
   }
@@ -32,8 +34,14 @@ export async function registerQuotedDomain({
     throw new TypeError("Payment verification, registrar and persistence adapters are required.");
   }
 
-  const payment = await verifyPayment({ accountId, quoteId: quote.quoteId });
-  if (!payment || payment.status !== "verified" || payment.quoteId !== quote.quoteId) {
+  const payment = await verifyPayment({
+    accountId,
+    quoteId: quote.quoteId,
+    expectedAmountMinor: quote.amountMinor,
+    expectedCurrency: quote.currency
+  });
+  if (!payment || payment.status !== "verified" || payment.quoteId !== quote.quoteId ||
+      payment.amountMinor !== quote.amountMinor || payment.currency !== quote.currency) {
     return { status: "payment-not-verified" };
   }
 
