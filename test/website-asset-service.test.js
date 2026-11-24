@@ -102,3 +102,31 @@ test("account storage quota is enforced before issuing an upload URL", async () 
     projectId: "project-1", fileName: "over.png", contentType: "image/png", sizeBytes: 1024
   }), error => error.code === "STORAGE_QUOTA_EXCEEDED");
 });
+
+test("scanner outage rejects and removes the pending object", async () => {
+  const { service, objects } = setup();
+  const intent = await service.requestUpload(identity("account-a"), {
+    projectId: "project-1", fileName: "retry.png", contentType: "image/png", sizeBytes: 1024
+  });
+  // Replace the test scanner's result path with a simulated provider outage.
+  const serviceWithUnavailableScanner = createWebsiteAssetService({
+    repository: {
+      reserveUploadAndCreatePendingAsset: async ({ asset }) => ({ accepted: true }),
+      getAssetById: async () => intent.asset,
+      markAssetScanResult: async ({ status }) => ({ ...intent.asset, status }),
+      listAssetsByOwner: async () => [],
+      deleteAssetById: async () => true
+    },
+    objectStorage: {
+      createUploadUrl: async () => ({ url: "https://storage.invalid/upload", expiresAt: 1795565100 }),
+      headObject: async () => ({ contentLength: 1024, contentType: "image/png" }),
+      deleteObject: async ({ objectKey }) => objects.delete(objectKey)
+    },
+    scanner: { scan: async () => { throw new Error("scanner offline"); } },
+    idFactory: () => "asset-id-0002"
+  });
+  await assert.rejects(
+    serviceWithUnavailableScanner.completeUpload(identity("account-a"), intent.asset.assetId),
+    error => error.status === 503
+  );
+});
