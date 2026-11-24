@@ -27,6 +27,38 @@ Existing AI capability integrated through a controlled service interface. Produc
 ### Community Hub
 Community and collaboration capabilities: groups, messaging, contacts, calls, file sharing, notifications and AI-assisted interactions where authorized. Group AI responses must respect explicit tagging rules; user-configured auto-reply must respect the user's settings and safety controls.
 
+## Build and create products
+
+### Building with Barkalmo — Website Builder and Domains
+A self-service website creation and publishing platform intended to provide a hosted website-builder experience:
+- Ready-made, responsive templates for business, portfolio, personal, landing-page, organisation and other approved website types.
+- Visual editing for page sections, text, images, navigation, colours, typography and responsive layouts.
+- Custom code mode for HTML, CSS and JavaScript, with documented support boundaries for frameworks and build tools.
+- Preview, draft, version history, publish/unpublish and restore workflows.
+- Free hosted Barkalmo subdomains for eligible accounts, subject to configurable plan limits and acceptable-use rules.
+- Custom-domain search, purchase, connection, DNS guidance/management, domain verification, SSL provisioning, renewal reminders and renewal management.
+- A customer domain dashboard showing ownership, registration/expiry status, DNS status, SSL status and associated websites.
+
+The domain service should work like a domain-hosting provider such as Truehost from the customer's perspective. Actual registration and renewals require an approved registrar/reseller API or partner; do not claim Barkalmo is an accredited registrar unless that is independently established. Support both domains purchased through Barkalmo and externally owned domains connected by their owners.
+
+Custom code must run within isolated, resource-limited publishing/build infrastructure. Do not execute arbitrary customer code inside the platform control plane. Prevent cross-tenant file access, malicious uploads, unsafe scripts, resource exhaustion and domain/subdomain takeover.
+
+### Barkalmo Creative Studio — CV, Resume, Application Letters and Image Editor
+A self-service document and image creation suite:
+- CV and resume builders with editable sections, professional templates, preview and PDF export.
+- Application-letter and cover-letter drafting with Barkalmo AI, using a user's supplied profile, target role and job description where provided.
+- Editable AI drafts; users must review and approve all generated content before export or use. Do not fabricate qualifications, employment history, references or achievements.
+- Image editor with common crop, resize, rotate, text, background and export tools, subject to supported implementation and file formats.
+- Private document/image workspace, download, deletion and clear ownership controls.
+
+## Freemium and paid usage model
+
+The website builder, free Barkalmo subdomains, CV/resume tools, AI letter generation and image editor should all be accessible on a free plan with configurable limits. Paid plans or credit packs increase usage and unlock higher-value capabilities.
+
+Limits must be enforced server-side through a shared entitlement and metering service, not only by hiding buttons in the browser. Entitlements should support per-product quotas, billing periods, usage counters, feature access, paid add-ons, grace periods and transparent usage history. Examples of metered dimensions include published sites, storage, bandwidth, AI generations, image exports and premium templates. Exact quotas, prices, domain costs and plan names remain commercial decisions and must be configurable rather than hard-coded.
+
+A purchased custom domain is a separately priced third-party registration/renewal item; it is not automatically free because a user has a free website-builder account. Show registration price, renewal price, term, taxes/fees where applicable and provider terms before payment.
+
 ## Business and community products
 
 - **Careers:** vacancies, applications, candidate communication and recruitment administration.
@@ -42,6 +74,9 @@ Community and collaboration capabilities: groups, messaging, contacts, calls, fi
 - Payment provider adapters
 - Email/SMS/in-app notifications
 - Audit events and operational analytics
+- Usage metering, entitlements and subscription management
+- Domain registrar/reseller integration and DNS/SSL lifecycle orchestration
+- File storage, malware scanning and export processing
 - Support and service-status reporting
 
 Shared capabilities must not erase product ownership or create unrestricted cross-product data access.
