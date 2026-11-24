@@ -1,4 +1,6 @@
 import registry from "../config/services.example.json";
+import { featureFlags } from "./config/feature-flags.js";
+import { getVisibleServices } from "./config/service-registry.js";
 import "./styles.css";
 
 const app = document.querySelector("#app");
@@ -17,11 +19,10 @@ const categories = [
 ];
 
 function categoryFor(service) {
-  const text = `${service.id} ${service.name} ${service.description ?? ""}`.toLowerCase();
-  if (/academy|lms|course|learning|school/.test(text)) return "learning";
-  if (/code|ai|cybersecurity|data|analytics|technology/.test(text)) return "technology";
-  if (/cyber|ordering|investor|career/.test(text)) return "business";
-  if (/community/.test(text)) return "community";
+  const category = service.category;
+  if (category === "education") return "learning";
+  if (category === "community") return "community";
+  if (["technology", "analytics"].includes(category)) return "technology";
   return "business";
 }
 
@@ -51,7 +52,7 @@ function serviceCard(service) {
 }
 
 function visibleServices() {
-  const services = Array.isArray(registry.services) ? registry.services : [];
+  const services = getVisibleServices(registry, featureFlags);
   return services.filter((service) => {
     const matchesCategory = state.category === "all" || categoryFor(service) === state.category;
     const haystack = `${service.name} ${service.description ?? ""} ${service.id}`.toLowerCase();
