@@ -137,6 +137,7 @@ test("scanner outage rejects and removes the pending object", async () => {
     },
     objectStorage: {
       createUploadUrl: async () => ({ url: "https://storage.invalid/upload", expiresAt: 1795565100 }),
+      createReadUrl: async () => ({ url: "https://storage.invalid/preview", expiresAt: 1795565100 }),
       headObject: async () => ({ contentLength: 1024, contentType: "image/png" }),
       deleteObject: async ({ objectKey }) => objects.delete(objectKey)
     },
