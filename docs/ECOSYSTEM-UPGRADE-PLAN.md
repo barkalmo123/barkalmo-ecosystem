@@ -14,7 +14,10 @@ The ecosystem directory must cover the public Barkalmo Digital Platform, Hybrid 
 - Establish a consistent responsive design system, accessible navigation and service discovery.
 - Give every service a profile with purpose, current readiness, access requirements and verified destination.
 - Clearly distinguish available public destinations, prototypes, planned integrations and maintenance.
-- Preserve the existing Pory-based main website; the ecosystem is an integration experience, not an unapproved replacement.
+- Treat the existing Pory-based Barkalmo Digital Platform as a content and workflow source for the rebuild, not the permanent platform destination.
+- Inventory and migrate its pages, service descriptions, course content, forms, customer journeys, policy text and admin workflows into native ecosystem modules, improving accessibility, mobile experience, consistency and maintainability.
+- Do not dismantle or switch off Pory until content parity, data/export needs, account continuity, payment and notification flows, redirects, SEO and production acceptance have been verified and explicitly approved.
+- Rebuild every original-platform capability that is not already represented by an independent product project as a native ecosystem module; retain existing independent projects and integrate them through contracts.
 
 ### 2. Identity and account experience
 - Connect a trusted account session and account-linking flow.
@@ -42,7 +45,13 @@ The ecosystem directory must cover the public Barkalmo Digital Platform, Hybrid 
 - Keep user content private and editable; require user review of generated claims.
 - Enforce free usage limits and paid upgrades on the server.
 
-### 7. Operations and trust
+### 7. Administration and governance
+- Provide a modern central admin workspace with navigation and actions derived from server-assigned granular permissions.
+- Support ecosystem-wide and product-scoped administration, delegated administrators, read-only roles, audit trails and separation of duties.
+- Super-admin access is explicit and auditable; hiding UI controls is never a substitute for backend authorization.
+- Keep product dashboards distinct where their operational data and responsibilities differ, while sharing a consistent design system.
+
+### 8. Operations and trust
 - Add tenant isolation, threat modelling, backup/recovery, privacy controls, accessibility, abuse prevention and support workflows.
 - Add staging acceptance, monitoring and rollback before production release.
 
