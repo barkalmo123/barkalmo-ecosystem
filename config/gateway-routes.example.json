@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "note": "Illustrative route policy only. No upstream URLs or live gateway endpoints are configured.",
+  "routes": [
+    {
+      "id": "academy-api",
+      "productId": "academy",
+      "pathPrefix": "/v1/academy",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authenticationRequired": true,
+      "requiredCapabilities": [
+        "learning:access"
+      ]
+    },
+    {
+      "id": "lms-school-api",
+      "productId": "lms-school",
+      "pathPrefix": "/v1/lms-school",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "authenticationRequired": true,
+      "requiredCapabilities": [
+        "learning:access"
+      ]
+    },
+    {
+      "id": "community-api",
+      "productId": "community-hub",
+      "pathPrefix": "/v1/community",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "authenticationRequired": true,
+      "requiredCapabilities": [
+        "community:access"
+      ]
+    },
+    {
+      "id": "public-careers-api",
+      "productId": "careers",
+      "pathPrefix": "/v1/careers",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "authenticationRequired": false,
+      "requiredCapabilities": []
+    }
+  ]
+}
