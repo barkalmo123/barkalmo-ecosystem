@@ -19,7 +19,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 
 ## Phase 1 — Platform contracts
 - [x] Define service registry format and environment configuration.
-- [ ] Define API versioning, error envelope, correlation IDs and timeout policy.
+- [x] Define API versioning, shared error envelope, correlation IDs and timeout policy.
 - [x] Define identity trust and account-linking contract.
 - [x] Define event, notification and payment event contracts.
 - [x] Define audit-event schema.
