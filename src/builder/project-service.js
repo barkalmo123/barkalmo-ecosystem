@@ -152,6 +152,12 @@ export function createWebsiteProjectService({ store, idFactory, now = () => new 
         createdAt: timestamp
       }
     });
+    if (!updated) {
+      const error = new Error("Project changed since it was loaded. Refresh before saving again.");
+      error.status = 409;
+      error.code = "WEBSITE_PROJECT_VERSION_CONFLICT";
+      throw error;
+    }
     return updated;
   }
 
