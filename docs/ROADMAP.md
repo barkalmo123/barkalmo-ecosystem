@@ -54,6 +54,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Implement provider-neutral S3-compatible private object-storage adapter using injected SDK commands and signer.
 - [x] Add authenticated asset upload, completion/scanning, listing and deletion HTTP handler contracts.
 - [x] Add owner-checked, short-lived signed preview URLs for ready assets.
+- [x] Add a local-session media library with image previews, removal and HTML insertion.
+- [ ] Connect the media panel to authenticated cloud uploads, progress, retry and deletion.
 - [ ] Configure private storage bucket, scanner provider and mount upload API routes; run integration tests.
 - [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
