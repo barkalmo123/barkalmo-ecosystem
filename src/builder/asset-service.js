@@ -126,7 +126,8 @@ export function createWebsiteAssetService({
     }
     const metadata = await objectStorage.headObject({ objectKey: asset.objectKey });
     if (!metadata || metadata.contentLength !== asset.sizeBytes || metadata.contentType !== asset.contentType) {
-      await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: "metadata_mismatch" });\n      await objectStorage.deleteObject({ objectKey: asset.objectKey });
+      await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: "metadata_mismatch" });
+      await objectStorage.deleteObject({ objectKey: asset.objectKey });
       const error = new Error("Uploaded file metadata does not match the approved upload.");
       error.status = 422;
       throw error;
