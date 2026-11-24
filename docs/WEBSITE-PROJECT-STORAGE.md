@@ -25,6 +25,8 @@ A production store must implement:
 - `getVersionByNumber({ projectId, ownerAccountId, versionNumber })`.
 - `listVersions({ projectId, ownerAccountId, limit })`.
 
+`src/builder/postgres-project-store.js` implements the persistence adapter against an injected PostgreSQL pool, including transactions for initial project/version creation and compare-and-swap version writes.
+
 The owner predicate must be part of every SQL statement, not merely a prior application-level check. The compare-and-swap must update only where both `project_id`, `owner_account_id` and `current_version = expectedVersion` match, and append the version in the same transaction. A stale write returns a conflict; it must never overwrite a newer save.
 
 ## Database schema proposal
@@ -49,4 +51,4 @@ The service validates project name, editor mode, content-field shape and source-
 
 ## Current limitations
 
-There is no production API route, persistent storage adapter, database migration deployment, object storage, account login flow, build worker or hosting provider connected yet. The browser builder remains local-only until these components are deployed and tested end to end.
+The PostgreSQL persistence adapter and Fetch API handlers now exist as source code, but no production API route is mounted, the migration is not deployed, and the browser builder is not connected to cloud sync. Object storage, account login, build workers and hosting are not connected yet. The browser builder remains local-only until these components are deployed and tested end to end.
