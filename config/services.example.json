@@ -2,6 +2,18 @@
   "schemaVersion": "1.0.0",
   "services": [
     {
+      "id": "main-platform",
+      "name": "Barkalmo Digital Platform",
+      "category": "business",
+      "description": "The public-facing Barkalmo website for discovering services, courses and official information.",
+      "status": "available",
+      "integrationMode": "link",
+      "requiresAuthentication": false,
+      "publicUrl": "https://barkalmo.co.ke/",
+      "icon": "⌂",
+      "featureFlag": "SERVICE_MAIN_PLATFORM"
+    },
+    {
       "id": "hybrid-cyber",
       "name": "Hybrid Cyber Services",
       "category": "cyber",
