@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/domain-record.schema.json",
+  "title": "Barkalmo Customer Domain Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domainId", "ownerAccountId", "hostname", "domainType", "source", "status", "createdAt"],
+  "properties": {
+    "domainId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "websiteProjectId": { "type": "string", "maxLength": 160 },
+    "hostname": { "type": "string", "minLength": 3, "maxLength": 253 },
+    "domainType": { "type": "string", "enum": ["barkalmo-subdomain", "custom-domain"] },
+    "source": { "type": "string", "enum": ["barkalmo-allocated", "purchased-through-barkalmo", "externally-owned"] },
+    "providerReference": { "type": "string", "maxLength": 200 },
+    "status": { "type": "string", "enum": ["requested", "pending-payment", "pending-verification", "provisioning", "active", "renewal-due", "expired", "suspended", "failed", "released"] },
+    "verifiedAt": { "type": "string", "format": "date-time" },
+    "expiresAt": { "type": "string", "format": "date-time" },
+    "dnsStatus": { "type": "string", "enum": ["unknown", "pending", "valid", "invalid", "error"] },
+    "tlsStatus": { "type": "string", "enum": ["not-requested", "pending", "active", "expiring", "failed"] },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}
