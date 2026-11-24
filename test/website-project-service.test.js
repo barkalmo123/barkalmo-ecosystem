@@ -11,7 +11,7 @@ function createStore() {
       projects.set(project.projectId, structuredClone(project));
       versions.set(project.projectId, [structuredClone(version)]);
     },
-    async getProjectById(id) { return structuredClone(projects.get(id) ?? null); },
+    async getProjectById({ projectId, ownerAccountId }) { const project = projects.get(projectId); return project?.ownerAccountId === ownerAccountId ? structuredClone(project) : null; },
     async listProjectsByOwner(owner, { limit }) {
       return [...projects.values()].filter(p => p.ownerAccountId === owner).slice(0, limit);
     },
