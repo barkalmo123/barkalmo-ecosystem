@@ -53,6 +53,7 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Implement PostgreSQL asset repository with per-account atomic quota reservations.
 - [x] Implement provider-neutral S3-compatible private object-storage adapter using injected SDK commands and signer.
 - [x] Add authenticated asset upload, completion/scanning, listing and deletion HTTP handler contracts.
+- [x] Add owner-checked, short-lived signed preview URLs for ready assets.
 - [ ] Configure private storage bucket, scanner provider and mount upload API routes; run integration tests.
 - [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
@@ -70,7 +71,7 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Add local browser image filters, rotation and PNG export prototype; [ ] expand crop, resize, layers and advanced editing.
 - [x] Define secure private asset-storage lifecycle and initial file policy.
 - [x] Add PostgreSQL asset metadata repository and private S3-compatible storage adapter foundation.
-- [ ] Connect private bucket, malware scanning, signed preview URLs and plan-derived quotas.
+- [ ] Connect private bucket, production malware scanning and plan-derived quotas.
 - [ ] Add server-side usage metering for AI generations, exports and premium features.
 
 ## Phase 6 — Shared payments and notifications
