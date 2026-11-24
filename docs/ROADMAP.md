@@ -14,15 +14,17 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [ ] Define API versioning, error envelope, correlation IDs and timeout policy.
 - [x] Define identity trust and account-linking contract.
 - [x] Define event, notification and payment event contracts.
-- [ ] Define audit-event contract and retention policy.
+- [x] Define audit-event schema.
 - [ ] Define payment callback verification and idempotency contract.
 - [ ] Add architecture decision records for approved choices.
 
-## Phase 2 — Ecosystem shell
+## Phase 2 — Ecosystem shell and shared operations
 - [x] Build initial responsive shell and service navigation foundation.
 - [ ] Add service availability indicators based on real health checks.
 - [ ] Add secure account entry points without bypassing product authorization.
 - [x] Add feature flags and environment-specific configuration foundation.
+- [x] Add reusable correlation, structured logging, log-redaction and health-check helpers.
+- [ ] Connect a durable audit store, log collector, metrics backend and alerting.
 - [ ] Add automated unit, integration and accessibility checks.
 
 ## Phase 3 — Product integrations
@@ -59,12 +61,11 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [ ] Add secure private file storage, deletion, malware scanning and quotas.
 - [ ] Add server-side usage metering for AI generations, exports and premium features.
 
-## Phase 6 — Shared operations and monetization
+## Phase 6 — Shared payments and notifications
 - [ ] Payment orchestration, subscriptions, credits and reconciliation.
 - [ ] Email, SMS and in-app notification delivery.
 - [ ] Usage and entitlement service with transparent customer usage history.
 - [ ] Domain registration/renewal accounting and provider reconciliation.
-- [ ] Centralized audit and operational dashboards.
 - [ ] Backup, recovery and incident runbooks for each service boundary.
 
 ## Phase 7 — Readiness and release
