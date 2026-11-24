@@ -8,7 +8,9 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [x] Upgrade the ecosystem shell with interactive service profiles and clear readiness states.
 - [ ] Complete repository, deployment, API and authentication inventory for all products.
 - [ ] Connect trusted account experience and product-aware navigation.
-- [ ] Deliver shared entitlements, usage metering, billing and notifications.
+- [x] Add configurable shared entitlement decision logic and permission-driven admin navigation foundations.
+- [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
+- [ ] Modernize the complete admin workspace and product-scoped dashboards.
 
 ## Phase 0 — Foundation
 - [x] Create independent ecosystem repository.
@@ -26,6 +28,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [ ] Define payment callback verification and idempotency contract.
 - [x] Add adapter-based Fetch gateway handler foundation with route allowlist, injected authz, rate-limit and dispatch contracts.
 - [ ] Add architecture decision records for approved choices.
+- [x] Add configurable entitlement decision engine foundation and granular permission-driven admin navigation catalogue.
 
 ## Phase 2 — Ecosystem shell and shared operations
 - [x] Build initial responsive shell and service navigation foundation.
@@ -38,7 +41,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 
 ## Phase 3 — Product integrations
 Integrate one product at a time after its API and access rules are confirmed:
-- [ ] Main Barkalmo platform / Pory.io entry points.
+- [ ] Rebuild and migrate the original Pory platform content, pages, customer journeys and admin workflows into native ecosystem modules; retire Pory only after parity and explicit approval.
 - [ ] Hybrid Cyber Services.
 - [ ] Barkalmo Academy.
 - [ ] LMS School (separate product).
