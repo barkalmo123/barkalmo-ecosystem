@@ -1,0 +1,212 @@
+import "./studio.css";
+
+const root = document.querySelector("#studio-app");
+const state = {
+  tab: "cv",
+  image: null,
+  rotation: 0,
+  filter: "none",
+  letter: ""
+};
+
+const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
+
+function shell() {
+  root.innerHTML = `
+    <div class="studio-shell">
+      <header class="studio-header">
+        <a class="studio-brand" href="/"><span class="studio-mark">b</span>barkalmo<span>.</span></a>
+        <nav><a href="/">Ecosystem</a><a href="/builder.html">Website builder</a><a class="active" href="/studio.html">Creative Studio</a></nav>
+        <span class="studio-plan">Free workspace · usage limits planned</span>
+      </header>
+      <main class="studio-main">
+        <section class="studio-hero">
+          <div><span class="studio-eyebrow">CREATE WITH BARKALMO</span><h1>Your ideas, <em>professionally presented.</em></h1><p>Build your CV, prepare an application letter and edit images in one workspace.</p></div>
+          <div class="studio-orbit"><span>CV</span><span>AI</span><span>IMG</span><b>b</b></div>
+        </section>
+        <div class="studio-tabs" role="tablist" aria-label="Creative tools">
+          <button data-tab="cv" class="active" role="tab">CV & Resume</button>
+          <button data-tab="letter" role="tab">Application letters</button>
+          <button data-tab="image" role="tab">Image editor</button>
+        </div>
+        <section id="studio-workspace" class="studio-workspace"></section>
+        <p class="studio-footnote">Prototype workspace: files and drafts stay in this browser. Account sync, AI generation, cloud storage, subscriptions and paid usage enforcement are not connected yet.</p>
+      </main>
+      <footer class="studio-footer"><span>Learn. Innovate. Create.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
+    </div>`;
+  root.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => {
+    state.tab = button.dataset.tab;
+    root.querySelectorAll("[data-tab]").forEach(item => item.classList.toggle("active", item === button));
+    renderWorkspace();
+  }));
+  renderWorkspace();
+}
+
+function renderWorkspace() {
+  const workspace = root.querySelector("#studio-workspace");
+  if (state.tab === "cv") renderCv(workspace);
+  if (state.tab === "letter") renderLetter(workspace);
+  if (state.tab === "image") renderImage(workspace);
+}
+
+function renderCv(workspace) {
+  workspace.innerHTML = `
+    <div class="studio-editor">
+      <div class="studio-panel">
+        <div class="panel-heading"><span>01 / YOUR DETAILS</span><strong>CV & resume builder</strong></div>
+        <label>Full name<input id="cv-name" placeholder="Your full name"></label>
+        <label>Professional title<input id="cv-role" placeholder="e.g. Data Analyst"></label>
+        <div class="two-fields"><label>Email<input id="cv-email" type="email" placeholder="you@example.com"></label><label>Phone<input id="cv-phone" placeholder="+254 ..."></label></div>
+        <label>Professional summary<textarea id="cv-summary" rows="4" placeholder="Write a concise professional profile..."></textarea></label>
+        <label>Skills <small>Separate with commas</small><input id="cv-skills" placeholder="Excel, Python, Communication"></label>
+        <label>Experience<textarea id="cv-experience" rows="4" placeholder="Role, organisation, dates and achievements"></textarea></label>
+        <label>Education<textarea id="cv-education" rows="3" placeholder="Qualification, institution and dates"></textarea></label>
+        <button id="cv-print" class="studio-primary">Print / save CV as PDF</button>
+      </div>
+      <div class="studio-preview-wrap"><div class="preview-label">LIVE DOCUMENT PREVIEW <span>A4 layout</span></div>
+        <article id="cv-preview" class="cv-paper">
+          <h2 id="preview-name">Your Name</h2><h3 id="preview-role">Professional Title</h3>
+          <p id="preview-contact" class="cv-contact">Email · Phone</p>
+          <section><h4>PROFILE</h4><p id="preview-summary">Your professional summary will appear here.</p></section>
+          <section><h4>CORE SKILLS</h4><p id="preview-skills">Your skills will appear here.</p></section>
+          <section><h4>EXPERIENCE</h4><p id="preview-experience">Your experience will appear here.</p></section>
+          <section><h4>EDUCATION</h4><p id="preview-education">Your education will appear here.</p></section>
+        </article>
+      </div>
+    </div>`;
+  const pairs = [["cv-name","preview-name","Your Name"],["cv-role","preview-role","Professional Title"],["cv-summary","preview-summary","Your professional summary will appear here."],["cv-skills","preview-skills","Your skills will appear here."],["cv-experience","preview-experience","Your experience will appear here."],["cv-education","preview-education","Your education will appear here."]];
+  for (const [inputId, outputId, fallback] of pairs) {
+    workspace.querySelector("#"+inputId).addEventListener("input", event => {
+      workspace.querySelector("#"+outputId).textContent = event.target.value.trim() || fallback;
+    });
+  }
+  const updateContact = () => {
+    const email=workspace.querySelector("#cv-email").value.trim();
+    const phone=workspace.querySelector("#cv-phone").value.trim();
+    workspace.querySelector("#preview-contact").textContent=[email,phone].filter(Boolean).join(" · ") || "Email · Phone";
+  };
+  workspace.querySelector("#cv-email").addEventListener("input",updateContact);
+  workspace.querySelector("#cv-phone").addEventListener("input",updateContact);
+  workspace.querySelector("#cv-print").addEventListener("click", () => window.print());
+}
+
+function renderLetter(workspace) {
+  workspace.innerHTML = `
+    <div class="letter-layout">
+      <div class="studio-panel">
+        <div class="panel-heading"><span>02 / APPLICATION SUPPORT</span><strong>Application letter assistant</strong></div>
+        <label>Your name<input id="letter-name" placeholder="Full name"></label>
+        <label>Position applied for<input id="letter-position" placeholder="Job title"></label>
+        <label>Organisation<input id="letter-company" placeholder="Company or institution"></label>
+        <label>Relevant experience and skills<textarea id="letter-experience" rows="6" placeholder="Share your real qualifications, experience and achievements."></textarea></label>
+        <label>Why are you interested?<textarea id="letter-reason" rows="4" placeholder="What attracts you to this opportunity?"></textarea></label>
+        <button id="letter-outline" class="studio-primary">Prepare editable letter draft</button>
+        <p class="studio-note">This creates a structured, editable starter draft. AI-powered generation will be connected through Barkalmo AI after its authenticated API is configured. Review every claim before sending.</p>
+      </div>
+      <div class="studio-panel letter-output"><div class="panel-heading"><span>YOUR DOCUMENT</span><strong>Editable application letter</strong></div>
+        <textarea id="letter-output" rows="22" placeholder="Your draft will appear here. You can edit it before copying or exporting."></textarea>
+        <div class="letter-actions"><button id="letter-copy" class="studio-secondary">Copy letter</button><button id="letter-print" class="studio-secondary">Print / save PDF</button></div>
+        <p id="letter-status" class="studio-note" role="status">No AI provider is connected yet. This tool will not invent qualifications or work history.</p>
+      </div>
+    </div>`;
+  workspace.querySelector("#letter-outline").addEventListener("click", () => {
+    const name=workspace.querySelector("#letter-name").value.trim();
+    const position=workspace.querySelector("#letter-position").value.trim();
+    const company=workspace.querySelector("#letter-company").value.trim();
+    const experience=workspace.querySelector("#letter-experience").value.trim();
+    const reason=workspace.querySelector("#letter-reason").value.trim();
+    if (!name || !position || !company || !experience) {
+      workspace.querySelector("#letter-status").textContent="Please provide your name, position, organisation and genuine experience before preparing the draft.";
+      return;
+    }
+    state.letter = `Dear Hiring Manager,
+
+I am writing to apply for the ${position} position at ${company}. I am interested in this opportunity because ${reason || "it aligns with my professional interests and career direction"}.
+
+My relevant experience and skills include:
+${experience}
+
+I would welcome the opportunity to discuss how my background and capabilities could contribute to your organisation. Thank you for considering my application.
+
+Yours faithfully,
+${name}`;
+    workspace.querySelector("#letter-output").value=state.letter;
+    workspace.querySelector("#letter-status").textContent="Starter draft prepared locally. It is not AI-generated; edit it carefully and ensure every statement is accurate.";
+  });
+  workspace.querySelector("#letter-copy").addEventListener("click", async () => {
+    const output=workspace.querySelector("#letter-output");
+    if (!output.value.trim()) return;
+    try { await navigator.clipboard.writeText(output.value); workspace.querySelector("#letter-status").textContent="Letter copied."; }
+    catch { output.select(); workspace.querySelector("#letter-status").textContent="Select the letter and copy it manually."; }
+  });
+  workspace.querySelector("#letter-print").addEventListener("click", () => {
+    const text=workspace.querySelector("#letter-output").value;
+    if (!text.trim()) return;
+    const win=window.open("","_blank","noopener,noreferrer");
+    if (!win) { workspace.querySelector("#letter-status").textContent="Allow pop-ups to print the letter."; return; }
+    const pre=win.document.createElement("pre");
+    pre.textContent=text;
+    pre.style.cssText="white-space:pre-wrap;font:12pt/1.7 Georgia,serif;max-width:760px;margin:60px auto;padding:0 30px;color:#172536";
+    win.document.body.append(pre);
+    win.document.title="Application letter";
+    win.print();
+  });
+}
+
+function renderImage(workspace) {
+  workspace.innerHTML = `
+    <div class="image-layout">
+      <div class="studio-panel">
+        <div class="panel-heading"><span>03 / IMAGE WORKSPACE</span><strong>Image editor</strong></div>
+        <label class="upload-zone">Choose an image<input id="image-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+        <label>Filter<select id="image-filter"><option value="none">Original</option><option value="grayscale(1)">Grayscale</option><option value="sepia(.8)">Sepia</option><option value="contrast(1.25) saturate(1.15)">Contrast + colour</option><option value="brightness(1.15)">Brighten</option></select></label>
+        <div class="image-actions"><button id="rotate-image" class="studio-secondary">Rotate 90°</button><button id="reset-image" class="studio-secondary">Reset</button></div>
+        <button id="download-image" class="studio-primary" disabled>Download edited image</button>
+        <p class="studio-note">Image editing happens locally in your browser. Images are not uploaded or stored by this prototype.</p>
+      </div>
+      <div class="image-stage"><div id="image-empty">Your image preview will appear here</div><canvas id="image-canvas" hidden></canvas></div>
+    </div>`;
+  const canvas=workspace.querySelector("#image-canvas");
+  const ctx=canvas.getContext("2d");
+  let source=null;
+  const draw=()=>{
+    if(!source)return;
+    const sideways=Math.abs(state.rotation)%180===90;
+    canvas.width=sideways?source.naturalHeight:source.naturalWidth;
+    canvas.height=sideways?source.naturalWidth:source.naturalHeight;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width/2,canvas.height/2);
+    ctx.rotate(state.rotation*Math.PI/180);
+    ctx.filter=state.filter;
+    ctx.drawImage(source,-source.naturalWidth/2,-source.naturalHeight/2);
+    ctx.restore();
+  };
+  workspace.querySelector("#image-file").addEventListener("change",event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type)){workspace.querySelector("#image-empty").textContent="Please choose a PNG, JPEG or WebP image.";return;}
+    if(file.size>12*1024*1024){workspace.querySelector("#image-empty").textContent="Image is larger than the 12 MB prototype limit.";return;}
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;source=img;state.rotation=0;state.filter="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-filter").value="none";draw();};
+    img.onerror=()=>{URL.revokeObjectURL(url);workspace.querySelector("#image-empty").textContent="This image could not be opened.";};
+    img.src=url;
+  });
+  workspace.querySelector("#image-filter").addEventListener("change",event=>{state.filter=event.target.value;draw();});
+  workspace.querySelector("#rotate-image").addEventListener("click",()=>{state.rotation=(state.rotation+90)%360;draw();});
+  workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";workspace.querySelector("#image-filter").value="none";draw();});
+  workspace.querySelector("#download-image").addEventListener("click",()=>{
+    if(!source)return;
+    canvas.toBlob(blob=>{
+      if(!blob)return;
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement("a");a.href=url;a.download="barkalmo-edited-image.png";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },"image/png");
+  });
+}
+
+shell();
