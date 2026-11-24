@@ -11,11 +11,12 @@ All routes require a verified bearer token. The account owner is derived only fr
 | POST | `/api/v1/builder/projects/:projectId/assets` | Request a short-lived signed upload URL |
 | GET | `/api/v1/builder/projects/:projectId/assets?limit=50` | List the account's project assets |
 | POST | `/api/v1/builder/assets/:assetId/complete` | Verify object metadata and run the configured scanner |
+| GET | `/api/v1/builder/assets/:assetId/preview` | Issue a short-lived preview URL for a ready, owned asset |
 | DELETE | `/api/v1/builder/assets/:assetId` | Delete an owned asset and its stored object |
 
 Upload intent accepts `fileName`, `contentType` and `sizeBytes`. The response includes the signed HTTPS upload URL, expiry timestamp and safe asset metadata. The private object key and account owner identifier are not returned.
 
-The browser uploads the file directly to the signed URL using the exact content type and size approved by the server, then calls the complete route. An asset is usable only after the scanner returns a clean result and the service marks it `ready`. Pending or rejected assets must not be displayed as publishable media.
+The browser uploads the file directly to the signed URL using the exact content type and size approved by the server, then calls the complete route. An asset is usable only after the scanner returns a clean result and the service marks it `ready`. Preview URLs are short-lived, private signed GET URLs issued only to the owning account for ready assets. Pending or rejected assets must not be displayed as publishable media.
 
 ## Host integration
 
