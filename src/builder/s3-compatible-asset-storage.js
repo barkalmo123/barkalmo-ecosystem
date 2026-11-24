@@ -15,6 +15,7 @@ export function createS3CompatibleWebsiteAssetStorage({
   requireFunction(commands.PutObjectCommand, "PutObjectCommand");
   requireFunction(commands.HeadObjectCommand, "HeadObjectCommand");
   requireFunction(commands.DeleteObjectCommand, "DeleteObjectCommand");
+  requireFunction(commands.GetObjectCommand, "GetObjectCommand");
   requireFunction(getSignedUrl, "getSignedUrl");
   if (!Number.isInteger(expiresInSeconds) || expiresInSeconds < 60 || expiresInSeconds > 600) {
     throw new TypeError("Upload URL expiry must be between 60 and 600 seconds.");
@@ -39,6 +40,24 @@ export function createS3CompatibleWebsiteAssetStorage({
     return { url, expiresAt: Math.floor(Date.now() / 1000) + expiry };
   }
 
+  async function createReadUrl({ objectKey, fileName, contentType, expiresInSeconds: requestedExpiry = 120 }) {
+    if (typeof objectKey !== "string" || !objectKey.startsWith("website-assets/")) throw new TypeError("A server-generated website asset key is required.");
+    if (typeof fileName !== "string" || !/^[A-Za-z0-9._-]{1,160}$/.test(fileName)) throw new TypeError("A safe asset file name is required.");
+    if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
+    if (!Number.isInteger(requestedExpiry) || requestedExpiry < 30 || requestedExpiry > 300) throw new TypeError("Preview URL expiry must be between 30 and 300 seconds.");
+    const command = new commands.GetObjectCommand({
+      Bucket: bucket,
+      Key: objectKey,
+      ResponseContentType: contentType,
+      ResponseContentDisposition: `inline; filename="${fileName}"`,
+      ResponseCacheControl: "private, no-store"
+    });
+    const url = await getSignedUrl(client, command, { expiresIn: requestedExpiry });
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") throw new Error("Storage signer must return an HTTPS URL.");
+    return { url, expiresAt: Math.floor(Date.now() / 1000) + requestedExpiry };
+  }
+
   async function headObject({ objectKey }) {
     const result = await client.send(new commands.HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
     return {
@@ -53,5 +72,5 @@ export function createS3CompatibleWebsiteAssetStorage({
     return true;
   }
 
-  return Object.freeze({ createUploadUrl, headObject, deleteObject });
+  return Object.freeze({ createUploadUrl, createReadUrl, headObject, deleteObject });
 }
