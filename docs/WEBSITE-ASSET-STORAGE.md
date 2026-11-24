@@ -1,0 +1,54 @@
+# Building with Barkalmo — Asset Storage
+
+## Lifecycle
+
+The asset service is provider-neutral and dependency-injected. Its lifecycle is:
+
+1. A verified account requests an upload for a website project.
+2. The API checks the allowed MIME type, per-file limit and account storage quota.
+3. The private object-storage adapter issues a five-minute, single-object upload URL with an exact content-type and byte limit.
+4. The service records a pending asset under the authenticated account and project.
+5. The browser uploads directly to private object storage.
+6. The API verifies object size and content type from storage metadata, then invokes the required malware/content scanner.
+7. Only a clean file becomes `ready`. Rejected objects are deleted.
+8. The project owner can list or delete their own assets.
+
+## Initial file policy
+
+| Type | Maximum size |
+| --- | ---: |
+| JPEG, PNG, WebP, GIF, AVIF | 8 MiB each |
+| WOFF, WOFF2 fonts | 2 MiB each |
+| PDF | 10 MiB each |
+
+SVG, HTML, JavaScript, archives and executable files are not accepted as uploaded assets in this first version. This avoids treating active content as a passive media upload. A future code deployment pipeline must handle source files separately and build them in an isolated worker.
+
+The default account quota in the service is 100 MiB. Production plans must inject their entitlement-derived quota and enforce aggregate reservations atomically in the repository. The default is a development baseline, not a published commercial plan.
+
+## Adapter requirements
+
+The repository must implement:
+- `getUsageByOwner({ ownerAccountId })`
+- `createPendingAsset({ asset })`
+- `getAssetById({ assetId, ownerAccountId })`
+- `markAssetScanResult(...)`
+- `listAssetsByOwner({ ownerAccountId, projectId, limit })`
+- `deleteAssetById({ assetId, ownerAccountId })`
+
+The object-storage adapter must use a private bucket, generate short-lived upload URLs restricted to one object key, and enforce the supplied content-type and maximum size. Never accept a browser-supplied object key or owner ID. Production must also ensure quota reservation is atomic to prevent concurrent uploads exceeding a user's allowance.
+
+The scanner is mandatory. Do not mark an asset ready when scanning is unavailable, inconclusive or failed. Download/read URLs should be short-lived and issued only after checking ownership and `status = ready`; this first service does not expose public download URLs.
+
+## Security and operations
+
+- Object keys are generated server-side and include an account/project namespace.
+- Do not trust the filename, declared MIME type, browser checksum or content-length alone.
+- Validate actual object metadata after upload.
+- Add rate limits, upload-intent expiry cleanup, orphan-object cleanup and audit events.
+- Never make the bucket public to simplify previews.
+- Use an isolated publishing worker to copy only approved assets into a published site's release bundle.
+- Apply plan entitlements server-side; never trust a plan name or quota sent by the browser.
+
+## Current status
+
+The service and asset contract are source-code foundations only. No storage provider, bucket, scanner, database repository adapter, API route or upload UI is connected. The project storage migration remains unapplied. Do not describe uploads as live until these adapters are implemented and end-to-end tested.
