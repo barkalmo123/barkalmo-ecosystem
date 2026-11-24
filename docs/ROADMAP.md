@@ -56,7 +56,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Add owner-checked, short-lived signed preview URLs for ready assets.
 - [x] Add a local-session media library with image previews, removal and HTML insertion.
 - [x] Add a browser cloud-asset client for signed uploads, real upload progress, completion, listing, preview and deletion.
-- [ ] Connect the media panel to authenticated cloud uploads, retry and deletion.
+- [x] Add optional cloud mode to the media panel for upload progress, scan state, listing, approved preview, insertion and deletion.
+- [ ] Wire cloud mode to the real account session and persisted website project ID.
 - [ ] Configure private storage bucket, scanner provider and mount upload API routes; run integration tests.
 - [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
