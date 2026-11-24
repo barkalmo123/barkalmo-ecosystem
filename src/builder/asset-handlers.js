@@ -65,7 +65,7 @@ function routeSegments(path) {
 }
 
 export function createWebsiteAssetHandlers({ service, verifyAccessToken } = {}) {
-  if (!service || !["requestUpload", "completeUpload", "list", "remove"].every(name => typeof service[name] === "function")) {
+  if (!service || !["requestUpload", "completeUpload", "getPreviewUrl", "list", "remove"].every(name => typeof service[name] === "function")) {
     throw new TypeError("A complete website asset service is required.");
   }
   if (typeof verifyAccessToken !== "function") {
@@ -122,6 +122,14 @@ export function createWebsiteAssetHandlers({ service, verifyAccessToken } = {}) 
           const limit = rawLimit === null ? 50 : Number(rawLimit);
           const assets = await service.list(identity, { projectId: segments[1], limit });
           return jsonResponse({ data: assets.map(publicAsset) });
+        }
+
+        if (segments.length === 3 && segments[0] === "assets" &&
+            segments[2] === "preview" && request.method === "GET") {
+          const preview = await service.getPreviewUrl(identity, segments[1]);
+          return preview
+            ? jsonResponse({ data: preview })
+            : jsonResponse({ error: "Asset not found." }, 404);
         }
 
         if (segments.length === 3 && segments[0] === "assets" &&
