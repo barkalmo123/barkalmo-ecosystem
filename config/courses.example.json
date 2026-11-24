@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "1.0.0",
+  "catalogueStatus": "example",
+  "note": "Planning catalogue only. Enrolment, pricing, schedules, facilitators and availability must be sourced from approved Academy records.",
+  "categories": [
+    {
+      "id": "office-productivity",
+      "name": "Microsoft Office & Productivity",
+      "courses": [
+        {
+          "id": "ms-office-fundamentals",
+          "title": "Microsoft Office Fundamentals",
+          "topics": [
+            "Word",
+            "PowerPoint",
+            "Outlook",
+            "file management"
+          ]
+        },
+        {
+          "id": "excel-foundation",
+          "title": "Microsoft Excel: Beginner",
+          "topics": [
+            "workbooks",
+            "formulas",
+            "formatting",
+            "basic charts"
+          ]
+        },
+        {
+          "id": "excel-intermediate",
+          "title": "Microsoft Excel: Intermediate",
+          "topics": [
+            "lookup functions",
+            "data validation",
+            "PivotTables",
+            "dashboards"
+          ]
+        },
+        {
+          "id": "excel-advanced",
+          "title": "Microsoft Excel: Advanced",
+          "topics": [
+            "Power Query",
+            "advanced formulas",
+            "automation",
+            "interactive reporting"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "data-analysis",
+      "name": "Data Analysis & Statistics",
+      "courses": [
+        {
+          "id": "r-programming",
+          "title": "Data Analysis with R",
+          "topics": [
+            "R fundamentals",
+            "data wrangling",
+            "visualisation",
+            "statistical analysis"
+          ]
+        },
+        {
+          "id": "python-data-analysis",
+          "title": "Data Analysis with Python",
+          "topics": [
+            "Python fundamentals",
+            "pandas",
+            "visualisation",
+            "analysis workflows"
+          ]
+        },
+        {
+          "id": "stata-analysis",
+          "title": "Statistical Analysis with Stata",
+          "topics": [
+            "data management",
+            "descriptive statistics",
+            "regression",
+            "reporting"
+          ]
+        },
+        {
+          "id": "spss-analysis",
+          "title": "Statistical Analysis with SPSS",
+          "topics": [
+            "data preparation",
+            "descriptive analysis",
+            "hypothesis testing",
+            "regression"
+          ]
+        },
+        {
+          "id": "statistics-foundations",
+          "title": "Statistics & Research Methods",
+          "topics": [
+            "probability",
+            "sampling",
+            "inference",
+            "research design"
+          ]
+        },
+        {
+          "id": "data-visualisation",
+          "title": "Data Visualisation & Reporting",
+          "topics": [
+            "chart selection",
+            "dashboard design",
+            "KPI reporting",
+            "data storytelling"
+          ]
+        },
+        {
+          "id": "machine-learning",
+          "title": "Machine Learning Fundamentals",
+          "topics": [
+            "supervised learning",
+            "model evaluation",
+            "feature engineering",
+            "responsible use"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "Web Development & Code Studio",
+      "courses": [
+        {
+          "id": "web-foundations",
+          "title": "Web Development Foundations",
+          "topics": [
+            "HTML",
+            "CSS",
+            "JavaScript",
+            "responsive design"
+          ]
+        },
+        {
+          "id": "frontend-development",
+          "title": "Frontend Development",
+          "topics": [
+            "component design",
+            "state",
+            "routing",
+            "accessibility"
+          ]
+        },
+        {
+          "id": "backend-development",
+          "title": "Backend Development",
+          "topics": [
+            "APIs",
+            "authentication concepts",
+            "databases",
+            "server fundamentals"
+          ]
+        },
+        {
+          "id": "database-fundamentals",
+          "title": "Database Fundamentals",
+          "topics": [
+            "relational modelling",
+            "SQL",
+            "constraints",
+            "backup concepts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "emerging-technology",
+      "name": "AI & Emerging Technology",
+      "courses": [
+        {
+          "id": "ai-literacy",
+          "title": "Artificial Intelligence Literacy",
+          "topics": [
+            "AI concepts",
+            "prompting",
+            "limitations",
+            "responsible use"
+          ]
+        },
+        {
+          "id": "applied-ai",
+          "title": "Applied AI & Automation",
+          "topics": [
+            "workflow design",
+            "API concepts",
+            "evaluation",
+            "human oversight"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cybersecurity",
+      "name": "Cybersecurity",
+      "courses": [
+        {
+          "id": "cyber-awareness",
+          "title": "Cybersecurity Awareness",
+          "topics": [
+            "phishing",
+            "password security",
+            "MFA",
+            "privacy"
+          ]
+        },
+        {
+          "id": "cyber-foundations",
+          "title": "Cybersecurity Foundations",
+          "topics": [
+            "network basics",
+            "threat concepts",
+            "secure configuration",
+            "incident reporting"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "digital-marketing",
+      "name": "Digital Marketing",
+      "courses": [
+        {
+          "id": "digital-marketing-beginner",
+          "title": "Digital Marketing: Beginner",
+          "topics": [
+            "digital channels",
+            "content basics",
+            "audience research",
+            "campaign fundamentals"
+          ]
+        },
+        {
+          "id": "digital-marketing-intermediate",
+          "title": "Digital Marketing: Intermediate",
+          "topics": [
+            "SEO",
+            "social media strategy",
+            "analytics",
+            "campaign optimisation"
+          ]
+        },
+        {
+          "id": "digital-marketing-expert",
+          "title": "Digital Marketing: Expert",
+          "topics": [
+            "advanced strategy",
+            "conversion optimisation",
+            "measurement",
+            "integrated campaigns"
+          ]
+        }
+      ]
+    }
+  ]
+}
