@@ -2,6 +2,14 @@
 
 Status labels: **Planned**, **In progress**, **Verified**. Work must not be marked verified without implementation evidence and tests.
 
+## Ecosystem-wide upgrade
+- [x] Define the cross-product upgrade programme and product coverage.
+- [x] Add the public Barkalmo Digital Platform to the service registry.
+- [ ] Upgrade the ecosystem shell with verified service profiles and clear readiness states.
+- [ ] Complete repository, deployment, API and authentication inventory for all products.
+- [ ] Connect trusted account experience and product-aware navigation.
+- [ ] Deliver shared entitlements, usage metering, billing and notifications.
+
 ## Phase 0 — Foundation
 - [x] Create independent ecosystem repository.
 - [x] Document product boundaries and integration principles.
