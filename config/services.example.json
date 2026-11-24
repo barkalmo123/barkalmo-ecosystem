@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0.0",
+  "services": [
+    {
+      "id": "hybrid-cyber",
+      "name": "Hybrid Cyber Services",
+      "category": "cyber",
+      "description": "Online and physical cyber-centre service requests and tracking.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_HYBRID_CYBER"
+    },
+    {
+      "id": "academy",
+      "name": "Barkalmo Academy",
+      "category": "education",
+      "description": "Course catalogue, enrolment, learning and certification.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_ACADEMY"
+    },
+    {
+      "id": "lms-school",
+      "name": "LMS School",
+      "category": "education",
+      "description": "Independent school learning and administration product.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_LMS_SCHOOL"
+    },
+    {
+      "id": "code-studio",
+      "name": "Code Studio",
+      "category": "technology",
+      "description": "Programming workspace and supported code execution.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_CODE_STUDIO"
+    },
+    {
+      "id": "community-hub",
+      "name": "Community Hub",
+      "category": "community",
+      "description": "Groups, messaging and collaboration.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_COMMUNITY_HUB"
+    },
+    {
+      "id": "barkalmo-ai",
+      "name": "Barkalmo AI",
+      "category": "technology",
+      "description": "AI assistant capabilities exposed through approved interfaces.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_BARKALMO_AI"
+    },
+    {
+      "id": "careers",
+      "name": "Barkalmo Careers",
+      "category": "business",
+      "description": "Vacancies and recruitment workflows.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_CAREERS"
+    },
+    {
+      "id": "ordering",
+      "name": "Barkalmo Ordering Platform",
+      "category": "business",
+      "description": "Product and service ordering workflows.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_ORDERING"
+    },
+    {
+      "id": "investor-platform",
+      "name": "Barkalmo Investor Platform",
+      "category": "business",
+      "description": "Investment and business opportunity workflows.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_INVESTOR_PLATFORM"
+    },
+    {
+      "id": "data-analytics",
+      "name": "Data & Analytics",
+      "category": "analytics",
+      "description": "Data preparation, analysis, modelling and reporting services.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_DATA_ANALYTICS"
+    },
+    {
+      "id": "cybersecurity",
+      "name": "Cybersecurity",
+      "category": "cyber",
+      "description": "Security education and approved cybersecurity services.",
+      "status": "planned",
+      "integrationMode": "link",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_CYBERSECURITY"
+    }
+  ]
+}
