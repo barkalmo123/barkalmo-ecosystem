@@ -29,7 +29,7 @@ export function createApiClient({ baseUrl, getAccessToken, timeoutMs = DEFAULT_T
       if (token) headers.set("Authorization", `Bearer ${token}`);
 
       let body = options.body;
-      if (body !== undefined && !(body instanceof FormData) && typeof body !== "string") {
+      if (body !== undefined && !(typeof FormData !== "undefined" && body instanceof FormData) && typeof body !== "string") {
         headers.set("Content-Type", "application/json");
         body = JSON.stringify(body);
       }
