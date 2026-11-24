@@ -52,7 +52,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Define tenant-scoped asset upload, MIME/size limits, scan-before-ready lifecycle and asset contract.
 - [x] Implement PostgreSQL asset repository with per-account atomic quota reservations.
 - [x] Implement provider-neutral S3-compatible private object-storage adapter using injected SDK commands and signer.
-- [ ] Configure private storage bucket, scanner provider and upload API routes; run integration tests.
+- [x] Add authenticated asset upload, completion/scanning, listing and deletion HTTP handler contracts.
+- [ ] Configure private storage bucket, scanner provider and mount upload API routes; run integration tests.
 - [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
 - [ ] Review, back up and apply the storage migration to the approved database.
