@@ -16,6 +16,8 @@ The browser API client accepts one configured API base URL and same-origin absol
 - applies a request timeout;
 - returns JSON or text and raises an error for non-success responses.
 
+The API client adds an `X-Request-Id` correlation value to each request and exposes normalized `ApiError` fields (`status`, `code`, `payload`, and `requestId`). It handles empty 204 responses, network failures, request timeouts and caller cancellation. These client-side behaviours improve diagnostics; they do not replace server-side tracing or error contracts.
+
 The API client is transport infrastructure, not a gateway implementation. A server-side gateway must independently authenticate the caller, authorize each action, validate inputs, rate-limit requests, audit sensitive operations and enforce product-specific data boundaries.
 
 ## Product ownership
