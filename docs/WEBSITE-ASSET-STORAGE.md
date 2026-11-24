@@ -6,8 +6,8 @@ The asset service is provider-neutral and dependency-injected. Its lifecycle is:
 
 1. A verified account requests an upload for a website project.
 2. The API checks the allowed MIME type, per-file limit and account storage quota.
-3. The private object-storage adapter issues a five-minute, single-object upload URL with an exact content-type and byte limit.
-4. The service records a pending asset under the authenticated account and project.
+3. The PostgreSQL repository atomically reserves quota and records a pending asset under the authenticated account and project.
+4. The private S3-compatible storage adapter issues a short-lived, single-object upload URL with a signed content-type and content-length.
 5. The browser uploads directly to private object storage.
 6. The API verifies object size and content type from storage metadata, then invokes the required malware/content scanner.
 7. Only a clean file becomes `ready`. Rejected objects are deleted.
@@ -36,7 +36,7 @@ The repository must implement:
 
 The upload quota reservation is committed before a signed URL is issued. If URL creation fails, the service removes the pending record and releases its reservation. The database implementation must make this cleanup idempotent.
 
-The object-storage adapter must use a private bucket, generate short-lived upload URLs restricted to one object key, and enforce the supplied content-type and maximum size. Never accept a browser-supplied object key or owner ID. Production must also ensure quota reservation is atomic to prevent concurrent uploads exceeding a user's allowance.
+The S3-compatible adapter is implemented with injected SDK command constructors and signer, so the repository does not force a specific cloud vendor. It uses a private bucket, generates short-lived upload URLs for one server-generated object key, and signs content-type and content-length. Configure bucket policy to deny public access and require TLS. Never accept a browser-supplied object key or owner ID. Production must also ensure quota reservation is atomic to prevent concurrent uploads exceeding a user's allowance.
 
 The scanner is mandatory. Do not mark an asset ready when scanning is unavailable, inconclusive or failed. Download/read URLs should be short-lived and issued only after checking ownership and `status = ready`; this first service does not expose public download URLs.
 
@@ -52,4 +52,4 @@ The scanner is mandatory. Do not mark an asset ready when scanning is unavailabl
 
 ## Current status
 
-The service and asset contract are source-code foundations only. No storage provider, bucket, scanner, database repository adapter, API route or upload UI is connected. The project storage migration remains unapplied. Do not describe uploads as live until these adapters are implemented and end-to-end tested.
+The service, PostgreSQL asset repository, S3-compatible storage adapter, asset contract and proposed migration are source-code foundations. No cloud bucket, SDK client, scanner, database migration, API route or upload UI is connected. The migration remains unapplied. The repository adapter uses per-account PostgreSQL advisory transaction locks to serialize quota reservations and checks project ownership before inserting an asset. Do not describe uploads as live until infrastructure is configured and end-to-end tests pass.
