@@ -22,7 +22,7 @@ function categoryFor(service) {
   const category = service.category;
   if (category === "education") return "learning";
   if (category === "community") return "community";
-  if (["technology", "analytics"].includes(category)) return "technology";
+  if (["technology", "analytics", "cyber"].includes(category)) return "technology";
   return "business";
 }
 
@@ -34,18 +34,19 @@ function safe(value) {
 
 function serviceCard(service) {
   const status = service.status ?? "planned";
+  const statusLabel = { available: "Available", "in-progress": "In progress", planned: "Planned", maintenance: "Maintenance", retired: "Retired" }[status] ?? "Unverified";
   const description = service.description ?? "Service information will be published as this integration is prepared.";
   return `
     <article class="service-card">
       <div class="card-topline">
         <span class="service-icon" aria-hidden="true">${safe(service.icon ?? "✦")}</span>
-        <span class="status status-${safe(status)}">${safe(status)}</span>
+        <span class="status status-${safe(status)}">${safe(statusLabel)}</span>
       </div>
       <h3>${safe(service.name)}</h3>
       <p>${safe(description)}</p>
       <div class="card-footer">
         <span class="service-type">${safe(service.type ?? "Barkalmo service")}</span>
-${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Try studio preview <span aria-hidden="true">↗</span></a>' : '<button class="details-trigger" type="button" data-service="${safe(service.id)}">View service profile <span aria-hidden="true">→</span></button>'}
+${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Builder preview ↗</a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Studio preview ↗</a>' : ""} <button class="details-trigger" type="button" data-service="${safe(service.id)}">Service profile →</button>
       </div>
     </article>
   `;
