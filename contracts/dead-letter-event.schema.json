@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/dead-letter-event.schema.json",
+  "title": "Barkalmo Dead-letter Event Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event", "failedAt", "attempts", "error"],
+  "properties": {
+    "event": { "$ref": "domain-event.schema.json" },
+    "failedAt": { "type": "string", "format": "date-time" },
+    "attempts": { "type": "integer", "minimum": 1 },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "message"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 2000 }
+      }
+    }
+  }
+}
