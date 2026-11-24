@@ -83,3 +83,24 @@ test("API client reports network failures without leaking raw fetch errors", asy
 test("API client validates timeout configuration", () => {
   assert.throws(() => createApiClient({ baseUrl: "https://api.example.test", timeoutMs: 0 }), /positive number/);
 });
+
+
+test("API client reads the shared nested error envelope", async () => {
+  const client = createApiClient({
+    baseUrl: "https://api.example.test",
+    requestIdFactory: () => "req-client-004",
+    fetchImpl: async () => new Response(JSON.stringify({
+      error: {
+        code: "AUTHENTICATION_REQUIRED",
+        message: "Sign in is required.",
+        requestId: "req-server-004"
+      }
+    }), { status: 401, headers: { "content-type": "application/json" } })
+  });
+  await assert.rejects(client.request("/v1/private"), (error) => {
+    assert.equal(error.code, "AUTHENTICATION_REQUIRED");
+    assert.equal(error.message, "Sign in is required.");
+    assert.equal(error.requestId, "req-server-004");
+    return true;
+  });
+});
