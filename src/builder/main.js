@@ -100,7 +100,7 @@ function render() {
             <div id="media-library-list" class="media-library-list"></div>
             <p id="media-library-status" class="media-library-status" role="status">Images stay in this browser session. Cloud asset uploads will be enabled after account sign-in and cloud project storage are connected.</p>
           </section>
-          <div class="builder-notice" role="status">\${escapeHtml(state.notice)}</div>
+          <div class="builder-notice" role="status">${escapeHtml(state.notice)}</div>
         </section>
       </main>
     </div>
@@ -154,10 +154,10 @@ function render() {
     onInsert: async ({ name, dataUrl }) => {
       if (state.mode === "code") readCodeFields();
       const alt = escapeHtml(name);
-      const imageTag = \`<img src="\${dataUrl}" alt="\${alt}" loading="lazy" />\`;
+      const imageTag = `<img src="${dataUrl}" alt="${alt}" loading="lazy" />`;
       state.html = state.html.includes("</body>")
-        ? state.html.replace("</body>", \`\${imageTag}</body>\`)
-        : \`\${state.html}\\n\${imageTag}\`;
+        ? state.html.replace("</body>", `${imageTag}</body>`)
+        : `${state.html}\n${imageTag}`;
       const editor = root.querySelector("#html-code");
       if (editor) editor.value = state.html;
       renderPreview();
