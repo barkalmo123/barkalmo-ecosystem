@@ -49,7 +49,7 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository and an S3-compatible storage adapter. The database migrations remain unapplied; no bucket, SDK client, scanner, live backend routes or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
+This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter and authenticated asset HTTP handler contracts. The database migrations remain unapplied; no bucket, SDK client, scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
@@ -57,6 +57,7 @@ See:
 - [Creative Studio foundation](docs/CREATIVE-STUDIO-FOUNDATION.md)
 - [Website project storage](docs/WEBSITE-PROJECT-STORAGE.md)
 - [Website asset storage](docs/WEBSITE-ASSET-STORAGE.md)
+- [Website asset HTTP API](docs/WEBSITE-ASSET-HTTP-API.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
