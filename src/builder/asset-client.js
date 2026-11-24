@@ -6,15 +6,44 @@ function requireApi(api) {
   }
 }
 
+function uploadWithProgress(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url, true);
+    request.withCredentials = false;
+    request.setRequestHeader("Content-Type", file.type);
+    request.upload.addEventListener("progress", event => {
+      if (event.lengthComputable && typeof onProgress === "function") {
+        onProgress({
+          loaded: event.loaded,
+          total: event.total,
+          percent: Math.round((event.loaded / event.total) * 100)
+        });
+      }
+    });
+    request.addEventListener("load", () => {
+      if (request.status >= 200 && request.status < 300) resolve({ ok: true, status: request.status });
+      else {
+        const error = new Error(`File upload failed with status ${request.status}.`);
+        error.status = request.status;
+        reject(error);
+      }
+    });
+    request.addEventListener("error", () => reject(new Error("File upload could not reach private storage.")));
+    request.addEventListener("abort", () => reject(new Error("File upload was cancelled.")));
+    request.send(file);
+  });
+}
+
 function safePreviewUrl(value) {
   const url = new URL(value);
   if (url.protocol !== "https:") throw new Error("Preview URL must use HTTPS.");
   return url.href;
 }
 
-export function createWebsiteAssetClient({ api, fetchImpl = fetch } = {}) {
+export function createWebsiteAssetClient({ api, uploadImpl = uploadWithProgress } = {}) {
   requireApi(api);
-  if (typeof fetchImpl !== "function") throw new TypeError("fetch implementation is required.");
+  if (typeof uploadImpl !== "function") throw new TypeError("upload implementation is required.");
 
   return Object.freeze({
     async list(projectId, { limit = 50 } = {}) {
@@ -36,19 +65,12 @@ export function createWebsiteAssetClient({ api, fetchImpl = fetch } = {}) {
       });
       const uploadUrl = safePreviewUrl(intent?.data?.uploadUrl);
       if (!intent?.data?.asset?.assetId) throw new Error("Upload intent did not include an asset identifier.");
-      const uploadResponse = await fetchImpl(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-        credentials: "omit",
-        redirect: "error"
-      });
+      const uploadResponse = await uploadImpl(uploadUrl, file, onProgress);
       if (!uploadResponse.ok) {
         const error = new Error(`File upload failed with status ${uploadResponse.status}.`);
         error.status = uploadResponse.status;
         throw error;
       }
-      if (typeof onProgress === "function") onProgress({ loaded: file.size, total: file.size, percent: 100 });
       const completed = await api.request(`${API_ROOT}/assets/${encodeURIComponent(intent.data.asset.assetId)}/complete`, {
         method: "POST"
       });
