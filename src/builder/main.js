@@ -1,0 +1,181 @@
+import templateCatalogue from "../../config/website-templates.example.json";
+import "../builder.css";
+
+const root = document.querySelector("#builder-app");
+const STORAGE_KEY = "barkalmo.website-builder.draft.v1";
+const templates = templateCatalogue.templates;
+
+const state = {
+  projectName: "My Barkalmo Website",
+  templateId: templates[0].id,
+  mode: "visual",
+  html: templates[0].html,
+  css: templates[0].css,
+  js: templates[0].js,
+  previewWidth: "desktop",
+  notice: "Choose a template, edit its code and preview your changes."
+};
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function currentTemplate() {
+  return templates.find(template => template.id === state.templateId) ?? templates[0];
+}
+
+function buildPreviewDocument() {
+  const safeJs = state.js.replace(/<\/script/gi, "<\\/script");
+  const csp = "default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${state.css}</style></head><body>${state.html}<script>${safeJs}<\/script></body></html>`;
+}
+
+function renderPreview() {
+  const frame = root.querySelector("#site-preview");
+  if (frame) frame.srcdoc = buildPreviewDocument();
+}
+
+function render() {
+  root.innerHTML = `
+    <div class="builder-shell">
+      <header class="builder-topbar">
+        <a class="builder-brand" href="/"><span class="builder-mark">b</span><span>barkalmo<span>.</span></span></a>
+        <div class="builder-project"><span class="builder-status-dot"></span><input id="project-name" aria-label="Website project name" value="${escapeHtml(state.projectName)}"></div>
+        <div class="builder-actions"><span class="builder-local-note">Local preview workspace</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export website</button></div>
+      </header>
+      <main class="builder-layout">
+        <aside class="builder-sidebar">
+          <div class="builder-side-heading"><span>YOUR WEBSITE</span><small>START HERE</small></div>
+          <label class="builder-label" for="template-select">Template</label>
+          <select id="template-select">${templates.map(t => `<option value="${escapeHtml(t.id)}" ${state.templateId===t.id?"selected":""}>${escapeHtml(t.name)}</option>`).join("")}</select>
+          <p class="builder-template-description">${escapeHtml(currentTemplate().description)}</p>
+          <div class="builder-divider"></div>
+          <span class="builder-label">Editor mode</span>
+          <div class="builder-mode-switch">
+            <button data-mode="visual" class="${state.mode==="visual"?"active":""}">Visual</button>
+            <button data-mode="code" class="${state.mode==="code"?"active":""}">Custom code</button>
+          </div>
+          <div class="builder-divider"></div>
+          <div class="builder-help"><strong>What's included</strong><p>Start with a template, then use custom HTML, CSS and JavaScript to shape your website.</p><p>Your draft is stored only in this browser in this prototype. Cloud projects and publishing are not connected yet.</p></div>
+          <a class="builder-back-link" href="/">← Back to ecosystem</a>
+        </aside>
+        <section class="builder-workspace">
+          <div class="workspace-toolbar">
+            <div><strong>${state.mode==="visual"?"Page preview":"Custom code editor"}</strong><span>${state.mode==="visual"?"Edit your project and see the result":"HTML · CSS · JavaScript"}</span></div>
+            <div class="preview-controls"><button data-width="desktop" class="${state.previewWidth==="desktop"?"active":""}">Desktop</button><button data-width="mobile" class="${state.previewWidth==="mobile"?"active":""}">Mobile</button></div>
+          </div>
+          ${state.mode==="visual" ? `
+            <div class="visual-toolbar"><span>Live preview</span><button id="refresh-preview">Refresh preview</button></div>
+            <div class="preview-stage"><iframe id="site-preview" title="Website preview" sandbox="allow-scripts"></iframe></div>
+          ` : `
+            <div class="code-editors">
+              <label><span>HTML</span><textarea id="html-code" spellcheck="false">${escapeHtml(state.html)}</textarea></label>
+              <label><span>CSS</span><textarea id="css-code" spellcheck="false">${escapeHtml(state.css)}</textarea></label>
+              <label><span>JavaScript</span><textarea id="js-code" spellcheck="false">${escapeHtml(state.js)}</textarea></label>
+            </div>
+            <div class="code-footer"><span>Preview runs in a sandboxed frame with network requests blocked by its preview policy.</span><button id="apply-code" class="builder-button primary">Apply and preview</button></div>
+          `}
+          <div class="builder-notice" role="status">${escapeHtml(state.notice)}</div>
+        </section>
+      </main>
+    </div>
+  `;
+
+  root.querySelector("#project-name").addEventListener("input", event => { state.projectName = event.target.value; });
+  root.querySelector("#template-select").addEventListener("change", event => {
+    const selected = templates.find(template => template.id === event.target.value);
+    if (!selected) return;
+    state.templateId = selected.id;
+    state.html = selected.html;
+    state.css = selected.css;
+    state.js = selected.js;
+    state.notice = `Loaded ${selected.name}. You can customize it now.`;
+    render();
+  });
+  root.querySelectorAll("[data-mode]").forEach(button => button.addEventListener("click", () => {
+    if (state.mode === "code") readCodeFields();
+    state.mode = button.dataset.mode;
+    render();
+  }));
+  root.querySelectorAll("[data-width]").forEach(button => button.addEventListener("click", () => {
+    state.previewWidth = button.dataset.width;
+    render();
+  }));
+  root.querySelector("#save-draft").addEventListener("click", saveDraft);
+  root.querySelector("#export-site").addEventListener("click", exportSite);
+
+  if (state.mode === "code") {
+    root.querySelector("#apply-code").addEventListener("click", () => {
+      readCodeFields();
+      state.notice = "Code applied to the sandboxed preview.";
+      state.mode = "visual";
+      render();
+    });
+  } else {
+    root.querySelector("#refresh-preview").addEventListener("click", renderPreview);
+    renderPreview();
+  }
+  const frame = root.querySelector("#site-preview");
+  if (frame) frame.classList.toggle("mobile-preview", state.previewWidth === "mobile");
+}
+
+function readCodeFields() {
+  const html = root.querySelector("#html-code");
+  const css = root.querySelector("#css-code");
+  const js = root.querySelector("#js-code");
+  if (html) state.html = html.value;
+  if (css) state.css = css.value;
+  if (js) state.js = js.value;
+}
+
+function saveDraft() {
+  if (state.mode === "code") readCodeFields();
+  const draft = {
+    projectName: state.projectName,
+    templateId: state.templateId,
+    html: state.html,
+    css: state.css,
+    js: state.js,
+    savedAt: new Date().toISOString()
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+    state.notice = "Draft saved in this browser. It is not yet synced to a Barkalmo account.";
+  } catch {
+    state.notice = "This browser could not save the draft. Export your website to keep a copy.";
+  }
+  render();
+}
+
+function exportSite() {
+  if (state.mode === "code") readCodeFields();
+  const blob = new Blob([buildPreviewDocument()], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${(state.projectName || "barkalmo-website").trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "barkalmo-website"}.html`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+  state.notice = "Website HTML exported. Hosting, custom domains and online publishing are not connected yet.";
+  render();
+}
+
+function restoreDraft() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    if (!saved || !templates.some(template => template.id === saved.templateId)) return;
+    state.projectName = saved.projectName || state.projectName;
+    state.templateId = saved.templateId;
+    state.html = saved.html || "";
+    state.css = saved.css || "";
+    state.js = saved.js || "";
+    state.notice = "Restored the draft saved in this browser.";
+  } catch {
+    state.notice = "A saved draft could not be read; starting with a template.";
+  }
+}
+
+restoreDraft();
+render();
