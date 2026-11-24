@@ -91,7 +91,9 @@ export function createWebsiteAssetService({
       maxBytes: sizeBytes,
       expiresInSeconds: 300
     });
-    let uploadUrl;\n    try { uploadUrl = new URL(upload?.url); } catch { uploadUrl = null; }\n    if (!upload || !uploadUrl || uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
+    let uploadUrl;
+    try { uploadUrl = new URL(upload?.url); } catch { uploadUrl = null; }
+    if (!upload || !uploadUrl || uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
       throw new Error("Storage provider returned an invalid upload URL.");
     }
 
