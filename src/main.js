@@ -45,7 +45,7 @@ function serviceCard(service) {
       <p>${safe(description)}</p>
       <div class="card-footer">
         <span class="service-type">${safe(service.type ?? "Barkalmo service")}</span>
-        <span class="coming-soon">Integration roadmap <span aria-hidden="true">↗</span></span>
+${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Try builder preview <span aria-hidden="true">↗</span></a>' : '<span class="coming-soon">Integration roadmap <span aria-hidden="true">↗</span></span>'}
       </div>
     </article>
   `;
@@ -73,6 +73,7 @@ function render() {
         </a>
         <nav class="top-nav" aria-label="Main navigation">
           <a class="active" href="#services">Ecosystem</a>
+          <a href="/builder.html">Website builder</a>
           <a href="#about">About</a>
           <a href="https://barkalmo.co.ke/" target="_blank" rel="noreferrer">Main platform ↗</a>
         </nav>
