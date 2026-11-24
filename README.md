@@ -25,11 +25,17 @@ Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo'
 | Code Studio | Programming workspace and supported execution environments |
 | Barkalmo AI | AI assistant capabilities exposed through controlled service interfaces |
 | Community Hub | Groups, messaging, calls, file sharing and community experiences |
+| Building with Barkalmo | Website builder, templates, custom code, hosted subdomains and custom-domain services |
+| Barkalmo Creative Studio | CV/resume builder, AI application letters and image editing |
 | Careers | Vacancies, applications and recruitment workflows |
 | Ordering Platform | Product/service orders, fulfilment and payment status |
 | Investor Platform | Investment and business-opportunity workflows |
 | Cybersecurity | Security services, education and supported security workflows |
 | Data & Analytics | Data preparation, analysis, modelling, machine learning and reporting |
+
+## Free access and paid usage
+
+Building with Barkalmo and Creative Studio are planned as free-to-start services with configurable usage limits and paid upgrades/credits for higher usage. Custom-domain registration and renewal are separately priced third-party services unless a clearly stated promotion applies. Plan prices and quotas are not finalized in this repository.
 
 ## Repository boundaries
 
@@ -39,7 +45,7 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the initial architecture and governance foundation. Product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
+This is the architecture and governance foundation. Website builder, registrar integration, Creative Studio, product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
