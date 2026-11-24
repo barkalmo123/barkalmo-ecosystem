@@ -60,6 +60,7 @@ See:
 - [Website asset HTTP API](docs/WEBSITE-ASSET-HTTP-API.md)
 - [Website builder media library](docs/WEBSITE-BUILDER-MEDIA-LIBRARY.md)
 - [Website builder cloud asset client](docs/WEBSITE-BUILDER-CLOUD-ASSET-CLIENT.md)
+- [Ecosystem-wide upgrade programme](docs/ECOSYSTEM-UPGRADE-PLAN.md)
 - [Delivery roadmap](docs/ROADMAP.md)
 - [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
