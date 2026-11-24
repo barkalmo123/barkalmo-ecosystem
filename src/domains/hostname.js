@@ -3,7 +3,7 @@ const RESERVED_LABELS = new Set([
   "www", "mail", "ftp", "admin", "administrator", "api", "app", "auth",
   "billing", "cdn", "community", "dashboard", "dev", "docs", "help",
   "localhost", "login", "m", "ns1", "ns2", "portal", "root", "smtp",
-  " staging", "status", "support", "test"
+  "staging", "status", "support", "test"
 ]);
 
 export function normalizeHostname(input) {
