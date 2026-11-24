@@ -37,6 +37,10 @@ Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo'
 
 Building with Barkalmo and Creative Studio are planned as free-to-start services with configurable usage limits and paid upgrades/credits for higher usage. Custom-domain registration and renewal are separately priced third-party services unless a clearly stated promotion applies. Plan prices and quotas are not finalized in this repository.
 
+## Shared operational foundation
+
+The repository now includes transport-neutral event delivery helpers, event subscription policy, correlation ID utilities, structured logging with credential-key redaction, health-check helpers and an audit-event contract. These are reusable source foundations only; no production queue, durable audit store, log collector, metrics backend or alert manager is configured.
+
 ## Repository boundaries
 
 This repository contains ecosystem architecture, integration contracts, shared experience foundations and orchestration code as it is implemented. It does **not** absorb the independent Barkalmo Database v1.0 repository, nor does it replace the independent product repositories.
@@ -45,11 +49,12 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the architecture and governance foundation. Website builder, registrar integration, Creative Studio, product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
+This is the architecture and governance foundation. The website builder is an early browser prototype; registrar integration, Creative Studio, product integrations, authentication, payments, notifications and production deployments must be tracked as planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
 - [Product catalogue](docs/PRODUCT-CATALOG.md)
 - [Delivery roadmap](docs/ROADMAP.md)
+- [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
 - [Decision records](docs/decisions/README.md)
