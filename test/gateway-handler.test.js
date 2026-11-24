@@ -75,6 +75,6 @@ test("upstream adapter failures return a sanitized 502", async () => {
 });
 test("public route may dispatch without user identity", async () => {
   const { handler, calls } = setup();
-  assert.equal((await handler(new Request("https://api.example/v1/careers")).status, 200);
+  assert.equal((await handler(new Request("https://api.example/v1/careers"))).status, 200);
   assert.equal(calls.dispatch, 1);
 });
