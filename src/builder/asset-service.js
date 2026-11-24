@@ -74,19 +74,6 @@ export function createWebsiteAssetService({
       throw new TypeError("idFactory must return a safe asset identifier.");
     }
     const objectKey = `website-assets/${encodeURIComponent(ownerAccountId)}/${projectId}/${assetId}`;
-    const upload = await objectStorage.createUploadUrl({
-      objectKey,
-      contentType,
-      maxBytes: sizeBytes,
-      expiresInSeconds: 300
-    });
-    let uploadUrl;
-    try { uploadUrl = new URL(upload?.url); } catch { uploadUrl = null; }
-    if (!upload || !uploadUrl || uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
-      await objectStorage.deleteObject({ objectKey }).catch(() => {});
-      throw new Error("Storage provider returned an invalid upload URL.");
-    }
-
     const asset = {
       assetId,
       projectId,
@@ -98,18 +85,30 @@ export function createWebsiteAssetService({
       status: "pending_scan",
       createdAt: now().toISOString()
     };
-    let reservation;
-    try {
-      reservation = await repository.reserveUploadAndCreatePendingAsset({ asset, quotaBytes });
-    } catch (error) {
-      await objectStorage.deleteObject({ objectKey }).catch(() => {});
-      throw error;
-    }
+    const reservation = await repository.reserveUploadAndCreatePendingAsset({ asset, quotaBytes });
     if (!reservation || reservation.accepted !== true) {
-      await objectStorage.deleteObject({ objectKey }).catch(() => {});
       const error = new Error("Storage quota reached. Upgrade your plan or remove unused assets.");
       error.status = 413;
       error.code = "STORAGE_QUOTA_EXCEEDED";
+      throw error;
+    }
+
+    let upload;
+    let uploadUrl;
+    try {
+      upload = await objectStorage.createUploadUrl({
+        objectKey,
+        contentType,
+        maxBytes: sizeBytes,
+        expiresInSeconds: 300
+      });
+      uploadUrl = new URL(upload?.url);
+      if (uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
+        throw new Error("Storage provider returned an invalid upload URL.");
+      }
+    } catch (error) {
+      await objectStorage.deleteObject({ objectKey }).catch(() => {});
+      await repository.deleteAssetById({ assetId, ownerAccountId });
       throw error;
     }
     return { asset, uploadUrl: upload.url, expiresAt: upload.expiresAt };
