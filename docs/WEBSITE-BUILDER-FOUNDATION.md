@@ -11,6 +11,15 @@
 - Browser-local draft saving and standalone HTML export.
 - Main ecosystem portal navigation to the builder preview.
 
+## Project storage foundation
+
+- `src/builder/project-service.js` defines account-owned project operations and immutable version-history semantics through an injected persistence adapter.
+- `src/builder/project-handlers.js` defines authenticated Fetch API handlers for create/list/read/save/version-history operations. It requires a server-side access-token verifier and never trusts an owner ID from the request body.
+- `database/migrations/001_builder_project_storage.sql` proposes a private backend-only schema with RLS enabled and direct browser grants revoked.
+- `test/website-project-service.test.js` and `test/website-project-handlers.test.js` cover ownership boundaries and optimistic concurrency.
+
+These are source foundations, not live cloud storage. The migration has not been applied, the API handlers are not mounted in a running backend, and the browser UI is not connected to them.
+
 ## Current limitations
 
 This is an early front-end prototype, not the hosted website-builder service. Drafts remain in the current browser and are not synced to an account or server. HTML export is a local file and is not an online publish action.
