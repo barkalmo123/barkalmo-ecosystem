@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/domain-event.schema.json",
+  "title": "Barkalmo Domain Event",
+  "description": "A product-neutral event envelope. Product teams own and version their payload schemas.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "eventType", "schemaVersion", "sourceService", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "eventType": { "type": "string", "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_-]*)+$" },
+    "schemaVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "sourceService": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "maxLength": 200 },
+    "idempotencyKey": { "type": "string", "maxLength": 200 },
+    "payload": { "type": "object" }
+  }
+}
