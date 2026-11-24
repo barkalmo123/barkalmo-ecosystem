@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateRegistry, getVisibleServices } from "../src/config/service-registry.js";
+import { validateRegistry, getVisibleServices, isServiceEnabled } from "../src/config/service-registry.js";
 
 const registry = {
   schemaVersion: "1.0.0",
@@ -27,7 +27,8 @@ test("rejects duplicate IDs and non-HTTPS public URLs", () => {
   assert.ok(errors.some((error) => error.includes("HTTPS")));
 });
 
-test("feature flags are opt-in and retired services stay hidden", () => {
-  assert.deepEqual(getVisibleServices(registry, {}), []);
-  assert.deepEqual(getVisibleServices(registry, { SERVICE_ACADEMY: true }).map((service) => service.id), ["academy"]);
+test("catalogue remains visible while feature activation stays opt-in", () => {
+  assert.deepEqual(getVisibleServices(registry).map((service) => service.id), ["academy"]);
+  assert.equal(isServiceEnabled(registry.services[0], {}), false);
+  assert.equal(isServiceEnabled(registry.services[0], { SERVICE_ACADEMY: true }), true);
 });
