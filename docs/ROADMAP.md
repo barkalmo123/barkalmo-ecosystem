@@ -46,7 +46,12 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Build initial browser prototype with visual content fields, responsive preview and custom HTML/CSS/JS editing.
 - [x] Define hostname validation, test-only atomic allocator adapter contract and provider-neutral registrar/purchase interfaces.
 - [ ] Build a full visual canvas with editable/reorderable sections and asset management.
-- [ ] Implement authenticated, isolated website project storage and version history.
+- [x] Add verified-identity website project service with owner checks and optimistic versioning.
+- [x] Add server-side API handler contract with token-verifier injection and ownership-safe routes.
+- [x] Draft a private backend-only project/version storage migration.
+- [ ] Implement and test the production PostgreSQL persistence adapter.
+- [ ] Mount API handlers into the deployed backend and connect the builder UI.
+- [ ] Review, back up and apply the storage migration to the approved database.
 - [ ] Implement secure build/publish pipeline, rollback and per-site hosting isolation.
 - [ ] Connect a durable free Barkalmo subdomain allocator, verification and abuse controls.
 - [ ] Select and contract a registrar/reseller provider; implement live domain search, registration, transfer and renewal APIs.
