@@ -40,12 +40,14 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [ ] Cybersecurity and Data & Analytics service journeys.
 
 ## Phase 4 — Building with Barkalmo
-- [ ] Finalize website-builder product requirements, templates and editor UX.
-- [ ] Implement isolated website project storage, asset management and version history.
-- [ ] Implement visual page editor, responsive preview and custom HTML/CSS/JS mode.
+- [x] Document website-builder requirements and add three starter templates.
+- [x] Build initial browser prototype with visual content fields, responsive preview and custom HTML/CSS/JS editing.
+- [x] Define hostname validation, test-only atomic allocator adapter contract and provider-neutral registrar/purchase interfaces.
+- [ ] Build a full visual canvas with editable/reorderable sections and asset management.
+- [ ] Implement authenticated, isolated website project storage and version history.
 - [ ] Implement secure build/publish pipeline, rollback and per-site hosting isolation.
-- [ ] Implement free Barkalmo subdomain allocation, verification and abuse controls.
-- [ ] Select and contract a registrar/reseller provider; implement domain search, registration, transfer and renewal APIs.
+- [ ] Connect a durable free Barkalmo subdomain allocator, verification and abuse controls.
+- [ ] Select and contract a registrar/reseller provider; implement live domain search, registration, transfer and renewal APIs.
 - [ ] Implement custom-domain verification, DNS management/guidance, SSL lifecycle and renewal reminders.
 - [ ] Implement domain and hosting customer dashboard.
 - [ ] Add server-side plan entitlements, quotas, usage metering and paid upgrades.
