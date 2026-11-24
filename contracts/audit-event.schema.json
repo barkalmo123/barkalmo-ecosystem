@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/audit-event.schema.json",
+  "title": "Barkalmo Audit Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "occurredAt", "serviceId", "action", "outcome", "correlationId"],
+  "properties": {
+    "eventId": {"type": "string", "minLength": 8, "maxLength": 128},
+    "occurredAt": {"type": "string", "format": "date-time"},
+    "serviceId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"},
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["user", "service", "system", "anonymous"]},
+        "subjectId": {"type": "string", "maxLength": 160},
+        "role": {"type": "string", "maxLength": 80}
+      }
+    },
+    "action": {"type": "string", "minLength": 2, "maxLength": 160},
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"type": "string", "maxLength": 100},
+        "id": {"type": "string", "maxLength": 200}
+      }
+    },
+    "outcome": {"enum": ["success", "denied", "failure", "pending"]},
+    "reasonCode": {"type": "string", "maxLength": 100},
+    "correlationId": {"type": "string", "minLength": 8, "maxLength": 128},
+    "metadata": {"type": "object", "maxProperties": 30}
+  }
+}
