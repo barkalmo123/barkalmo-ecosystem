@@ -1,5 +1,6 @@
 import templateCatalogue from "../../config/website-templates.example.json";
 import "../builder.css";
+import { mountLocalMediaLibrary } from "./media-library.js";
 
 const root = document.querySelector("#builder-app");
 const STORAGE_KEY = "barkalmo.website-builder.draft.v1";
@@ -14,6 +15,7 @@ const state = {
   js: templates[0].js,
   content: { ...templates[0].contentFields },
   previewWidth: "desktop",
+  mediaAssets: [],
   notice: "Choose a template, edit its code and preview your changes."
 };
 
@@ -69,7 +71,7 @@ function render() {
         <section class="builder-workspace">
           <div class="workspace-toolbar">
             <div><strong>${state.mode==="visual"?"Page preview":"Custom code editor"}</strong><span>${state.mode==="visual"?"Edit your project and see the result":"HTML · CSS · JavaScript"}</span></div>
-            <div class="preview-controls"><button data-width="desktop" class="${state.previewWidth==="desktop"?"active":""}">Desktop</button><button data-width="mobile" class="${state.previewWidth==="mobile"?"active":""}">Mobile</button></div>
+            <div class="preview-controls"><button id="open-media-library" class="media-open-button" type="button">Media library</button><button data-width="desktop" class="${state.previewWidth==="desktop"?"active":""}">Desktop</button><button data-width="mobile" class="${state.previewWidth==="mobile"?"active":""}">Mobile</button></div>
           </div>
           ${state.mode==="visual" ? `
             <div class="visual-fields">
@@ -85,7 +87,20 @@ function render() {
             </div>
             <div class="code-footer"><span>Preview runs in a sandboxed frame with network requests blocked by its preview policy.</span><button id="apply-code" class="builder-button primary">Apply and preview</button></div>
           `}
-          <div class="builder-notice" role="status">${escapeHtml(state.notice)}</div>
+          <section id="media-library-panel" class="media-library-panel" hidden aria-labelledby="media-library-title">
+            <div class="media-library-heading">
+              <div><span class="media-kicker">CREATIVE ASSETS</span><h2 id="media-library-title">Media library</h2><p>Bring images into your page while you build.</p></div>
+              <button id="close-media-library" class="media-close" type="button">Close</button>
+            </div>
+            <div class="media-library-tools">
+              <label class="media-upload-label" for="media-file-input">＋ Add images</label>
+              <input id="media-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple hidden>
+              <span>JPEG · PNG · WebP · GIF · AVIF · up to 8 MiB each</span>
+            </div>
+            <div id="media-library-list" class="media-library-list"></div>
+            <p id="media-library-status" class="media-library-status" role="status">Images stay in this browser session. Cloud asset uploads will be enabled after account sign-in and cloud project storage are connected.</p>
+          </section>
+          <div class="builder-notice" role="status">\${escapeHtml(state.notice)}</div>
         </section>
       </main>
     </div>
@@ -132,6 +147,22 @@ function render() {
   }
   const frame = root.querySelector("#site-preview");
   if (frame) frame.classList.toggle("mobile-preview", state.previewWidth === "mobile");
+
+  mountLocalMediaLibrary({
+    root,
+    assets: state.mediaAssets,
+    onInsert: async ({ name, dataUrl }) => {
+      if (state.mode === "code") readCodeFields();
+      const alt = escapeHtml(name);
+      const imageTag = \`<img src="\${dataUrl}" alt="\${alt}" loading="lazy" />\`;
+      state.html = state.html.includes("</body>")
+        ? state.html.replace("</body>", \`\${imageTag}</body>\`)
+        : \`\${state.html}\\n\${imageTag}\`;
+      const editor = root.querySelector("#html-code");
+      if (editor) editor.value = state.html;
+      renderPreview();
+    }
+  });
 }
 
 function readCodeFields() {
