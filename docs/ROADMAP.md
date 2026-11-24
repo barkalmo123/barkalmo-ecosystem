@@ -49,7 +49,7 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Add verified-identity website project service with owner checks and optimistic versioning.
 - [x] Add server-side API handler contract with token-verifier injection and ownership-safe routes.
 - [x] Draft a private backend-only project/version storage migration.
-- [ ] Implement and test the production PostgreSQL persistence adapter.
+- [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
 - [ ] Review, back up and apply the storage migration to the approved database.
 - [ ] Implement secure build/publish pipeline, rollback and per-site hosting isolation.
