@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1728">
+<title>Barkalmo | Shared API Layer Preview</title>
+<style>
+:root{color-scheme:dark;--bg:#091525;--panel:#10243a;--line:#24415e;--muted:#9bb0c7;--cyan:#77d4ed;--green:#7ce0b4;--red:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#173b58 0,transparent 35%),var(--bg);color:#edf5ff;font:15px/1.6 Inter,Segoe UI,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:32px 22px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:20px;border-bottom:1px solid var(--line);padding-bottom:18px}.brand{font-weight:850;letter-spacing:-.7px;font-size:21px}.brand b{color:var(--cyan)}.tag{font-size:11px;color:var(--cyan);border:1px solid #37627b;border-radius:99px;padding:6px 10px}
+.hero{padding:48px 0 30px}.eyebrow{font-size:10px;letter-spacing:2px;color:var(--cyan);font-weight:800}.hero h1{font-size:clamp(32px,6vw,56px);line-height:1.04;letter-spacing:-2px;margin:14px 0}.hero p{max-width:680px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px}.panel{background:linear-gradient(145deg,#142d46,#0e2034);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 20px 50px #0003}.panel h2{font-size:17px;margin:0 0 6px}.sub{font-size:12px;color:var(--muted);margin:0 0 20px}
+label{display:block;font-size:11px;color:#b6c9dd;margin:12px 0 6px}select,input{width:100%;border:1px solid #34516d;background:#08182a;color:#eff7ff;padding:12px;border-radius:9px;font:inherit;font-size:13px}
+button{margin-top:16px;border:0;border-radius:9px;padding:12px 16px;background:linear-gradient(100deg,#49b5d5,#6b9ee8);color:#071729;font-weight:800;cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+.result{margin-top:16px;border:1px solid var(--line);border-radius:11px;padding:14px;background:#08182a;min-height:100px}.result strong{display:block;color:var(--green);font-size:13px}.result p{font-size:12px;color:var(--muted);margin:6px 0 0;overflow-wrap:anywhere}
+.steps{display:grid;gap:12px}.step{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start}.num{width:30px;height:30px;border-radius:9px;background:#1c4561;color:var(--cyan);display:grid;place-items:center;font-weight:800}.step b{display:block;font-size:13px}.step span{display:block;color:var(--muted);font-size:11px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.pill{border:1px solid var(--line);border-radius:99px;padding:6px 10px;font-size:10px;color:#b8cee1}
+.note{margin-top:18px;padding:13px 15px;border-left:2px solid #d5ad62;background:#d5ad6210;color:#c7bba3;font-size:11px}
+footer{padding-top:28px;color:#8299b2;font-size:11px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.hero{padding-top:34px}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div class="brand">barkalmo<b>.</b></div><div class="tag">ECOSYSTEM ENGINEERING PREVIEW · API LAYER</div></header>
+<section class="hero"><div class="eyebrow">ONE SHARED INTEGRATION STANDARD</div><h1>Products connect.<br><span style="color:var(--cyan)">Trust stays enforced.</span></h1><p>A preview of the shared API client foundation: consistent request IDs, controlled credentials, timeouts, cancellation and predictable error handling across Barkalmo products.</p></section>
+<section class="grid">
+<div class="panel"><h2>Request behaviour simulator</h2><p class="sub">Choose a response to see how the shared client classifies it. This is a local illustration; it does not call a live Barkalmo API.</p>
+<label for="endpoint">Example endpoint</label><select id="endpoint"><option>/v1/health</option><option>/v1/academy/courses</option><option>/v1/community/messages</option><option>/v1/builder/projects</option></select>
+<label for="scenario">Simulated response</label><select id="scenario"><option value="ok">200 · Success</option><option value="empty">204 · No content</option><option value="limit">429 · Usage limit</option><option value="unauthorized">401 · Authentication required</option><option value="timeout">Timeout</option><option value="network">Network unavailable</option></select>
+<button id="send" type="button">Simulate API request →</button><div class="result" id="result" aria-live="polite"><strong>Ready</strong><p>Run a simulation to inspect the request ID and response classification.</p></div>
+<div class="pills"><span class="pill">HTTPS enforced</span><span class="pill">Bearer token provider</span><span class="pill">No browser cookies</span><span class="pill">Same-origin paths</span></div>
+</div>
+<div class="panel"><h2>Shared request lifecycle</h2><p class="sub">The same transport rules can be reused by each independently owned product.</p><div class="steps">
+<div class="step"><div class="num">01</div><div><b>Validate destination</b><span>One configured API host; HTTPS outside local development.</span></div></div>
+<div class="step"><div class="num">02</div><div><b>Attach trace context</b><span>Generate an X-Request-Id so logs can correlate a request end to end.</span></div></div>
+<div class="step"><div class="num">03</div><div><b>Obtain explicit access token</b><span>Token comes from an injected provider; it is not stored by this client.</span></div></div>
+<div class="step"><div class="num">04</div><div><b>Bound the request</b><span>Timeout, caller cancellation, no cross-origin redirects.</span></div></div>
+<div class="step"><div class="num">05</div><div><b>Normalize the outcome</b><span>Structured ApiError includes status, code and request ID.</span></div></div>
+</div><div class="note">Important: this is a browser-side transport foundation, not a deployed API gateway. Each backend must still authenticate, authorize, validate, rate-limit and audit its own operations.</div>
+</div>
+</section>
+<footer>© Barkalmo · Shared API layer preview · No live endpoint or credentials are configured in this demonstration.</footer>
+</main>
+<script>
+const button=document.querySelector("#send"),result=document.querySelector("#result");
+button.addEventListener("click",()=>{const scenario=document.querySelector("#scenario").value,endpoint=document.querySelector("#endpoint").value,id="req-preview-"+Math.random().toString(36).slice(2,9);const outcomes={ok:["200 · SUCCESS","The service returned a successful response. Request ID: "+id],empty:["204 · NO CONTENT","The client returns null for an empty successful response. Request ID: "+id],limit:["429 · PLAN_LIMIT","Usage limit reached. The structured error retains status, code and request ID: "+id],unauthorized:["401 · AUTHENTICATION_REQUIRED","The backend rejected the request. The browser must not treat a catalogue entry as authorization. Request ID: "+id],timeout:["REQUEST_TIMEOUT","The request exceeded its configured time budget and was cancelled. Request ID: "+id],network:["NETWORK_ERROR","The service could not be reached. Raw network details are not exposed to the UI. Request ID: "+id]};const [title,description]=outcomes[scenario];result.innerHTML="<strong></strong><p></p>";result.querySelector("strong").textContent=title;result.querySelector("p").textContent=description+" Endpoint: "+endpoint;});
+</script></body></html>
