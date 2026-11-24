@@ -24,8 +24,21 @@ async function readJson(request) {
     error.status = 413;
     throw error;
   }
+  let raw;
   try {
-    return await request.json();
+    raw = await request.text();
+  } catch {
+    const error = new Error("Request body could not be read.");
+    error.status = 400;
+    throw error;
+  }
+  if (new TextEncoder().encode(raw).byteLength > MAX_REQUEST_BYTES) {
+    const error = new Error("Request body is too large.");
+    error.status = 413;
+    throw error;
+  }
+  try {
+    return JSON.parse(raw);
   } catch {
     const error = new Error("Request body must be valid JSON.");
     error.status = 400;
