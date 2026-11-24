@@ -5,7 +5,7 @@ This catalogue defines scope and boundaries. It is not a claim that every listed
 ## Core platforms
 
 ### Main Barkalmo Digital Platform
-Public-facing gateway for Barkalmo services, course discovery, customer entry points and navigation. The existing Pory.io site remains in place; this project should integrate with it rather than replace it without approval.
+Public-facing gateway for Barkalmo services, course discovery, customer entry points and navigation. The existing Pory.io site is the migration source for the replacement public Barkalmo experience. Its content and workflows must be inventoried and rebuilt as native ecosystem modules before the Pory site is retired. Retirement requires content/data parity, account continuity, SEO/redirect, payments, notifications and production acceptance checks plus explicit approval.
 
 ### Barkalmo Academy
 Training platform for course discovery, enrolment, learning content, assessments, instructor workflows, payments and certificates. Academy is distinct from LMS School.
@@ -80,3 +80,19 @@ A purchased custom domain is a separately priced third-party registration/renewa
 - Support and service-status reporting
 
 Shared capabilities must not erase product ownership or create unrestricted cross-product data access.
+
+
+## Original public-platform content migration
+
+The Pory-era platform inventory is a source checklist, not a claim that every feature is implemented here. Rebuild and improve the following journeys as native ecosystem experiences where they are not already owned by an independent project:
+
+- Public home, company/about information, service catalogue, contact/support and service-request journeys.
+- Login, registration, learner/customer profile, account settings and role-aware dashboards.
+- Course discovery, Academy enrolment, learning content, online classes, assessments and certificates. Academy remains separate from LMS School.
+- Data Analysis Classroom, Machine Learning, Microsoft Office and Professional Development course/service information.
+- Cyber Services information and request journeys, including hybrid/physical and remote service workflows; printing remains excluded.
+- Jobs, vacancies, applications and candidate communication, integrated with the independent Careers product.
+- Payments, invoices, confirmations, certificates, customer notifications and support history, rebuilt around verified provider callbacks and server-side authorization.
+- Existing admin operations: users, students, tutors, courses, payments, certificates, community, jobs, applications, cyber services, Code Studio, analytics, notifications, AI and system settings.
+
+Preserve the source content first, then improve its information architecture, copy, accessibility, mobile layout, search, customer journeys, operational ownership and reporting. Do not copy product-owned records into a second database merely to make the public platform look unified.
