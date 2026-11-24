@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/website-asset.schema.json",
+  "title": "Barkalmo Website Asset",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["assetId", "projectId", "ownerAccountId", "objectKey", "fileName", "contentType", "sizeBytes", "status", "createdAt"],
+  "properties": {
+    "assetId": { "type": "string", "minLength": 12, "maxLength": 160 },
+    "projectId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "objectKey": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "fileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "contentType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "font/woff", "font/woff2", "application/pdf"] },
+    "sizeBytes": { "type": "integer", "minimum": 1 },
+    "status": { "type": "string", "enum": ["pending_scan", "ready", "rejected"] },
+    "checksum": { "type": ["string", "null"], "maxLength": 256 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "scannedAt": { "type": ["string", "null"], "format": "date-time" }
+  }
+}
