@@ -91,3 +91,7 @@ h1 span{background:linear-gradient(90deg,#75c9e7,#6f9fff);background-clip:text;c
 .dialog-notice{font-size:11px;line-height:1.7;color:#9db3c9;padding:13px;border-left:2px solid var(--cyan);background:rgba(76,156,194,.08)}
 .dialog-action{display:inline-flex;margin-top:10px}.dialog-unavailable{display:inline-block;margin-top:12px;font-size:10px;color:#849bb1}
 @media(max-width:600px){.service-dialog{padding:21px}.service-dialog h2{font-size:23px}.service-facts>div{grid-template-columns:38% 1fr}}
+
+.status-available{color:#8be0bd;border-color:rgba(91,208,157,.3);background:rgba(56,157,113,.1)}
+.status-in-progress{color:#91c8ff;border-color:rgba(105,169,255,.32);background:rgba(64,126,194,.12)}
+.card-footer{gap:10px;flex-wrap:wrap}
