@@ -55,9 +55,9 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [ ] Add server-side plan entitlements, quotas, usage metering and paid upgrades.
 
 ## Phase 5 — Barkalmo Creative Studio
-- [ ] Build CV/resume editor with editable templates and PDF export.
-- [ ] Integrate AI application-letter/cover-letter drafting with user review and editable output.
-- [ ] Build image editing tools, export pipeline and supported file formats.
+- [x] Add an initial browser CV/resume editor with live preview and print-to-PDF workflow.
+- [x] Add an editable application-letter starter-draft interface; [ ] connect authenticated Barkalmo AI generation.
+- [x] Add local browser image filters, rotation and PNG export prototype; [ ] expand crop, resize, layers and advanced editing.
 - [ ] Add secure private file storage, deletion, malware scanning and quotas.
 - [ ] Add server-side usage metering for AI generations, exports and premium features.
 
