@@ -36,6 +36,11 @@ function setup({ scanResult = { clean: true }, usedBytes = 0 } = {}) {
       objects.set(objectKey, { contentType, contentLength: maxBytes, checksum: "sha256:test" });
       return { url: "https://storage.invalid/signed-upload", expiresAt: 1795565100 };
     },
+    async createReadUrl({ objectKey }) {
+      return objects.has(objectKey)
+        ? { url: "https://storage.invalid/signed-preview", expiresAt: 1795565100 }
+        : null;
+    },
     async headObject({ objectKey }) { return objects.get(objectKey); },
     async deleteObject({ objectKey }) { objects.delete(objectKey); }
   };
@@ -85,6 +90,19 @@ test("only a verified clean upload can become ready", async () => {
   assert.equal(ready.status, "ready");
   assert.equal(ready.checksum, "sha256:test");
   assert.equal(await service.completeUpload(identity("account-b"), intent.asset.assetId), null);
+});
+
+test("preview URLs are owner-scoped and only issued after a clean scan", async () => {
+  const { service } = setup();
+  const intent = await service.requestUpload(identity("account-a"), {
+    projectId: "project-1", fileName: "preview.png", contentType: "image/png", sizeBytes: 1024
+  });
+  await assert.rejects(service.getPreviewUrl(identity("account-a"), intent.asset.assetId), error => error.status === 409);
+  assert.equal(await service.getPreviewUrl(identity("account-b"), intent.asset.assetId), null);
+  await service.completeUpload(identity("account-a"), intent.asset.assetId);
+  const preview = await service.getPreviewUrl(identity("account-a"), intent.asset.assetId);
+  assert.match(preview.url, /^https:/);
+  assert.equal(Number.isInteger(preview.expiresAt), true);
 });
 
 test("rejected scan deletes the object and records rejection", async () => {
