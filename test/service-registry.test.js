@@ -32,3 +32,9 @@ test("catalogue remains visible while feature activation stays opt-in", () => {
   assert.equal(isServiceEnabled(registry.services[0], {}), false);
   assert.equal(isServiceEnabled(registry.services[0], { SERVICE_ACADEMY: true }), true);
 });
+
+test("new creation products remain opt-in until integration is approved", async () => {
+  const { DEFAULT_FLAGS } = await import("../src/config/feature-flags.js");
+  assert.equal(DEFAULT_FLAGS.SERVICE_WEBSITE_BUILDER, false);
+  assert.equal(DEFAULT_FLAGS.SERVICE_CREATIVE_STUDIO, false);
+});
