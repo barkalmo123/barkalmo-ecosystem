@@ -49,7 +49,7 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Current status
 
-This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration and a tenant-scoped asset upload/scanning service contract. The project persistence adapter, asset repository/object-storage/scanner adapters, live backend routes, database migrations and browser cloud-sync are not connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
+This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository and an S3-compatible storage adapter. The database migrations remain unapplied; no bucket, SDK client, scanner, live backend routes or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
