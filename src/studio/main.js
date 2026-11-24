@@ -144,7 +144,8 @@ ${name}`;
   workspace.querySelector("#letter-print").addEventListener("click", () => {
     const text=workspace.querySelector("#letter-output").value;
     if (!text.trim()) return;
-    const win=window.open("","_blank","noopener,noreferrer");
+    const win=window.open("","_blank");
+    if (win) win.opener = null;
     if (!win) { workspace.querySelector("#letter-status").textContent="Allow pop-ups to print the letter."; return; }
     const pre=win.document.createElement("pre");
     pre.textContent=text;
