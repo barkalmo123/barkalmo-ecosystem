@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/entitlement.schema.json",
+  "title": "Barkalmo Product Entitlement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "accountId", "productId", "planId", "features", "quotas", "period"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0.0" },
+    "accountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "productId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "planId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "features": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "quotas": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["limit", "used", "unit"],
+        "properties": {
+          "limit": { "type": ["integer", "null"], "minimum": 0 },
+          "used": { "type": "integer", "minimum": 0 },
+          "unit": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "resetAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "period": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startsAt", "endsAt"],
+      "properties": {
+        "startsAt": { "type": "string", "format": "date-time" },
+        "endsAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    },
+    "status": { "type": "string", "enum": ["trial", "active", "grace", "suspended", "expired"] }
+  }
+}
