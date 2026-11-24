@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "templates": [
+    {
+      "id": "studio-business",
+      "name": "Studio Business",
+      "category": "Business",
+      "description": "A clean landing page for a small business or professional service.",
+      "html": "<main class=\"page business\"><nav class=\"nav\"><strong>YOUR BRAND</strong><span>About　 Services　 Contact</span></nav><section class=\"hero\"><p class=\"eyebrow\">WELCOME TO OUR STUDIO</p><h1>Make your next idea<br><em>stand out.</em></h1><p class=\"lead\">Tell visitors what you do, who you help and why your work matters.</p><a class=\"button\" href=\"#contact\">Work with us</a></section><section class=\"features\"><article><b>01 / Strategy</b><p>Describe your first key service.</p></article><article><b>02 / Design</b><p>Explain what makes your approach different.</p></article><article><b>03 / Delivery</b><p>Give visitors a clear next step.</p></article></section><footer id=\"contact\">hello@example.com · Your business name</footer></main>",
+      "css": " *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#172b43;background:#f3f6fa}.page{max-width:1120px;margin:auto;padding:28px}.nav{display:flex;justify-content:space-between;align-items:center;padding:12px 0;color:#35506d}.hero{padding:100px 5% 90px;background:linear-gradient(135deg,#e2f1fa,#f8fbff);border-radius:24px;margin-top:28px}.eyebrow{letter-spacing:3px;font-size:11px;color:#3d88a9}.hero h1{font-size:clamp(42px,7vw,76px);line-height:1.02;margin:20px 0}.hero h1 em{color:#2389ad;font-style:normal}.lead{max-width:560px;color:#5b6f82;line-height:1.8}.button{display:inline-block;margin-top:20px;padding:14px 22px;background:#176c91;color:white;border-radius:8px;text-decoration:none}.features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:35px 0}.features article{background:white;border:1px solid #e4eaf0;padding:24px;border-radius:14px}.features p,footer{color:#66788b;line-height:1.7}footer{padding:30px 0}@media(max-width:650px){.nav span{display:none}.features{grid-template-columns:1fr}.hero{padding:60px 7%}}",
+      "js": ""
+    },
+    {
+      "id": "personal-portfolio",
+      "name": "Personal Portfolio",
+      "category": "Portfolio",
+      "description": "A personal profile page for a freelancer, creator or professional.",
+      "html": "<main class=\"portfolio\"><header><span class=\"mark\">YOUR NAME</span><a href=\"#contact\">Let's talk ↗</a></header><section class=\"intro\"><p>DESIGNER · DEVELOPER · CREATOR</p><h1>Ideas into<br><span>meaningful work.</span></h1><p class=\"summary\">A short introduction about your experience, your approach and the work you love doing.</p></section><section class=\"work\"><h2>Selected work</h2><div class=\"work-grid\"><article><small>PROJECT 01</small><h3>Project name</h3><p>Briefly describe the outcome.</p></article><article><small>PROJECT 02</small><h3>Project name</h3><p>Briefly describe the outcome.</p></article></div></section><footer id=\"contact\">Available for selected projects · hello@example.com</footer></main>",
+      "css": " *{box-sizing:border-box}body{margin:0;background:#101b2b;color:#edf4fa;font-family:Arial,sans-serif}.portfolio{max-width:1080px;margin:auto;padding:30px}.portfolio header{display:flex;justify-content:space-between;align-items:center}.portfolio a{color:#8ed5e5;text-decoration:none}.mark{font-weight:bold;letter-spacing:2px}.intro{padding:110px 0 100px}.intro>p:first-child,.work small{font-size:10px;letter-spacing:3px;color:#80b9ca}.intro h1{font-size:clamp(48px,8vw,88px);line-height:1.02;margin:20px 0}.intro h1 span{color:#83d4e3}.summary{max-width:520px;color:#a6b7c9;line-height:1.8}.work{border-top:1px solid #344458;padding:35px 0}.work h2{font-size:28px}.work-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.work article{padding:26px;background:#1a2a3e;border:1px solid #304359;border-radius:12px}.work p,footer{color:#9fb0c1;line-height:1.7}footer{padding:35px 0}@media(max-width:650px){.intro{padding:75px 0}.work-grid{grid-template-columns:1fr}}",
+      "js": ""
+    },
+    {
+      "id": "launch-landing",
+      "name": "Product Launch",
+      "category": "Landing page",
+      "description": "A bold single-page layout for a product, campaign or launch.",
+      "html": "<main class=\"launch\"><nav><strong>PRODUCT / BRAND</strong><a href=\"#details\">Discover ↓</a></nav><section class=\"launch-hero\"><span class=\"pill\">INTRODUCING SOMETHING NEW</span><h1>Big ideas.<br><span>Better outcomes.</span></h1><p>Introduce your product, campaign or service with a clear message and a simple call to action.</p><a class=\"cta\" href=\"#details\">Explore the idea</a></section><section id=\"details\"><h2>Designed around your next move.</h2><p>Use this section to explain the value, benefits and next step for your audience.</p></section></main>",
+      "css": " *{box-sizing:border-box}body{margin:0;background:#f4f1eb;color:#182c39;font-family:Arial,sans-serif}.launch{max-width:1120px;margin:auto;padding:30px}.launch nav{display:flex;justify-content:space-between;align-items:center}.launch nav a{color:#36566a;text-decoration:none}.launch-hero{padding:105px 6%;background:#dcecf0;border-radius:22px;margin-top:28px}.pill{display:inline-block;padding:8px 12px;border:1px solid #8aaeb8;border-radius:30px;font-size:10px;letter-spacing:2px}.launch h1{font-size:clamp(48px,8vw,88px);line-height:1.02;margin:25px 0}.launch h1 span{color:#2786a0}.launch-hero p,#details p{max-width:560px;line-height:1.8;color:#526c78}.cta{display:inline-block;background:#183e52;color:white;padding:14px 20px;border-radius:7px;text-decoration:none;margin-top:16px}#details{padding:55px 6%}#details h2{font-size:30px}@media(max-width:650px){.launch-hero{padding:70px 7%}}",
+      "js": ""
+    }
+  ]
+}
