@@ -49,6 +49,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Add verified-identity website project service with owner checks and optimistic versioning.
 - [x] Add server-side API handler contract with token-verifier injection and ownership-safe routes.
 - [x] Draft a private backend-only project/version storage migration.
+- [x] Define tenant-scoped asset upload, MIME/size limits, scan-before-ready lifecycle and asset contract.
+- [ ] Implement private object-storage adapter, atomic quota reservations, asset repository and malware scanner.
 - [x] Implement PostgreSQL pool persistence adapter with owner-scoped reads and transactional version writes; [ ] verify against a live staging database.
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
 - [ ] Review, back up and apply the storage migration to the approved database.
@@ -63,7 +65,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [x] Add an initial browser CV/resume editor with live preview and print-to-PDF workflow.
 - [x] Add an editable application-letter starter-draft interface; [ ] connect authenticated Barkalmo AI generation.
 - [x] Add local browser image filters, rotation and PNG export prototype; [ ] expand crop, resize, layers and advanced editing.
-- [ ] Add secure private file storage, deletion, malware scanning and quotas.
+- [x] Define secure private asset-storage lifecycle and initial file policy.
+- [ ] Connect private object storage, repository, malware scanning, signed preview URLs and atomic plan quotas.
 - [ ] Add server-side usage metering for AI generations, exports and premium features.
 
 ## Phase 6 — Shared payments and notifications
