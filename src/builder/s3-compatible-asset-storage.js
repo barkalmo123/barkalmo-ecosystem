@@ -1,0 +1,57 @@
+function requireFunction(value, name) {
+  if (typeof value !== "function") throw new TypeError(name + " must be a function.");
+}
+
+export function createS3CompatibleWebsiteAssetStorage({
+  client,
+  bucket,
+  commands,
+  getSignedUrl,
+  expiresInSeconds = 300
+} = {}) {
+  if (!client || typeof client.send !== "function") throw new TypeError("An S3-compatible client with send() is required.");
+  if (typeof bucket !== "string" || !bucket.trim()) throw new TypeError("A private bucket name is required.");
+  if (!commands || typeof commands !== "object") throw new TypeError("S3 command constructors are required.");
+  requireFunction(commands.PutObjectCommand, "PutObjectCommand");
+  requireFunction(commands.HeadObjectCommand, "HeadObjectCommand");
+  requireFunction(commands.DeleteObjectCommand, "DeleteObjectCommand");
+  requireFunction(getSignedUrl, "getSignedUrl");
+  if (!Number.isInteger(expiresInSeconds) || expiresInSeconds < 60 || expiresInSeconds > 600) {
+    throw new TypeError("Upload URL expiry must be between 60 and 600 seconds.");
+  }
+
+  async function createUploadUrl({ objectKey, contentType, maxBytes, expiresInSeconds: requestedExpiry }) {
+    if (typeof objectKey !== "string" || !objectKey.startsWith("website-assets/")) throw new TypeError("A server-generated website asset key is required.");
+    if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new TypeError("maxBytes must be a positive safe integer.");
+    const expiry = requestedExpiry ?? expiresInSeconds;
+    if (!Number.isInteger(expiry) || expiry < 60 || expiry > expiresInSeconds) throw new TypeError("Requested upload URL expiry is outside the configured limit.");
+    const command = new commands.PutObjectCommand({
+      Bucket: bucket,
+      Key: objectKey,
+      ContentType: contentType,
+      ContentLength: maxBytes,
+      Metadata: { "barkalmo-upload-policy": "website-asset-v1" }
+    });
+    const url = await getSignedUrl(client, command, { expiresIn: expiry });
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") throw new Error("Storage signer must return an HTTPS URL.");
+    return { url, expiresAt: Math.floor(Date.now() / 1000) + expiry };
+  }
+
+  async function headObject({ objectKey }) {
+    const result = await client.send(new commands.HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
+    return {
+      contentLength: Number(result.ContentLength),
+      contentType: result.ContentType,
+      checksum: result.ChecksumSHA256 ?? result.ETag ?? null
+    };
+  }
+
+  async function deleteObject({ objectKey }) {
+    await client.send(new commands.DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+    return true;
+  }
+
+  return Object.freeze({ createUploadUrl, headObject, deleteObject });
+}
