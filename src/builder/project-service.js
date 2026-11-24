@@ -128,7 +128,7 @@ export function createWebsiteProjectService({ store, idFactory, now = () => new 
     if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
       throw new TypeError("expectedVersion must be a positive integer.");
     }
-    const current = await store.getProjectById(projectId);
+    const current = await store.getProjectById({ projectId, ownerAccountId });
     if (!current || current.ownerAccountId !== ownerAccountId) return null;
 
     const nextSnapshot = validateSnapshot(snapshot);
@@ -166,7 +166,7 @@ export function createWebsiteProjectService({ store, idFactory, now = () => new 
     if (!Number.isInteger(versionNumber) || versionNumber < 1) {
       throw new TypeError("versionNumber must be a positive integer.");
     }
-    const project = await store.getProjectById(projectId);
+    const project = await store.getProjectById({ projectId, ownerAccountId });
     if (!project || project.ownerAccountId !== ownerAccountId) return null;
     return store.getVersionByNumber({ projectId, ownerAccountId, versionNumber });
   }
@@ -176,7 +176,7 @@ export function createWebsiteProjectService({ store, idFactory, now = () => new 
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new TypeError("limit must be between 1 and 100.");
     }
-    const project = await store.getProjectById(projectId);
+    const project = await store.getProjectById({ projectId, ownerAccountId });
     if (!project || project.ownerAccountId !== ownerAccountId) return null;
     return store.listVersions({ projectId, ownerAccountId, limit });
   }
