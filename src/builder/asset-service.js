@@ -131,7 +131,17 @@ export function createWebsiteAssetService({
       error.status = 422;
       throw error;
     }
-    const scan = await scanner.scan({ objectKey: asset.objectKey, contentType: asset.contentType, sizeBytes: asset.sizeBytes });
+    let scan;
+    try {
+      scan = await scanner.scan({ objectKey: asset.objectKey, contentType: asset.contentType, sizeBytes: asset.sizeBytes });
+    } catch (scanError) {
+      await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: "scanner_unavailable" });
+      await objectStorage.deleteObject({ objectKey: asset.objectKey });
+      const error = new Error("The uploaded file could not be security-scanned.");
+      error.status = 503;
+      error.cause = scanError;
+      throw error;
+    }
     if (!scan || scan.clean !== true) {
       await repository.markAssetScanResult({ assetId, ownerAccountId, status: "rejected", reason: scan?.reason ?? "scan_failed" });
       await objectStorage.deleteObject({ objectKey: asset.objectKey });
