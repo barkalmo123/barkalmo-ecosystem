@@ -31,3 +31,55 @@ test("API client rejects insecure remote origins and cross-origin paths", async 
   const client = createApiClient({ baseUrl: "https://api.example.test" });
   await assert.rejects(client.request("//evil.example/path"), /absolute path/);
 });
+
+
+test("API client adds a request correlation ID and handles empty responses", async () => {
+  let captured;
+  const client = createApiClient({
+    baseUrl: "https://api.example.test",
+    requestIdFactory: () => "req-test-001",
+    fetchImpl: async (url, options) => {
+      captured = options;
+      return new Response(null, { status: 204 });
+    }
+  });
+  assert.equal(await client.request("/v1/health"), null);
+  assert.equal(captured.headers.get("x-request-id"), "req-test-001");
+});
+
+test("API client returns structured HTTP errors with the request ID", async () => {
+  const client = createApiClient({
+    baseUrl: "https://api.example.test",
+    requestIdFactory: () => "req-failure-002",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "PLAN_LIMIT", message: "Usage limit reached." }), {
+      status: 429,
+      headers: { "content-type": "application/json" }
+    })
+  });
+  await assert.rejects(client.request("/v1/usage"), (error) => {
+    assert.equal(error.name, "ApiError");
+    assert.equal(error.status, 429);
+    assert.equal(error.code, "PLAN_LIMIT");
+    assert.equal(error.message, "Usage limit reached.");
+    assert.equal(error.requestId, "req-failure-002");
+    return true;
+  });
+});
+
+test("API client reports network failures without leaking raw fetch errors", async () => {
+  const client = createApiClient({
+    baseUrl: "https://api.example.test",
+    requestIdFactory: () => "req-network-003",
+    fetchImpl: async () => { throw new Error("socket detail"); }
+  });
+  await assert.rejects(client.request("/v1/health"), (error) => {
+    assert.equal(error.code, "NETWORK_ERROR");
+    assert.equal(error.requestId, "req-network-003");
+    assert.equal(error.message, "Unable to reach the API service.");
+    return true;
+  });
+});
+
+test("API client validates timeout configuration", () => {
+  assert.throws(() => createApiClient({ baseUrl: "https://api.example.test", timeoutMs: 0 }), /positive number/);
+});
