@@ -8,7 +8,7 @@ Run the project tests with:
 npm test
 ```
 
-The Node test suite covers service-registry validation, catalogue visibility versus opt-in activation, and the browser API client's same-origin and credential defaults.
+The Node test suite covers service-registry validation, catalogue visibility versus opt-in activation, and the browser API client's same-origin and credential defaults, request correlation IDs, empty responses, structured HTTP errors, network failures and timeout configuration.
 
 ## Build verification
 
