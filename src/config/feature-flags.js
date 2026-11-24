@@ -9,7 +9,9 @@ const DEFAULT_FLAGS = Object.freeze({
   SERVICE_ORDERING: false,
   SERVICE_INVESTOR_PLATFORM: false,
   SERVICE_DATA_ANALYTICS: false,
-  SERVICE_CYBERSECURITY: false
+  SERVICE_CYBERSECURITY: false,
+  SERVICE_WEBSITE_BUILDER: false,
+  SERVICE_CREATIVE_STUDIO: false
 });
 
 function parseBoolean(value) {
