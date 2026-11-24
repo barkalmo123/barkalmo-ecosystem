@@ -83,12 +83,12 @@ test("version writes use optimistic concurrency and retain history", async () =>
     snapshot: snapshot({ html: "<main>Updated</main>" })
   });
   assert.equal(updated.currentVersion, 2);
-  assert.equal(await service.save(identity("account-A"), {
+  await assert.rejects(service.save(identity("account-A"), {
     projectId: created.projectId,
     expectedVersion: 1,
     name: "Stale write",
     snapshot: snapshot()
-  }), null);
+  }), error => error.status === 409 && error.code === "WEBSITE_PROJECT_VERSION_CONFLICT");
   assert.equal((await service.getVersion(identity("account-A"), created.projectId, 1)).versionNumber, 1);
 });
 
