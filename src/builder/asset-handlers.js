@@ -13,7 +13,7 @@ function jsonResponse(body, status = 200) {
 
 function bearerToken(request) {
   const value = request.headers.get("authorization") ?? "";
-  const match = /^Bearer ([^\\s]+)$/.exec(value);
+  const match = /^Bearer ([^\s]+)$/.exec(value);
   return match?.[1] ?? null;
 }
 
@@ -77,7 +77,7 @@ export function createWebsiteAssetHandlers({ service, verifyAccessToken } = {}) 
       const url = new URL(request.url);
       let segments;
       try {
-        segments = routeSegments(url.pathname.replace(/\\/$/, ""));
+        segments = routeSegments(url.pathname.replace(/\/$/, ""));
       } catch {
         return jsonResponse({ error: "Invalid route." }, 400);
       }
@@ -116,7 +116,7 @@ export function createWebsiteAssetHandlers({ service, verifyAccessToken } = {}) 
           }, 201);
         }
 
-        if (segments.length === 4 && segments[0] === "projects" &&
+        if (segments.length === 3 && segments[0] === "projects" &&
             segments[2] === "assets" && request.method === "GET") {
           const rawLimit = url.searchParams.get("limit");
           const limit = rawLimit === null ? 50 : Number(rawLimit);
