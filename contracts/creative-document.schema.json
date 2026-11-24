@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/creative-document.schema.json",
+  "title": "Barkalmo Creative Studio Document",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["documentId", "ownerAccountId", "documentType", "title", "content", "status", "createdAt", "updatedAt"],
+  "properties": {
+    "documentId": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "ownerAccountId": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "documentType": { "type": "string", "enum": ["cv", "resume", "application-letter", "cover-letter"] },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "content": { "type": "object" },
+    "templateId": { "type": "string", "maxLength": 120 },
+    "aiAssisted": { "type": "boolean", "default": false },
+    "userReviewed": { "type": "boolean", "default": false },
+    "status": { "type": "string", "enum": ["draft", "ready-to-export", "archived", "deleted"] },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}
