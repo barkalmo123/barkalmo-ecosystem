@@ -56,7 +56,7 @@ export function createWebsiteAssetService({
 
   async function requestUpload(identity, { projectId, fileName, contentType, sizeBytes }) {
     const ownerAccountId = identityOwner(identity);
-    if (typeof projectId !== "string" || !projectId.trim()) throw new TypeError("projectId is required.");
+    if (typeof projectId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(projectId)) throw new TypeError("projectId must be a safe project identifier.");
     const safeName = cleanFilename(fileName);
     const maxBytes = mimeLimits[contentType];
     if (!maxBytes) {
@@ -91,7 +91,7 @@ export function createWebsiteAssetService({
       maxBytes: sizeBytes,
       expiresInSeconds: 300
     });
-    if (!upload || typeof upload.url !== "string" || !Number.isInteger(upload.expiresAt)) {
+    let uploadUrl;\n    try { uploadUrl = new URL(upload?.url); } catch { uploadUrl = null; }\n    if (!upload || !uploadUrl || uploadUrl.protocol !== "https:" || !Number.isInteger(upload.expiresAt)) {
       throw new Error("Storage provider returned an invalid upload URL.");
     }
 
