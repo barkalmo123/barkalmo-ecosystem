@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { validateRegistry, getVisibleServices, isServiceEnabled } from "../src/config/service-registry.js";
 
 const registry = {
@@ -40,7 +41,7 @@ test("new creation products remain opt-in until integration is approved", async 
 });
 
 test("ecosystem registry covers the main platform and every declared product area", async () => {
-  const catalogue = (await import("../config/services.example.json", { with: { type: "json" } })).default;
+  const catalogue = JSON.parse(await readFile(new URL("../config/services.example.json", import.meta.url), "utf8"));
   const ids = new Set(catalogue.services.map(service => service.id));
   for (const id of [
     "main-platform", "hybrid-cyber", "academy", "lms-school", "code-studio",
