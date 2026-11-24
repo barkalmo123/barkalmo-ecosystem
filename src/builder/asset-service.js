@@ -35,7 +35,7 @@ function requireDependencies({ repository, objectStorage, scanner }) {
   if (!repository || repositoryMethods.some(name => typeof repository[name] !== "function")) {
     throw new TypeError("Asset repository is incomplete.");
   }
-  if (!objectStorage || !["createUploadUrl", "headObject", "deleteObject"].every(name => typeof objectStorage[name] === "function")) {
+  if (!objectStorage || !["createUploadUrl", "createReadUrl", "headObject", "deleteObject"].every(name => typeof objectStorage[name] === "function")) {
     throw new TypeError("Private object storage adapter is incomplete.");
   }
   if (!scanner || typeof scanner.scan !== "function") throw new TypeError("An asset malware/content scanner is required.");
@@ -158,6 +158,28 @@ export function createWebsiteAssetService({
     });
   }
 
+  async function getPreviewUrl(identity, assetId) {
+    const ownerAccountId = identityOwner(identity);
+    const asset = await repository.getAssetById({ assetId, ownerAccountId });
+    if (!asset || asset.ownerAccountId !== ownerAccountId) return null;
+    if (asset.status !== "ready") {
+      const error = new Error("Only security-approved assets can be previewed.");
+      error.status = 409;
+      throw error;
+    }
+    const preview = await objectStorage.createReadUrl({
+      objectKey: asset.objectKey,
+      fileName: asset.fileName,
+      contentType: asset.contentType,
+      expiresInSeconds: 120
+    });
+    const parsed = new URL(preview?.url);
+    if (parsed.protocol !== "https:" || !Number.isInteger(preview.expiresAt)) {
+      throw new Error("Storage provider returned an invalid preview URL.");
+    }
+    return { url: preview.url, expiresAt: preview.expiresAt };
+  }
+
   async function list(identity, { projectId, limit = 50 } = {}) {
     const ownerAccountId = identityOwner(identity);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new TypeError("limit must be between 1 and 100.");
@@ -173,7 +195,7 @@ export function createWebsiteAssetService({
     return true;
   }
 
-  return Object.freeze({ requestUpload, completeUpload, list, remove });
+  return Object.freeze({ requestUpload, completeUpload, getPreviewUrl, list, remove });
 }
 
 export const WEBSITE_ASSET_MIME_LIMITS = MIME_LIMITS;
