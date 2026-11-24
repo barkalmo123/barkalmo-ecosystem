@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "draft",
+  "currency": "KES",
+  "products": [
+    {
+      "productId": "building-with-barkalmo",
+      "freePlan": {
+        "planId": "website-free",
+        "features": ["template-library", "visual-editor", "custom-code-editor", "barkalmo-subdomain", "preview-and-publish"],
+        "quotas": {
+          "published-sites": { "limit": null, "unit": "sites-per-account" },
+          "storage": { "limit": null, "unit": "MB" },
+          "bandwidth": { "limit": null, "unit": "GB-per-billing-period" },
+          "build-minutes": { "limit": null, "unit": "minutes-per-billing-period" }
+        }
+      },
+      "paidPlans": [],
+      "meteringNote": "Quota values and paid plans intentionally remain unset pending commercial approval."
+    },
+    {
+      "productId": "barkalmo-creative-studio",
+      "freePlan": {
+        "planId": "creative-free",
+        "features": ["cv-builder", "resume-builder", "application-letter-editor", "ai-letter-drafting", "image-editor", "standard-exports"],
+        "quotas": {
+          "ai-generations": { "limit": null, "unit": "generations-per-billing-period" },
+          "image-exports": { "limit": null, "unit": "exports-per-billing-period" },
+          "document-exports": { "limit": null, "unit": "exports-per-billing-period" },
+          "file-storage": { "limit": null, "unit": "MB" }
+        }
+      },
+      "paidPlans": [],
+      "meteringNote": "Quota values and paid plans intentionally remain unset pending commercial approval."
+    }
+  ],
+  "domainCommerce": {
+    "enabled": false,
+    "provider": null,
+    "registrationPricing": "not-configured",
+    "renewalPricing": "not-configured",
+    "note": "Domain prices must be supplied by a contracted registrar/reseller and displayed before checkout."
+  },
+  "configurationNote": "Draft product entitlements only. A null quota means not yet configured; it must never be interpreted as unlimited. All quota enforcement must happen server-side."
+}
