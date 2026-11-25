@@ -10,14 +10,16 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  async function resolveAccess({accountId}={}){
   const q=await pool.query(`select coalesce(array_agg(distinct rc.capability_key),array[]::text[]) as capabilities
    from access_private.role_assignments a join access_private.role_capabilities rc on rc.role_id=a.role_id
-   where a.account_id=$1 and a.revoked_at is null`,[accountId]);
+   where a.account_id=$1 and a.revoked_at is null
+   and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and ei.active=true and ia.status<>'active')`,[accountId]);
   return {capabilities:q.rows?.[0]?.capabilities||[]};
  }
  async function resolveDepartmentScope({accountId}={}){
   const q=await pool.query(`select coalesce(bool_or(r.scope='global'),false) as all_departments,
    coalesce(array_agg(distinct a.department_id) filter(where r.scope='department'),array[]::text[]) as department_ids
    from access_private.role_assignments a join access_private.roles r on r.id=a.role_id
-   where a.account_id=$1 and a.revoked_at is null`,[accountId]);
+   where a.account_id=$1 and a.revoked_at is null
+   and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and ei.active=true and ia.status<>'active')`,[accountId]);
   return {allDepartments:q.rows?.[0]?.all_departments===true,departmentIds:q.rows?.[0]?.department_ids||[]};
  }
  async function verifyTargetAccount(accountId){
