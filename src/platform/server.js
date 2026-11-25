@@ -24,8 +24,8 @@ try {
  const dispatchers={...(adapters.dispatchers||{}),auditSecurity:createAuditSecurityDispatch({service})};
  const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
  const server=createServer(async(req,res)=>{
+  const url=new URL(req.url||"/","http://localhost");
   try {
-   const url=new URL(req.url||"/","http://localhost");
    if(req.method==="GET"&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if(req.method==="GET"&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"ready"}');return;}
