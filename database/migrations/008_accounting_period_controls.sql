@@ -27,6 +27,8 @@ CREATE INDEX finance_accounting_period_lookup_idx
 CREATE OR REPLACE FUNCTION finance.guard_accounting_period_overlap()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+ -- Serialize concurrent period creation/update attempts before checking for overlap.
+ PERFORM pg_advisory_xact_lock(hashtext(NEW.legal_entity_code));
  IF EXISTS (
   SELECT 1 FROM finance.accounting_periods p
   WHERE p.legal_entity_code=NEW.legal_entity_code
