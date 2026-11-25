@@ -1,0 +1,19 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Privacy-minimised employee lifecycle event",
+ "type":"object",
+ "required":["employeeId","eventType","lifecycleVersion","status","idempotencyKey"],
+ "properties":{
+  "employeeId":{"type":"string","minLength":1},
+  "eventType":{"enum":["employee.created","employee.onboarding_started","employee.activated","employee.department_transferred","employee.status_changed","employee.exit_started","employee.terminated","employee.retired"]},
+  "lifecycleVersion":{"type":"integer","minimum":1},
+  "status":{"enum":["onboarding","active","on_leave","resigned","terminated","retired"]},
+  "departmentId":{"type":["string","null"]},
+  "positionId":{"type":["string","null"]},
+  "managerEmployeeId":{"type":["string","null"]},
+  "effectiveAt":{"type":["string","null"],"format":"date-time"},
+  "sourceReference":{"type":["string","null"]},
+  "idempotencyKey":{"type":"string","minLength":1}
+ },
+ "additionalProperties":false
+}
