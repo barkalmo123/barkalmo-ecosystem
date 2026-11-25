@@ -7,7 +7,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [x] Decompose the former public-platform scope into independent ecosystem services; remove the standalone Barkalmo Digital Platform product entry.
 - [x] Upgrade the ecosystem shell with interactive service profiles and clear readiness states.
 - [x] Add service definition registry with intake, pricing, scheduling, rendering, access, time and authority metadata.
-- [x] Document E-commerce Store Builder, Portfolio Builder, Business E-shops and Merchant Portal architecture.\n- [ ] Complete repository, deployment, API and authentication inventory for all products.
+- [x] Document E-commerce Store Builder, Portfolio Builder, Business E-shops and Merchant Portal architecture.\n- [x] Build Business E-shops public directory browser prototype with shop/product search, category/location filters and shop previews; [ ] connect approved merchant/public product API, search indexing, SEO feeds and publication lifecycle.\n- [ ] Complete repository, deployment, API and authentication inventory for all products.
 - [ ] Connect trusted account experience and product-aware navigation.
 - [x] Add configurable shared entitlement decision logic and permission-driven admin navigation foundations.
 - [x] Add server-side service access policy for preview-first delivery, paid release, optional expiry and scoped authority override; [ ] connect persistence, audit, payments and protected file gateway.\n- [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
