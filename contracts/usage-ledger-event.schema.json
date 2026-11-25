@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/usage-ledger-event.schema.json",
+  "title": "Barkalmo Usage Ledger Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "accountId", "productId", "feature", "eventType", "units", "occurredAt", "idempotencyKey"],
+  "properties": {
+    "eventId": {"type":"string","minLength":1,"maxLength":128},
+    "accountId": {"type":"string","minLength":1,"maxLength":128},
+    "productId": {"type":"string","minLength":1,"maxLength":96},
+    "feature": {"type":"string","minLength":1,"maxLength":128},
+    "eventType": {"enum":["usage_committed","reservation_released","usage_adjusted","reservation_expired"]},
+    "units": {"type":"integer","minimum":1},
+    "direction": {"enum":["consume","restore"]},
+    "reservationId": {"type":"string","minLength":1,"maxLength":128},
+    "outcomeId": {"type":"string","minLength":1,"maxLength":128},
+    "adjustsEventId": {"type":"string","minLength":1,"maxLength":128},
+    "reasonCode": {"type":"string","minLength":1,"maxLength":64},
+    "actor": {
+      "type":"object",
+      "additionalProperties":false,
+      "required":["type","id"],
+      "properties":{
+        "type":{"enum":["system","account","admin"]},
+        "id":{"type":"string","minLength":1,"maxLength":128}
+      }
+    },
+    "planVersion": {"type":["string","null"],"maxLength":128},
+    "idempotencyKey": {"type":"string","minLength":8,"maxLength":200},
+    "occurredAt": {"type":"string","format":"date-time"},
+    "metadata": {"type":"object","maxProperties":12,"additionalProperties":{"type":["string","number","boolean","null"]}}
+  },
+  "allOf":[
+    {"if":{"properties":{"eventType":{"const":"usage_adjusted"}},"required":["eventType"]},"then":{"required":["direction","adjustsEventId","reasonCode","actor"]}},
+    {"if":{"properties":{"eventType":{"const":"usage_committed"}},"required":["eventType"]},"then":{"required":["reservationId","outcomeId"]}}
+  ]
+}
