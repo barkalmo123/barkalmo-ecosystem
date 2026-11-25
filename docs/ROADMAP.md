@@ -195,3 +195,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [x] Document the separate database project's conformance gates and failure behavior; add an HTML preview.
 - [ ] Connect the populated identity/database repository and inspect its actual storage engine and transaction guarantees.
 - [ ] Implement the Phase 15 repository interfaces in that separate project and execute the Phase 16 acceptance suite against real storage.
+
+## Phase 17 — Usage Metering and Atomic Quota Reservations
+- [x] Add server-side usage reservation orchestration using trusted effective-plan lookup.
+- [x] Require durable atomic quota reservation with account/product/feature-scoped idempotency.
+- [x] Add account-scoped commit/release operations and tests for quota denial, replay, inactive plans and fail-closed storage errors.
+- [x] Document repository concurrency guarantees and add an HTML preview.
+- [ ] Implement durable usage/reservation storage and immutable usage events in the approved billing/usage data service.
+- [ ] Add reservation expiry/reconciliation worker and plan-change semantics.
+- [ ] Run concurrency, idempotency, failure-recovery and cross-product integration tests against staging storage.
+- [ ] Connect subscriptions, credits and approved payment-provider billing operations.
