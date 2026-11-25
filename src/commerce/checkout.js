@@ -95,9 +95,6 @@ export function createCheckoutService({ repository, idFactory = () => globalThis
       if (!["delivery","collection"].includes(deliveryMethod)) throw new CheckoutError("INVALID_DELIVERY_METHOD", "Choose delivery or collection.");
 
       return repository.transaction(async (tx) => {
-        const prior = await tx.findOrderByIdempotencyKey(identity.subject, idempotencyKey);
-        if (prior) return Object.freeze({ order: Object.freeze({\n          orderId: prior.orderId, currency: prior.currency, subtotalMinor: prior.subtotalMinor,\n          taxMinor: prior.taxMinor, shippingMinor: prior.shippingMinor, totalMinor: prior.totalMinor,\n          paymentStatus: prior.paymentStatus, fulfilmentStatus: prior.fulfilmentStatus\n        }), tracking: null, reused: true });
-
         const storefront = await tx.findPublishedStorefront(storefrontSlug);
         if (!storefront || storefront.status !== "published" || storefront.tenantStatus !== "active") {
           throw new CheckoutError("STOREFRONT_UNAVAILABLE", "This shop is not currently available.", 404);
