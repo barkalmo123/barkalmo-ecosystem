@@ -10,10 +10,10 @@ const schemas={
  "finance-entry":["type","sourceScope","sourceReference","amountMinor","currency","occurredAt","departmentId","description","reason","idempotencyKey"],
  "finance-settlement":["provider","providerReference","settlementReference","amountMinor","currency","settledAt","sourceScope","reason","idempotencyKey"],
  "finance-merchant-liability":["merchantAccountId","liabilityType","amountMinor","currency","providerReference","reason"],
- "finance-budget":["departmentId","period","amountMinor","currency","reason"],
+ "finance-budget-write":["departmentId","period","amountMinor","currency","reason"],
  "finance-budget-decision":["expectedVersion","decision","reason"],
  "finance-supplier":["name","registrationReference","taxReference","contactReference","reason"],
- "finance-approval":["kind","referenceId","amountMinor","currency","departmentId","reason","idempotencyKey"],
+ "finance-approval-write":["kind","referenceId","amountMinor","currency","departmentId","reason","idempotencyKey"],
  "finance-approval-decision":["decision","expectedVersion","reason"]
 };
 /** Fetch-standard adapter. Identity is supplied by trusted gateway authentication; domain service enforces permissions and scope. */
@@ -29,9 +29,9 @@ export function createCompanyFinanceDispatch({service}={}){
    r=await post("finance-entry","/v1/finance/company/entries",b=>service.recordCompanyEntry({actor,...b}));if(r)return r;
    r=await post("finance-settlement","/v1/finance/company/settlement-evidence",b=>service.recordSettlementEvidence({actor,...b}));if(r)return r;
    r=await post("finance-merchant-liability","/v1/finance/merchant-liability-evidence",b=>service.recordMerchantLiabilityNotice({actor,...b}));if(r)return r;
-   r=await post("finance-budget","/v1/finance/budgets",b=>service.createBudget({actor,...b}));if(r)return r;
+   r=await post("finance-budget-write","/v1/finance/budgets",b=>service.createBudget({actor,...b}));if(r)return r;
    r=await post("finance-supplier","/v1/finance/suppliers",b=>service.registerSupplier({actor,...b}));if(r)return r;
-   r=await post("finance-approval","/v1/finance/approvals",b=>service.requestApproval({actor,...b}));if(r)return r;
+   r=await post("finance-approval-write","/v1/finance/approvals",b=>service.requestApproval({actor,...b}));if(r)return r;
    const budget=path.match(/^\/v1\/finance\/budgets\/([A-Za-z0-9_-]{1,100})\/decision$/);
    if(route.id==="finance-budget-write"&&method==="POST"&&budget){const b=await read(req.body);if(!only(b,schemas["finance-budget-decision"])||!Number.isSafeInteger(b.expectedVersion)||!["approved","rejected"].includes(b.decision)||!txt(b.reason))return reply(400,{error:{code:"INVALID_BODY",requestId:req.requestId}});return reply(200,{data:await service.approveBudget({actor,budgetId:budget[1],...b})});}
    const approval=path.match(/^\/v1\/finance\/approvals\/([A-Za-z0-9_-]{1,100})\/decision$/);
