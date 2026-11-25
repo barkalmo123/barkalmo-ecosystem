@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HR Shift",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "departmentId",
+    "startTime",
+    "endTime",
+    "days",
+    "status",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "departmentId": {
+      "type": "string"
+    },
+    "startTime": {
+      "type": "string",
+      "pattern": "^([01]\\\\d|2[0-3]):[0-5]\\\\d$"
+    },
+    "endTime": {
+      "type": "string",
+      "pattern": "^([01]\\\\d|2[0-3]):[0-5]\\\\d$"
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "breakMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600
+    },
+    "status": {
+      "enum": [
+        "active",
+        "archived"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}
