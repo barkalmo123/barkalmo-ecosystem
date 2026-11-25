@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateProductAdapters,loadProductDispatchers} from "../src/platform/product-adapter-contract.js";
+import {validateProductAdapters,loadProductDispatchers,PRODUCT_DISPATCHER_ALLOWLIST} from "../src/platform/product-adapter-contract.js";
+import {ecosystemDispatcherMap} from "../src/gateway/ecosystem-routes.js";
 
 test("product adapter contract permits only approved dispatcher names",()=>{
  const fn=async()=>new Response();
@@ -10,7 +11,7 @@ test("product adapter contract permits only approved dispatcher names",()=>{
  assert.throws(()=>validateProductAdapters({}),/dispatchers object/);
 });
 
-test("product adapters remain disabled unless a server-side module is explicitly configured",async()=>{
+test("every product route dispatcher is covered by the explicit adapter allowlist",()=>{\n const builtIn=new Set(["adminDashboard","adminWorkspace","adminRolePermissions","auditSecurity"]);\n const routeDispatchers=new Set(Object.values(ecosystemDispatcherMap));\n for(const dispatcher of routeDispatchers) if(!builtIn.has(dispatcher)) assert.ok(PRODUCT_DISPATCHER_ALLOWLIST.includes(dispatcher),`Missing allowlist entry: ${dispatcher}`);\n for(const dispatcher of PRODUCT_DISPATCHER_ALLOWLIST) assert.ok(routeDispatchers.has(dispatcher),`Unused allowlist entry: ${dispatcher}`);\n});\n\ntest("product adapters remain disabled unless a server-side module is explicitly configured",async()=>{
  assert.deepEqual(await loadProductDispatchers({env:{}}),{});
 });
 
