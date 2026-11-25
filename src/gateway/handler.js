@@ -113,7 +113,8 @@ export function createGatewayHandler({
     try {
       const result = await dispatch(route, {
         method: request.method, pathname: url.pathname, search: url.search,
-        headers, body, identity, requestId
+        headers, body, identity, authenticationContext: identity?.authenticationContext ?? null,
+        verifiedIdentity: identity?.verifiedIdentity ?? null, requestId
       });
       if (!(result instanceof Response)) throw new TypeError("Dispatch adapter must return a Response.");
       const responseHeaders = new Headers(result.headers);
