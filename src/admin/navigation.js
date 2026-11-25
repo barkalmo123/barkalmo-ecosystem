@@ -30,7 +30,8 @@ export const ADMIN_MODULES = Object.freeze([
   { id: "domains", label: "Domains & hosting", group: "Commerce", permission: "admin:domains:manage", href: "/admin/domains" },
   { id: "analytics", label: "Reports & analytics", group: "Insights", permission: "admin:reports:read", href: "/admin/reports" },
   { id: "notifications", label: "Notifications", group: "Operations", permission: "admin:notifications:manage", href: "/admin/notifications" },
-  { id: "audit", label: "Audit trail", group: "Governance", permission: "admin:audit:read", href: "/admin/audit" },
+  { id: "audit", label: "Audit trail", group: "Governance", permission: "admin:audit:read", href: "/admin-audit.html" },
+  { id: "security-operations", label: "Security Operations Centre", group: "Governance", permission: "admin:security:read", href: "/admin-audit.html" },
   { id: "integrations", label: "Integrations & API", group: "Governance", permission: "admin:integrations:manage", href: "/admin/integrations" },
   { id: "settings", label: "System settings", group: "Governance", permission: "admin:settings:manage", href: "/admin/settings" }
 ]);
