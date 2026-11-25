@@ -155,3 +155,15 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Build verified registration, sign-in, email/phone verification, MFA, recovery, account linking/unlinking and session revocation.
 - [ ] Implement persistent product capability and membership adapters; integrate products individually without merging their databases.
 - [ ] Run cross-product account-isolation, account recovery, session revocation and security tests before production rollout.
+
+
+## Phase 13 — Shared Account Lifecycle Domain Service
+- [x] Add provider-verified account registration/reuse by immutable issuer and provider subject; no password handling or email-based account linking.
+- [x] Add safe profile read/update operations with audit events.
+- [x] Add second-identity linking with recent-authentication and verified-identity requirements.
+- [x] Add account-scoped session revocation and recent-authentication-gated revoke-all operation.
+- [x] Add lifecycle tests, implementation documentation and HTML preview.
+- [ ] Implement repositories in the separate identity database project with unique identity constraints and transactional linking.
+- [ ] Select and connect the approved OIDC provider, verification/recovery/MFA and session rotation.
+- [ ] Mount authenticated HTTP endpoints and secure browser session/cookie/CSRF controls.
+- [ ] Run lifecycle, recovery, revocation, account isolation and cross-product integration tests.
