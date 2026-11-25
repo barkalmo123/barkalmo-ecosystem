@@ -5,6 +5,9 @@
   "required":["id","displayName","departmentId","jobTitle","employmentType","status","version"],
   "properties":{
     "id":{"type":"string","minLength":1},
+    "employeeNumber":{"type":"string","minLength":1},
+    "positionId":{"type":"string","minLength":1},
+    "hireHandoffId":{"type":"string","minLength":1},
     "displayName":{"type":"string","minLength":1},
     "departmentId":{"type":"string","minLength":1},
     "departmentTransferReason":{"type":"string","minLength":1},
