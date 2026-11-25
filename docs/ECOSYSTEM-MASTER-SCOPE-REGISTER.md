@@ -285,3 +285,15 @@ For remaining work, group related modules into coherent implementation batches a
 - Added `test/ecosystem-gateway.test.js`, `docs/CENTRAL-ECOSYSTEM-GATEWAY.md` and `previews/central-ecosystem-gateway-preview.html`.
 - Careers candidate and recruiter handlers are intentionally not included yet because their existing request/response contract and `/api` paths differ from the gateway's Fetch `Request`/`Response` contract and `/v1` route namespace. An explicit bridge and route declarations are required before integration.
 - This is a reusable composition factory, not a mounted server. Production identity, authorization, rate limiting, audit, DB adapters, Careers bridge and end-to-end acceptance remain pending. Tests are authored but not executed. Render deployment remains deferred; no deployment, billing, DNS or payment operation occurred.
+
+
+## Careers central gateway bridge — candidate and recruiter APIs
+
+- Added `src/gateway/careers-routes.js` with protected candidate and recruiter namespace route groups.
+- Added `src/careers/gateway-dispatch.js`, an explicit Fetch-standard adapter that receives verified gateway identity and invokes Careers-owned candidate/profile/recruitment and recruiter domain services. It does not re-authenticate with a stripped bearer token or trust caller-supplied actor fields.
+- Candidate profile, living workspace, vacancy discovery, vacancy matching, applications, withdrawal and consent-based CV import/confirmation are routed through the candidate adapter.
+- Recruiter application review, vacancy draft generation/edit/approval, interviews, assessments, offers and hire handoff are routed through the recruiter adapter. The gateway requires a recruiter-access capability; domain services remain responsible for granular authorization.
+- Mutating requests fail closed unless the injected CSRF/origin verifier accepts them. Candidate identity and recruiter identity are derived from the gateway's verified subject.
+- Added `test/careers-gateway-dispatch.test.js`. Tests are authored but not executed.
+- Careers is now included in the central route registry through two namespace route groups to avoid ambiguous prefix collisions. The adapter is not yet wired to production database-backed services, and the gateway is still not mounted in a live server. CV private-storage scanning, malware checks and parser/AI adapters remain dependent on their existing service implementations.
+- Render deployment remains deferred; no billing or deployment action was taken.
