@@ -321,3 +321,15 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Connect durable HR repositories, trusted role/department resolver and append-only audit storage; mount Phase 26 routes in the deployed gateway.
 - [ ] Implement and validate real employee onboarding, payroll calculations, approvals and payslip workflows; run build, unit, integration and security tests before release.
 
+
+
+## Phase 28 — HR repository integration contracts and payment evidence
+- [x] Add runtime validation for required employee, payroll, payment-status, compensation, audit and optional self-service repository adapters.
+- [x] Document database-level department scoping, atomic version checks, durable append-only audit and provider evidence guarantees.
+- [x] Require provider reference and valid provider timestamp before recording a payroll payment result; pass evidence to repository.
+- [x] Add repository contract tests, payroll evidence tests, documentation and HTML preview.
+- [ ] Implement concrete adapters against the separately maintained database project's approved interface and persistence engine.
+- [ ] Verify department predicates before pagination, atomic compare-and-swap, durable audit writes and payment evidence storage using integration tests.
+- [ ] Add authenticated employee administration HTTP routes and mount them in the deployed gateway only after trusted identity/role resolution is wired.
+- [ ] Execute the full test suite and build; perform security review before staging acceptance.
+
