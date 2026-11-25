@@ -1,5 +1,6 @@
 import "../auth/supabase-browser.js";
-import {mountBarkalmoSignOut} from "../auth/signout.js";\nimport {createApiClient} from "../api/client.js";
+import {mountBarkalmoSignOut} from "../auth/signout.js";
+import {createApiClient} from "../api/client.js";
 mountBarkalmoSignOut();
 
 const $=id=>document.getElementById(id);let token=null,client=null;
