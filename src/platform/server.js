@@ -1,0 +1,43 @@
+import { createServer } from "node:http";
+import { Readable } from "node:stream";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import pg from "pg";
+import { createEcosystemGateway } from "../gateway/ecosystem-gateway.js";
+import { createPlatformPostgresPool, checkDatabaseReadiness } from "./postgres-pool.js";
+import { createPostgresAuditRepository } from "../audit/postgres-audit-repository.js";
+import { createAuditSecurityService } from "../audit/audit-security-service.js";
+import { createPostgresProducerVerifier } from "../audit/postgres-producer-verifier.js";
+import { createAuditSecurityDispatch } from "../audit/audit-security-http.js";
+import { validatePlatformAdapters } from "./adapter-contract.js";
+const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
+if(!adapterPath)throw new Error("BARKALMO_PLATFORM_ADAPTER_MODULE is required.");
+const imported=await import(pathToFileURL(resolve(adapterPath)).href);
+if(typeof imported.createPlatformAdapters!=="function")throw new Error("Adapter module must export createPlatformAdapters({pool,env}).");
+const pool=createPlatformPostgresPool({Pool:pg.Pool,env:process.env});
+try {
+ const adapters=await imported.createPlatformAdapters({pool,env:process.env});
+ validatePlatformAdapters(adapters);
+ const repository=createPostgresAuditRepository({pool});
+ const verifyProducer=createPostgresProducerVerifier({pool,resolveSecret:adapters.resolveProducerSecret});
+ const service=createAuditSecurityService({repository,verifyProducer,resolveAccess:adapters.resolveAccess,resolveDepartmentScope:adapters.resolveDepartmentScope});
+ const dispatchers={...(adapters.dispatchers||{}),auditSecurity:createAuditSecurityDispatch({service})};
+ const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
+ const server=createServer(async(req,res)=>{
+  try {
+   const url=new URL(req.url||"/","http://localhost");
+   if(req.method==="GET"&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"alive"}');return;}
+   if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"ready"}');return;}
+   const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
+   const init={method:req.method,headers};
+   if(req.method!=="GET"&&req.method!=="HEAD"){init.body=Readable.toWeb(req);init.duplex="half";}
+   const response=await gateway(new Request(new URL(req.url||"/","http://"+(req.headers.host||"localhost")),init));
+   res.writeHead(response.status,Object.fromEntries(response.headers));
+   if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
+  } catch {if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
+ });
+ const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
+ server.listen(port,"0.0.0.0");
+ let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
+ process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
+} catch(error) { await pool.end().catch(()=>{}); throw error; }
