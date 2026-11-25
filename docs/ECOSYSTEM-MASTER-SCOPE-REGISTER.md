@@ -174,3 +174,13 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Internal work management covers projects, tasks, owners/contributors, milestones, due dates, blockers, approvals, work reporting, manager summaries, audit and notification receipts.
 - Community Hub remains a separate chat/community product; no messaging or employee identity database is duplicated. Team work excludes salary and private HR data.
 - The current page uses synthetic tasks only. No project/task persistence, authenticated API, approval queue, calendar service, notification delivery, live collaboration consumer, Community Hub connector or HR connector was added. Tests are authored but not executed; no build, migration, deployment or real work assignment occurred.
+
+
+## Phase 60 — Employee Self-Service Portal
+
+- Reused the existing `src/hr/employee-self-service.js` service: verified-account-bound dashboard, leave request, own attendance and own payslips. Employees cannot supply another employee ID to access personal records.
+- Added `src/hr/employee-portal-model.js`, `employee-dashboard.html`, `previews/employee-self-service-preview.html`, `test/employee-portal-model.test.js` and `docs/EMPLOYEE-SELF-SERVICE-PORTAL.md`.
+- Added employee self-service quick access to the central administrator dashboard.
+- Employee workspace scope includes personal employment summary, assigned work, leave, attendance, own payslips, onboarding, equipment/expense/profile requests, policies and development.
+- The current HTML is a synthetic prototype and is not connected to live identity, HR, payroll, attendance, team work or notifications. Existing self-service methods are service foundations; API routes and runtime composition remain pending.
+- No employee profile mutation, expense claims, equipment request workflow, unified request centre, live leave submission, payslip download, calendar or notification integration was added. Tests are authored but not executed; no build, migration, deployment or real employee data was changed.
