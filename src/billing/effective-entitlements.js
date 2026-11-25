@@ -26,8 +26,8 @@ export function createEffectiveEntitlementService({
       typeof planResolver.resolveFree !== "function") {
     fail("Trusted planResolver.resolve and resolveFree methods are required.");
   }
-  if (!usageResolver || typeof usageResolver.getUsage !== "function") {
-    fail("usageResolver.getUsage is required.");
+  if (!usageResolver || typeof usageResolver.getUsage !== "function" || typeof usageResolver.getUsageSummary !== "function") {
+    fail("usageResolver.getUsage and getUsageSummary are required.");
   }
   if (typeof allowGraceAccess !== "boolean") fail("allowGraceAccess must be boolean.");
 
@@ -45,9 +45,11 @@ export function createEffectiveEntitlementService({
       Number.isFinite(periodStart.getTime()) && Number.isFinite(periodEnd.getTime()) &&
       now >= periodStart && now < periodEnd;
     const graceValid = graceEnd && Number.isFinite(graceEnd.getTime()) && now < graceEnd;
+    const started = periodStart && Number.isFinite(periodStart.getTime()) && now >= periodStart;
     const paidActive = subscription?.status === "active" && periodValid;
+    // Grace may extend beyond the paid period end, but never before period start.
     const paidGrace = allowGraceAccess &&
-      ["past_due","grace"].includes(subscription?.status) && graceValid && periodValid;
+      ["past_due","grace"].includes(subscription?.status) && graceValid && started;
 
     if (paidActive || paidGrace) {
       plan = await planResolver.resolve({planId:subscription.planId, interval:subscription.interval});
