@@ -141,3 +141,14 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Corrected the existing workforce budget period validator to accept valid `YYYY-MM` periods only (months 01–12).
 - Vacancy lifecycle: approved position → staffing-gap analysis → idempotent Careers draft for an uncovered gap → separate HR approval → Careers-owned publication. Employee transfers remain HR lifecycle-owned.
 - No live repository, authenticated route, Careers provider, employee transfer or vacancy publication was connected. Preview metrics are illustrative. Tests are authored but not run; no build, deployment or migration was performed.
+
+ 
+## Phase 57 — Employee administration and reporting relationships
+
+- Added `src/admin/employee-directory-model.js` with privacy-safe directory filtering, private-field stripping, reporting-line integrity checks, effective-dated manager-change validation and summary helpers.
+- Added `admin-employees.html`, `previews/employee-administration-preview.html`, `test/employee-directory-model.test.js` and `docs/ADMIN-EMPLOYEE-ADMINISTRATION-WORKSPACE.md`.
+- Linked employee administration from the central control centre and organization workspace.
+- Reused the existing `src/hr/employee-operations.js` service boundary for scoped directory reads, employee creation, department transfers and employment-status changes; no duplicate employee repository or department schema was introduced.
+- Reporting-line changes must reject self-reporting, cycles and inactive managers, and require trusted permission, reason, effective date and expected employee version. Acting appointments require explicit authority and an end date.
+- Directory output excludes salary/compensation, bank details, national ID, tax PIN, personal email and credentials. Team payroll visibility remains paid-status only.
+- The directory and sample hierarchy are illustrative; no live HR repository, authenticated route, approval queue, reporting-line mutation API or collaboration event consumer was connected. Tests are authored but not executed; no build, migration, deployment or real employee change was performed.
