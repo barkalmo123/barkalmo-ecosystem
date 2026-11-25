@@ -26,6 +26,7 @@ try {
  const server=createServer(async(req,res)=>{
   try {
    const url=new URL(req.url||"/","http://localhost");
+   if(req.method==="GET"&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if(req.method==="GET"&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"ready"}');return;}
    const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
