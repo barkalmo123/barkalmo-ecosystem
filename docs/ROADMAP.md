@@ -120,7 +120,7 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement public approved/published catalogue API, server-priced checkout quotes, tenant-safe idempotent order creation and atomic stock reservation.
 - [ ] Implement provider-hosted/tokenized payment adapters, verified webhook processing, customer ownership checks, fulfilment tracking and notification delivery.
 - [ ] Complete staging, accessibility, security, concurrency and end-to-end acceptance tests.
-\n\n## Phase 9 — Checkout backend orchestration\n- [x] Add dependency-injected server-side checkout orchestration with verified identity requirement, server-owned product pricing, currency consistency, shipping/tax quote adapters, idempotency replay and stock reservation boundary.\n- [x] Add unit-test coverage for order creation, idempotency, unavailable shops/products, quantity validation, mixed currencies and missing identity.\n- [x] Document the transactional PostgreSQL repository contract and concurrency/security acceptance gates.\n- [ ] Implement the PostgreSQL repository adapter, durable idempotency constraint, reservation schema and atomic stock reservation/release.\n- [ ] Register the authenticated checkout gateway route and connect verified customer sessions.\n- [ ] Run unit, PostgreSQL integration, concurrency and end-to-end tests; connect payment provider only after merchant capability checks.\n
+\n\n## Phase 9 — Checkout backend orchestration\n- [x] Add dependency-injected server-side checkout orchestration with verified identity requirement, server-owned product pricing, currency consistency, shipping/tax quote adapters, idempotency replay and stock reservation boundary.\n- [x] Add unit-test coverage for order creation, idempotency, unavailable shops/products, quantity validation, mixed currencies and missing identity.\n- [x] Document the transactional PostgreSQL repository contract and concurrency/security acceptance gates.\n- [x] Implement the PostgreSQL repository adapter, durable idempotency constraint, reservation schema and atomic stock reservation/release.\n- [x] Add protected checkout route declarations, HTTP dispatch adapter, idempotency header handling and account-scoped customer order retrieval; [ ] mount routes with a real identity provider and trusted capability adapter.\n- [ ] Run unit, PostgreSQL integration, concurrency and end-to-end tests; connect payment provider only after merchant capability checks.\n
 
 ## Phase 10 — PostgreSQL checkout persistence and reservations
 - [x] Add PostgreSQL checkout repository adapter with transaction commit/rollback, tenant-scoped storefront/product reads, customer/order/order-line persistence and hashed tracking grants.
@@ -131,3 +131,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Configure real shipping/tax policy adapters, trusted PostgreSQL pool, customer session provider and reservation-expiry worker.
 - [ ] Add PostgreSQL concurrency tests for oversell prevention, partial reservation rollback, idempotency races, expiry/release and fulfilment.
 - [ ] Register authenticated checkout API route and connect production customer/merchant workflows.
+
+
+## Phase 11 — Authenticated Checkout API and Customer Order Access
+- [x] Declare protected POST checkout and GET customer-order routes with separate capabilities.
+- [x] Add gateway dispatch adapter with JSON validation, idempotency header checks and safe error mapping.
+- [x] Add account-scoped order retrieval; return 404 when an order does not belong to the verified account.
+- [x] Add dispatch and gateway authorization tests.
+- [x] Document API request contract, security boundaries and deployment composition; add HTML preview.
+- [ ] Configure approved identity-provider token verification for audience `barkalmo-api` and trusted account capability lookup.
+- [ ] Mount the routes into a deployed API runtime with distributed rate limiting and fixed upstream dispatch.
+- [ ] Configure PostgreSQL, shipping/tax policies and tracking notification delivery; run staging authentication, isolation and checkout tests.
