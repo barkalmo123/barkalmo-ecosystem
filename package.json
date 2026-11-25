@@ -7,12 +7,16 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test"
+    "test": "node --test",
+    "start": "node src/platform/server.js"
   },
   "devDependencies": {
     "vite": "^6.4.1"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "8.16.3"
   }
 }
