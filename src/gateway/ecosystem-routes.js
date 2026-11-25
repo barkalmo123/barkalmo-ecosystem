@@ -1,4 +1,5 @@
 import { employeeOperationsRoutes } from "./employee-operations-routes.js";
+import { hrDepartmentRoutes } from "./hr-department-routes.js";
 import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
 import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
 import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
@@ -12,7 +13,7 @@ import { auditSecurityRoutes } from "./audit-security-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 
 export const ecosystemRoutes = Object.freeze([
-  ...employeeOperationsRoutes, ...workforcePlanningRoutes,
+  ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
   ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
@@ -32,6 +33,7 @@ export function validateEcosystemRoutes(routes = ecosystemRoutes) {
 }
 const routeDispatcherIds = Object.freeze({
   "hr-employee-directory":"hrEmployeeOperations","hr-employee-create":"hrEmployeeOperations","hr-employee-item-write":"hrEmployeeOperations",
+  "hr-departments-list":"hrEmployeeOperations","hr-departments-create":"hrEmployeeOperations","hr-departments-update":"hrEmployeeOperations","hr-departments-archive":"hrEmployeeOperations",
   "hr-payroll-workflow":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
   "hr-workforce-positions":"hrWorkforcePlanning","hr-workforce-position-write":"hrWorkforcePlanning","hr-workforce-budgets":"hrWorkforcePlanning",
   "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
