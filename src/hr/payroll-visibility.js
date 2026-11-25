@@ -1,0 +1,39 @@
+/**
+ * Payroll visibility policy. Role and department scope must come from a trusted
+ * server-side authorization adapter, never from request fields or browser claims.
+ */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const text=v=>typeof v==="string"&&v.trim().length>0;
+const STATUS=new Set(["draft","pending_approval","approved","processing","paid","failed"]);
+const GLOBAL_AMOUNT_ROLES=new Set(["finance_manager","ceo","director","administrator"]);
+const DEPARTMENT_AMOUNT_ROLES=new Set(["department_manager"]);
+const TEAM_STATUS_ROLES=new Set(["employee","team_member","department_manager","finance_manager","ceo","director","administrator"]);
+const RIGHTS=Object.freeze({status:"hr:payroll:payment-status:read",amounts:"hr:payroll:amounts:read"});
+export function createPayrollVisibilityService({employeeRepository,paymentStatusRepository,payrollAmountRepository,accessResolver}={}){
+ if(!employeeRepository||!paymentStatusRepository||!payrollAmountRepository||typeof accessResolver!=="function")throw new TypeError("Employee, payment-status, payroll-amount repositories and trusted accessResolver are required.");
+ async function access(actor){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account session required.");let a;try{a=await accessResolver({actor});}catch{}if(!a||!Array.isArray(a.roles))fail("FORBIDDEN","Payroll access could not be established.");return a;}
+ function inScope(row,a){if(GLOBAL_AMOUNT_ROLES.has(a.primaryRole)||a.roles.some(r=>GLOBAL_AMOUNT_ROLES.has(r)))return true;if(DEPARTMENT_AMOUNT_ROLES.has(a.primaryRole)||a.roles.some(r=>DEPARTMENT_AMOUNT_ROLES.has(r))){const ids=Array.isArray(a.departmentIds)?a.departmentIds:[];return ids.includes(row.departmentId);}return false;}
+ return Object.freeze({
+  permissions:RIGHTS,
+  async teamPaymentStatus({actor,payPeriod,departmentId=null,limit=100}){
+   if(!text(payPeriod)||!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_QUERY","A pay period and limit from 1 to 500 are required.");
+   const a=await access(actor);if(!a.roles.some(r=>TEAM_STATUS_ROLES.has(r)))fail("FORBIDDEN","Team payment-status access is not granted.");
+   const scopedDepartment=(a.primaryRole==="department_manager"||a.roles.includes("department_manager"))?null:departmentId;
+   const employees=await employeeRepository.list({limit,departmentId:scopedDepartment});
+   const ids=employees.map(e=>e.id);const statuses=await paymentStatusRepository.listForEmployees({employeeIds:ids,payPeriod});
+   const byId=new Map(statuses.map(s=>[s.employeeId,s]));
+   return Object.freeze(employees.map(e=>{const s=byId.get(e.id);return Object.freeze({employeeId:e.id,displayName:e.displayName,departmentId:e.departmentId,jobTitle:e.jobTitle,payPeriod,paymentStatus:s&&STATUS.has(s.status)?s.status:"not_processed",paidAt:s?.status==="paid"?(s.paidAt??null):null});}));
+  },
+  async compensationAmounts({actor,payPeriod,departmentId=null,limit=100}){
+   if(!text(payPeriod)||!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_QUERY","A pay period and limit from 1 to 500 are required.");
+   const a=await access(actor);const hasAmountRight=a.permissions?.includes(RIGHTS.amounts)===true;
+   if(!hasAmountRight)fail("FORBIDDEN","Compensation amount access is not granted.");
+   const global=a.roles.some(r=>GLOBAL_AMOUNT_ROLES.has(r));const department=a.roles.some(r=>DEPARTMENT_AMOUNT_ROLES.has(r));
+   if(!global&&!department)fail("FORBIDDEN","This role cannot view compensation amounts.");
+   if(department&&!global){const allowed=Array.isArray(a.departmentIds)?a.departmentIds:[];if(departmentId&&!allowed.includes(departmentId))fail("FORBIDDEN","Department managers may only view their assigned departments.");}
+   const effectiveDepartment=global?departmentId:(departmentId??(a.departmentIds?.length===1?a.departmentIds[0]:null));
+   const rows=await payrollAmountRepository.listForPeriod({payPeriod,departmentId:effectiveDepartment,departmentIds:global?null:a.departmentIds,limit});
+   return Object.freeze(rows.map(r=>Object.freeze({employeeId:r.employeeId,displayName:r.displayName,departmentId:r.departmentId,payPeriod:r.payPeriod,grossMinor:r.grossMinor,deductionsMinor:r.deductionsMinor,netMinor:r.netMinor,currency:r.currency,paymentStatus:r.paymentStatus})));
+  }
+ });
+}
