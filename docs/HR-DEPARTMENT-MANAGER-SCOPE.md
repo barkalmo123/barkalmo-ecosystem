@@ -1,0 +1,25 @@
+# Phase 32 — Department manager scope and reporting
+
+## Delivered
+- Added a dedicated department manager operations service with trusted scope resolution.
+- Team directory filters by assigned departments and strips salary, bank, tax and personal identity fields.
+- Leave queues are filtered by department; individual leave decisions verify the employee's department before review and audit the decision.
+- Attendance reports receive department predicates from trusted scope, not browser-selected authority.
+- Organization-wide HR users can receive an explicit `allDepartments` scope from the trusted resolver.
+- Added protected route declarations, framework-neutral HTTP dispatch, authored tests, and an HTML preview.
+
+## Required repository guarantees
+- `employeeRepository.list` must apply `departmentIds` inside the database query before pagination.
+- `leaveRepository.listForDepartments` must join/filter the employee department in the query before pagination; never fetch global leave rows and filter in application memory.
+- `attendanceRepository.report` must enforce department predicates inside the query.
+- `leaveRepository.review` must atomically compare `expectedVersion` and ensure the target request remains pending.
+- Manager scope resolution must derive department membership from trusted assignments. A browser-supplied department ID may narrow a request, never widen it.
+
+## Routes
+- GET `/v1/hr/manager/team`
+- GET `/v1/hr/manager/leave-queue`
+- POST `/v1/hr/manager/leave-queue/{requestId}/decision`
+- GET `/v1/hr/manager/attendance`
+
+## Not production-connected
+No concrete HR repositories, trusted role/department resolver, gateway mounting, real attendance source, leave policy engine or deployed manager UI is connected. Tests are authored but not executed. This is an API and UI foundation, not a live HR system.
