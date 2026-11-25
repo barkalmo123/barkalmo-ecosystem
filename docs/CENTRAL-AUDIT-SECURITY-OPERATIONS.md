@@ -4,7 +4,7 @@
 
 The Barkalmo Ecosystem Supabase organization is **Barkalmo ecosystem** (Free tier). Its connected project is displayed by Supabase as **Barkalmo123**, project ref `vlmcfymcwzgzwwoedeoo`, region `eu-west-1`. On 25 November 2026, the project was healthy and its public schema had no tables or migrations before this phase.
 
-Migration `supabase/migrations/20261125183700_central_audit_security.sql` was added to GitHub and applied to that project as `central_audit_security`. It creates a private `audit_private` schema containing a producer registry, chain-head row and append-only audit events. Row-level security is enabled; access is restricted to the backend service role. A database trigger serializes inserts, calculates SHA-256 event hashes linked to the prior event, and rejects update/delete operations.
+Migration `supabase/migrations/20261125154046_central_audit_security.sql` was added to GitHub and applied to that project as `central_audit_security`. It creates a private `audit_private` schema containing a producer registry, chain-head row and append-only audit events. The follow-up migration `20261125161241_audit_client_deny_policies.sql` adds explicit deny policies for client roles and revokes direct execution of private trigger functions. RLS remains enabled and access is restricted to the backend service role. A database trigger serializes inserts, calculates SHA-256 event hashes linked to the prior event, and rejects update/delete operations.
 
 ## API and service contracts
 
