@@ -310,3 +310,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement and connect durable HR employee/payment/payroll repositories, trusted role/department resolver and append-only audit repository.
 - [ ] Mount routes in the real gateway, run unit/integration/security tests, and verify query-level department isolation, exports and pagination before production use.
 
+
+
+## Phase 27 — HR workspace and payroll administration UI
+- [x] Add responsive HR workspace with overview, employee directory, payment status, restricted compensation, payroll draft calculator and audit history views.
+- [x] Add role-scoped demonstration views; salary values are absent from the team payment-status table.
+- [x] Link Employees & HR and Payroll admin navigation to the workspace and include it in Vite multi-page build inputs.
+- [x] Add workspace documentation and a matching HTML preview.
+- [ ] Replace sample data and role selector with authenticated API calls and server-enforced permissions.
+- [ ] Connect durable HR repositories, trusted role/department resolver and append-only audit storage; mount Phase 26 routes in the deployed gateway.
+- [ ] Implement and validate real employee onboarding, payroll calculations, approvals and payslip workflows; run build, unit, integration and security tests before release.
+
