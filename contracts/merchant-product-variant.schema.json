@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://barkalmo.co.ke/contracts/merchant-product-variant.schema.json",
+  "title":"Merchant Product Variant","type":"object","additionalProperties":false,
+  "required":["variantId","tenantId","productId","sku","priceMinor","currency","trackInventory","createdAt"],
+  "properties":{
+    "variantId":{"type":"string","minLength":8},"tenantId":{"type":"string","minLength":8},"productId":{"type":"string","minLength":8},
+    "sku":{"type":"string","minLength":1,"maxLength":100},"optionValues":{"type":"object","additionalProperties":{"type":"string","maxLength":100}},
+    "priceMinor":{"type":"integer","minimum":0},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+    "trackInventory":{"type":"boolean"},"weightGrams":{"type":"integer","minimum":0},
+    "status":{"enum":["active","archived"]},"createdAt":{"type":"string","format":"date-time"}
+  }
+}
