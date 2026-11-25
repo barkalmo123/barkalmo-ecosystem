@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://barkalmo.co.ke/contracts/merchant-inventory-movement.schema.json",
+  "title":"Append-only Inventory Movement","type":"object","additionalProperties":false,
+  "required":["movementId","tenantId","variantId","movementType","quantityDelta","sourceReference","occurredAt"],
+  "properties":{
+    "movementId":{"type":"string","minLength":8},"tenantId":{"type":"string","minLength":8},"variantId":{"type":"string","minLength":8},
+    "movementType":{"enum":["opening-stock","purchase-received","sale-reserved","sale-released","sale-fulfilled","return-restocked","damage-writeoff","manual-adjustment"]},
+    "quantityDelta":{"type":"integer"},"sourceReference":{"type":"string","minLength":1,"maxLength":240},
+    "note":{"type":"string","maxLength":500},"actorAccountId":{"type":"string","maxLength":200},
+    "occurredAt":{"type":"string","format":"date-time"}
+  }
+}
