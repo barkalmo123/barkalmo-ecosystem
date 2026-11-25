@@ -17,7 +17,11 @@ export function createPostgresAccountingServices({baseRepositories,operationalRe
   budgetRepository:operationalRepositories.budgetRepository,
   supplierRepository:operationalRepositories.supplierRepository,
   approvalRepository:operationalRepositories.approvalRepository,
-  settlementEvidenceRepository:{record:async()=>fail("USE_SERVICE_ADAPTER","Use the transaction-aware settlement evidence service adapter.") ,getUnmatched:operationalRepositories.settlementEvidenceRepository.getUnmatched,list:operationalRepositories.settlementEvidenceRepository.listEvidence},
+  settlementEvidenceRepository:{
+   async record({tx,evidence}){const db=tx;if(!db||typeof db.query!=="function")fail("TRANSACTION_REQUIRED","A transaction client is required.");return operationalRepositories.settlementEvidenceRepository.record({tx,evidence});},
+   getUnmatched:operationalRepositories.settlementEvidenceRepository.getUnmatched,
+   list:operationalRepositories.settlementEvidenceRepository.listEvidence
+  },
   bankStatementRepository:baseRepositories.bankStatementRepository,
   reconciliationRepository:baseRepositories.reconciliationRepository,
   auditRepository:baseRepositories.auditRepository,
@@ -36,7 +40,9 @@ export function createPostgresAccountingServices({baseRepositories,operationalRe
  });
  const reconciliation=createSettlementReconciliation({
   evidenceRepository:operationalRepositories.settlementEvidenceRepository,
-  statementRepository:baseRepositories.bankStatementRepository,
+  statementRepository:{
+   async getUnmatched({statementLineId}){const row=await baseRepositories.bankStatementRepository.getUnmatched({statementLineId});return row?{...row,accountScope:row.account_scope,amountMinor:Number(row.amount_minor),providerReference:row.provider_reference,version:Number(row.version??1)}:null;}
+  },
   reconciliationRepository:baseRepositories.reconciliationRepository,
   authorization,
   audit:async()=>{ /* reconciliation adapter writes audit and outbox before commit */ },
