@@ -1,0 +1,19 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Barkalmo Employee Record",
+  "type":"object",
+  "required":["id","displayName","departmentId","jobTitle","employmentType","status","version"],
+  "properties":{
+    "id":{"type":"string","minLength":1},
+    "displayName":{"type":"string","minLength":1},
+    "departmentId":{"type":"string","minLength":1},
+    "jobTitle":{"type":"string","minLength":1},
+    "managerEmployeeId":{"type":["string","null"]},
+    "employmentType":{"enum":["full_time","part_time","contract","intern","temporary"]},
+    "status":{"enum":["onboarding","active","on_leave","resigned","terminated"]},
+    "startDate":{"type":"string","format":"date"},
+    "effectiveAt":{"type":["string","null"],"format":"date-time"},
+    "version":{"type":"integer","minimum":1}
+  },
+  "additionalProperties":false
+}
