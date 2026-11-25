@@ -121,3 +121,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement provider-hosted/tokenized payment adapters, verified webhook processing, customer ownership checks, fulfilment tracking and notification delivery.
 - [ ] Complete staging, accessibility, security, concurrency and end-to-end acceptance tests.
 \n\n## Phase 9 — Checkout backend orchestration\n- [x] Add dependency-injected server-side checkout orchestration with verified identity requirement, server-owned product pricing, currency consistency, shipping/tax quote adapters, idempotency replay and stock reservation boundary.\n- [x] Add unit-test coverage for order creation, idempotency, unavailable shops/products, quantity validation, mixed currencies and missing identity.\n- [x] Document the transactional PostgreSQL repository contract and concurrency/security acceptance gates.\n- [ ] Implement the PostgreSQL repository adapter, durable idempotency constraint, reservation schema and atomic stock reservation/release.\n- [ ] Register the authenticated checkout gateway route and connect verified customer sessions.\n- [ ] Run unit, PostgreSQL integration, concurrency and end-to-end tests; connect payment provider only after merchant capability checks.\n
+
+## Phase 10 — PostgreSQL checkout persistence and reservations
+- [x] Add PostgreSQL checkout repository adapter with transaction commit/rollback, tenant-scoped storefront/product reads, customer/order/order-line persistence and hashed tracking grants.
+- [x] Draft migration 006 for checkout idempotency keys, delivery snapshots, inventory reservation state and restricted reserve/release/fulfil functions.
+- [x] Correct the storefront composite unique key needed by tenant-scoped catalogue foreign keys in migration 003.
+- [x] Add adapter tests for transaction boundaries, rollback and tracking-token hash persistence.
+- [ ] Apply migrations 003–006 to disposable staging and verify clean ordered execution.
+- [ ] Configure real shipping/tax policy adapters, trusted PostgreSQL pool, customer session provider and reservation-expiry worker.
+- [ ] Add PostgreSQL concurrency tests for oversell prevention, partial reservation rollback, idempotency races, expiry/release and fulfilment.
+- [ ] Register authenticated checkout API route and connect production customer/merchant workflows.
