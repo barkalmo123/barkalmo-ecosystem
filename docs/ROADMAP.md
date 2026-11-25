@@ -11,6 +11,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [x] Add configurable shared entitlement decision logic and permission-driven admin navigation foundations.
 - [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
 - [ ] Modernize the complete admin workspace and product-scoped dashboards.
+- [x] Establish shared UI tokens and interaction patterns for dashboards, login forms, validation, notices and destructive-action confirmations; [ ] roll out and accessibility-test across product screens.
 
 ## Phase 0 — Foundation
 - [x] Create independent ecosystem repository.
