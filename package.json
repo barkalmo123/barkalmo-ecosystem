@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
-    "start": "node src/platform/server.js"
+    "start": "node src/platform/server.js",
+    "test:platform": "node --test test/audit-security.test.js test/postgres-producer-verifier.test.js test/postgres-pool.test.js test/platform-adapter-contract.test.js test/ecosystem-gateway.test.js"
   },
   "devDependencies": {
     "vite": "^6.4.1"
