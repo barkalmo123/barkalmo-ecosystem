@@ -246,3 +246,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Domain services remain the authorization authority. Vacancy publication continues to require an approved workforce requisition; AI drafts are not auto-published; hire handoff requires accepted offer verification.
 - Added administrative API tests, contract documentation and standalone preview.
 - Handler is not mounted; trusted identity, CSRF/origin enforcement, persistent repositories, monitoring and deployment remain integration dependencies. Tests are authored but not executed.
+
+
+## Consolidated implementation — workforce planning API
+
+- Added `src/hr/workforce-planning-http.js`, a Fetch-standard gateway dispatch adapter for position establishment, versioned position updates, vacancy-gap analysis, workforce budgets, requisition draft suggestions and HR requisition approvals.
+- Added protected route declarations in `src/gateway/workforce-planning-routes.js`. Reads and writes use separate gateway capabilities; domain-level permission checks remain authoritative for requisition approval and budget compensation visibility.
+- Added tests covering identity, department filter forwarding, write validation, versioned updates, budgets, requisition separation, route matching and route policy validation. Tests are authored but not executed.
+- Added `docs/WORKFORCE-PLANNING-API.md` and `previews/workforce-planning-api-preview.html`.
+- Integration remains incomplete: the central gateway composition must include these route declarations and dispatch adapter; production repositories, Careers adapter credentials, database transfer and end-to-end verification are pending. No Render deployment was started.
