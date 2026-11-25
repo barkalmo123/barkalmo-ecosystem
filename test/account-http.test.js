@@ -61,7 +61,7 @@ test("session revocation is account-scoped and revoke-all needs recent auth", as
   assert.deepEqual(calls[0], ["revokeSession", { accountId: "acct-1", sessionId: "session-123" }]);
   const denied = await dispatch(route("account-sessions-revoke-all"), req("/v1/account/sessions/revoke-all", "POST"));
   assert.equal(denied.status, 403);
-  const all = await dispatch(route("account-sessions-revoke-all"), req("/v1/account/sessions", "DELETE", null, {
+  const all = await dispatch(route("account-sessions-revoke-all"), req("/v1/account/sessions/revoke-all", "POST", null, {
     authenticationContext: { recentlyAuthenticated: true }
   }));
   assert.equal(all.status, 200);
