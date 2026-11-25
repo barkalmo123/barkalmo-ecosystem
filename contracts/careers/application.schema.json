@@ -6,7 +6,7 @@
  "properties":{
   "id":{"type":"string"},"vacancyId":{"type":"string"},"applicantId":{"type":"string"},
   "profile":{"type":"object","required":["fullName","email"],"properties":{"fullName":{"type":"string","minLength":1},"email":{"type":"string","format":"email"},"phone":{"type":["string","null"]},"cvFileId":{"type":["string","null"]},"portfolioUrl":{"type":["string","null"]},"coverLetter":{"type":["string","null"]}},"additionalProperties":false},
-  "answers":{"type":"object"},"stage":{"enum":["submitted","screening","shortlisted","interview","assessment","reference_check","offer_pending","offered","hired","rejected","withdrawn"]},
+  "profileSnapshot":{"type":"object","description":"Private point-in-time snapshot of the candidate living profile at application submission."},"profileVersion":{"type":["integer","null"],"minimum":1},"answers":{"type":"object"},"stage":{"enum":["submitted","screening","shortlisted","interview","assessment","reference_check","offer_pending","offered","hired","rejected","withdrawn"]},
   "submittedAt":{"type":"string","format":"date-time"},"version":{"type":"integer","minimum":1}
  },
  "additionalProperties":false
