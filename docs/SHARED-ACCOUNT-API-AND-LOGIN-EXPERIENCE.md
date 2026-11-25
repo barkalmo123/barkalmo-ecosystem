@@ -23,6 +23,7 @@ For an existing user, the provider's verified immutable issuer/subject mapping r
 ## Trust requirements
 
 - `request.identity.subject` is supplied by the authenticated gateway, never request JSON.
+- The gateway forwards optional `authenticationContext` and `verifiedIdentity` only from the trusted `authenticate` adapter result. The adapter must derive recent-authentication state from verified provider/session evidence and attach a newly linked identity only after its server-side callback has completed; never copy either value from request headers or JSON.
 - `request.authenticationContext.recentlyAuthenticated` must be set by trusted server middleware based on provider/session evidence; never accept it from the body.
 - `request.verifiedIdentity` for identity linking must be produced by a server-side provider callback/verifier; the API rejects identity assertions in browser JSON.
 - The account dispatch adapter must be composed behind the existing gateway. Do not expose it directly to the internet.
