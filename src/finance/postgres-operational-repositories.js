@@ -13,12 +13,12 @@ export function createFinanceOperationalRepositories({pool,baseRepositories}={})
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("A PostgreSQL pool is required.");
  if(!baseRepositories?.withTransaction||!baseRepositories?.journalRepository)throw new TypeError("Base finance PostgreSQL repositories are required.");
  const withTransaction=baseRepositories.withTransaction;
- const chartAccountRepository={
+ const chartAccountRepository={\n  auditIsAtomic:false,
   async create({tx,accountCode,accountName,accountType,currency,parentAccountId=null,allowPosting=true}){
    const db=txOf(tx);if(![accountCode,accountName].every(txt)||!cc(currency)||!["asset","liability","equity","income","expense"].includes(accountType)||typeof allowPosting!=="boolean")fail("INVALID_ACCOUNT","Chart account details are invalid.");
    return first(await db.query("INSERT INTO finance.chart_accounts(account_code,account_name,account_type,currency,parent_account_id,allow_posting) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[accountCode,accountName,accountType,currency,parentAccountId,allowPosting]));
   },
-  async get({accountId,scope="barkalmo_company"}){if(scope!=="barkalmo_company")fail("INVALID_SCOPE","Only company chart accounts are available.");return first(await pool.query("SELECT * FROM finance.chart_accounts WHERE id=$1 AND legal_entity_code=$2",[accountId,scope]));},
+  async get({accountId,scope="barkalmo_company"}){if(scope!=="barkalmo_company")fail("INVALID_SCOPE","Only company chart accounts are available.");const row=first(await pool.query("SELECT * FROM finance.chart_accounts WHERE id=$1 AND legal_entity_code=$2",[accountId,scope]));return row?{...row,id:row.id,status:row.status,currency:row.currency,allowPosting:row.allow_posting===true}:null;},
   async list({scope="barkalmo_company",includeInactive=true,limit=200}={}){if(scope!=="barkalmo_company"||!Number.isInteger(limit)||limit<1||limit>500)fail("INVALID_QUERY","Invalid chart account query.");const r=await pool.query("SELECT * FROM finance.chart_accounts WHERE legal_entity_code=$1 AND ($2::boolean OR status='active') ORDER BY account_code LIMIT $3",[scope,includeInactive,limit]);return r.rows;},
   async updateStatus({tx,accountId,status,allowPosting,expectedUpdatedAt}){const db=txOf(tx);if(!["active","inactive","archived"].includes(status)||typeof allowPosting!=="boolean")fail("INVALID_ACCOUNT_STATUS","Account status is invalid.");const r=await db.query("UPDATE finance.chart_accounts SET status=$3,allow_posting=$4,updated_at=now() WHERE id=$1 AND legal_entity_code=$2 AND updated_at=$5 RETURNING *",[accountId,"barkalmo_company",status,allowPosting,expectedUpdatedAt]);if(!first(r))fail("VERSION_CONFLICT","Chart account changed; reload before updating.");return first(r);}
  };
