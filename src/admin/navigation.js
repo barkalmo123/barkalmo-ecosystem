@@ -22,6 +22,8 @@ export const ADMIN_MODULES = Object.freeze([
   { id: "team-collaboration", label: "Team collaboration", group: "People & teams", permission: "team:collaboration:use", href: "/workspace/team" },
   { id: "ordering", label: "Orders & fulfilment", group: "Business", permission: "admin:orders:manage", href: "/admin/orders" },
   { id: "investors", label: "Investor workflows", group: "Business", permission: "admin:investors:manage", href: "/admin/investors" },
+  { id: "company-finance", label: "Company finance", group: "Finance", permission: "finance:dashboard:read", href: "/admin/finance" },
+  { id: "accounting", label: "Accounting & reconciliation", group: "Finance", permission: "finance:accounting:read", href: "/admin/finance/accounting" },
   { id: "billing", label: "Plans, billing & payments", group: "Commerce", permission: "admin:billing:manage", href: "/admin/billing" },
   { id: "usage", label: "Usage & entitlements", group: "Commerce", permission: "admin:usage:read", href: "/admin/usage" },
   { id: "domains", label: "Domains & hosting", group: "Commerce", permission: "admin:domains:manage", href: "/admin/domains" },
