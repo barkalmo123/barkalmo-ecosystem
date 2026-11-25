@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Barkalmo Company Bank Statement Line",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "statementLineId",
+    "accountScope",
+    "amountMinor",
+    "currency",
+    "postedAt",
+    "idempotencyKey"
+  ],
+  "properties": {
+    "statementLineId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "accountScope": {
+      "const": "barkalmo_company"
+    },
+    "amountMinor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "postedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "providerReference": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reconciliationStatus": {
+      "enum": [
+        "unmatched",
+        "matched",
+        "exception"
+      ]
+    }
+  }
+}
