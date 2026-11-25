@@ -35,7 +35,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    const minimum=new Date(clock().getTime()+noticePeriodDays*86400000);
    if(effective<minimum)fail("NOTICE_PERIOD_NOT_MET","Requested effective date is earlier than the stated notice period.");
    const items=requiredClearanceItems.map(key=>({key,status:"pending",ownerRole:key==="final_payroll_review"||key==="outstanding_leave_review"?"finance_hr":"department_manager",updatedAt:null,reason:null,evidenceReference:null}));
-   const saved=await exitRepository.create({exitCase:{employeeId,type,status:"planned",requestedEffectiveAt:effective.toISOString(),noticePeriodDays,reason,replacementRequired,clearanceItems:items,finalPayrollReview:{status:"pending"},revocation:{status:"not_started"},careers:{status:"not_requested"},createdBy:actor.accountId,createdAt:isoNow(clock),version:1}});
+   const saved=await exitRepository.create({exitCase:{employeeId,departmentId:employee.departmentId??null,jobTitle:employee.jobTitle??null,type,status:"planned",requestedEffectiveAt:effective.toISOString(),noticePeriodDays,reason,replacementRequired,clearanceItems:items,finalPayrollReview:{status:"pending"},revocation:{status:"not_started"},careers:{status:"not_requested"},createdBy:actor.accountId,createdAt:isoNow(clock),version:1}});
    await record(actor,"employee.exit_requested",saved.id,reason);return safeCase(saved);
   },
   async approveExit({actor,exitCaseId,decision,reason,expectedVersion}){
@@ -77,8 +77,17 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    const employee=await employeeRepository.get({employeeId:current.employeeId});if(!employee)return null;
    if(!["active","on_leave"].includes(employee.status))fail("EMPLOYEE_NOT_ACTIVE","Employee lifecycle is no longer eligible for exit processing.");
    // Mark the employment exit effective first with optimistic concurrency. Integrations are idempotent/retryable.
-   const updatedEmployee=await employeeRepository.updateLifecycle({employeeId:current.employeeId,expectedVersion:employee.version,patch:{status:current.type==="resignation"?"resigned":"terminated",effectiveAt:current.requestedEffectiveAt,statusReason:current.reason,exitCaseId:current.id,updatedAt:isoNow(clock)}});
-   if(!updatedEmployee)fail("STALE_EMPLOYEE_VERSION","Employee record changed; reload before processing.");
+   let updatedEmployee=employee;
+   const targetStatus=current.type==="resignation"?"resigned":"terminated";
+   // If a prior attempt changed the employee but failed before recording the exit case,
+   // recognize that exact exitCaseId and continue the idempotent integration saga.
+   if(employee.exitCaseId===current.id&&employee.status===targetStatus) {
+    updatedEmployee=employee;
+   } else {
+    if(!["active","on_leave"].includes(employee.status))fail("EMPLOYEE_NOT_ACTIVE","Employee lifecycle is no longer eligible for exit processing.");
+    updatedEmployee=await employeeRepository.updateLifecycle({employeeId:current.employeeId,expectedVersion:employee.version,patch:{status:targetStatus,effectiveAt:current.requestedEffectiveAt,statusReason:current.reason,exitCaseId:current.id,updatedAt:isoNow(clock)}});
+    if(!updatedEmployee)fail("STALE_EMPLOYEE_VERSION","Employee record changed; reload before processing.");
+   }
    let revocation={status:"pending"};
    try{
     if(!identityRevocationAdapter||typeof identityRevocationAdapter.revokeAllSessions!=="function")throw new Error("Identity revocation adapter unavailable.");
