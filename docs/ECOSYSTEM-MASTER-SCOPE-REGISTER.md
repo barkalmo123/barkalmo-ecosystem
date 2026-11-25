@@ -392,3 +392,5 @@ For remaining work, group related modules into coherent implementation batches a
 - Expanded the role editor's visible capability list to all 42 assignable capabilities in the database catalogue; the two root/global authority capabilities remain intentionally hidden and non-delegable.
 
 - Wired the central administrator workspace bootstrap and operational dashboard APIs into the built-in Supabase/RBAC adapter. Navigation now derives from verified capabilities and department scope. The dashboard deliberately returns unavailable states for HR, Careers, finance and operations until their source adapters are connected; no operational counts are fabricated. Added workspace tests.
+
+- Tightened administrator navigation to show only the connected overview, role management and audit/security pages. Removed broken placeholder admin links; product interfaces with incomplete adapters are labelled as previews/adapter-pending in quick access rather than represented as live modules.
