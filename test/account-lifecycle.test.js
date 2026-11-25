@@ -11,7 +11,6 @@ function setup() {
       getAccount:async id=>accounts.get(id)??null,
       updateProfile:async input=>{calls.push(["profile",input]);const a=accounts.get(input.accountId);if(!a)return null;a.displayName=input.displayName;return a;},
       linkExternalIdentity:async input=>{calls.push(["link",input]);return {linked:true};},
-      countActiveIdentities:async()=>1
     },
     sessionRepository:{
       revoke:async input=>{calls.push(["revoke",input]);return input.accountId==="account-0001"&&input.sessionId==="session-1";},
