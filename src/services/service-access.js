@@ -14,7 +14,7 @@ function validDate(value, name) {
   return date;
 }
 
-function validOverride(override, { accountId, serviceId }) {
+function validOverride(override, { accountId, serviceId, now }) {
   if (!override || override.enabled !== true) return false;
   if (override.authorityVerified !== true ||
       !Array.isArray(override.permissions) ||
@@ -23,7 +23,7 @@ function validOverride(override, { accountId, serviceId }) {
   if (typeof override.reason !== "string" || override.reason.trim().length < 8) return false;
   if (typeof override.authorityId !== "string" || !override.authorityId.trim()) return false;
   const expiresAt = validDate(override.expiresAt, "override.expiresAt");
-  return !expiresAt || expiresAt.getTime() > Date.now();
+  return !expiresAt || expiresAt.getTime() > now.getTime();
 }
 
 export function evaluateServiceAccess({
@@ -43,7 +43,7 @@ export function evaluateServiceAccess({
     throw new TypeError("accessEndsAt must be later than accessStartsAt.");
   }
 
-  const authorityGranted = validOverride(override, { accountId, serviceId });
+  const authorityGranted = validOverride(override, { accountId, serviceId, now: current });
   const started = !starts || current.getTime() >= starts.getTime();
   const notExpired = !ends || current.getTime() < ends.getTime();
   const paid = paymentStatus === "paid";
