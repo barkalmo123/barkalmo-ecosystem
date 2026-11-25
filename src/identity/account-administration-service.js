@@ -41,7 +41,7 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
     await tx.assertStatusChangeAllowed({actorId,account,targetStatus:status});
     const updated=await tx.updateAccountStatus({accountId,status,changedBy:actorId,changedAt:clock(),reason:why});
     if(typeof tx.revokeSessions!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Session revocation adapter is unavailable.");
-    if(status==="suspended")await tx.revokeSessions({accountId,revokedBy:actorId,reason:"account_suspended"});
+    if(status==="suspended"||status==="closed")await tx.revokeSessions({accountId,revokedBy:actorId,reason:status==="closed"?"account_closed":"account_suspended"});
     await audit(tx,{actorId,action:"identity.account.status_changed",targetId:accountId,reason:why,before:{status:account.status},after:{status}});
     return safeAccount(updated);
    });
