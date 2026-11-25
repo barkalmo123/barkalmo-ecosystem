@@ -11,7 +11,7 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
   const q=await pool.query(`select coalesce(array_agg(distinct rc.capability_key),array[]::text[]) as capabilities
    from access_private.role_assignments a join access_private.role_capabilities rc on rc.role_id=a.role_id
    where a.account_id=$1 and a.revoked_at is null
-   and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and ei.active=true and ia.status<>'active')`,[accountId]);
+   and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and (ei.active=false or ia.status<>'active'))`,[accountId]);
   return {capabilities:q.rows?.[0]?.capabilities||[]};
  }
  async function resolveDepartmentScope({accountId}={}){
