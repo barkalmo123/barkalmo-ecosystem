@@ -1,3 +1,4 @@
+import "../auth/supabase-browser.js";
 import { getDashboardSnapshot, filterSurfaces, ECOSYSTEM_SURFACES } from "./dashboard-model.js";
 
 const $=id=>document.getElementById(id);
