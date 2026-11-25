@@ -1,8 +1,1 @@
-const route=(id,pathPrefix,methods,capability)=>Object.freeze({id,productId:"admin",pathPrefix,methods:Object.freeze(methods),authenticationRequired:true,requiredCapabilities:Object.freeze([capability])});
-export const adminAccountAdministrationRoutes=Object.freeze([
- route("admin-accounts-read","/v1/admin/accounts",["GET"],"admin:accounts:read"),
- route("admin-account-history","/v1/admin/accounts",["GET"],"admin:accounts:read"),
- route("admin-account-invitations","/v1/admin/accounts/invitations",["POST"],"admin:accounts:manage"),
- route("admin-account-status","/v1/admin/accounts",["PATCH"],"admin:accounts:manage"),
- route("admin-account-identities","/v1/admin/accounts",["POST","DELETE"],"admin:accounts:manage")
-]);
+export const adminAccountAdministrationRoutes=Object.freeze([{id:"admin-account-administration",productId:"admin",pathPrefix:"/v1/admin/accounts",methods:["GET","POST","PATCH","DELETE"],authenticationRequired:true,requiredCapabilities:["admin:accounts:read"]}].map(route=>Object.freeze({...route,methods:Object.freeze(route.methods),requiredCapabilities:Object.freeze(route.requiredCapabilities)})));
