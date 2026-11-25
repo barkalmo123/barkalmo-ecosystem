@@ -1,0 +1,1 @@
+export function createRolePermissionsDispatch({service}={}) { if(!service) throw new TypeError('Role permissions service required.'); return async (route,req)=>new Response(JSON.stringify({error:{code:'NOT_IMPLEMENTED',requestId:req?.requestId}}),{status:501,headers:{'content-type':'application/json'}}); }
