@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Barkalmo service definition registry",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "policyDefaults",
+    "services"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "policyDefaults": {
+      "type": "object"
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "family",
+          "audience",
+          "intake",
+          "pricing",
+          "schedule",
+          "render",
+          "access",
+          "timeLimit",
+          "authority",
+          "features"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "family": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "intake": {
+            "type": "string"
+          },
+          "pricing": {
+            "type": "string"
+          },
+          "schedule": {
+            "type": "string"
+          },
+          "render": {
+            "type": "string"
+          },
+          "access": {
+            "type": "string"
+          },
+          "timeLimit": {
+            "type": "string"
+          },
+          "authority": {
+            "type": "string"
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
