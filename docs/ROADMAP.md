@@ -225,3 +225,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement durable subscription repository, account/idempotency constraints and provider-specific M-Pesa/Paystack verification adapters.
 - [ ] Add renewal, pending-plan-change and cancellation schedulers, invoice/tax handling, dunning and notifications.
 - [ ] Connect subscription state to product access enforcement; run unit, provider sandbox, concurrency, recovery and cross-product staging tests.
+
+ 
+## Phase 20 — Effective Entitlements and Product Access
+- [x] Resolve trusted active subscriptions into the existing entitlement engine's plan shape.
+- [x] Fall back to the trusted Free plan for missing, pending, suspended, cancelled, expired or out-of-period subscriptions.
+- [x] Preserve access through period-end cancellation; make grace-period access an explicit server-side opt-in with a bounded deadline.
+- [x] Expose effective-plan lookup for Phase 17 metering, product feature/quota decisions and account entitlement summaries.
+- [x] Add policy tests, documentation and an interactive HTML preview.
+- [ ] Implement the durable current-subscription lookup and trusted Free/paid plan resolver in the approved billing data service.
+- [ ] Integrate entitlement checks and atomic usage reservations into each product API; add subscription event propagation and cache invalidation.
+- [ ] Validate product-by-product access behavior, account isolation, grace expiry, concurrency and staging rollback.
