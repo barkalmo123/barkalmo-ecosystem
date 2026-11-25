@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {safeLifecycleCase,summarizeOnboarding,summarizeExits,buildLifecycleWorklist,lifecycleReadiness} from "../src/admin/employee-lifecycle-model.js";
+const onboarding=[{id:"ob1",status:"onboarding",employeeId:"e1",salary:999,documents:[{fileId:"secret",type:"contract",fileContent:"private"}],tasks:[{key:"contract",status:"complete"},{key:"induction",status:"pending",ownerRole:"line_manager"}],accountProvisioning:{status:"not_requested"}},{id:"ob2",status:"awaiting_hr_approval",tasks:[]}];
+const exits=[{id:"ex1",status:"approved",clearanceItems:[{key:"equipment",status:"pending",ownerRole:"it_asset_manager"}],finalPayrollReview:{status:"pending"}},{id:"ex2",status:"effective",revocation:{status:"retry_required"}}];
+test("lifecycle cases strip private data and private document references",()=>{const r=safeLifecycleCase(onboarding[0]);assert.equal("salary" in r,false);assert.equal("fileContent" in r.documents[0],false);assert.equal("fileId" in r.documents[0],false);});
+test("onboarding summary counts task and activation blockers",()=>{assert.deepEqual(summarizeOnboarding(onboarding),{total:2,awaitingApproval:1,inProgress:1,completed:0,tasksTotal:2,tasksDone:1,blockedActivation:1});});
+test("exit summary counts clearance, payroll and revocation follow-up",()=>{assert.deepEqual(summarizeExits(exits),{total:2,awaitingDecision:0,approved:1,effective:1,cancelled:0,revocationFollowUp:1,clearanceOutstanding:1,finalPayrollReviews:1});});
+test("worklist exposes pending approvals, tasks, clearances and revocation retry",()=>{const w=buildLifecycleWorklist({onboarding,exits});assert.equal(w.length,5);assert.ok(w.some(x=>x.kind==="access_revocation"&&x.priority==="critical"));assert.ok(w.some(x=>x.kind==="hire_approval"));});
+test("readiness combines onboarding and exit controls",()=>{const r=lifecycleReadiness({onboarding,exits});assert.equal(r.critical,1);assert.equal(r.high,3);});
