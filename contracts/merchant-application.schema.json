@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-application.schema.json",
+  "title": "Barkalmo Merchant Application",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["applicationId", "applicantAccountId", "businessName", "businessType", "countryCode", "status", "submittedAt", "updatedAt"],
+  "properties": {
+    "applicationId": {"type":"string","minLength":8,"maxLength":160},
+    "applicantAccountId": {"type":"string","minLength":1,"maxLength":200},
+    "businessName": {"type":"string","minLength":2,"maxLength":160},
+    "tradingName": {"type":"string","maxLength":160},
+    "businessType": {"enum":["individual","sole-proprietor","partnership","limited-company","nonprofit","other"]},
+    "countryCode": {"type":"string","pattern":"^[A-Z]{2}$"},
+    "contactEmail": {"type":"string","format":"email"},
+    "contactPhone": {"type":"string","maxLength":40},
+    "businessDescription": {"type":"string","maxLength":3000},
+    "websiteUrl": {"type":"string","format":"uri"},
+    "status": {"enum":["draft","submitted","under-review","needs-information","approved","rejected","suspended"]},
+    "reviewerAccountId": {"type":"string","maxLength":200},
+    "reviewNote": {"type":"string","maxLength":3000},
+    "submittedAt": {"type":"string","format":"date-time"},
+    "reviewedAt": {"type":"string","format":"date-time"},
+    "updatedAt": {"type":"string","format":"date-time"}
+  }
+}
