@@ -17,7 +17,7 @@ export default defineConfig({
         "admin-permissions.html",
         "admin-products.html",
         "admin-organization.html",
-        "admin-employees.html",
+        "admin-employees.html",\n        "admin-hr-departments.html",
         "admin-employee-lifecycle.html",
         "admin-team-operations.html",
         "admin-workforce.html",
