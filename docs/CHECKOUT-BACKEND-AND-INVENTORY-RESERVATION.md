@@ -7,7 +7,7 @@
 
 ## Repository adapter requirements
 The production adapter must implement the repository methods documented in the module. `transaction(work)` must bind all `tx.*` methods to one database transaction. The following guarantees are mandatory:
-- `findOrderByIdempotencyKey` scopes by authenticated customer and key. A database unique constraint on the effective idempotency scope must resolve concurrent retries safely; catch unique conflicts and return the committed order.
+- `findOrderByIdempotencyKey` scopes by authenticated customer, resolved storefront and key. Resolve the storefront before looking up a retry; do not trust a tenant ID supplied by the browser. A database unique constraint on the effective idempotency scope must resolve concurrent retries safely; catch unique conflicts and return the committed order.
 - `findPublishedStorefront` joins the storefront to a merchant tenant and returns only `storefronts.status='published'` and `merchant_tenants.status='active'`.
 - `loadCheckoutProducts` uses tenant/storefront scope and returns only published products and active variants; it ignores all browser prices, names, tenant IDs and currency.
 - `quoteShipping` and `calculateTax` must use configured merchant rules and return integer minor-unit values in the storefront currency. If no valid rule exists, fail closed rather than inventing a zero rate.
