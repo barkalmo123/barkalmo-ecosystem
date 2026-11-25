@@ -53,7 +53,7 @@ function courseCard(course) {
 function showService(service) {
   const dialog = document.createElement("dialog");
   dialog.className = "platform-dialog";
-  const route = service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : null;
+  const route = service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "business-eshops" ? "/business-eshops.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : null;
   dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon">${safe(service.icon ?? "✦")}</span><button class="platform-dialog-close" aria-label="Close">×</button></div>
   <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
   <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required when enabled" : "Not specified"}</dd></div></dl>
