@@ -1,0 +1,471 @@
+{
+  "schemaVersion": "1.0.0",
+  "policyDefaults": {
+    "preview": {
+      "allowedBeforePayment": true,
+      "watermark": true,
+      "disableDownload": true,
+      "disableExport": true,
+      "disableScreenshotQuality": true
+    },
+    "authorityOverride": {
+      "requiresPermission": "admin:service-access:override",
+      "requiresReason": true,
+      "requiresAudit": true,
+      "scope": "customer-and-service"
+    },
+    "payment": {
+      "unlockOnVerifiedProviderEvent": true,
+      "neverTrustBrowserConfirmation": true
+    },
+    "time": {
+      "startAndEndOptional": true,
+      "expiredAccessDenied": true
+    }
+  },
+  "services": [
+    {
+      "id": "hybrid-cyber",
+      "name": "Hybrid Cyber Services",
+      "family": "cyber",
+      "audience": "individuals,businesses",
+      "intake": "service-request",
+      "pricing": "fixed-or-quote",
+      "schedule": "optional",
+      "render": "job-status-and-digital-output",
+      "access": "paid-or-approved",
+      "timeLimit": "per-order",
+      "authority": "cyber-operations",
+      "features": [
+        "remote-service-requests",
+        "physical-centre-requests",
+        "job-tracking",
+        "support"
+      ]
+    },
+    {
+      "id": "academy",
+      "name": "Barkalmo Academy",
+      "family": "education",
+      "audience": "learners",
+      "intake": "course-enrolment",
+      "pricing": "course-fee-or-scholarship",
+      "schedule": "course-calendar",
+      "render": "course-content-and-certificates",
+      "access": "enrolment-entitlement",
+      "timeLimit": "course-period-or-course-policy",
+      "authority": "academy-administration",
+      "features": [
+        "courses",
+        "assessments",
+        "tutors",
+        "certificates",
+        "online-classes"
+      ]
+    },
+    {
+      "id": "lms-school",
+      "name": "LMS School",
+      "family": "education",
+      "audience": "schools,teachers,learners",
+      "intake": "school-onboarding",
+      "pricing": "institutional-or-configured",
+      "schedule": "academic-calendar",
+      "render": "learning-content-and-reports",
+      "access": "school-membership",
+      "timeLimit": "academic-period",
+      "authority": "school-administrator",
+      "features": [
+        "school-management",
+        "classes",
+        "assessments",
+        "reports"
+      ]
+    },
+    {
+      "id": "code-studio",
+      "name": "Code Studio",
+      "family": "technology",
+      "audience": "learners,developers",
+      "intake": "workspace-provisioning",
+      "pricing": "free-quota-or-subscription",
+      "schedule": "immediate",
+      "render": "sandboxed-code-output",
+      "access": "plan-and-usage",
+      "timeLimit": "subscription-or-none",
+      "authority": "code-studio-administration",
+      "features": [
+        "code-editor",
+        "supported-runtimes",
+        "projects",
+        "offline-capabilities"
+      ]
+    },
+    {
+      "id": "community-hub",
+      "name": "Community Hub",
+      "family": "community",
+      "audience": "members,groups",
+      "intake": "account-and-group-membership",
+      "pricing": "free-or-entitled",
+      "schedule": "immediate",
+      "render": "messages-and-media",
+      "access": "membership-and-permission",
+      "timeLimit": "membership-period",
+      "authority": "community-moderation",
+      "features": [
+        "groups",
+        "messaging",
+        "calls",
+        "files",
+        "ai-assistant"
+      ]
+    },
+    {
+      "id": "barkalmo-ai",
+      "name": "Barkalmo AI",
+      "family": "technology",
+      "audience": "approved-ecosystem-users",
+      "intake": "prompt-or-api-request",
+      "pricing": "free-quota-or-credits",
+      "schedule": "immediate",
+      "render": "generated-response-or-file",
+      "access": "plan-and-usage",
+      "timeLimit": "usage-period",
+      "authority": "ai-administration",
+      "features": [
+        "assistant",
+        "generation",
+        "integrations"
+      ]
+    },
+    {
+      "id": "careers",
+      "name": "Careers",
+      "family": "business",
+      "audience": "employers,candidates",
+      "intake": "vacancy-or-application",
+      "pricing": "free-or-employer-plan",
+      "schedule": "vacancy-deadline",
+      "render": "application-record-and-documents",
+      "access": "role-and-application-status",
+      "timeLimit": "vacancy-window",
+      "authority": "careers-administration",
+      "features": [
+        "vacancies",
+        "applications",
+        "shortlisting",
+        "communications"
+      ]
+    },
+    {
+      "id": "ordering",
+      "name": "Ordering",
+      "family": "commerce",
+      "audience": "customers,fulfilment-teams",
+      "intake": "customer-order",
+      "pricing": "order-total",
+      "schedule": "fulfilment-window",
+      "render": "order-confirmation-and-receipt",
+      "access": "order-ownership",
+      "timeLimit": "order-policy",
+      "authority": "orders-administration",
+      "features": [
+        "catalogue",
+        "orders",
+        "fulfilment",
+        "receipts"
+      ]
+    },
+    {
+      "id": "investor-platform",
+      "name": "Investor Platform",
+      "family": "business",
+      "audience": "investors,applicants",
+      "intake": "investment-enquiry-or-application",
+      "pricing": "case-specific",
+      "schedule": "opportunity-window",
+      "render": "application-and-disclosure-pack",
+      "access": "verified-account-and-case-permission",
+      "timeLimit": "opportunity-window",
+      "authority": "investor-administration",
+      "features": [
+        "opportunities",
+        "applications",
+        "disclosures"
+      ]
+    },
+    {
+      "id": "data-analytics",
+      "name": "Data & Analytics",
+      "family": "professional-services",
+      "audience": "individuals,businesses,researchers",
+      "intake": "brief-and-data-upload",
+      "pricing": "quote-or-package",
+      "schedule": "queue-and-deadline",
+      "render": "watermarked-report-preview-and-final-files",
+      "access": "payment-or-authority-release",
+      "timeLimit": "per-order-or-agreement",
+      "authority": "service-operations",
+      "features": [
+        "data-cleaning",
+        "statistics",
+        "modelling",
+        "visualization",
+        "reports"
+      ]
+    },
+    {
+      "id": "cybersecurity",
+      "name": "Cybersecurity Services",
+      "family": "cyber",
+      "audience": "individuals,businesses",
+      "intake": "security-scope-and-consent",
+      "pricing": "quote-or-package",
+      "schedule": "appointment-or-queue",
+      "render": "redacted-findings-preview-and-final-report",
+      "access": "payment-and-scope-approval",
+      "timeLimit": "per-engagement",
+      "authority": "security-operations",
+      "features": [
+        "security-assessment",
+        "awareness",
+        "hardening",
+        "training"
+      ]
+    },
+    {
+      "id": "building-with-barkalmo",
+      "name": "Website Builder",
+      "family": "builder",
+      "audience": "individuals,businesses",
+      "intake": "workspace-creation",
+      "pricing": "free-quota-plus-paid-plans",
+      "schedule": "immediate",
+      "render": "live-preview-and-published-site",
+      "access": "plan-entitlement-and-domain-verification",
+      "timeLimit": "subscription-or-domain-term",
+      "authority": "builder-administration",
+      "features": [
+        "visual-builder",
+        "templates",
+        "custom-code",
+        "free-subdomain",
+        "custom-domain",
+        "hosting",
+        "publish"
+      ]
+    },
+    {
+      "id": "barkalmo-creative-studio",
+      "name": "Creative Studio",
+      "family": "creative",
+      "audience": "individuals,businesses",
+      "intake": "document-or-image-project",
+      "pricing": "free-quota-plus-paid-credits",
+      "schedule": "immediate",
+      "render": "watermarked-preview-and-export",
+      "access": "plan-entitlement-or-authority-release",
+      "timeLimit": "usage-period-or-none",
+      "authority": "creative-administration",
+      "features": [
+        "cv-builder",
+        "resume-builder",
+        "application-letters",
+        "image-editor",
+        "export"
+      ]
+    },
+    {
+      "id": "web-development",
+      "name": "Web Development Services",
+      "family": "professional-services",
+      "audience": "businesses,organisations",
+      "intake": "project-brief",
+      "pricing": "quote-and-milestones",
+      "schedule": "project-plan",
+      "render": "staging-preview-and-production-release",
+      "access": "milestone-payment-or-authority",
+      "timeLimit": "project-agreement",
+      "authority": "development-operations",
+      "features": [
+        "custom-websites",
+        "web-applications",
+        "maintenance"
+      ]
+    },
+    {
+      "id": "ecommerce-builder",
+      "name": "E-commerce Store Builder",
+      "family": "commerce",
+      "audience": "businesses,merchants",
+      "intake": "store-setup-wizard",
+      "pricing": "free-trial-or-plan-plus-transaction-fees",
+      "schedule": "immediate-after-approval",
+      "render": "storefront-preview-and-published-shop",
+      "access": "merchant-approval-and-plan-entitlement",
+      "timeLimit": "subscription",
+      "authority": "merchant-and-commerce-administration",
+      "features": [
+        "store-themes",
+        "product-catalogue",
+        "cart",
+        "checkout",
+        "orders",
+        "coupons",
+        "inventory",
+        "analytics"
+      ]
+    },
+    {
+      "id": "portfolio-builder",
+      "name": "Portfolio Builder",
+      "family": "builder",
+      "audience": "professionals,creatives,students",
+      "intake": "portfolio-setup",
+      "pricing": "free-quota-plus-paid-features",
+      "schedule": "immediate",
+      "render": "portfolio-preview-and-published-page",
+      "access": "plan-entitlement",
+      "timeLimit": "subscription-or-none",
+      "authority": "builder-administration",
+      "features": [
+        "templates",
+        "projects-gallery",
+        "profile",
+        "contact-form",
+        "seo",
+        "custom-domain"
+      ]
+    },
+    {
+      "id": "business-eshops",
+      "name": "Business E-shops",
+      "family": "commerce",
+      "audience": "businesses,customers",
+      "intake": "merchant-application-and-store-setup",
+      "pricing": "merchant-plan-and-configured-transaction-fees",
+      "schedule": "after-admin-approval",
+      "render": "public-searchable-storefront-and-customer-checkout",
+      "access": "approved-merchant-and-active-plan",
+      "timeLimit": "subscription-or-none",
+      "authority": "merchant-onboarding-and-commerce-administration",
+      "features": [
+        "public-storefront",
+        "product-search",
+        "categories",
+        "tags",
+        "seo",
+        "sitemap",
+        "structured-data",
+        "cart",
+        "checkout",
+        "customer-orders"
+      ]
+    },
+    {
+      "id": "merchant-portal",
+      "name": "Business Merchant Portal",
+      "family": "commerce",
+      "audience": "approved-merchants,staff",
+      "intake": "merchant-registration-and-kyc",
+      "pricing": "merchant-plan-and-settlement-rules",
+      "schedule": "automatic-provisioning-after-approval",
+      "render": "private-business-dashboard-and-financial-reports",
+      "access": "verified-merchant-role-and-account-status",
+      "timeLimit": "account-and-plan-status",
+      "authority": "merchant-administration",
+      "features": [
+        "business-profile",
+        "staff-roles",
+        "products",
+        "inventory",
+        "orders",
+        "payment-account-onboarding",
+        "transactions",
+        "ledger",
+        "refunds",
+        "settlements",
+        "payouts",
+        "reports"
+      ]
+    },
+    {
+      "id": "digital-marketing",
+      "name": "Digital Marketing",
+      "family": "professional-services",
+      "audience": "businesses,organisations",
+      "intake": "marketing-brief",
+      "pricing": "package-or-retainer",
+      "schedule": "campaign-calendar",
+      "render": "campaign-preview-and-performance-reports",
+      "access": "payment-or-contract",
+      "timeLimit": "campaign-or-retainer-period",
+      "authority": "marketing-operations",
+      "features": [
+        "seo",
+        "content",
+        "campaigns",
+        "analytics",
+        "social-media"
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "Software Development",
+      "family": "professional-services",
+      "audience": "businesses,organisations",
+      "intake": "technical-project-brief",
+      "pricing": "quote-and-milestones",
+      "schedule": "project-plan",
+      "render": "staging-demo-and-release",
+      "access": "milestone-payment-or-authority",
+      "timeLimit": "project-agreement",
+      "authority": "development-operations",
+      "features": [
+        "custom-software",
+        "integrations",
+        "automation",
+        "maintenance"
+      ]
+    },
+    {
+      "id": "data-analysis-classroom",
+      "name": "Data Analysis Classroom",
+      "family": "education",
+      "audience": "learners",
+      "intake": "class-enrolment",
+      "pricing": "course-fee-or-entitlement",
+      "schedule": "class-calendar",
+      "render": "learning-materials-and-project-feedback",
+      "access": "enrolment-entitlement",
+      "timeLimit": "class-period",
+      "authority": "classroom-administration",
+      "features": [
+        "practical-training",
+        "datasets",
+        "projects",
+        "feedback"
+      ]
+    },
+    {
+      "id": "professional-services",
+      "name": "Professional & ICT Services",
+      "family": "professional-services",
+      "audience": "individuals,businesses",
+      "intake": "service-request",
+      "pricing": "fixed-or-quote",
+      "schedule": "optional",
+      "render": "protected-preview-and-final-delivery",
+      "access": "payment-or-authority-release",
+      "timeLimit": "per-order-or-agreement",
+      "authority": "service-operations",
+      "features": [
+        "ict-support",
+        "consultancy",
+        "automation",
+        "digital-transformation"
+      ]
+    }
+  ]
+}
