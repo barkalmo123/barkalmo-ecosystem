@@ -373,3 +373,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Production identity token verification, role/capability and department resolvers, distributed rate limiting, actual product dispatch adapters, producer registrations, private Render secrets and runtime deployment remain outstanding. The server deliberately fails closed without these adapters.
 
 - Verification note: focused platform tests and Vite build passed on commit `8bb3f427935dd22ace94cd0518e091f8f6216510`. Full repository run discovered 456 tests: 416 passed and 40 failed across existing product modules, including a Node 22 JSON-module import issue. Full-suite stabilization remains a release gate; see `docs/QUALITY-VERIFICATION-BASELINE.md`.
+
+## Phase 71 — Central identity verification and role-based access control
+
+- Applied Supabase migration `20261125161636_access_control_foundation` to project `vlmcfymcwzgzwwoedeoo`. It creates private `access_private` capability, role, role-capability, account-assignment and rate-limit tables; seeds 44 capabilities and a system-managed `super-admin` role.
+- Added dedicated least-privilege database role `barkalmo_backend` (`NOLOGIN`, `NOSUPERUSER`, `NOBYPASSRLS`) with explicit private-schema grants and RLS policies. Anonymous and authenticated browser roles have no access. The backend role still needs a password and LOGIN enabled before any runtime connection.
+- Added restricted `access_private.account_exists(uuid)` function; backend can verify an Auth subject without reading email or profile fields.
+- Added server-side Supabase Auth token verification, PostgreSQL access/capability/department resolver, persistent rate limiting, role administration service and HTTP dispatcher. Registered role API through the central gateway.
+- Role management now enforces department scope, least-privilege grants, hidden root/global capabilities, target account existence, no self-assignment or self-revocation, mandatory reasons hashed at rest, transactional audit events and last-super-admin protection.
+- Added one-time, transactionally locked super-admin bootstrap through `BARKALMO_BOOTSTRAP_ADMIN_SUBJECT`. No account has been assigned super-admin yet; the subject must be set privately only after the first Supabase Auth user exists.
+- Added focused tests for RBAC, API boundary, Supabase Auth verification and bootstrap. Render remains empty and deployment is still deferred. See `docs/CENTRAL-ACCESS-CONTROL-RBAC.md`.
