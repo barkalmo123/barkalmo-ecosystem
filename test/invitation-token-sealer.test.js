@@ -15,7 +15,7 @@ test("seals and opens invitation tokens with AES-256-GCM",()=>{
 test("rejects invitation envelope tampering and context substitution",()=>{
  const sealer=createInvitationTokenSealer({key});
  const envelope=sealer.seal({...context,token:"x".repeat(43)});
- assert.throws(()=>sealer.open({envelope:{...envelope,ciphertext:envelope.ciphertext.slice(0,-1)+"A"},...context}));
+ const alteredTag=(envelope.tag[0]==="A"?"B":"A")+envelope.tag.slice(1);\n assert.throws(()=>sealer.open({envelope:{...envelope,tag:alteredTag},...context}));
  assert.throws(()=>sealer.open({envelope,...context,accountId:"account-999"}));
 });
 test("requires a strict base64 32-byte encryption key",()=>{
