@@ -2,6 +2,7 @@ import registry from "../config/services.example.json";
 import { featureFlags } from "./config/feature-flags.js";
 import { getVisibleServices } from "./config/service-registry.js";
 import "./styles.css";
+import "./ui/design-system.css";
 
 const app = document.querySelector("#app");
 
