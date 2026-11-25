@@ -14,12 +14,18 @@ const PERMISSIONS=Object.freeze({
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,clock=()=>new Date()}={}) {
+export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||!departmentRepository||typeof departmentRepository.get!=="function"||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
  for(const m of ["create","get","list","updateLifecycle","transferDepartment"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
  async function permit(actor,permission){if(!actor||!nonempty(actor.accountId))fail("AUTH_REQUIRED","Verified employee identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
  async function audited(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
+ async function emitLifecycle(employee,eventType,sourceReference){
+  if(!lifecycleEventPublisher)return "not_configured";
+  if(typeof lifecycleEventPublisher.publish!=="function"||!lifecycleEventActor?.accountId)return "not_configured";
+  try{await lifecycleEventPublisher.publish({actor:lifecycleEventActor,event:{employeeId:employee.id,eventType,lifecycleVersion:employee.version,status:employee.status,departmentId:employee.departmentId??null,positionId:employee.positionId??null,managerEmployeeId:employee.managerEmployeeId??null,effectiveAt:employee.effectiveAt??null,sourceReference:sourceReference??null,idempotencyKey:employee.id+":v"+employee.version}});return "recorded";}
+  catch(error){try{await audit({actorId:lifecycleEventActor.accountId,action:"employee.lifecycle_event_pending",targetId:employee.id,reason:eventType+":"+(error?.code??"OUTBOX_UNAVAILABLE"),occurredAt:clock().toISOString()});}catch{}return "pending_reconciliation";}
+ }
  return Object.freeze({
   permissions:PERMISSIONS,
   async addEmployee({actor,employee,reason}) {
@@ -29,7 +35,8 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    const record={...employee,status:"onboarding",createdAt:clock().toISOString(),version:1};
    const saved=await employeeRepository.create({employee:record});
    await audited(actor,"employee.created",saved.id,reason);
-   return safeEmployee(saved);
+   const lifecycleEventStatus=await emitLifecycle(saved,"employee.created",saved.id);
+   return Object.freeze({...safeEmployee(saved),lifecycleEventStatus});
   },
   async directory({actor,limit=50,departmentId=null}) {
    await permit(actor,PERMISSIONS.directory);
@@ -49,7 +56,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
    if(current.departmentId===departmentId)fail("SAME_DEPARTMENT","Employee is already assigned to this department.");
    const updated=await employeeRepository.transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
-   if(updated)await audited(actor,"employee.department_transferred",employeeId,reason);
+   if(updated){await audited(actor,"employee.department_transferred",employeeId,reason);await emitLifecycle(updated,"employee.department_transferred",employeeId);}
    return updated?safeEmployee(updated):null;
   },
   async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
@@ -60,7 +67,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    if(!TRANSITIONS[current.status]?.includes(status))fail("INVALID_TRANSITION","Employment status transition is not permitted.");
    const date=new Date(effectiveAt);if(!Number.isFinite(date.getTime()))fail("INVALID_DATE","Effective date is invalid.");
    const updated=await employeeRepository.updateLifecycle({employeeId,expectedVersion,patch:{status,effectiveAt:date.toISOString(),statusReason:reason,updatedAt:clock().toISOString()}});
-   if(updated)await audited(actor,"employee.status_changed",employeeId,reason);
+   if(updated){await audited(actor,"employee.status_changed",employeeId,reason);const eventType=status==="active"?"employee.activated":status==="terminated"?"employee.terminated":status==="retired"?"employee.retired":"employee.status_changed";await emitLifecycle(updated,eventType,employeeId);}
    return updated?safeEmployee(updated):null;
   },
   async createPayrollDraft({actor,payPeriod,entries,reason}) {
