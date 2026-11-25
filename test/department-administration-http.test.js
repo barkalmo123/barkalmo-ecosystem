@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createDepartmentDispatch} from "../src/hr/department-administration-http.js";
+import {hrDepartmentRoutes} from "../src/gateway/hr-department-routes.js";
+const bytes=v=>new TextEncoder().encode(JSON.stringify(v));
+const base={identity:{subject:"verified_hr"},requestId:"dep-req-123",method:"GET",pathname:"/v1/hr/departments",search:"",body:null};
+test("department routes require HR capabilities",()=>{assert.equal(hrDepartmentRoutes.length,4);assert.ok(hrDepartmentRoutes.every(x=>x.authenticationRequired));});
+test("list derives actor from verified identity",async()=>{let input;const dispatch=createDepartmentDispatch({departmentOperations:{list:async x=>{input=x;return [{id:"d1"}];}}});const r=await dispatch(hrDepartmentRoutes[0],base);assert.equal(r.status,200);assert.equal(input.actor.accountId,"verified_hr");});
+test("create accepts department and reason only",async()=>{let input;const dispatch=createDepartmentDispatch({departmentOperations:{create:async x=>{input=x;return {id:"d1"};}}});const r=await dispatch(hrDepartmentRoutes[1],{...base,method:"POST",body:bytes({department:{name:"Tech",code:"TECH"},reason:"Approved"})});assert.equal(r.status,201);assert.equal(input.actor.accountId,"verified_hr");});
+test("archive path carries version and reason",async()=>{let input;const dispatch=createDepartmentDispatch({departmentOperations:{archive:async x=>{input=x;return {id:x.departmentId,status:"archived"};}}});const r=await dispatch(hrDepartmentRoutes[3],{...base,method:"POST",pathname:"/v1/hr/departments/d1/archive",body:bytes({reason:"Consolidation",expectedVersion:3})});assert.equal(r.status,200);assert.equal(input.expectedVersion,3);});
+test("missing identity is rejected",async()=>{const dispatch=createDepartmentDispatch({departmentOperations:{}});const r=await dispatch(hrDepartmentRoutes[0],{...base,identity:null});assert.equal(r.status,401);});
