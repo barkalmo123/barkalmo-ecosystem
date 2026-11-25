@@ -167,3 +167,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Select and connect the approved OIDC provider, verification/recovery/MFA and session rotation.
 - [ ] Mount authenticated HTTP endpoints and secure browser session/cookie/CSRF controls.
 - [ ] Run lifecycle, recovery, revocation, account isolation and cross-product integration tests.
+
+## Phase 14 — Shared Account API and Login Experience
+- [x] Add authenticated profile read/update API dispatch using the verified gateway account subject.
+- [x] Add verified identity-link dispatch that rejects identity assertions in browser JSON and requires trusted recent-authentication context.
+- [x] Add account-scoped single-session revocation and a distinct recent-authentication-gated revoke-all route.
+- [x] Add a provider-callback registration helper; keep provider login/registration callbacks outside browser-facing JSON routes.
+- [x] Add route declarations, dispatch tests, integration documentation and an interactive HTML account-experience preview.
+- [ ] Approve and configure an OIDC provider, trusted callback middleware and secure browser session/CSRF controls.
+- [ ] Implement persistent account/session repositories and trusted capability grants in the separate identity database project.
+- [ ] Mount the account routes in the deployed gateway; run unit, integration, security and cross-product SSO tests.
