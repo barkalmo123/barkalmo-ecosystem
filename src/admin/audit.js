@@ -1,3 +1,4 @@
+import "../auth/supabase-browser.js";
 const $=id=>document.getElementById(id);let token=null,cursor=null;
 const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;};
 async function api(path){const r=await fetch(path,{headers:{accept:"application/json",authorization:"Bearer "+token},cache:"no-store"});const p=await r.json().catch(()=>({}));if(!r.ok)throw new Error(p?.error?.message||p?.error?.code||"Request failed ("+r.status+")");return p.data;}
