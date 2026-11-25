@@ -345,3 +345,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Mount routes into the production gateway with trusted role/capability and department resolvers.
 - [ ] Integrate identity-session revocation for employee termination and verified Careers requisition synchronization.
 - [ ] Add provider-verified payroll evidence ingestion and approved payroll execution separately.
+
+
+## Phase 30 — HR department management foundation
+- [x] Add a department schema and persistence-neutral domain service for listing, creation, updates and soft archival.
+- [x] Add protected HR department route declarations and framework-neutral HTTP dispatch.
+- [x] Require trusted permission checks, audit reasons and expected-version updates; do not expose hard deletion.
+- [x] Add domain and HTTP contract tests plus an HTML preview.
+- [ ] Implement durable department repository with unique normalized codes, atomic compare-and-swap and dependency-aware archive guard.
+- [ ] Validate department references during employee create/update and requisition creation.
+- [ ] Mount HR department and employee routes into the actual gateway and trusted authorization pipeline.
+- [ ] Connect the separately maintained database project when it is available to the linked GitHub connection.
