@@ -327,3 +327,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Updated `src/admin/dashboard.js` to load module navigation from the server bootstrap endpoint through the host secure token provider. Default state is no assigned modules; every destination API must still enforce its own authorization and scope.
 - Added `test/admin-workspace.test.js` and `docs/ADMIN-WORKSPACE-PERMISSIONS.md`.
 - Production identity/access resolver, host server mounting, dispatcher composition, secure token provider and live grants remain unconfigured. Tests are authored but not executed.
+
+## Phase 67 — Role and permission management workspace
+
+- Added transactional domain contract `src/admin/role-permission-service.js` for role creation, versioned updates, role assignment, assignment revocation and department-scoped listing.
+- Capability selection is allowlisted from the administrator module catalogue. The repository policy must verify that the actor is allowed to delegate every requested capability; `admin:permissions:manage` alone is not treated as blanket grant authority.
+- Global and department-scoped roles are distinguished. Department managers cannot create global roles or modify assignments outside their trusted department scope. Self-assignment is blocked; system roles are immutable.
+- Every mutation requires a reason and writes an audit event in the same transaction. Protected-access hooks are required to prevent last-administrator lockout.
+- Added HTTP dispatcher and central route `/v1/admin/access/*`, mapped to `adminRolePermissions`.
+- Added browser workspace `admin-permissions.html` and `src/admin/permissions.js` for role creation, capability selection, assignment, listing and revocation. Added the page to Vite build inputs.
+- Added `test/role-permission-service.test.js` and `docs/ADMIN-ROLE-PERMISSION-MANAGEMENT.md`.
+- Still requires the production identity/department resolvers, serializable access repository, audit persistence, capability delegation policy, protected-principal checks, host dispatcher composition and secure token provider. No migration applied; tests/build not executed. No Render deployment.
