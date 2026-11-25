@@ -20,6 +20,10 @@ create index if not exists orders_customer_account_idx
   on commerce.orders(customer_account_id, created_at desc)
   where customer_account_id is not null;
 
+alter table commerce.customers add column if not exists account_id text;
+create unique index if not exists customers_tenant_account_uq
+  on commerce.customers(tenant_id, account_id) where account_id is not null;
+
 create table if not exists commerce.order_checkout_keys (
   checkout_key_id text primary key,
   account_id text not null,
