@@ -77,7 +77,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
    // Values are reported by currency; never net unlike currencies.
    const totals={};for(const row of ledger??[]){if(!["approved","paid"].includes(row.status))continue;const c=row.currency;if(!totals[c])totals[c]={incomeMinor:0,expenseMinor:0};if(row.type==="income")totals[c].incomeMinor+=row.amountMinor;if(["expense","supplier_invoice","expense_claim"].includes(row.type))totals[c].expenseMinor+=row.amountMinor;}
    for(const [currency,v] of Object.entries(totals))v.netRecordedMinor=v.incomeMinor-v.expenseMinor;
-   return Object.freeze({scope:"barkalmo_company",period:reportPeriod,generatedAt:clock().toISOString(),totalsByCurrency:totals,budgets:budgets??[],settlementEvidenceCount:(settlements??[]).length,ledgerEntryCount:(ledger??[]).length,merchantFundsExcluded:true});
+   return Object.freeze({scope:"barkalmo_company",period:reportPeriod,generatedAt:clock().toISOString(),totalsByCurrency:totals,budgets:budgets??[],settlementEvidenceCount:s.allDepartments?(settlements??[]).length:null,settlementCountScope:s.allDepartments?"all_departments":"restricted_not_aggregated",ledgerEntryCount:(ledger??[]).length,merchantFundsExcluded:true});
   }
  });
 }
