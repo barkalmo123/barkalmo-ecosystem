@@ -177,3 +177,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Approve and configure an OIDC provider, trusted callback middleware and secure browser session/CSRF controls.
 - [ ] Implement persistent account/session repositories and trusted capability grants in the separate identity database project.
 - [ ] Mount the account routes in the deployed gateway; run unit, integration, security and cross-product SSO tests.
+
+## Phase 15 — Shared Identity Data Contract
+- [x] Define storage-neutral account, external identity, session and audit record boundaries for the separate identity/database project.
+- [x] Specify atomic uniqueness for issuer + provider subject, account creation/linking, one-time session rotation, durable revocation and append-only audit events.
+- [x] Document AccountRepository, SessionRepository and AuditRepository interfaces without assuming a database engine.
+- [x] Add JSON schemas for account sessions and identity-security audit events.
+- [x] Add an HTML preview and explicitly preserve separate product databases.
+- [x] Remove an unused identity-count method from the lifecycle service's required repository interface.
+- [ ] Connect the separate database repository to the GitHub installation and implement this contract in that project only.
+- [ ] Validate the database engine's transaction/uniqueness guarantees, then implement adapters and integration tests.
+- [ ] Implement refresh-token rotation, revocation propagation, retention, backup encryption and operational audit controls.
