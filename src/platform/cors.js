@@ -1,0 +1,33 @@
+const METHODS = "GET, POST, PATCH, DELETE, OPTIONS";
+const HEADERS = "Authorization, Content-Type, X-Request-Id";
+function normalizeOrigin(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") return null;
+    return parsed.origin === value.trim().replace(/\/$/, "") ? parsed.origin : null;
+  } catch { return null; }
+}
+export function createCorsPolicy({ publicAppUrl, allowedOrigins = "" } = {}) {
+  const approved = new Set([normalizeOrigin(publicAppUrl), ...String(allowedOrigins).split(",").map(normalizeOrigin)].filter(Boolean));
+  const isAllowed = value => { const candidate = normalizeOrigin(value); return !!candidate && approved.has(candidate); };
+  return Object.freeze({
+    isAllowed,
+    preflight(value) {
+      if (!isAllowed(value)) return null;
+      return new Response(null, { status: 204, headers: {
+        "access-control-allow-origin": value, "access-control-allow-methods": METHODS,
+        "access-control-allow-headers": HEADERS, "access-control-max-age": "600",
+        "access-control-expose-headers": "X-Request-Id", "vary": "Origin"
+      }});
+    },
+    apply(response, value) {
+      if (!isAllowed(value)) return response;
+      const headers = new Headers(response.headers);
+      headers.set("access-control-allow-origin", value);
+      headers.set("access-control-expose-headers", "X-Request-Id");
+      headers.append("vary", "Origin");
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    }
+  });
+}
