@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "errors": [
+    {"code":"VERIFIED_IDENTITY_REQUIRED","httpStatus":401,"retryable":false,"meaning":"A trusted server-side provider assertion is missing or invalid."},
+    {"code":"ACCOUNT_REQUIRED","httpStatus":401,"retryable":false,"meaning":"An authenticated Barkalmo account is required."},
+    {"code":"ACCOUNT_UNAVAILABLE","httpStatus":403,"retryable":false,"meaning":"The account is not active or cannot be used."},
+    {"code":"IDENTITY_ALREADY_LINKED","httpStatus":409,"retryable":false,"meaning":"The external identity is already linked or conflicts with another account."},
+    {"code":"IDENTITY_CONFLICT","httpStatus":409,"retryable":false,"meaning":"A uniqueness constraint rejected an identity mapping."},
+    {"code":"SESSION_REPLAY_DETECTED","httpStatus":401,"retryable":false,"meaning":"A consumed refresh token was reused; revoke the token family/session family."},
+    {"code":"SESSION_NOT_FOUND","httpStatus":404,"retryable":false,"meaning":"The requested session does not belong to the account or is unavailable."},
+    {"code":"RECENT_AUTHENTICATION_REQUIRED","httpStatus":403,"retryable":false,"meaning":"A sensitive operation requires fresh authentication."},
+    {"code":"INVALID_PROFILE","httpStatus":400,"retryable":false,"meaning":"A profile field failed validation."},
+    {"code":"RATE_LIMITED","httpStatus":429,"retryable":true,"meaning":"The request exceeded an enforced rate limit."},
+    {"code":"IDENTITY_STORE_UNAVAILABLE","httpStatus":503,"retryable":true,"meaning":"The identity repository is unavailable; fail closed."},
+    {"code":"IDENTITY_OPERATION_FAILED","httpStatus":500,"retryable":false,"meaning":"An unexpected identity operation failed; do not expose internal details."}
+  ],
+  "responseEnvelope": {
+    "error": {
+      "code": "STABLE_MACHINE_CODE",
+      "message": "Safe user-facing message",
+      "requestId": "correlation-id"
+    }
+  },
+  "rules": [
+    "Never return database errors, SQL, stack traces, tokens, hashes or provider secrets.",
+    "Retry only explicitly retryable failures and preserve idempotency keys where the operation supports them.",
+    "On uncertain transaction outcome, read authoritative state before retrying a non-idempotent mutation.",
+    "Authorization and identity-store failures must fail closed."
+  ]
+}
