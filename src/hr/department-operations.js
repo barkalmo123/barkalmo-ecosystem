@@ -3,7 +3,7 @@ const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const clean=s=>s.trim();
-const RIGHTS=Object.freeze({read:"hr:departments:read",manage:"hr:departments:manage"});
+const RIGHTS=Object.freeze({read:"hr:employees:read",manage:"hr:employees:manage"});
 export function createDepartmentOperations({departmentRepository,authorization,audit,clock=()=>new Date()}={}){
  if(!departmentRepository||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Department repository, authorization and audit adapters are required.");
  for(const method of ["create","get","list","update","archive"])if(typeof departmentRepository[method]!=="function")throw new TypeError("departmentRepository."+method+" is required.");
