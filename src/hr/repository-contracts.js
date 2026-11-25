@@ -148,3 +148,18 @@ export function assertEmployeeOnboardingRepository(adapter){
  * - Equipment allocation/return operations are auditable and preserve custody history.
  * - Identity invitation requests use an idempotency key and never persist passwords or credentials.
  */
+
+/** Optional outbox contract for cross-product employee lifecycle delivery. */
+export function assertEmployeeLifecycleOutboxRepository(adapter){
+ validate("employeeLifecycleOutboxRepository",adapter,["createIfAbsent","listDue","markDelivered","markFailed","getByIdempotencyKey"]);
+ return true;
+}
+/**
+ * Outbox adapter guarantees:
+ * - createIfAbsent is durable and uniquely constrained by idempotencyKey.
+ * - listDue claims/leases events atomically so concurrent workers do not race.
+ * - markDelivered and markFailed compare expectedVersion atomically.
+ * - failed deliveries remain retryable; consumer acknowledgements are retained.
+ * - consumer adapters are idempotent and reject stale lifecycleVersion values.
+ * - no consumer adapter receives salary, bank, national ID, tax PIN or credentials.
+ */
