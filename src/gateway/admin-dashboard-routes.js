@@ -1,0 +1,1 @@
+export const adminDashboardRoutes=Object.freeze([{id:"admin-operational-dashboard",productId:"admin",pathPrefix:"/v1/admin/dashboard/snapshot",methods:["GET"],authenticationRequired:true,requiredCapabilities:["admin:dashboard:read"]}].map(r=>Object.freeze({...r,methods:Object.freeze(r.methods),requiredCapabilities:Object.freeze(r.requiredCapabilities)})));
