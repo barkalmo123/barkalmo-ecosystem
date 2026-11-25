@@ -38,7 +38,11 @@ async function refreshLive(){
  const status=$("session-status");status.textContent="Checking authenticated session…";
  const root=$("live-sections");root.replaceChildren(el("div","card","Loading live operational snapshot…"));
  try{
-  const response=await fetch("/v1/admin/dashboard/snapshot",{method:"GET",credentials:"same-origin",headers:{accept:"application/json"},cache:"no-store"});
+  const tokenProvider=window.barkalmoAuth?.getAccessToken;
+  if(typeof tokenProvider!=="function")throw new Error("The host application has not connected its secure access-token provider.");
+  const accessToken=await tokenProvider();
+  if(typeof accessToken!=="string"||!accessToken)throw new Error("Sign in to view operational data.");
+  const response=await fetch("/v1/admin/dashboard/snapshot",{method:"GET",headers:{accept:"application/json",authorization:`Bearer ${accessToken}`},cache:"no-store"});
   const payload=await response.json().catch(()=>({}));
   if(response.status===401){status.textContent="Sign in required";throw new Error("Sign in to view operational data.");}
   if(response.status===403){status.textContent="Access restricted";throw new Error("Your account does not have administrator dashboard access.");}
