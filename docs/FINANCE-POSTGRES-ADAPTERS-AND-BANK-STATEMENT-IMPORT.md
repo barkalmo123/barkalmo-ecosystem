@@ -14,7 +14,7 @@ The adapter factory implements transaction, journal, bank statement, reconciliat
 - Every multi-write operation accepts a transaction client; withTransaction pins one connection and commits or rolls back.
 - Journal posting and reversal write journal state, audit and outbox together. The deferred migration trigger checks balance at commit.
 - Reversal locks the original posted journal and is protected by the unique reversal index.
-- Bank import uses a content digest and unique external line references. A repeated digest is treated as a replay; existing line references must have identical amount, currency, direction and timestamp.
+- Bank import uses a content digest and unique external line references. A repeated digest is treated as a replay; existing line references must have identical amount, currency, direction and timestamp. Every normalized transaction date must fall inside the declared statement period.
 - Import requires an external malware scanner attestation of clean. Scanner integration and secure upload storage are not included.
 - Reconciliation locks company settlement evidence and the statement line, requires a credit with matching amount/currency/provider reference, and relies on unique constraints to prevent double matching.
 - Expired outbox leases can be reclaimed; delivery is at-least-once and consumers must be idempotent.
