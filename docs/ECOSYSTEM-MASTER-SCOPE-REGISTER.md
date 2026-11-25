@@ -204,3 +204,20 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Intended Render settings: repository `barkalmo123/barkalmo-ecosystem`, branch `main`, build `npm install --no-audit --no-fund && npm run build`, publish directory `dist`, auto-deploy enabled.
 - Render service creation was attempted but rejected because Render reported the private GitHub repository as invalid or unfetchable. No service was created and no deployment started. The user must connect/authorize the GitHub owner/repository under Render Account Settings → Account Security → Git Deployment Credentials before retrying.
 - Static Site has no compute-plan charge, but uses included workspace bandwidth and build-pipeline minutes. Candidate and admin pages remain front-end previews only, not live authenticated applications.
+
+
+## Phase 62 — Careers candidate workspace integration boundary
+
+- Added `src/careers/candidate-workspace-service.js` to compose the existing Careers candidate profile AI service and recruitment service without introducing another candidate store.
+- Workspace projection combines the candidate-owned profile, explicitly applicant-scoped application records and published public vacancies only.
+- Profile edits delegate to the existing optimistic-version profile service; application submission and withdrawal delegate to recruitment authorization, vacancy, duplicate and ownership checks.
+- Candidate match assessments delegate to the existing explainable matcher; hobbies remain excluded and percentages remain advisory.
+- Added `test/candidate-workspace-service.test.js`, integration contract documentation and a standalone HTML preview.
+- The composition requires an applicant-scoped application reader and fails closed when it is missing. No unscoped candidate application query is accepted.
+- This is a service composition contract, not a mounted API: production identity/session middleware, CSRF, applicant-scoped database adapter, private CV storage/scanning, AI provider, notifications and route mounts remain pending. Tests were authored but not executed.
+
+## Deployment status — deferred by user (2026-11-25)
+
+- Render free preview deployment is intentionally paused until the user requests resumption.
+- The earlier Render create-service attempts failed before provisioning; no Render service or deploy exists to stop.
+- No Render resource creation, deploy, paid upgrade, billing method or DNS change is authorized in this phase.
