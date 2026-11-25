@@ -30,5 +30,6 @@ test("reconciles only exact amount and currency matches",async()=>{
  const service=createSettlementReconciliation({evidenceRepository:{getUnmatched:async()=>evidence},statementRepository:{getUnmatched:async()=>line},reconciliationRepository:{matchAtomically:async x=>{matched=true;return {id:"match-1",...x};},listExceptions:async()=>[]},authorization:async({actor,permission})=>actor.permissions.includes(permission),audit:async()=>{}});
  await service.match({actor,evidenceId:"e1",statementLineId:"s1",reason:"Monthly close",idempotencyKey:"m1"});
  assert.equal(matched,true);
+ line.amountMinor=1900;
  await assert.rejects(()=>service.match({actor,evidenceId:"e1",statementLineId:"s1",reason:"Monthly close",idempotencyKey:"m2"}),{code:"AMOUNT_CURRENCY_MISMATCH"});
 });
