@@ -17,6 +17,8 @@ export function createBankStatementImport({transactionRunner,bankStatementReposi
    if(!txt(line.externalLineReference)||!validDate(line.transactionAt)||!Number.isSafeInteger(line.amountMinor)||line.amountMinor<=0||!["credit","debit"].includes(line.direction)||! /^[A-Z]{3}$/.test(line.currency??""))fail("INVALID_STATEMENT_LINE","Invalid bank statement line at row "+(index+1)+".");
    return {externalLineReference:line.externalLineReference.trim(),transactionAt:new Date(line.transactionAt).toISOString(),amountMinor:line.amountMinor,direction:line.direction,currency:line.currency,providerReference:txt(line.providerReference)?line.providerReference.trim():null,description:typeof line.description==="string"?line.description.slice(0,500):null};
   });
+  const start=new Date(periodStart);start.setUTCHours(0,0,0,0);const end=new Date(periodEnd);end.setUTCHours(23,59,59,999);
+  if(normalized.some(x=>new Date(x.transactionAt)<start||new Date(x.transactionAt)>end))fail("LINE_OUTSIDE_STATEMENT_PERIOD","Every statement line must fall within the declared statement period.");
   if(new Set(normalized.map(x=>x.externalLineReference)).size!==normalized.length)fail("DUPLICATE_LINE_REFERENCE","Statement contains duplicate external line references.");
   const digest=createHash("sha256").update(fileBytes).digest("hex");
   return transactionRunner.withTransaction(async tx=>{
