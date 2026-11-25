@@ -284,3 +284,11 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Connect Careers requisitions, application-to-employee conversion and vacancy publication worker.
 - [ ] Build collaboration backend for projects, teams, files, discussions, meetings and notifications.
 - [ ] Implement employee exit access-revocation workflow across connected products and complete privacy/security review.
+
+
+## Phase 24 — Employee dashboard and HR administration
+- [x] Add account-resolved employee self-service boundary for own profile, leave requests, attendance and payslips; add HR leave review, attendance reporting and onboarding checklist controls.
+- [x] Add interactive employee/HR dashboard preview and implementation documentation.
+- [ ] Connect employee-account mapping, leave/attendance/payslip repositories and API routes; enforce row-level and manager team-scope authorization.
+- [ ] Connect attendance source, leave policy/balances, approved payroll payslip generation and secure document delivery.
+- [ ] Run unit, integration, authorization-matrix and accessibility tests; stage acceptance.
