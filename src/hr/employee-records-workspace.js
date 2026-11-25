@@ -1,0 +1,26 @@
+/**
+ * Phase 41: role-scoped employee records workspace read model.
+ * Uses trusted account/department resolvers and read-only product adapters.
+ */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const text=v=>typeof v==="string"&&v.trim().length>0;
+const RIGHTS=Object.freeze({self:"hr:self-service:use",team:"hr:team:read",records:"hr:employees:read",status:"hr:payroll:payment-status:read",history:"hr:employee-lifecycle:history:read"});
+const SAFE_EMPLOYEE_FIELDS=["id","employeeNumber","displayName","departmentId","positionId","jobTitle","managerEmployeeId","employmentType","startDate","status","version"];
+const SAFE_HISTORY_FIELDS=["eventType","status","departmentId","positionId","managerEmployeeId","effectiveAt","createdAt","sourceReference"];
+function pick(row,fields){const out={};for(const key of fields)if(row?.[key]!==undefined)out[key]=row[key];return Object.freeze(out);}
+export function createEmployeeRecordsWorkspace({employeeRepository,lifecycleHistoryRepository,assetAssignmentRepository,paymentStatusRepository,departmentScopeResolver,accessResolver,authorization,audit,clock=()=>new Date()}={}){
+ if(!employeeRepository||!lifecycleHistoryRepository||!assetAssignmentRepository||!paymentStatusRepository||typeof departmentScopeResolver!=="function"||typeof accessResolver!=="function"||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Employee, lifecycle, asset, payment and trusted access adapters are required.");
+ async function permit(actor,right){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account session required.");let ok=false;try{ok=await authorization({actor,permission:right});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
+ async function access(actor){let a;try{a=await accessResolver({actor});}catch{}if(!a||!Array.isArray(a.roles))fail("FORBIDDEN","Trusted employee workspace access is unavailable.");return a;}
+ async function own(actor){const e=await employeeRepository.getByAccountId({accountId:actor.accountId});if(!e||!["active","on_leave","onboarding"].includes(e.status))fail("EMPLOYEE_PROFILE_NOT_FOUND","No active employee profile is linked to this account.");return e;}
+ async function managerScope(actor){let s;try{s=await departmentScopeResolver({actor});}catch{}if(!s||typeof s.allDepartments!=="boolean"||(!s.allDepartments&&(!Array.isArray(s.departmentIds)||!s.departmentIds.length)))fail("FORBIDDEN","Trusted department scope is unavailable.");return s;}
+ async function history(employeeId,limit){const rows=await lifecycleHistoryRepository.listForEmployee({employeeId,limit});return Object.freeze((rows||[]).map(r=>pick(r,SAFE_HISTORY_FIELDS)));}
+ async function assets(employeeId){const rows=await assetAssignmentRepository.listForEmployee({employeeId,limit:50});return Object.freeze((rows||[]).map(r=>pick(r,["assetId","assetName","category","assignedAt","status","returnedAt"])));}
+ async function log(actor,action,targetId){await audit({actorId:actor.accountId,action,targetId,reason:"Employee workspace read",occurredAt:clock().toISOString()});}
+ return Object.freeze({
+  permissions:RIGHTS,
+  async myRecord({actor}){await permit(actor,RIGHTS.self);const e=await own(actor);const [events,assignedAssets,payment]=await Promise.all([history(e.id,30),assets(e.id),paymentStatusRepository.listForEmployees({employeeIds:[e.id],payPeriod:null})]);await log(actor,"hr.employee_workspace.self_read",e.id);return Object.freeze({employee:pick(e,SAFE_EMPLOYEE_FIELDS),lifecycleHistory:events,assets:assignedAssets,paymentStatus:Object.freeze((payment||[]).map(r=>pick(r,["payPeriod","status","paidAt"])))});},
+  async teamRecords({actor,departmentId=null,limit=50}){await permit(actor,RIGHTS.team);if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be from 1 to 100.");const s=await managerScope(actor);if(departmentId&&!s.allDepartments&&!s.departmentIds.includes(departmentId))fail("FORBIDDEN","You cannot access another department.");const rows=await employeeRepository.list({departmentId:s.allDepartments?departmentId:null,departmentIds:s.allDepartments?(departmentId?[departmentId]:null):(departmentId?[departmentId]:s.departmentIds),limit});await log(actor,"hr.employee_workspace.team_read","department:"+ (departmentId??"assigned"));return Object.freeze((rows||[]).map(r=>pick(r,SAFE_EMPLOYEE_FIELDS)));},
+  async employeeRecord({actor,employeeId}){await permit(actor,RIGHTS.records);if(!text(employeeId))fail("INVALID_EMPLOYEE_ID","employeeId is required.");const a=await access(actor);const global=a.roles.some(r=>["hr_admin","hr_manager","administrator","ceo","director"].includes(r))||["hr_admin","hr_manager","administrator","ceo","director"].includes(a.primaryRole);const e=await employeeRepository.get({employeeId});if(!e)return null;if(!global){const s=await managerScope(actor);if(!s.allDepartments&&!s.departmentIds.includes(e.departmentId))fail("FORBIDDEN","Employee is outside your assigned departments.");}const [events,assignedAssets]=await Promise.all([history(e.id,100),assets(e.id)]);await log(actor,"hr.employee_workspace.record_read",e.id);return Object.freeze({employee:pick(e,SAFE_EMPLOYEE_FIELDS),lifecycleHistory:events,assets:assignedAssets});}
+ });
+}
