@@ -9,7 +9,8 @@ export function createDepartmentOperations({departmentRepository,authorization,a
  for(const method of ["create","get","list","update","archive"])if(typeof departmentRepository[method]!=="function")throw new TypeError("departmentRepository."+method+" is required.");
  async function permit(actor,permission){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity required.");let allowed=false;try{allowed=await authorization({actor,permission});}catch{}if(allowed!==true)fail("FORBIDDEN","Permission denied.");}
  async function log(actor,action,id,reason){await audit({actorId:actor.accountId,action,targetId:id,reason,occurredAt:clock().toISOString()});}
- function validate(input){if(!obj(input)||!text(input.name)||!text(input.code)||!text(input.description??""))fail("INVALID_DEPARTMENT","Department name, code and description are required.");const code=clean(input.code).toUpperCase();if(!/^[A-Z0-9][A-Z0-9_-]{1,19}$/.test(code))fail("INVALID_DEPARTMENT_CODE","Department code must be 2–20 letters, digits, hyphens or underscores.");return {name:clean(input.name),code,description:clean(input.description??"")};}
+ function validate(input){if(!obj(input)||!text(input.name)||!text(input.code)||(input.description!==undefined&&typeof input.description!=="string"))fail("INVALID_DEPARTMENT","Department name and code are required; description must be text.");
+const code=clean(input.code).toUpperCase();if(!/^[A-Z0-9][A-Z0-9_-]{1,19}$/.test(code))fail("INVALID_DEPARTMENT_CODE","Department code must be 2–20 letters, digits, hyphens or underscores.");return {name:clean(input.name),code,description:clean(input.description??"")};}
  return Object.freeze({
   permissions:RIGHTS,
   async list({actor,includeArchived=false}={}){await permit(actor,RIGHTS.read);if(typeof includeArchived!=="boolean")fail("INVALID_QUERY","includeArchived must be boolean.");return departmentRepository.list({includeArchived});},
