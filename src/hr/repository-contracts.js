@@ -11,7 +11,7 @@ const METHODS=Object.freeze({
  paymentStatusRepository:["listForEmployees"],
  payrollAmountRepository:["listForPeriod"],
  auditRepository:["append"],
- leaveRepository:["create","get","listForEmployee","review"],
+ leaveRepository:["create","get","listForEmployee","listForDepartments","review"],
  attendanceRepository:["listForEmployee","report"],
  payslipRepository:["listForEmployee"],
  onboardingRepository:["getChecklist","updateChecklist"]
@@ -38,6 +38,9 @@ export function createHrRepositoryBundle(bundle,options){
  * - employeeRepository.list({departmentIds}) must apply the department predicate
  *   inside the database query before limit/pagination, not only in service memory.
  * - payrollAmountRepository.listForPeriod({departmentIds}) must do the same.
+ * - leaveRepository.listForDepartments must join employees and apply departmentIds/status before limit/pagination.
+ * - attendanceRepository.report must apply departmentIds inside the data query, not after returning rows.
+ * - leaveRepository.review must atomically compare expectedVersion and confirm the request is pending.
  * - paymentStatusRepository.listForEmployees({employeeIds,payPeriod}) must return
  *   only requested employees and the requested pay period.
  * - transferDepartment/updateLifecycle/review/recordApprovedPayment must use expectedVersion in an
