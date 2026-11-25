@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Barkalmo Company Finance Entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "type",
+    "scope",
+    "sourceScope",
+    "sourceReference",
+    "amountMinor",
+    "currency",
+    "occurredAt",
+    "description",
+    "idempotencyKey"
+  ],
+  "properties": {
+    "type": {
+      "enum": [
+        "income",
+        "expense",
+        "supplier_invoice",
+        "expense_claim",
+        "purchase_request"
+      ]
+    },
+    "scope": {
+      "const": "barkalmo_company"
+    },
+    "sourceScope": {
+      "enum": [
+        "barkalmo_subscription",
+        "academy",
+        "hybrid_cyber",
+        "professional_services",
+        "ordering",
+        "other_company_income"
+      ]
+    },
+    "sourceReference": {
+      "type": "string",
+      "minLength": 1
+    },
+    "amountMinor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "departmentId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "idempotencyKey": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "submitted",
+        "approved",
+        "rejected",
+        "paid",
+        "void"
+      ]
+    }
+  }
+}
