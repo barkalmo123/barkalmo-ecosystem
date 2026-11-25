@@ -6,7 +6,7 @@
  * domain-service authorization again. This loader never creates product tables
  * or silently substitutes the central pool for a product database.
  */
-const ALLOWED = Object.freeze([
+export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "adminAccountAdministration",
   "hrEmployeeOperations",
   "hrPayrollVisibility",
@@ -23,7 +23,7 @@ export function validateProductAdapters(adapters) {
   if (!dispatchers || typeof dispatchers !== "object" || Array.isArray(dispatchers)) {
     throw new TypeError("Product adapters must expose a dispatchers object.");
   }
-  const unknown = Object.keys(dispatchers).filter(key => !ALLOWED.includes(key));
+  const unknown = Object.keys(dispatchers).filter(key => !PRODUCT_DISPATCHER_ALLOWLIST.includes(key));
   if (unknown.length) throw new Error("Unapproved product dispatchers: " + unknown.join(", "));
   for (const [key, dispatch] of Object.entries(dispatchers)) {
     if (typeof dispatch !== "function") throw new TypeError("Product dispatcher " + key + " must be a function.");
