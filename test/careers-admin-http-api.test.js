@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCareersAdminHttpApi} from "../src/careers/admin-http-api.js";
+function setup({authorized=true,csrf=true}={}){
+ const calls=[];
+ const profileService={async generateVacancyDraft(x){calls.push(["draft",x]);if(!authorized)throw Object.assign(new Error("Denied"),{code:"FORBIDDEN"});return {id:"d1",status:"draft"};},async updateVacancyDraft(x){calls.push(["edit",x]);return {id:x.draftId};},async approveVacancyDraft(x){calls.push(["approve-draft",x]);return {id:"v1",status:"published"};}};
+ const recruitmentService={async listApplications(x){calls.push(["list",x]);return [];},async moveStage(x){calls.push(["stage",x]);return {id:x.applicationId,stage:x.nextStage};},async scheduleInterview(x){calls.push(["interview",x]);return {id:"i1"};},async submitAssessment(x){calls.push(["assessment",x]);return {id:"s1"};},async createOffer(x){calls.push(["offer",x]);return {id:"o1"};},async approveOffer(x){calls.push(["approve-offer",x]);return {id:x.offerId};},async approveHireHandoff(x){calls.push(["hire",x]);return {id:"h1"};},async publishVacancy(){return {id:"v1"};}};
+ return {calls,api:createCareersAdminHttpApi({authenticate:async t=>t==="ok"?{subject:"hr1",issuer:"issuer"}:null,verifyCsrf:async()=>csrf,profileService,recruitmentService})};
+}
+const req=(method,path,body={},token="ok",queryString="")=>({method,path,body,queryString,headers:{authorization:token?"Bearer "+token:""}});
+test("admin API rejects unauthenticated and CSRF-failing requests",async()=>{const {api}=setup({csrf:false});assert.equal((await api.handle(req("POST","/api/admin/careers/vacancy-drafts",{},""))).status,401);assert.equal((await api.handle(req("POST","/api/admin/careers/vacancy-drafts"))).status,403);});
+test("AI vacancy drafts are created as drafts under verified actor identity",async()=>{const {api,calls}=setup();const r=await api.handle(req("POST","/api/admin/careers/vacancy-drafts",{position:{id:"p1",title:"Analyst",departmentId:"d1"},requisitionId:"r1",context:{}}));assert.equal(r.status,201);assert.equal(calls[0][1].actor.accountId,"hr1");});
+test("vacancy draft approval delegates to explicit admin review service",async()=>{const {api,calls}=setup();const r=await api.handle(req("POST","/api/admin/careers/vacancy-drafts/d1/approve",{expectedVersion:1,closingAt:"2027-01-01T00:00:00Z",reason:"Approved"}));assert.equal(r.status,200);assert.equal(calls[0][0],"approve-draft");});
+test("application stage changes require reason and optimistic version",async()=>{const {api}=setup();assert.equal((await api.handle(req("POST","/api/admin/careers/applications/a1/stage",{nextStage:"shortlisted"}))).status,400);assert.equal((await api.handle(req("POST","/api/admin/careers/applications/a1/stage",{nextStage:"shortlisted",expectedVersion:1,reason:"Review"}))).status,200);});
+test("application list accepts only explicit server-side filters",async()=>{const {api,calls}=setup();assert.equal((await api.handle(req("GET","/api/admin/careers/applications",{},"ok","stage=screening"))).status,200);assert.equal(calls[0][1].stage,"screening");});
+test("unexpected routes are not exposed",async()=>{const {api}=setup();assert.equal((await api.handle(req("DELETE","/api/admin/careers/applications/a1"))).status,404);});
