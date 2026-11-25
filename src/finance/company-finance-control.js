@@ -50,7 +50,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   },
   async approveBudget({actor,budgetId,expectedVersion,decision,reason}){
    await access(actor,RIGHTS.approve);if(!txt(budgetId)||!Number.isSafeInteger(expectedVersion)||!["approved","rejected"].includes(decision)||!txt(reason))fail("INVALID_APPROVAL","Budget approval requires version, decision and reason.");
-   const current=await budgetRepository.get({budgetId});if(!current||current.version!==expectedVersion||current.status!=="draft")fail("STALE_BUDGET","Only the current draft budget can be decided.");
+   const current=await budgetRepository.get({budgetId});if(!current||current.version!==expectedVersion||current.status!=="draft")fail("STALE_BUDGET","Only the current draft budget can be decided.");const s=await scopeResolver({actor});if(!s?.allDepartments&&!s?.departmentIds?.includes(current.departmentId))fail("FORBIDDEN","Budget is outside the actor department scope.");
    const saved=await budgetRepository.update({budgetId,expectedVersion,status:decision,decidedBy:actor.accountId,reason,decidedAt:clock().toISOString()});await log(actor,"finance.budget."+decision,budgetId,reason);return saved;
   },
   async registerSupplier({actor,name,registrationReference,taxReference,contactReference,reason}){
@@ -63,7 +63,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   },
   async decideApproval({actor,approvalId,decision,expectedVersion,reason}){
    await access(actor,RIGHTS.approve);if(!txt(approvalId)||!["approved","rejected","returned"].includes(decision)||!Number.isSafeInteger(expectedVersion)||!txt(reason))fail("INVALID_APPROVAL_DECISION","Approval decision, version and reason are required.");
-   const current=await approvalRepository.get({approvalId});if(!current||current.version!==expectedVersion||current.status!=="submitted")fail("STALE_APPROVAL","Only the current submitted request can be decided.");
+   const current=await approvalRepository.get({approvalId});if(!current||current.version!==expectedVersion||current.status!=="submitted")fail("STALE_APPROVAL","Only the current submitted request can be decided.");const s=await scopeResolver({actor});if(current.departmentId&&!s?.allDepartments&&!s?.departmentIds?.includes(current.departmentId))fail("FORBIDDEN","Approval request is outside the actor department scope.");
    if(current.requestedBy===actor.accountId)fail("SEGREGATION_OF_DUTIES","A requester cannot approve their own request.");
    const saved=await approvalRepository.decide({approvalId,decision,expectedVersion,decidedBy:actor.accountId,reason,decidedAt:clock().toISOString()});await log(actor,"finance.approval."+decision,approvalId,reason);return saved;
   },
