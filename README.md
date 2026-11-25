@@ -25,7 +25,11 @@ Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo'
 | Code Studio | Programming workspace and supported execution environments |
 | Barkalmo AI | AI assistant capabilities exposed through controlled service interfaces |
 | Community Hub | Groups, messaging, calls, file sharing and community experiences |
-| Website Builder | Visual/custom-code websites, templates, hosting and domain services |\n| E-commerce Store Builder | Business storefront creation, catalogue, cart, checkout and order operations |\n| Portfolio Builder | Personal and professional portfolios, galleries and SEO |\n| Business E-shops | Public searchable merchant storefronts and customer checkout |\n| Merchant Business Portal | Approved merchant workspace, products, staff, money flows, settlements and reports |
+| Website Builder | Visual/custom-code websites, templates, hosting and domain services | 
+| E-commerce Store Builder | Business storefront creation, catalogue, cart, checkout and order operations | 
+| Portfolio Builder | Personal and professional portfolios, galleries and SEO | 
+| Business E-shops | Public searchable merchant storefronts and customer checkout | 
+| Merchant Business Portal | Approved merchant workspace, products, staff, money flows, settlements and reports |
 | Creative Studio | CV/resume builder, AI application letters and image editing |
 | Careers | Vacancies, applications and recruitment workflows |
 | Ordering Platform | Product/service orders, fulfilment and payment status |
