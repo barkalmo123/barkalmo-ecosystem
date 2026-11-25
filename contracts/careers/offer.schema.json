@@ -1,0 +1,14 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Confidential candidate offer",
+ "type":"object",
+ "required":["id","applicationId","currency","salaryMinor","startDate","status","version"],
+ "properties":{
+  "id":{"type":"string"},"applicationId":{"type":"string"},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+  "salaryMinor":{"type":"integer","minimum":0},"startDate":{"type":"string","format":"date"},
+  "expiresAt":{"type":["string","null"],"format":"date-time"},
+  "status":{"enum":["draft","approved","accepted","declined","expired","withdrawn"]},
+  "version":{"type":"integer","minimum":1}
+ },
+ "additionalProperties":false
+}
