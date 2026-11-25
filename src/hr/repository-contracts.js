@@ -65,3 +65,23 @@ export function assertEmployeeExitRepository(adapter){
  * - identity revocation and product-membership adapters accept the same stable idempotency
  *   key so a retry after a partial cross-product failure is safe.
  */
+
+/** Optional performance repository conformance contract. */
+export function assertPerformanceRepository(adapter){
+ validate("performanceRepository",adapter,[
+  "createObjective","listObjectives","getObjective","updateObjective",
+  "createReview","getReview","listReviews","updateReview",
+  "createProbation","getProbation","updateProbation",
+  "createDevelopmentPlan","listDevelopmentPlans",
+  "createPromotionRecommendation","listPromotionRecommendations"
+ ]);
+ return true;
+}
+/**
+ * Performance adapter guarantees:
+ * - Every employee-scoped list query applies department/tenant scope before pagination.
+ * - All updateObjective/updateReview/updateProbation operations compare expectedVersion atomically.
+ * - Review acknowledgement verifies the requesting account is bound to the employee record.
+ * - Review content and compensation data are separately permissioned and audit logged.
+ * - Promotion recommendations never mutate employee jobTitle, salary or payroll.
+ */
