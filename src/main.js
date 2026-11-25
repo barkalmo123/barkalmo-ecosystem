@@ -69,7 +69,7 @@ function render() {
   const visible = services();
   const courseItems = courseList();
   const allServices = getVisibleServices(registry, featureFlags);
-  const productIds = ["academy","lms-school","hybrid-cyber","code-studio","community-hub","barkalmo-ai","careers","ordering","investor-platform","building-with-barkalmo","barkalmo-creative-studio"];
+  const productIds = ["academy","lms-school","hybrid-cyber","code-studio","community-hub","barkalmo-ai","careers","ordering","investor-platform","building-with-barkalmo","barkalmo-creative-studio","ecommerce-builder","portfolio-builder","business-eshops","merchant-portal","data-analysis-classroom","digital-marketing","web-development","software-development","professional-services"];
   const products = productIds.map(id => allServices.find(item=>item.id===id)).filter(Boolean);
   app.innerHTML = `
   <div class="platform-shell">
