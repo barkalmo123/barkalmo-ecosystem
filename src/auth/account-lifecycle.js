@@ -28,7 +28,7 @@ export function createAccountLifecycleService({
 }) {
   const requiredAccountMethods = [
     "createOrGetByExternalIdentity", "getAccount", "updateProfile",
-    "linkExternalIdentity", "countActiveIdentities"
+    "linkExternalIdentity"
   ];
   if (!accountRepository || requiredAccountMethods.some(name => typeof accountRepository[name] !== "function")) {
     throw new TypeError("Account repository does not implement the lifecycle contract.");
