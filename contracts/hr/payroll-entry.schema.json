@@ -1,0 +1,15 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"Barkalmo Payroll Entry",
+  "type":"object",
+  "required":["employeeId","grossMinor","deductionsMinor","netMinor","currency"],
+  "properties":{
+    "employeeId":{"type":"string","minLength":1},
+    "grossMinor":{"type":"integer","minimum":0},
+    "deductionsMinor":{"type":"integer","minimum":0},
+    "netMinor":{"type":"integer","minimum":0},
+    "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+    "paymentStatus":{"enum":["draft","pending_approval","approved","processing","paid","failed"]}
+  },
+  "additionalProperties":false
+}
