@@ -7,7 +7,7 @@ export function createBarkalmoAuthBridge(client,{redirectTo}={}){
   signInWithPassword:({email,password})=>client.auth.signInWithPassword({email,password}),
   sendMagicLink:({email})=>client.auth.signInWithOtp({email,options:{emailRedirectTo:redirectTo,shouldCreateUser:false}}),
   signOut:()=>client.auth.signOut(),
-  getUser:()=>client.auth.getUser(),
+  getUser:()=>client.auth.getUser(),\n  getSession:()=>client.auth.getSession(),
   onAuthStateChange:callback=>client.auth.onAuthStateChange(callback)
  });
 }
