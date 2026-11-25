@@ -32,6 +32,7 @@ function render(){
   actionWrap.append(statusForm,transferForm);actions.append(actionWrap);tr.append(name,role,department,type,state,version,actions);rows.append(tr);
  }
  if(!filtered.length){const tr=node("tr"),td=node("td",employees.length?"No matching employees.":"No employee records have been created yet.");td.colSpan=7;tr.append(td);rows.append(tr);}
+ const tree=$("tree");tree.replaceChildren();for(const e of employees){const card=node("article",undefined,"person"),manager=employees.find(x=>x.id===e.managerEmployeeId);card.append(node("b",e.displayName),node("span",e.jobTitle),node("p",(departments.find(d=>d.id===e.departmentId)?.name||e.departmentId)+" · reports to "+(manager?.displayName||"Not assigned"),"muted"));tree.append(card);}if(!employees.length)tree.append(node("p","No reporting relationships are available yet.","muted"));
 }
 async function refresh(){
  const [employeeData,departmentData]=await Promise.all([api.request("/v1/hr/employees?limit=100"),api.request("/v1/hr/departments")]);
