@@ -1,0 +1,53 @@
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+import {mountBarkalmoSignOut} from "../auth/signout.js";
+mountBarkalmoSignOut();
+const $=id=>document.getElementById(id);
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+let employees=[],departments=[];
+const transitions={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[],retired:[]};
+function node(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(className)n.className=className;return n;}
+function option(value,label){const o=document.createElement("option");o.value=value;o.textContent=label;return o;}
+function message(text,error=false){$("notice").textContent=text;$("notice").classList.toggle("error",error);}
+function updateKpis(){const total=employees.length,active=employees.filter(x=>x.status==="active").length,onboarding=employees.filter(x=>x.status==="onboarding").length,withManager=employees.filter(x=>x.managerEmployeeId).length;$("total").textContent=total;$("active").textContent=active;$("onboarding").textContent=onboarding;$("coverage").textContent=total?Math.round(withManager/total*100)+"%":"—";}
+function fillDepartmentSelect(select,selected=""){select.replaceChildren(option("","Select department"));for(const d of departments)select.append(option(d.id,d.name+" ("+d.code+")"));if(selected)select.value=selected;}
+function render(){
+ updateKpis();const q=$("q").value.trim().toLowerCase(),dept=$("dept").value,status=$("status").value;
+ const rows=$("rows");rows.replaceChildren();
+ const filtered=employees.filter(e=>(!q||[e.displayName,e.jobTitle,e.employeeNumber,e.departmentId].some(v=>String(v||"").toLowerCase().includes(q)))&&(dept==="all"||e.departmentId===dept)&&(status==="all"||e.status===status));
+ for(const e of filtered){
+  const tr=document.createElement("tr"),name=node("td"),strong=node("b",e.displayName),small=node("small",e.employeeNumber||e.id);name.append(strong,document.createElement("br"),small);
+  const role=node("td",e.jobTitle),department=node("td",departments.find(d=>d.id===e.departmentId)?.name||e.departmentId),type=node("td",e.employmentType.replaceAll("_"," ")),state=node("td"),pill=node("span",e.status.replaceAll("_"," "),"pill "+(e.status==="active"?"active":e.status==="onboarding"?"onboarding":"leave"));state.append(pill);
+  const version=node("td",e.version),actions=node("td");
+  const actionWrap=node("div",undefined,"row-actions");
+  const statusForm=node("form",undefined,"inline-form"),next=node("select"),date=node("input"),reason=node("input"),save=node("button","Update status");
+  next.append(option("","Change status"));for(const value of transitions[e.status]||[])next.append(option(value,value.replaceAll("_"," ")));
+  date.type="date";date.required=true;reason.placeholder="Reason for change";reason.required=true;save.type="submit";
+  statusForm.append(next,date,reason,save);
+  statusForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!next.value)return;save.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/employment-status",{method:"PATCH",body:{status:next.value,effectiveAt:date.value,reason:reason.value,expectedVersion:e.version}});await refresh();message("Employment status updated and audit recorded.");}catch(err){message(err.message||"Could not update employment status.",true);}finally{save.disabled=false;}});
+  const transferForm=node("form",undefined,"inline-form"),target=node("select"),transferReason=node("input"),move=node("button","Transfer");
+  fillDepartmentSelect(target);target.value=e.departmentId;transferReason.placeholder="Transfer reason";transferReason.required=true;move.type="submit";
+  transferForm.append(target,transferReason,move);
+  transferForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!target.value||target.value===e.departmentId)return;move.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/department",{method:"PATCH",body:{departmentId:target.value,reason:transferReason.value,expectedVersion:e.version}});await refresh();message("Department transfer saved and audit recorded.");}catch(err){message(err.message||"Could not transfer employee.",true);}finally{move.disabled=false;}});
+  actionWrap.append(statusForm,transferForm);actions.append(actionWrap);tr.append(name,role,department,type,state,version,actions);rows.append(tr);
+ }
+ if(!filtered.length){const tr=node("tr"),td=node("td",employees.length?"No matching employees.":"No employee records have been created yet.");td.colSpan=7;tr.append(td);rows.append(tr);}
+}
+async function refresh(){
+ const [employeeData,departmentData]=await Promise.all([api.request("/v1/hr/employees?limit=100"),api.request("/v1/hr/departments")]);
+ employees=employeeData?.data?.employees||[];departments=departmentData?.data?.departments||[];
+ const filter=$("dept");const selected=filter.value;filter.replaceChildren(option("all","All departments"));for(const d of departments)filter.append(option(d.id,d.name));filter.value=departments.some(d=>d.id===selected)?selected:"all";
+ fillDepartmentSelect($("new-department"));render();
+}
+async function start(){
+ $("connection").textContent="Connecting securely…";
+ try{
+  if(typeof window.barkalmoAuth?.getAccessToken!=="function")throw new Error("Secure sign-in is not connected. Sign in to your Barkalmo account first.");
+  const token=await window.barkalmoAuth.getAccessToken();if(!token)throw new Error("Sign in is required to view employee records.");
+  await refresh();$("connection").textContent="Authenticated HR API";message("Live employee records loaded from the HR product database. Restricted fields are not returned by this directory.");
+ }catch(err){$("connection").textContent=err.status===401?"Sign in required":"HR service unavailable";message(err.message||"The HR database or product adapter is not connected. No sample records are shown.",true);$("rows").replaceChildren();$("rows").append(node("tr"));const td=node("td",err.message||"HR service unavailable.");td.colSpan=7;$("rows").firstChild.append(td);}
+}
+$("create-employee").addEventListener("submit",async ev=>{ev.preventDefault();const form=ev.currentTarget,button=form.querySelector("button[type=submit]");button.disabled=true;try{await api.request("/v1/hr/employees",{method:"POST",body:{employee:{displayName:$("new-name").value,jobTitle:$("new-title").value,departmentId:$("new-department").value,employmentType:$("new-type").value},reason:$("new-reason").value}});form.reset();await refresh();message("Employee record created in HR and audit event recorded.");}catch(err){message(err.message||"Employee record could not be created.",true);}finally{button.disabled=false;}});
+["q","dept","status"].forEach(id=>$(id).addEventListener(id==="q"?"input":"change",render));
+$("refresh").addEventListener("click",()=>refresh().then(()=>message("Employee records refreshed.")).catch(e=>message(e.message,true)));
+start();
