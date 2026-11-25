@@ -333,3 +333,15 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Add authenticated employee administration HTTP routes and mount them in the deployed gateway only after trusted identity/role resolution is wired.
 - [ ] Execute the full test suite and build; perform security review before staging acceptance.
 
+
+
+## Phase 29 — HR administration API contracts
+- [x] Add protected route declarations for employee directory, employee creation, lifecycle changes, payroll draft creation and payroll submission.
+- [x] Add framework-neutral HTTP dispatch with verified-identity actor derivation, strict path/body/query allowlists and client-safe errors.
+- [x] Require trusted department scope resolution for employee directory access; pass effective scope to the repository before pagination.
+- [x] Add endpoint preview and integration contract documentation.
+- [x] Add HTTP contract tests; [ ] execute tests and build.
+- [ ] Connect the separate approved database repository and implement durable HR adapters.
+- [ ] Mount routes into the production gateway with trusted role/capability and department resolvers.
+- [ ] Integrate identity-session revocation for employee termination and verified Careers requisition synchronization.
+- [ ] Add provider-verified payroll evidence ingestion and approved payroll execution separately.
