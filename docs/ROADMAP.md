@@ -9,7 +9,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [ ] Complete repository, deployment, API and authentication inventory for all products.
 - [ ] Connect trusted account experience and product-aware navigation.
 - [x] Add configurable shared entitlement decision logic and permission-driven admin navigation foundations.
-- [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
+- [x] Add server-side service access policy for preview-first delivery, paid release, optional expiry and scoped authority override; [ ] connect persistence, audit, payments and protected file gateway.\n- [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
 - [ ] Modernize the complete admin workspace and product-scoped dashboards.
 - [x] Establish shared UI tokens and interaction patterns for dashboards, login forms, validation, notices and destructive-action confirmations; [ ] roll out and accessibility-test across product screens.
 
