@@ -10,11 +10,13 @@ import { createAuditSecurityService } from "../audit/audit-security-service.js";
 import { createPostgresProducerVerifier } from "../audit/postgres-producer-verifier.js";
 import { createAuditSecurityDispatch } from "../audit/audit-security-http.js";
 import { validatePlatformAdapters } from "./adapter-contract.js";
+import { createCorsPolicy } from "./cors.js";
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
 const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
 const imported=await import(adapterUrl);
 if(typeof imported.createPlatformAdapters!=="function")throw new Error("Adapter module must export createPlatformAdapters({pool,env}).");
 const pool=createPlatformPostgresPool({Pool:pg.Pool,env:process.env});
+const cors=createCorsPolicy({publicAppUrl:process.env.BARKALMO_PUBLIC_APP_URL,allowedOrigins:process.env.BARKALMO_ALLOWED_ORIGINS});
 try {
  const adapters=await imported.createPlatformAdapters({pool,env:process.env});
  validatePlatformAdapters(adapters);
@@ -25,6 +27,8 @@ try {
  const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
+  const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
+  if(req.method==="OPTIONS"){const preflight=cors.preflight(requestOrigin);if(preflight){res.writeHead(preflight.status,Object.fromEntries(preflight.headers));res.end();}else{res.writeHead(403,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"ORIGIN_NOT_ALLOWED"}}));}return;}
   try {
    if(req.method==="GET"&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if(req.method==="GET"&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"alive"}');return;}
@@ -32,7 +36,7 @@ try {
    const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
    const init={method:req.method,headers};
    if(req.method!=="GET"&&req.method!=="HEAD"){init.body=Readable.toWeb(req);init.duplex="half";}
-   const response=await gateway(new Request(new URL(req.url||"/","http://"+(req.headers.host||"localhost")),init));
+   const response=cors.apply(await gateway(new Request(new URL(req.url||"/","http://"+(req.headers.host||"localhost")),init)),requestOrigin);
    res.writeHead(response.status,Object.fromEntries(response.headers));
    if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
   } catch(error) {if(url.pathname==="/health/ready"){console.error("Database readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN"});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
