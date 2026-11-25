@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createPayrollVisibilityService} from "../src/hr/payroll-visibility.js";
+function make(roles,permissions=[],departmentIds=[]){
+ const employees=[{id:"e1",displayName:"Amina",departmentId:"sales",jobTitle:"Lead",salaryMinor:900000},{id:"e2",displayName:"Brian",departmentId:"tech",jobTitle:"Engineer",salaryMinor:1200000}];
+ const service=createPayrollVisibilityService({employeeRepository:{list:async({departmentId})=>employees.filter(e=>!departmentId||e.departmentId===departmentId)},paymentStatusRepository:{listForEmployees:async({employeeIds})=>employeeIds.map(employeeId=>({employeeId,status:"paid",paidAt:"2026-11-25T08:00:00Z",netMinor:900000}))},payrollAmountRepository:{listForPeriod:async({departmentId,departmentIds})=>employees.filter(e=>(!departmentId||e.departmentId===departmentId)&&(!departmentIds||departmentIds.includes(e.departmentId))).map(e=>({employeeId:e.id,displayName:e.displayName,departmentId:e.departmentId,payPeriod:"2026-11",grossMinor:1000000,deductionsMinor:100000,netMinor:900000,currency:"KES",paymentStatus:"paid"}))},accessResolver:async()=>({roles,primaryRole:roles[0],permissions,departmentIds})});
+ return service;
+}
+test("team payment list exposes paid status but never compensation amounts",async()=>{const s=make(["team_member"]);const rows=await s.teamPaymentStatus({actor:{accountId:"acct"},payPeriod:"2026-11"});assert.equal(rows[0].paymentStatus,"paid");assert.equal("netMinor" in rows[0],false);assert.equal("salaryMinor" in rows[0],false);});
+test("ordinary employee cannot read compensation amounts",async()=>{const s=make(["employee"]);await assert.rejects(s.compensationAmounts({actor:{accountId:"acct"},payPeriod:"2026-11"}),e=>e.code==="FORBIDDEN");});
+test("department manager sees only assigned department amounts",async()=>{const s=make(["department_manager"],["hr:payroll:amounts:read"],["sales"]);const rows=await s.compensationAmounts({actor:{accountId:"mgr"},payPeriod:"2026-11"});assert.deepEqual(rows.map(r=>r.departmentId),["sales"]);});
+test("finance manager can see organization amounts",async()=>{const s=make(["finance_manager"],["hr:payroll:amounts:read"]);const rows=await s.compensationAmounts({actor:{accountId:"fin"},payPeriod:"2026-11"});assert.equal(rows.length,2);});
+test("department manager cannot request another department",async()=>{const s=make(["department_manager"],["hr:payroll:amounts:read"],["sales"]);await assert.rejects(s.compensationAmounts({actor:{accountId:"mgr"},payPeriod:"2026-11",departmentId:"tech"}),e=>e.code==="FORBIDDEN");});
+test("CEO, directors and administrators are eligible for organization-wide amount access",async()=>{for(const role of ["ceo","director","administrator"]){const s=make([role],["hr:payroll:amounts:read"]);assert.equal((await s.compensationAmounts({actor:{accountId:role},payPeriod:"2026-11"})).length,2);}});
