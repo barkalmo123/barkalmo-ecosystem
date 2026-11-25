@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createOperationalDashboardService} from "../src/admin/operational-dashboard-service.js";
+const actor={accountId:"user-1"};
+function service({permissions=["admin:dashboard:read"],sources={},scope={allDepartments:false,departmentIds:["dept-1"]}}={}){return createOperationalDashboardService({authorize:async({permission})=>permissions.includes(permission),scopeResolver:async()=>scope,sources,clock:()=>new Date("2026-11-25T12:00:00.000Z")});}
+test("requires dashboard permission",async()=>{await assert.rejects(()=>service({permissions:[]}).getSnapshot({actor}),{code:"FORBIDDEN"});});
+test("fails closed when trusted department scope is unavailable",async()=>{await assert.rejects(()=>service({scope:null}).getSnapshot({actor}),{code:"SCOPE_UNAVAILABLE"});});
+test("reports missing adapters as unavailable without inventing counts",async()=>{const r=await service().getSnapshot({actor,requestedSections:["people"]});assert.equal(r.sections.people.status,"unavailable");assert.deepEqual(r.sections.people.counts,{});});
+test("scopes source reads and projects only safe count fields",async()=>{let args;const s=service({sources:{people:{read:async x=>(args=x,{status:"healthy",updatedAt:"2026-11-25T11:00:00Z",counts:{activeEmployees:8,paidEmployees:5,salaryTotalMinor:999999,privateCount:77}})}}});const r=await s.getSnapshot({actor,requestedSections:["people"]});assert.deepEqual(args.departmentIds,["dept-1"]);assert.deepEqual(r.sections.people.counts,{activeEmployees:8,paidEmployees:5});assert.equal(JSON.stringify(r).includes("salaryTotalMinor"),false);});
+test("isolates failed source and continues other dashboard sections",async()=>{const s=service({sources:{people:{read:async()=>{throw Error("db")}},careers:{read:async()=>({status:"healthy",counts:{openVacancies:2}})}}});const r=await s.getSnapshot({actor,requestedSections:["people","careers"]});assert.equal(r.sections.people.status,"degraded");assert.equal(r.sections.careers.counts.openVacancies,2);});
+test("rejects unsupported sections",async()=>{await assert.rejects(()=>service().getSnapshot({actor,requestedSections:["payroll-secrets"]}),{code:"INVALID_SECTIONS"});});
