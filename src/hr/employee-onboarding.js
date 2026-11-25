@@ -1,0 +1,79 @@
+/** HR onboarding receiver. Careers remains the source of candidate/offer records. */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const text=v=>typeof v==="string"&&v.trim().length>0;
+const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const RIGHTS=Object.freeze({receive:"hr:onboarding:receive",manage:"hr:onboarding:manage",documents:"hr:onboarding:documents:manage",equipment:"hr:onboarding:equipment:manage",activate:"hr:onboarding:account:activate",read:"hr:onboarding:read"});
+const TASKS=["personal_details","employment_contract","tax_and_payroll_details","equipment_handover","security_and_access_training","role_training","policy_acknowledgements","manager_induction","department_induction"];
+export function createEmployeeOnboardingService({repository,employeeRepository,departmentRepository,careersAdapter,identityAdapter,documentAdapter,authorization,audit,clock=()=>new Date()}={}){
+ if(!repository||!employeeRepository||!departmentRepository||!careersAdapter||!identityAdapter||!documentAdapter||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Onboarding, employee, department, Careers, identity, document, authorization and audit adapters are required.");
+ for(const m of ["getByHandoffId","createCase","getCase","updateCase","listCases","createTask","updateTask","listTasks","createDocumentRecord","listDocuments","createEquipmentAllocation","listEquipment","updateEquipment"])if(typeof repository[m]!=="function")throw new TypeError("repository."+m+" is required.");
+ for(const m of ["create","get"])if(typeof employeeRepository[m]!=="function")throw new TypeError("employeeRepository."+m+" is required.");
+ const permit=async(actor,right)=>{if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account required.");let ok=false;try{ok=await authorization({actor,permission:right});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");};
+ const log=async(actor,action,targetId,reason)=>audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});
+ const caseOf=async id=>{const c=await repository.getCase({onboardingId:id});if(!c)fail("ONBOARDING_NOT_FOUND","Onboarding record not found.");return c;};
+ const validVersion=v=>Number.isSafeInteger(v)&&v>0;
+ return Object.freeze({permissions:RIGHTS,requiredTasks:TASKS,
+  async receiveAcceptedHire({actor,handoffId,reason}){
+   await permit(actor,RIGHTS.receive);if(!text(handoffId)||!text(reason))fail("INVALID_HANDOFF","Hire handoff and reason are required.");
+   const existing=await repository.getByHandoffId({handoffId});if(existing)return existing;
+   if(typeof careersAdapter.getVerifiedAcceptedHireHandoff!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers must provide an authenticated accepted-offer verification endpoint.");
+   const handoff=await careersAdapter.getVerifiedAcceptedHireHandoff({handoffId});
+   if(!handoff||handoff.status!=="pending_hr_onboarding"||!text(handoff.applicationId)||!text(handoff.offerId)||!text(handoff.applicantId)||!text(handoff.positionId)||!text(handoff.departmentId)||!obj(handoff.acceptedOffer)||handoff.acceptedOffer.status!=="accepted")fail("ACCEPTED_OFFER_REQUIRED","Only a verified accepted offer with a pending HR handoff can be received.");
+   const department=await departmentRepository.get({departmentId:handoff.departmentId});if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Handoff department must exist and be active.");
+   const duplicate=await employeeRepository.getByHireHandoff?.({handoffId});if(duplicate)fail("EMPLOYEE_ALREADY_CREATED","This hire handoff already has an employee record.");
+   const record=await repository.createCase({case:{handoffId,applicationId:handoff.applicationId,offerId:handoff.offerId,candidateId:handoff.applicantId,positionId:handoff.positionId,departmentId:handoff.departmentId,status:"awaiting_hr_approval",employeeId:null,tasks:TASKS.map(key=>({key,status:"pending",ownerRole:key==="equipment_handover"?"it_asset_manager":key==="role_training"||key==="manager_induction"||key==="department_induction"?"line_manager":"hr",dueAt:null,completedAt:null,evidenceReference:null})),documents:[],equipment:[],accountProvisioning:{status:"not_requested"},version:1,createdAt:clock().toISOString()}});
+   await log(actor,"hr.onboarding_handoff_received",record.id,reason);return record;
+  },
+  async approveAndCreateEmployee({actor,onboardingId,employment,reason,expectedVersion}){
+   await permit(actor,RIGHTS.manage);if(!obj(employment)||!text(reason)||!validVersion(expectedVersion)||!text(employment.displayName)||!text(employment.jobTitle)||!text(employment.employmentType)||!text(employment.startDate)||!text(employment.employeeNumber))fail("INVALID_EMPLOYMENT_DETAILS","Employee number, name, title, employment type, start date and reason are required.");
+   const current=await caseOf(onboardingId);if(current.status!=="awaiting_hr_approval"||current.version!==expectedVersion)fail("ONBOARDING_NOT_APPROVABLE","Only the current pending HR handoff can be approved.");
+   if(current.employeeId)fail("EMPLOYEE_ALREADY_CREATED","An employee record already exists.");
+   const department=await departmentRepository.get({departmentId:current.departmentId});if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Assigned department must be active.");
+   if(employment.departmentId&&employment.departmentId!==current.departmentId)fail("DEPARTMENT_MISMATCH","Use an approved department transfer after onboarding.");
+   if(employment.managerEmployeeId){const manager=await employeeRepository.get({employeeId:employment.managerEmployeeId});if(!manager||manager.status!=="active")fail("INVALID_MANAGER","Reporting manager must be an active employee.");}
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(employment.startDate)||!Number.isFinite(Date.parse(employment.startDate+"T00:00:00Z")))fail("INVALID_START_DATE","Use a valid YYYY-MM-DD start date.");
+   const existing=await employeeRepository.getByHireHandoff?.({handoffId:current.handoffId});if(existing)fail("EMPLOYEE_ALREADY_CREATED","An employee already exists for this hire handoff.");
+   const employee=await employeeRepository.create({employee:{displayName:employment.displayName.trim(),employeeNumber:employment.employeeNumber.trim(),departmentId:current.departmentId,positionId:current.positionId,jobTitle:employment.jobTitle.trim(),managerEmployeeId:employment.managerEmployeeId||null,employmentType:employment.employmentType,startDate:employment.startDate,status:"onboarding",hireHandoffId:current.handoffId,createdAt:clock().toISOString(),version:1}});
+   const saved=await repository.updateCase({onboardingId,expectedVersion,patch:{status:"onboarding",employeeId:employee.id,approvedBy:actor.accountId,approvedAt:clock().toISOString()}});
+   if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Employee created but onboarding case update failed; reconcile by hireHandoffId before retrying.");
+   await log(actor,"hr.onboarding_employee_created",employee.id,reason);return {onboarding:saved,employee};
+  },
+  async assignTask({actor,onboardingId,taskKey,ownerAccountId,dueAt,expectedVersion,reason}){
+   await permit(actor,RIGHTS.manage);if(!text(taskKey)||!TASKS.includes(taskKey)||!text(ownerAccountId)||!text(reason)||!validVersion(expectedVersion))fail("INVALID_TASK","Valid task, owner, reason and version required.");
+   const current=await caseOf(onboardingId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Approve the hire before assigning tasks.");
+   const task=current.tasks.find(t=>t.key===taskKey);if(!task)fail("TASK_NOT_FOUND","Onboarding task not found.");
+   const saved=await repository.updateTask({onboardingId,taskKey,patch:{ownerAccountId,dueAt:dueAt||null,assignedBy:actor.accountId,reason},expectedVersion});if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Reload onboarding tasks and retry.");await log(actor,"hr.onboarding_task_assigned",onboardingId,reason);return saved;
+  },
+  async completeTask({actor,onboardingId,taskKey,status="complete",evidenceReference=null,reason,expectedVersion}){
+   await permit(actor,RIGHTS.manage);if(!TASKS.includes(taskKey)||!["complete","waived"].includes(status)||!text(reason)||!validVersion(expectedVersion)||(evidenceReference!==null&&!text(evidenceReference)))fail("INVALID_TASK_COMPLETION","Task, completion status, reason and version required.");
+   const current=await caseOf(onboardingId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Onboarding is not active.");
+   if(status==="waived"&&!text(reason))fail("WAIVER_REASON_REQUIRED","A waiver requires a reason.");
+   const saved=await repository.updateTask({onboardingId,taskKey,patch:{status,evidenceReference,completedAt:clock().toISOString(),completedBy:actor.accountId,reason},expectedVersion});if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Reload onboarding tasks and retry.");await log(actor,"hr.onboarding_task_completed",onboardingId,reason);return saved;
+  },
+  async addEmploymentDocument({actor,onboardingId,document,reason}){
+   await permit(actor,RIGHTS.documents);if(!obj(document)||!text(document.fileId)||!text(document.type)||!text(reason))fail("INVALID_DOCUMENT","Private file reference, document type and reason required.");
+   const current=await caseOf(onboardingId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Documents can be attached after HR approval.");
+   const file=await documentAdapter.getPrivateFile({fileId:document.fileId,ownerId:current.candidateId,employeeId:current.employeeId});if(!file||file.status!=="scanned_clean"||file.visibility!=="private")fail("DOCUMENT_NOT_SECURE","Employment documents must be privately stored and malware-scanned.");
+   const saved=await repository.createDocumentRecord({onboardingId,document:{fileId:document.fileId,type:document.type,visibility:"restricted_hr",uploadedBy:actor.accountId,uploadedAt:clock().toISOString(),expiresAt:document.expiresAt||null}});await log(actor,"hr.onboarding_document_added",saved.id,reason);return saved;
+  },
+  async allocateEquipment({actor,onboardingId,asset,reason}){
+   await permit(actor,RIGHTS.equipment);if(!obj(asset)||!text(asset.assetId)||!text(asset.condition)||!text(reason))fail("INVALID_ASSET","Asset ID, condition and reason required.");
+   const current=await caseOf(onboardingId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Equipment can be allocated only to an approved onboarding employee.");
+   const saved=await repository.createEquipmentAllocation({onboardingId,employeeId:current.employeeId,allocation:{assetId:asset.assetId,conditionAtHandover:asset.condition,serialNumber:asset.serialNumber||null,handedOverBy:actor.accountId,handedOverAt:clock().toISOString(),employeeAcknowledgementReference:asset.employeeAcknowledgementReference||null,status:"allocated"}});await log(actor,"hr.onboarding_equipment_allocated",saved.id,reason);return saved;
+  },
+  async returnEquipment({actor,onboardingId,allocationId,condition,reason}){
+   await permit(actor,RIGHTS.equipment);if(!text(allocationId)||!text(condition)||!text(reason))fail("INVALID_ASSET_RETURN","Allocation, return condition and reason required.");
+   const saved=await repository.updateEquipment({onboardingId,allocationId,patch:{status:"returned",conditionAtReturn:condition,returnedBy:actor.accountId,returnedAt:clock().toISOString(),returnReason:reason}});if(!saved)fail("ASSET_ALLOCATION_NOT_FOUND","Equipment allocation not found.");await log(actor,"hr.onboarding_equipment_returned",allocationId,reason);return saved;
+  },
+  async requestAccountActivation({actor,onboardingId,reason}){
+   await permit(actor,RIGHTS.activate);if(!text(reason))fail("INVALID_ACTIVATION_REQUEST","Reason required.");
+   const current=await caseOf(onboardingId);if(current.status!=="onboarding"||!current.employeeId)fail("ONBOARDING_NOT_ACTIVE","HR-approved employee onboarding is required.");
+   const tasks=await repository.listTasks({onboardingId});const incomplete=tasks.filter(t=>t.status!=="complete"&&t.status!=="waived");if(incomplete.length)fail("ONBOARDING_INCOMPLETE","All mandatory onboarding tasks must be completed or formally waived.");
+   const verified=await identityAdapter.isVerifiedCandidate({candidateId:current.candidateId,employeeId:current.employeeId});if(verified!==true)fail("IDENTITY_VERIFICATION_REQUIRED","Candidate identity must be verified by the identity service.");
+   const result=await identityAdapter.createActivationInvitation({employeeId:current.employeeId,candidateId:current.candidateId,idempotencyKey:"employee-onboarding:"+current.handoffId});if(!result||!text(result.invitationId))fail("IDENTITY_INVITATION_FAILED","Identity service did not confirm an activation invitation.");
+   const saved=await repository.updateCase({onboardingId,expectedVersion:current.version,patch:{accountProvisioning:{status:"invitation_created",invitationId:result.invitationId,requestedBy:actor.accountId,requestedAt:clock().toISOString()}}});if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Invitation created; reconcile idempotently before retrying.");await log(actor,"hr.onboarding_account_invitation_created",current.employeeId,reason);return saved;
+  },
+  async listOnboarding({actor,limit=50}){await permit(actor,RIGHTS.read);if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be 1..100.");return repository.listCases({limit,excludePrivateDocuments:true,excludeCompensation:true});},
+  async getOnboarding({actor,onboardingId}){await permit(actor,RIGHTS.read);const c=await caseOf(onboardingId);return {...c,documents:undefined};}
+ });
+}
