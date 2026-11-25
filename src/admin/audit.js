@@ -1,10 +1,11 @@
 import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
 import {mountBarkalmoSignOut} from "../auth/signout.js";
 mountBarkalmoSignOut();
 
-const $=id=>document.getElementById(id);let token=null,cursor=null;
+const $=id=>document.getElementById(id);let token=null,cursor=null;const apiClient=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;};
-async function api(path){const r=await fetch(path,{headers:{accept:"application/json",authorization:"Bearer "+token},cache:"no-store"});const p=await r.json().catch(()=>({}));if(!r.ok)throw new Error(p?.error?.message||p?.error?.code||"Request failed ("+r.status+")");return p.data;}
+async function api(path){const p=await apiClient.request(path);return p.data;}
 function render(data,append=false){const root=$("events");if(!append)root.replaceChildren();if(!data.events?.length&&!append)root.append(node("div","empty","No records available for these filters or your access scope."));for(const e of data.events||[]){const row=node("div","event"),main=node("div"),title=node("strong","",e.summary),meta=node("p","",e.productId+" · "+e.eventType+" · "+new Date(e.occurredAt).toLocaleString());main.append(title,meta);row.append(main,node("span","",e.severity.toUpperCase()));root.append(row);}cursor=data.nextCursor||null;$("more").hidden=!cursor;}
 async function load(append=false){const q=new URLSearchParams();if($("product").value.trim())q.set("productId",$("product").value.trim());if($("category").value)q.set("category",$("category").value);if($("severity").value)q.set("severity",$("severity").value);q.set("limit","40");if(append&&cursor)q.set("cursor",cursor);render(await api("/v1/admin/audit/events?"+q),append);}
 async function security(){try{const d=await api("/v1/admin/security/overview");$("risk-count").textContent=String(d.highRiskEventCount??0);$("risk-state").textContent="Recorded high/critical events · "+(d.window||"24h");$("alerts").replaceChildren();if(!d.alerts?.length)$("alerts").append(node("div","empty","No high or critical security events in this window."));for(const a of d.alerts||[])$("alerts").append(node("div","alert",a.severity.toUpperCase()+" · "+a.count+" · "+a.eventType));}catch(e){$("risk-state").textContent=e.message;$("alerts").replaceChildren(node("div","empty",e.message));}}
