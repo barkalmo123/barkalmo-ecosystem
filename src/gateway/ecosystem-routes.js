@@ -3,11 +3,12 @@ import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
 import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
 import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
 import { careersGatewayRoutes } from "./careers-routes.js";
+import { adminDashboardRoutes } from "./admin-dashboard-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -32,7 +33,8 @@ const routeDispatcherIds = Object.freeze({
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
   "finance-entry":"companyFinance","finance-settlement":"companyFinance","finance-merchant-liability":"companyFinance",
   "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance",
-  "careers-candidate-api":"careers","careers-admin-api":"careers"
+  "careers-candidate-api":"careers","careers-admin-api":"careers",
+  "admin-operational-dashboard":"adminDashboard"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
