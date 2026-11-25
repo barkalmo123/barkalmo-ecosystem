@@ -22,14 +22,13 @@ export function createAccountAdministrationService({repository,resolveAccess,idF
   async inviteAccount({actor,email,displayName,reason:why}={}){
    const actorId=await actorContext(actor,"admin:accounts:manage");if(!text(email)||!EMAIL.test(email.trim())||email.length>254||!text(displayName)||displayName.trim().length>100)fail("INVALID_INVITATION","A valid email and display name are required.");why=reason(why);
    return repository.transaction(async tx=>{
-    if(typeof tx.findAccountByEmail!=="function"||typeof tx.createPendingAccount!=="function"||typeof tx.createInvitation!=="function"||typeof tx.deliverInvitation!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Invitation adapter is unavailable.");
+    if(typeof tx.findAccountByEmail!=="function"||typeof tx.createPendingAccount!=="function"||typeof tx.createInvitation!=="function"||typeof tx.enqueueInvitationDelivery!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Invitation adapter is unavailable.");
     if(await tx.findAccountByEmail(email.trim().toLowerCase()))fail("ACCOUNT_EXISTS","An account already exists for this email. Use the existing account workflow.");
     const account=await tx.createPendingAccount({id:idFactory(),email:email.trim().toLowerCase(),displayName:displayName.trim(),status:"invited",createdAt:clock(),createdBy:actorId});
     const invitation=await tx.createInvitation({id:idFactory(),accountId:account.id,tokenHash:null,expiresAt:new Date(Date.parse(clock())+invitationTtlHours*3600000).toISOString(),createdBy:actorId,createdAt:clock()});
-    const delivery=await tx.deliverInvitation({account,invitation});
-    if(!delivery||delivery.accepted!==true)fail("INVITATION_DELIVERY_FAILED","Invitation could not be securely delivered.");
+    await tx.enqueueInvitationDelivery({accountId:account.id,invitationId:invitation.id});
     await audit(tx,{actorId,action:"identity.account.invited",targetId:account.id,reason:why,metadata:{invitationId:invitation.id}});
-    return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt:invitation.expiresAt,deliveryStatus:"accepted"}};
+    return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt:invitation.expiresAt,deliveryStatus:"queued"}};
    });
   },
   async setAccountStatus({actor,accountId,status,reason:why}={}){
