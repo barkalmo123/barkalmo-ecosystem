@@ -105,3 +105,25 @@ export function assertWorkforcePlanningRepository(adapter){
  * - Budget compensation fields are returned only after a separately authorized service request.
  * - Careers draft creation/approval is idempotent; approval is not publication unless Careers explicitly does so.
  */
+
+
+/** Optional Careers recruitment repository conformance contract. */
+export function assertRecruitmentRepository(adapter){
+ validate("recruitmentRepository",adapter,[
+  "createVacancy","getVacancy","listVacancies","updateVacancy",
+  "createApplication","getApplication","getApplicationByApplicantAndVacancy","listApplications","updateApplication",
+  "createInterview","listInterviews","recordAssessment","createOffer","getOffer","updateOffer",
+  "createHireHandoff","getHireHandoff"
+ ]);
+ return true;
+}
+/**
+ * Recruitment adapter guarantees:
+ * - Unique vacancy/requisition association and unique applicantId + vacancyId application.
+ * - Applicant ownership checks and recruiter role filters occur in the query, before pagination.
+ * - Application and offer updates atomically compare expectedVersion.
+ * - CVs and candidate documents are private objects with malware scanning and time-limited access.
+ * - Offer amounts are not returned to unauthorized readers; audit reads and decisions.
+ * - Hire handoffs are idempotent and cannot create/activate an employee without HR acceptance.
+ * - Careers retains its own applicant database; HR receives only the approved hire handoff contract.
+ */
