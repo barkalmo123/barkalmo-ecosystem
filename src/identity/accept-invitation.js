@@ -19,7 +19,7 @@ const auth=window.barkalmoAuth;
 const env=import.meta.env||{};
 let api=null;
 try{
- if(env.VITE_BARKALMO_API_BASE_URL)api=createApiClient({baseUrl:env.VITE_BARKALMO_API_BASE_URL,getAccessToken:()=>auth?.getAccessToken()});
+ api=createApiClient({baseUrl:env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>auth?.getAccessToken()});
 }catch{}
 function showSignIn(){
  $("signin").hidden=false;
