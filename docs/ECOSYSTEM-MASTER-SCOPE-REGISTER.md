@@ -302,3 +302,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Careers-to-HR accepted-hire event boundary authored at `src/integrations/careers-hr-handoff.js`. It validates a versioned accepted-offer event, requires the event gateway to authenticate the Careers producer, uses a durable idempotency adapter contract, and asks HR to create its own onboarding case. Candidate CV contents, hobbies and recruitment scoring are not copied into HR.
 - Contract tests, integration documentation and an HTML preview added. Tests are authored but not executed. Event transport, durable idempotency, HR onboarding adapter, audit/retry worker and live mounting remain pending. This is not yet an operational end-to-end hire workflow.
 - Central gateway and Careers dispatch composition remain code-level foundations; server mounting, trusted identity/capability adapters, production repositories and live integration verification are still outstanding. Render deployment remains deferred by user instruction.
+
+## Phase 64 — Permission-scoped operational dashboard data API
+
+- Added `src/admin/operational-dashboard-service.js` as a read-only aggregator for ecosystem, people, Careers, company finance and operations health/count summaries. Every product source is injected independently; missing sources report unavailable and failed sources report degraded rather than fabricating metrics.
+- Added trusted authorization and department-scope requirements. Department IDs are derived from the server-side scope resolver, never from browser query parameters.
+- The output uses an explicit count allowlist. It can report paid/unpaid employee headcounts but excludes salary totals, compensation amounts, bank details, candidate personal data and merchant balances.
+- Added `src/admin/operational-dashboard-http.js`, `src/gateway/admin-dashboard-routes.js`, tests, API documentation and a standalone preview.
+- Registered the dashboard snapshot endpoint in `src/gateway/ecosystem-routes.js` under `admin:dashboard:read` and the fixed `adminDashboard` dispatcher key.
+- This is a data/API foundation, not a live dashboard: no source adapters are configured, the gateway is not mounted in a server, and the browser dashboard does not yet fetch this endpoint. Tests are authored but not executed. No production data is displayed or changed.
