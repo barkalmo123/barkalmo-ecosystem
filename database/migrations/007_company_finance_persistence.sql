@@ -23,7 +23,7 @@ CREATE TABLE finance.journals (
  source_reference text NOT NULL, description text NOT NULL,
  currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'), occurred_at timestamptz NOT NULL,
  status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','posted')),
- debit_total_minor bigint, credit_total_minor bigint, created_by text NOT NULL,
+ created_by text NOT NULL,
  posted_by text, posted_at timestamptz, reversal_of uuid REFERENCES finance.journals(id),
  idempotency_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(legal_entity_code,idempotency_key),
