@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barkalmo UI system preview</title>
+<style>
+:root {
+  color-scheme: light;
+  --bk-ink: #18223b;
+  --bk-muted: #68738c;
+  --bk-canvas: #f4f6fc;
+  --bk-surface: rgba(255,255,255,.82);
+  --bk-line: rgba(80,95,135,.14);
+  --bk-primary: #6558d9;
+  --bk-primary-strong: #5144c4;
+  --bk-accent: #7c72ed;
+  --bk-success: #178a66;
+  --bk-warning: #b87919;
+  --bk-danger: #c34858;
+  --bk-radius-sm: 10px;
+  --bk-radius-md: 16px;
+  --bk-radius-lg: 24px;
+  --bk-shadow-soft: 0 14px 40px rgba(31,42,83,.08);
+  --bk-focus: 0 0 0 3px rgba(101,88,217,.22);
+}
+.bk-ui { color:var(--bk-ink); font-family:Inter,ui-sans-serif,system-ui,sans-serif; }
+.bk-panel { background:var(--bk-surface); border:1px solid var(--bk-line); border-radius:var(--bk-radius-md); box-shadow:var(--bk-shadow-soft); backdrop-filter:blur(18px); }
+.bk-button { display:inline-flex; align-items:center; justify-content:center; gap:.55rem; min-height:42px; padding:0 16px; border:1px solid transparent; border-radius:11px; font:650 13px inherit; cursor:pointer; transition:transform .18s ease,box-shadow .18s ease,background .18s ease; }
+.bk-button:hover { transform:translateY(-1px); }
+.bk-button:focus-visible,.bk-field:focus-visible,.bk-icon-button:focus-visible { outline:0; box-shadow:var(--bk-focus); }
+.bk-button-primary { background:linear-gradient(120deg,var(--bk-primary),var(--bk-accent)); color:#fff; box-shadow:0 8px 20px rgba(101,88,217,.2); }
+.bk-button-secondary { background:#fff; border-color:var(--bk-line); color:var(--bk-ink); }
+.bk-button-danger { background:#fff0f1; color:var(--bk-danger); border-color:#f3cbd0; }
+.bk-field { width:100%; min-height:46px; padding:0 13px; border:1px solid #dfe3ef; border-radius:11px; background:#fff; color:var(--bk-ink); font:500 14px inherit; }
+.bk-field[aria-invalid=true] { border-color:var(--bk-danger); }
+.bk-field-error { color:var(--bk-danger); font-size:12px; margin:.4rem 0 0; }
+.bk-badge { display:inline-flex; align-items:center; gap:6px; padding:6px 9px; border-radius:999px; font-size:11px; font-weight:700; }
+.bk-badge-success { color:var(--bk-success); background:#e7f6f0; }
+.bk-badge-warning { color:var(--bk-warning); background:#fff4df; }
+.bk-badge-danger { color:var(--bk-danger); background:#fff0f1; }
+.bk-notice { display:flex; gap:11px; align-items:flex-start; padding:13px 15px; border:1px solid var(--bk-line); border-radius:13px; background:#fff; font-size:13px; line-height:1.55; }
+.bk-notice-error { background:#fff5f5; border-color:#f1d1d5; color:#8e3442; }
+.bk-notice-success { background:#effaf5; border-color:#ccebdd; color:#176e53; }
+.bk-notice-info { background:#f1f4ff; border-color:#dce2ff; color:#454b91; }
+.bk-dialog-backdrop { position:fixed; inset:0; display:grid; place-items:center; padding:20px; background:rgba(17,24,45,.48); backdrop-filter:blur(7px); z-index:1000; }
+.bk-dialog { width:min(100%,440px); padding:24px; border:1px solid rgba(255,255,255,.65); border-radius:22px; background:#fff; box-shadow:0 28px 90px rgba(14,20,48,.28); }
+.bk-dialog h2 { margin:0 0 8px; font-size:20px; letter-spacing:-.5px; }
+.bk-dialog p { color:var(--bk-muted); font-size:13px; line-height:1.65; }
+.bk-dialog-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:22px; }
+.bk-icon-button { width:38px; height:38px; border:1px solid var(--bk-line); border-radius:11px; background:#fff; color:var(--bk-muted); cursor:pointer; }
+@media(prefers-reduced-motion:reduce){.bk-button{transition:none}.bk-button:hover{transform:none}}
+
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 10% 0%,#e9e7ff,transparent 34%),radial-gradient(circle at 100% 10%,#e3f4ff,transparent 28%),var(--bk-canvas);color:var(--bk-ink);font-family:Inter,ui-sans-serif,system-ui,sans-serif}.wrap{max-width:1180px;margin:auto;padding:34px 24px 70px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}.brand{font-weight:850;font-size:22px;letter-spacing:-1px}.brand i{color:var(--bk-primary);font-style:normal}.top small,.muted{color:var(--bk-muted)}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.tabs button{border:1px solid var(--bk-line);background:#fff;border-radius:10px;padding:10px 14px;color:var(--bk-muted);cursor:pointer}.tabs button.active{background:var(--bk-primary);color:white;border-color:var(--bk-primary)}.view{display:none}.view.active{display:block}.layout{display:grid;grid-template-columns:220px 1fr;gap:18px}.side{padding:20px}.side div{padding:11px 12px;border-radius:10px;color:var(--bk-muted);font-size:13px}.side .on{background:#efedff;color:var(--bk-primary);font-weight:700}.content{min-width:0}.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.heading h1{font-size:27px;letter-spacing:-1px;margin:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}.stat{padding:19px}.stat small{color:var(--bk-muted)}.stat strong{display:block;font-size:25px;margin:8px 0}.stat em{font-size:11px;color:var(--bk-success);font-style:normal}.lower{display:grid;grid-template-columns:1.3fr .7fr;gap:13px;margin-top:14px}.panel{padding:20px}.bars{height:155px;display:flex;align-items:end;gap:12px;padding:20px 4px 0}.bars span{flex:1;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#9b92ff,#6558d9)}.login{max-width:440px;margin:10px auto;padding:30px}.login h2{font-size:26px;margin:0 0 7px}.field{margin:17px 0}.field label{display:block;font-size:12px;font-weight:700;margin-bottom:7px}.login .bk-button{width:100%;margin-top:8px}.modal-demo{max-width:650px;padding:26px}.modal-demo .bk-notice{margin:14px 0}.samples{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:18px}.samples .bk-panel{padding:18px}.samples h3{font-size:14px;margin:0 0 12px}.samples p{font-size:12px;color:var(--bk-muted);line-height:1.6}.foot{margin-top:28px;color:var(--bk-muted);font-size:11px}@media(max-width:760px){.layout{grid-template-columns:1fr}.side{display:flex;overflow:auto;gap:4px}.side div{white-space:nowrap}.stats{grid-template-columns:1fr}.lower,.samples{grid-template-columns:1fr}.heading{align-items:flex-start;gap:12px;flex-direction:column}}
+</style></head><body><main class="wrap bk-ui"><header class="top"><div class="brand">barkalmo<i>.</i></div><small>Shared UI system · concept preview</small></header>
+<h1>One design language. Every Barkalmo product.</h1><p class="muted">A reusable visual foundation for dashboards, account journeys and system feedback.</p>
+<nav class="tabs" aria-label="Preview screens"><button class="active" data-view="dashboard">Dashboard</button><button data-view="login">Login</button><button data-view="feedback">Errors & confirmations</button></nav>
+<section class="view active" id="dashboard"><div class="layout"><aside class="side bk-panel"><strong>Workspace</strong><div class="on">◫ Overview</div><div>▦ Analytics</div><div>♙ Accounts</div><div>▤ Services</div><div>⚙ Settings</div><hr style="border:0;border-top:1px solid var(--bk-line)"><small class="muted">Navigation is permission-driven in the real application.</small></aside><div class="content"><div class="heading"><div><h1>Good morning, Admin</h1><small class="muted">Your ecosystem at a glance</small></div><span class="bk-badge bk-badge-success">● Systems concept</span></div><div class="stats"><article class="stat bk-panel"><small>Active accounts</small><strong>2,840</strong><em>↑ 8.2% this month</em></article><article class="stat bk-panel"><small>Service requests</small><strong>164</strong><em>↑ 12 new today</em></article><article class="stat bk-panel"><small>Usage this cycle</small><strong>68%</strong><em>Within illustrative limit</em></article></div><div class="lower"><article class="panel bk-panel"><strong>Activity overview</strong><div class="bars"><span style="height:35%"></span><span style="height:55%"></span><span style="height:44%"></span><span style="height:72%"></span><span style="height:62%"></span><span style="height:88%"></span><span style="height:75%"></span></div></article><article class="panel bk-panel"><strong>Recent activity</strong><p class="muted" style="font-size:12px;line-height:2">• Course catalogue updated<br>• New support request<br>• Website draft saved</p></article></div></div></div></section>
+<section class="view" id="login"><article class="login bk-panel"><span class="bk-badge bk-badge-success">BARKALMO ACCOUNT</span><h2 style="margin-top:18px">Welcome back</h2><p class="muted" style="font-size:13px">Sign in to continue to your workspace.</p><div class="field"><label>Email address</label><input class="bk-field" placeholder="you@example.com" type="email"></div><div class="field"><label>Password</label><input class="bk-field" placeholder="Enter your password" type="password"></div><div style="display:flex;justify-content:space-between;font-size:12px"><label><input type="checkbox"> Remember me</label><a href="#" style="color:var(--bk-primary)">Forgot password?</a></div><button class="bk-button bk-button-primary" style="width:100%;margin-top:20px">Sign in securely →</button><p class="muted" style="text-align:center;margin-top:18px;font-size:11px">Visual concept only · no credentials are submitted.</p></article></section>
+<section class="view" id="feedback"><div class="modal-demo bk-panel"><h2>Consistent feedback patterns</h2><div class="bk-notice bk-notice-error"><strong>!</strong><div><b>We couldn’t save those changes.</b><br>Check your connection and try again. Your previous version is still available.</div></div><div class="bk-notice bk-notice-success"><strong>✓</strong><div><b>Changes saved</b><br>Your workspace has been updated successfully.</div></div><div class="bk-notice bk-notice-info"><strong>i</strong><div><b>Action requires attention</b><br>Verify the account details before continuing.</div></div><div class="samples"><article class="bk-panel"><h3>Validation</h3><label style="font-size:12px;font-weight:700">Work email</label><input class="bk-field" aria-invalid="true" value="not-an-email"><p class="bk-field-error">Enter a valid email address.</p></article><article class="bk-panel"><h3>Destructive action</h3><p>Deleting a record should clearly identify the item, explain the impact and require deliberate confirmation.</p><button class="bk-button bk-button-danger" id="deleteDemo">Delete sample record</button></article></div></div></section>
+<p class="foot">Illustrative UI only. Metrics and records are sample data; no live services, authentication, deletion or admin permissions are connected.</p></main>
+<script>document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.view').forEach(x=>x.classList.toggle('active',x.id===b.dataset.view))}));document.getElementById('deleteDemo').addEventListener('click',()=>{const ok=confirm('Delete the sample record? This is only a demonstration.');if(ok)alert('Demo confirmation received. No data was deleted.');});</script></body></html>
