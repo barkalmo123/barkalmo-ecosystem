@@ -11,8 +11,8 @@ import { createPostgresProducerVerifier } from "../audit/postgres-producer-verif
 import { createAuditSecurityDispatch } from "../audit/audit-security-http.js";
 import { validatePlatformAdapters } from "./adapter-contract.js";
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
-if(!adapterPath)throw new Error("BARKALMO_PLATFORM_ADAPTER_MODULE is required.");
-const imported=await import(pathToFileURL(resolve(adapterPath)).href);
+const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
+const imported=await import(adapterUrl);
 if(typeof imported.createPlatformAdapters!=="function")throw new Error("Adapter module must export createPlatformAdapters({pool,env}).");
 const pool=createPlatformPostgresPool({Pool:pg.Pool,env:process.env});
 try {
