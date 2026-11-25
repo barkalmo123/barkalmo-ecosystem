@@ -1,0 +1,103 @@
+import {randomUUID} from "node:crypto";
+
+const iso=value=>value instanceof Date?value.toISOString():value??null;
+const departmentRow=r=>r?Object.freeze({
+ id:r.id,name:r.name,code:r.code,description:r.description,status:r.status,version:r.version,
+ createdAt:iso(r.created_at),createdBy:r.created_by,updatedAt:iso(r.updated_at),archivedAt:iso(r.archived_at)
+}):null;
+const employeeRow=r=>r?Object.freeze({
+ id:r.id,accountId:r.account_id,employeeNumber:r.employee_number,positionId:r.position_id,
+ hireHandoffId:r.hire_handoff_id,displayName:r.display_name,departmentId:r.department_id,
+ jobTitle:r.job_title,managerEmployeeId:r.manager_employee_id,employmentType:r.employment_type,
+ status:r.status,startDate:r.start_date,effectiveAt:iso(r.effective_at),statusReason:r.status_reason,
+ departmentTransferReason:r.department_transfer_reason,departmentTransferredAt:iso(r.department_transferred_at),
+ departmentTransferredBy:r.department_transferred_by,version:r.version,createdAt:iso(r.created_at),
+ createdBy:r.created_by,updatedAt:iso(r.updated_at)
+}):null;
+
+export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()=>new Date().toISOString()}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("A dedicated HR PostgreSQL pool is required.");
+ const departmentRepository=Object.freeze({
+  async create({department}){
+   const q=await pool.query(`insert into hr_private.departments
+    (id,name,code,description,status,version,created_at,created_by)
+    values($1,$2,$3,$4,'active',1,$5,$6) returning *`,
+    [idFactory(),department.name,department.code,department.description||"",clock(),department.createdBy]);
+   return departmentRow(q.rows?.[0]);
+  },
+  async get({departmentId,code}={}){
+   if(!departmentId&&!code)return null;
+   const q=await pool.query("select * from hr_private.departments where ($1::uuid is not null and id=$1::uuid) or ($2::text is not null and code=$2) limit 1",[departmentId||null,code||null]);
+   return departmentRow(q.rows?.[0]);
+  },
+  async list({includeArchived=false}={}){
+   const q=await pool.query("select * from hr_private.departments where ($1::boolean or status='active') order by name",[includeArchived===true]);
+   return (q.rows||[]).map(departmentRow);
+  },
+  async update({departmentId,patch,expectedVersion,updatedAt,updatedBy}){
+   const q=await pool.query(`update hr_private.departments set
+    name=coalesce($3,name),description=coalesce($4,description),version=version+1,
+    updated_at=$5,updated_by=$6 where id=$1::uuid and version=$2 and status='active'
+    returning *`,[departmentId,expectedVersion,patch.name??null,patch.description??null,updatedAt,updatedBy]);
+   return departmentRow(q.rows?.[0]);
+  },
+  async archive({departmentId,expectedVersion,archivedAt,archivedBy,reason}){
+   const q=await pool.query(`update hr_private.departments set status='archived',version=version+1,
+    archived_at=$3,archived_by=$4,archive_reason=$5 where id=$1::uuid and version=$2 and status='active'
+    returning *`,[departmentId,expectedVersion,archivedAt,archivedBy,reason]);
+   return departmentRow(q.rows?.[0]);
+  }
+ });
+ const employeeRepository=Object.freeze({
+  async create({employee}){
+   const q=await pool.query(`insert into hr_private.employees
+    (id,account_id,employee_number,position_id,hire_handoff_id,display_name,department_id,job_title,
+     manager_employee_id,employment_type,status,start_date,effective_at,status_reason,version,created_at,created_by)
+    values($1,$2,$3,$4,$5,$6,$7::uuid,$8,$9,$10,$11,$12,$13,$14,1,$15,$16) returning *`,
+    [idFactory(),employee.accountId||null,employee.employeeNumber||null,employee.positionId||null,
+     employee.hireHandoffId||null,employee.displayName,employee.departmentId,employee.jobTitle,
+     employee.managerEmployeeId||null,employee.employmentType,employee.status,employee.startDate||null,
+     employee.effectiveAt||null,employee.statusReason||null,employee.createdAt||clock(),employee.createdBy]);
+   return employeeRow(q.rows?.[0]);
+  },
+  async get({employeeId}){
+   const q=await pool.query("select * from hr_private.employees where id=$1::uuid",[employeeId]);
+   return employeeRow(q.rows?.[0]);
+  },
+  async getByAccountId({accountId}){
+   const q=await pool.query("select * from hr_private.employees where account_id=$1::uuid",[accountId]);
+   return employeeRow(q.rows?.[0]);
+  },
+  async list({limit=50,departmentId=null,departmentIds=null}={}){
+   const q=await pool.query(`select * from hr_private.employees
+    where ($2::uuid is null or department_id=$2::uuid)
+      and ($3::uuid[] is null or department_id=any($3::uuid[]))
+    order by created_at desc,id limit $1`,
+    [limit,departmentId,Array.isArray(departmentIds)?departmentIds:null]);
+   return (q.rows||[]).map(employeeRow);
+  },
+  async updateLifecycle({employeeId,expectedVersion,patch}){
+   const q=await pool.query(`update hr_private.employees set status=$3,effective_at=$4::timestamptz,
+    status_reason=$5,updated_at=$6,version=version+1
+    where id=$1::uuid and version=$2 returning *`,
+    [employeeId,expectedVersion,patch.status,patch.effectiveAt,patch.statusReason,patch.updatedAt]);
+   return employeeRow(q.rows?.[0]);
+  },
+  async transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt,updatedBy}){
+   const q=await pool.query(`update hr_private.employees set department_id=$3::uuid,
+    department_transfer_reason=$4,department_transferred_at=$5::timestamptz,
+    department_transferred_by=$6,updated_at=$5::timestamptz,updated_by=$6,version=version+1
+    where id=$1::uuid and version=$2 returning *`,
+    [employeeId,expectedVersion,departmentId,reason,updatedAt,updatedBy]);
+   return employeeRow(q.rows?.[0]);
+  }
+ });
+ const auditRepository=Object.freeze({
+  async append(event){
+   await pool.query(`insert into hr_private.audit_events(actor_id,action,target_id,reason,occurred_at)
+    values($1::uuid,$2,$3,$4,$5::timestamptz)`,
+    [event.actorId,event.action,String(event.targetId),event.reason,event.occurredAt||clock()]);
+  }
+ });
+ return Object.freeze({departmentRepository,employeeRepository,auditRepository});
+}
