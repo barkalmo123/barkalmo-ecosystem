@@ -255,3 +255,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Added tests covering identity, department filter forwarding, write validation, versioned updates, budgets, requisition separation, route matching and route policy validation. Tests are authored but not executed.
 - Added `docs/WORKFORCE-PLANNING-API.md` and `previews/workforce-planning-api-preview.html`.
 - Integration remains incomplete: the central gateway composition must include these route declarations and dispatch adapter; production repositories, Careers adapter credentials, database transfer and end-to-end verification are pending. No Render deployment was started.
+
+
+## Consolidated implementation — employee operations and payroll workflow API
+
+- Added `src/hr/employee-operations-http.js` for scoped employee directory, employee creation, department transfer, employment status changes, payroll draft preparation/review/submission, Careers vacancy synchronization and team work-item creation.
+- Added `src/gateway/employee-operations-routes.js` with protected HR route declarations. Payroll uses one gateway route with fine-grained prepare/review/submit authorization enforced by the payroll domain service.
+- Payroll preparation is delegated to `createPayrollPreparation`, which uses effective compensation, approved attendance, reconciled leave and an injected statutory calculator. The new HTTP surface deliberately does not expose arbitrary gross/deduction entry or initiate bank/mobile-money transfers.
+- Employee directory delegates trusted department scope and uses the domain safe projection; payment status and salary amounts remain separate services with different authorization rules.
+- Added `test/employee-operations-http.test.js`, `docs/HR-EMPLOYEE-PAYROLL-API.md` and `previews/hr-employee-payroll-api-preview.html`.
+- Integration remains pending: central gateway composition, durable HR/payroll repositories, trusted statutory calculator, audit, scope resolver, Careers/collaboration adapters, database transfer and end-to-end verification. Tests are authored but not executed. Render remains deferred.
