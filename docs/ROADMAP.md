@@ -205,3 +205,12 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Add reservation expiry/reconciliation worker and plan-change semantics.
 - [ ] Run concurrency, idempotency, failure-recovery and cross-product integration tests against staging storage.
 - [ ] Connect subscriptions, credits and approved payment-provider billing operations.
+
+## Phase 18 — Usage Ledger and Reconciliation
+- [x] Define an append-only usage event schema separate from merchant money/settlement records.
+- [x] Add a usage ledger service for committed usage, account-scoped corrections and safe history projections.
+- [x] Add tests for idempotent event writes, account isolation, adjustment references and bounded history.
+- [x] Document repository constraints and reconciliation invariants; add an HTML preview.
+- [ ] Implement persistent append-only storage with atomic idempotency and cumulative adjustment bounds.
+- [ ] Build and schedule the expired-reservation reconciliation worker with exception queue and observability.
+- [ ] Verify reservation-to-ledger consistency under concurrent and failure/retry scenarios in staging.
