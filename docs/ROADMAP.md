@@ -366,3 +366,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement concrete department/employee repository adapters and enforce atomic transfer persistence.
 - [ ] Mount the route in the real gateway with trusted capability resolution; execute unit, integration and authorization tests.
 - [ ] Extend trusted manager scope and Careers requisition references using the same active department registry.
+
+
+## Phase 32 — Department manager scope and reporting
+- [x] Add trusted department-scoped team directory with sensitive compensation and personal fields removed.
+- [x] Add department-filtered leave queue and employee-scope checks before leave decisions.
+- [x] Add attendance reporting with trusted department predicates and explicit organization-wide HR scope.
+- [x] Add protected manager route declarations, framework-neutral dispatch, authored tests, documentation and HTML preview.
+- [ ] Implement concrete repository queries that filter team, leave and attendance data before pagination; enforce atomic leave-review version checks.
+- [ ] Connect trusted manager role/department assignments, mount routes in the gateway and run authorization/integration tests.
+- [ ] Connect actual attendance and leave-policy sources before production use.
