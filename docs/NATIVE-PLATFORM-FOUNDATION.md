@@ -1,7 +1,7 @@
-# Native Barkalmo Digital Platform — first experience milestone
+# Ecosystem root experience — initial public shell milestone
 
 ## Scope delivered in this increment
-The existing Vite ecosystem shell now acts as the native public-platform experience foundation. It includes:
+The existing Vite ecosystem shell now acts as the shared ecosystem entry and service-discovery foundation. It includes:
 - Public home and company/about sections.
 - Service discovery with category filtering, search and registry-backed readiness labels.
 - Academy discovery and course catalogue browsing sourced from the example course catalogue.
@@ -15,7 +15,7 @@ The existing Vite ecosystem shell now acts as the native public-platform experie
 - Service readiness is read from the service registry and must not be interpreted as proof that a complete product journey is live.
 - Course entries are read from the planning catalogue. Prices, schedules, enrolment, facilitators and availability must come from approved Academy records.
 - No user accounts, payments, bookings, service requests or enquiries are submitted by this public experience yet.
-- Existing Pory remains available as the current public platform and content source until migration acceptance and explicit retirement approval.
+- Pory remains available as a migration source until service-by-service content/workflow parity, account continuity, payments, notifications, SEO/redirects and production acceptance are verified and retirement is explicitly approved.
 
 ## Next migration work
 1. Inventory and rebuild all remaining Pory content and workflows.
