@@ -5,7 +5,8 @@
  */
 export const ADMIN_MODULES = Object.freeze([
   { id: "overview", label: "Overview", group: "Workspace", permission: "admin:dashboard:read", href: "/admin" },
-  { id: "accounts", label: "Accounts & identities", group: "Access control", permission: "admin:accounts:read", href: "/admin/accounts" },
+  { id: "accounts", label: "Accounts & identities", group: "Access control", permission: "admin:accounts:read", href: "/admin-accounts.html" },
+  { id: "account-management", label: "Account administration", group: "Access control", permission: "admin:accounts:manage", href: "/admin-accounts.html" },
   { id: "roles", label: "Roles & permissions", group: "Access control", permission: "admin:permissions:manage", href: "/admin-permissions.html" },
   { id: "products", label: "Products & services", group: "Ecosystem", permission: "admin:products:manage", href: "/admin/products" },
   { id: "academy-courses", label: "Academy courses", group: "Learning", permission: "admin:academy:courses:manage", href: "/admin/academy/courses" },
