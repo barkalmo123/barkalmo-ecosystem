@@ -39,3 +39,5 @@ Migration `20261125162736_access_control_account_and_root_guards.sql` adds datab
 
 ## Administrator dashboard behavior
 The workspace bootstrap endpoint now derives its navigation from verified role capabilities. The operational dashboard endpoint is connected to the same access resolver and department scope, but its product source registry is intentionally empty for now. It reports product sections as unavailable rather than inventing employee, vacancy, finance, order or payment counts.
+
+The live administrator navigation is intentionally restricted to the connected overview, role management and audit/security pages. Account administration and other product dashboards remain visible as clearly labelled previews/quick links where appropriate, but are not presented as connected modules until their server adapters are implemented.
