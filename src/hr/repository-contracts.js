@@ -127,3 +127,24 @@ export function assertRecruitmentRepository(adapter){
  * - Hire handoffs are idempotent and cannot create/activate an employee without HR acceptance.
  * - Careers retains its own applicant database; HR receives only the approved hire handoff contract.
  */
+
+
+/** Optional employee onboarding repository conformance contract. */
+export function assertEmployeeOnboardingRepository(adapter){
+ validate("employeeOnboardingRepository",adapter,[
+  "getByHandoffId","createCase","getCase","updateCase","listCases",
+  "createTask","updateTask","listTasks","createDocumentRecord","listDocuments",
+  "createEquipmentAllocation","listEquipment","updateEquipment"
+ ]);
+ return true;
+}
+/**
+ * Onboarding adapter guarantees:
+ * - Unique handoffId and unique employeeNumber/hireHandoffId prevent duplicate hires.
+ * - updateCase/updateTask use atomic expectedVersion checks and increment versions.
+ * - getByHandoffId is idempotent and returns the existing onboarding case on retries.
+ * - listCases applies trusted department/tenant scope before pagination and excludes restricted document/compensation fields.
+ * - Document records contain private object references only; no file bytes or public URLs.
+ * - Equipment allocation/return operations are auditable and preserve custody history.
+ * - Identity invitation requests use an idempotency key and never persist passwords or credentials.
+ */
