@@ -96,3 +96,17 @@ The Pory-era platform inventory is a source checklist, not a claim that every fe
 - Existing admin operations: users, students, tutors, courses, payments, certificates, community, jobs, applications, cyber services, Code Studio, analytics, notifications, AI and system settings.
 
 Preserve the source content first, then improve its information architecture, copy, accessibility, mobile layout, search, customer journeys, operational ownership and reporting. Do not copy product-owned records into a second database merely to make the public platform look unified.
+
+## Additional builders and merchant commerce
+
+### E-commerce Store Builder
+A dedicated builder for businesses to create and operate online shops, separate from the general Website Builder. It covers products, variants, stock, cart, checkout, orders, promotions, customer notifications and shop analytics.
+
+### Portfolio Builder
+A focused builder for professional, creative, student and business portfolios, with templates, project galleries, profiles, contact options, accessible layouts and SEO controls.
+
+### Business E-shops
+Public, searchable online shops for approved merchants. Each shop has product categories, tags, SEO metadata, product discovery, customer checkout and order tracking.
+
+### Merchant Business Portal
+A private workspace provisioned automatically after administrator approval. Merchants manage business details, staff permissions, products, inventory, orders, customer payments, refunds, settlements, payout status, statements and reports. Payment receiving accounts are provider-connected merchant accounts/subaccounts where supported, subject to provider onboarding and KYC approval—not bank accounts created or guaranteed by Barkalmo.
