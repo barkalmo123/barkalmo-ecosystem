@@ -45,6 +45,14 @@ This is the continuity register for the whole ecosystem. It is deliberately broa
 | Cybersecurity and governance | Secure development, secrets, threat monitoring, backups, incident response, privacy, retention, compliance | Cross-cutting acceptance work; production controls pending |
 | Offline company system | Local server, synced computers, offline login/operations, sync/reconciliation, desktop deployment | Separate project; implementation pending |
 
+## Central gateway and isolated product-adapter boundary (2026-11-25)
+
+- The account-administration gateway now delegates operation-level permissions to its domain service. The service distinguishes account read from account management, so a manager-only account administrator is not incorrectly blocked by a route-wide read capability.
+- The default platform composition accepts an optional absolute-path `BARKALMO_PRODUCT_ADAPTER_MODULE`. Its factory receives the trusted central access resolver interface, but not the central database pool. Product dispatchers are allowlisted for account administration, HR employee operations, HR payroll visibility and company finance.
+- Product adapters remain disabled unless explicitly configured. Each adapter must own and secure its own product database connection, enforce its domain service permissions and audit writes. No HR, payroll or finance records are copied into the central access-control database.
+- This is an integration seam, not a claim that those product databases are already connected. Account invitations/identity linking, employee operations, payroll visibility and company finance remain unavailable until their product-specific repositories, secrets and adapter factory are configured and verified.
+- Contract tests cover allowlisting, missing/invalid dispatchers, disabled-by-default behavior and absolute module paths.
+
 ## Dashboard and runtime reality check (repository inspection: 2026-11-25)
 
 | Surface | What exists in the repository | Actual readiness |
