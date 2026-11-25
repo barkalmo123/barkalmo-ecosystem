@@ -247,3 +247,27 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Mount authenticated customer and admin APIs; enforce account identity and `admin:billing:manage` in the gateway.
 - [ ] Connect provider event reconciliation, invoice generation, notification delivery and safe export.
 - [ ] Run repository integration, permission, tenant-isolation and financial reconciliation tests before release.
+
+ 
+## Phase 22 — Subscription Payment Webhook Foundation
+- [x] Add provider-neutral M-Pesa/Paystack signature-verifier adapter boundary for subscription events.
+- [x] Add normalized event validation and durable atomic inbox adapter contract.
+- [x] Prevent duplicate event side effects and route payment success/failure through trusted subscription resolution.
+- [x] Keep refund events in manual reconciliation review; no automatic refund execution.
+- [x] Scope all records to `barkalmo_subscription`; keep merchant commerce ledgers separate.
+- [x] Add documentation, authored tests and HTML operations preview.
+- [ ] Implement official provider signature adapters, secret rotation and replay-window validation.
+- [ ] Connect durable inbox, retry worker, gateway routes, invoices/receipts and payment notifications.
+- [ ] Implement settlement reconciliation and staging tests; do not infer settled funds from browser or checkout callbacks.
+
+## Phase 23 — Employees, Payroll, Careers and Team Collaboration
+- [ ] Define employee, department, role, employment agreement, lifecycle and secure HR data contracts.
+- [ ] Build employee directory, onboarding, profile and permission-scoped employee dashboard.
+- [ ] Implement salary structures, payroll periods, individual salary calculations, deductions, approval workflow, payment execution adapter, payslips and payment audit.
+- [ ] Implement employment changes, leave records, resignation, termination/job-ending workflow, effective dates, final dues and access revocation checklist.
+- [ ] Connect Careers vacancies to workforce planning: approved requisitions can publish/update vacancies automatically; authorized admins can also create, edit, pause, close and reopen them.
+- [ ] Connect recruitment applications, interview decisions, offers and accepted candidates to employee onboarding with explicit consent and audited conversion.
+- [ ] Add team collaboration: projects, tasks, assignments, team spaces, shared files, internal discussions, calendar/meetings and notifications.
+- [ ] Enforce least-privilege separation for HR, salary/payroll, hiring managers, employees and collaboration data.
+- [ ] Keep HR/payroll data in its approved bounded repository; do not merge it into merchant commerce or shared identity stores.
+- [ ] Add audit, privacy, retention, payroll reconciliation, access reviews and staging acceptance before production use.
