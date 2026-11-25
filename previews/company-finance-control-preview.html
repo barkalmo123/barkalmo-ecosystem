@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barkalmo | Company Finance Control Preview</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}.shell{max-width:1120px;margin:auto;padding:28px 18px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.3px}.muted{color:#68758a}.tag{border:1px solid #d5dce7;border-radius:20px;padding:7px 11px;font-size:12px;background:white}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0}.card{background:white;border:1px solid #e3e8f0;border-radius:14px;padding:17px;box-shadow:0 3px 14px #15233b08}.metric{font-size:25px;font-weight:750;margin-top:8px}.layout{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f5}.row:last-child{border:0}h1{font-size:28px;margin:26px 0 6px}h2{font-size:17px;margin:0 0 12px}.pill{font-size:11px;border-radius:14px;padding:5px 8px;background:#eef3fb}.notice{background:#fff8e8;border:1px solid #f1dfb5;padding:13px;border-radius:12px;margin:16px 0}.btn{background:#172b4d;color:white;border:0;border-radius:9px;padding:10px 14px;font-weight:650}.small{font-size:12px}.bar{height:8px;border-radius:9px;background:#e8edf4;overflow:hidden;margin-top:7px}.bar i{display:block;height:100%;width:68%;background:#5a83bc}@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.metric{font-size:21px}}
+</style></head><body><main class="shell">
+<header class="top"><div class="brand">BARKALMO <span class="muted">/ Finance</span></div><span class="tag">Concept preview · sample data only</span></header>
+<h1>Company financial control</h1><p class="muted">A consolidated view of Barkalmo-owned finances, budgets and settlement evidence.</p>
+<div class="notice"><strong>Financial boundary:</strong> Merchant balances and payouts are excluded from Barkalmo company revenue. A payment notification is not a bank settlement.</div>
+<section class="grid">
+<div class="card"><div class="muted small">Recorded income · KES</div><div class="metric">2,840,000</div><span class="pill">Illustrative sample</span></div>
+<div class="card"><div class="muted small">Recorded expenditure · KES</div><div class="metric">1,126,500</div><span class="pill">Illustrative sample</span></div>
+<div class="card"><div class="muted small">Recorded net · KES</div><div class="metric">1,713,500</div><span class="pill">Not bank balance</span></div>
+<div class="card"><div class="muted small">Settlement evidence</div><div class="metric">18</div><span class="pill">Needs reconciliation</span></div>
+</section>
+<div class="layout"><section class="card"><h2>Department budget utilisation</h2>
+<div class="row"><span>Technology & Product</span><strong>68%</strong></div><div class="bar"><i style="width:68%"></i></div>
+<div class="row"><span>Academy</span><strong>52%</strong></div><div class="bar"><i style="width:52%"></i></div>
+<div class="row"><span>Hybrid Cyber</span><strong>81%</strong></div><div class="bar"><i style="width:81%"></i></div>
+<div class="row"><span>Professional Services</span><strong>37%</strong></div><div class="bar"><i style="width:37%"></i></div>
+<p class="muted small">Illustrative percentages only; no live budgets are connected.</p></section>
+<section class="card"><h2>Approval queue</h2>
+<div class="row"><span>Supplier invoice · SUP-024</span><span class="pill">Awaiting review</span></div>
+<div class="row"><span>Purchase request · PR-108</span><span class="pill">Awaiting review</span></div>
+<div class="row"><span>Expense claim · EC-051</span><span class="pill">Returned</span></div>
+<button class="btn" type="button" onclick="alert('Preview only — no approval is submitted.')">Review queue</button>
+<p class="muted small">A requester cannot approve their own request.</p></section></div>
+<section class="card" style="margin-top:16px"><h2>Revenue source separation</h2>
+<div class="row"><span>Barkalmo subscriptions / services</span><strong>Company ledger</strong></div>
+<div class="row"><span>Merchant funds / settlement liabilities</span><strong>Separate liability records</strong></div>
+<div class="row"><span>Provider payment event</span><strong>Not settlement proof</strong></div>
+</section>
+<p class="muted small" style="margin-top:22px">Preview is a static design artifact. It is not connected to a database, bank, payment provider or production authorization service.</p>
+</main></body></html>
