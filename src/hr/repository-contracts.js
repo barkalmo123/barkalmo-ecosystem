@@ -50,3 +50,18 @@ export function createHrRepositoryBundle(bundle,options){
  * - recordApprovedPayment must persist providerReference and paidAt as evidence;
  *   it must never call a payment provider or initiate a transfer.
  */
+
+/** Optional exit repository contract; keep separate until the HR deployment opts in. */
+export function assertEmployeeExitRepository(adapter){
+ validate("employeeExitRepository",adapter,["create","get","update","listDue"]);
+ return true;
+}
+/**
+ * Exit adapter guarantees:
+ * - create persists a unique exit case and its initial clearance items.
+ * - update atomically compares expectedVersion, applies the patch and increments version;
+ *   return null for stale versions.
+ * - listDue returns approved cases whose effective date is due, with stable pagination.
+ * - identity revocation and product-membership adapters accept the same stable idempotency
+ *   key so a retry after a partial cross-product failure is safe.
+ */
