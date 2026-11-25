@@ -27,8 +27,13 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
   const q=await pool.query("select access_private.account_exists($1::uuid) as exists",[accountId]);
   return q.rows?.[0]?.exists===true;
  }
+ async function isIdentityActive({accountId}={}){
+  const q=await pool.query(`select exists(select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and ei.active=true and ia.status='active') as active`,[accountId]);
+  return q.rows?.[0]?.active===true;
+ }
  async function authorize(route,identity){
   if(route?.authenticationRequired&&(!identity||typeof identity.subject!=="string"))return {allowed:false};
+  if(route?.authenticationRequired&&route?.id!=="identity-invitation-accept"&&!await isIdentityActive({accountId:identity.subject}))return {allowed:false};
   if(!route?.requiredCapabilities?.length)return {allowed:!route?.authenticationRequired||!!identity};
   if(!identity?.subject)return {allowed:false};
   const access=await resolveAccess({accountId:identity.subject});
@@ -86,5 +91,5 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  }
  async function bootstrapFirstAdmin(accountId){return bootstrapFirstAdministrator({pool,accountId,clock});}
 
- return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,authorize,rateLimit,listRoles,listAssignments,getCapabilities,transaction,bootstrapFirstAdmin});
+ return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,isIdentityActive,authorize,rateLimit,listRoles,listAssignments,getCapabilities,transaction,bootstrapFirstAdmin});
 }
