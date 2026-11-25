@@ -1,0 +1,79 @@
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const text=v=>typeof v==="string"&&v.trim().length>0;
+const ID=/^[A-Za-z0-9][A-Za-z0-9_-]{2,99}$/;
+const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const safeAccount=({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt})=>({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt});
+export function createAccountAdministrationService({repository,resolveAccess,idFactory,clock=()=>new Date().toISOString(),invitationTtlHours=72}={}){
+ if(!repository||typeof repository.transaction!=="function"||typeof resolveAccess!=="function"||typeof idFactory!=="function")throw new TypeError("Identity repository, trusted access resolver and ID factory are required.");
+ async function actorContext(actor,capability){
+  if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity is required.");
+  const access=await resolveAccess({accountId:actor.accountId});
+  if(!access||!Array.isArray(access.capabilities)||!access.capabilities.includes(capability))fail("FORBIDDEN","You do not have permission for this account operation.");
+  return actor.accountId;
+ }
+ async function audit(tx,event){if(typeof tx.appendAudit!=="function")fail("AUDIT_UNAVAILABLE","Identity audit storage is required.");await tx.appendAudit({...event,occurredAt:clock()});}
+ function reason(value){if(!text(value)||value.trim().length>500)fail("INVALID_REASON","A reason of up to 500 characters is required.");return value.trim();}
+ return Object.freeze({
+  async listAccounts({actor,query="",status=null,limit=50,cursor=null}={}){
+   await actorContext(actor,"admin:accounts:read");
+   if(typeof query!=="string"||query.length>120||status!==null&&!["invited","active","suspended","closed"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account search filters are invalid.");
+   return repository.transaction(async tx=>{const result=await tx.searchAccounts({query:query.trim(),status,limit,cursor});return {accounts:(result.items||[]).map(safeAccount),nextCursor:result.nextCursor??null};});
+  },
+  async inviteAccount({actor,email,displayName,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!text(email)||!EMAIL.test(email.trim())||email.length>254||!text(displayName)||displayName.trim().length>100)fail("INVALID_INVITATION","A valid email and display name are required.");why=reason(why);
+   return repository.transaction(async tx=>{
+    if(typeof tx.findAccountByEmail!=="function"||typeof tx.createPendingAccount!=="function"||typeof tx.createInvitation!=="function"||typeof tx.deliverInvitation!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Invitation adapter is unavailable.");
+    if(await tx.findAccountByEmail(email.trim().toLowerCase()))fail("ACCOUNT_EXISTS","An account already exists for this email. Use the existing account workflow.");
+    const account=await tx.createPendingAccount({id:idFactory(),email:email.trim().toLowerCase(),displayName:displayName.trim(),status:"invited",createdAt:clock(),createdBy:actorId});
+    const invitation=await tx.createInvitation({id:idFactory(),accountId:account.id,tokenHash:null,expiresAt:new Date(Date.parse(clock())+invitationTtlHours*3600000).toISOString(),createdBy:actorId,createdAt:clock()});
+    const delivery=await tx.deliverInvitation({account,invitation});
+    if(!delivery||delivery.accepted!==true)fail("INVITATION_DELIVERY_FAILED","Invitation could not be securely delivered.");
+    await audit(tx,{actorId,action:"identity.account.invited",targetId:account.id,reason:why,metadata:{invitationId:invitation.id}});
+    return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt:invitation.expiresAt,deliveryStatus:"accepted"}};
+   });
+  },
+  async setAccountStatus({actor,accountId,status,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!ID.test(accountId)||!["active","suspended","closed"].includes(status))fail("INVALID_STATUS","Account and target status are invalid.");why=reason(why);if(accountId===actorId&&status!=="active")fail("SELF_LOCKOUT_BLOCKED","Administrators cannot suspend or close their own account.");
+   return repository.transaction(async tx=>{
+    const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
+    if(account.status==="closed")fail("ACCOUNT_CLOSED","Closed accounts cannot be reactivated through this endpoint.");
+    if(account.status===status)return safeAccount(account);
+    if(typeof tx.assertStatusChangeAllowed!=="function"||typeof tx.updateAccountStatus!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Account status policy is unavailable.");
+    await tx.assertStatusChangeAllowed({actorId,account,targetStatus:status});
+    const updated=await tx.updateAccountStatus({accountId,status,changedBy:actorId,changedAt:clock(),reason:why});
+    if(typeof tx.revokeSessions!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Session revocation adapter is unavailable.");
+    if(status==="suspended")await tx.revokeSessions({accountId,revokedBy:actorId,reason:"account_suspended"});
+    await audit(tx,{actorId,action:"identity.account.status_changed",targetId:accountId,reason:why,before:{status:account.status},after:{status}});
+    return safeAccount(updated);
+   });
+  },
+  async linkExternalIdentity({actor,accountId,provider,providerSubject,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!ID.test(accountId)||!["google","facebook","microsoft","github","apple"].includes(provider)||!text(providerSubject)||providerSubject.length>255)fail("INVALID_IDENTITY_LINK","Account, supported provider and verified provider subject are required.");why=reason(why);
+   return repository.transaction(async tx=>{
+    const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
+    if(typeof tx.assertProviderSubjectVerified!=="function"||!await tx.assertProviderSubjectVerified({provider,providerSubject,verifiedBy:actorId}))fail("PROVIDER_SUBJECT_UNVERIFIED","Provider subject must be verified by the identity provider.");
+    if(typeof tx.findExternalIdentity!=="function"||await tx.findExternalIdentity({provider,providerSubject}))fail("IDENTITY_ALREADY_LINKED","This external identity is already linked.");
+    if(typeof tx.linkExternalIdentity!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","External identity linking is unavailable.");
+    const link=await tx.linkExternalIdentity({id:idFactory(),accountId,provider,providerSubject,linkedBy:actorId,linkedAt:clock()});
+    await audit(tx,{actorId,action:"identity.external_identity.linked",targetId:accountId,reason:why,metadata:{provider,linkId:link.id}});
+    return {id:link.id,accountId,provider,linkedAt:link.linkedAt};
+   });
+  },
+  async unlinkExternalIdentity({actor,accountId,linkId,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!ID.test(accountId)||!ID.test(linkId))fail("INVALID_IDENTITY_LINK","Account and identity link IDs are invalid.");why=reason(why);
+   return repository.transaction(async tx=>{
+    if(typeof tx.getExternalIdentity!=="function"||typeof tx.unlinkExternalIdentity!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","External identity unlinking is unavailable.");
+    const link=await tx.getExternalIdentity({accountId,linkId});if(!link||!link.active)fail("IDENTITY_LINK_NOT_FOUND","Active external identity link was not found.");
+    if(typeof tx.assertUnlinkAllowed!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Identity recovery policy is unavailable.");
+    await tx.assertUnlinkAllowed({accountId,link});
+    await tx.unlinkExternalIdentity({accountId,linkId,unlinkedBy:actorId,unlinkedAt:clock()});
+    await audit(tx,{actorId,action:"identity.external_identity.unlinked",targetId:accountId,reason:why,metadata:{provider:link.provider,linkId}});
+    return {id:linkId,accountId,unlinked:true};
+   });
+  },
+  async getAccountSecurityHistory({actor,accountId,limit=50}={}){
+   await actorContext(actor,"admin:accounts:read");if(!ID.test(accountId)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account and history limit are invalid.");
+   return repository.transaction(async tx=>{if(typeof tx.getSecurityHistory!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Security history is unavailable.");const events=await tx.getSecurityHistory({accountId,limit});return events.map(({id,action,occurredAt,actorId,ipRiskLabel,metadata})=>({id,action,occurredAt,actorId,ipRiskLabel,metadata}));});
+  }
+ });
+}
