@@ -23,6 +23,7 @@ create table if not exists commerce.payment_provider_events (
  attempt_count integer not null default 0 check(attempt_count>=0), received_at timestamptz not null default now(),
  processed_at timestamptz, last_error_code text, safe_metadata jsonb not null default '{}'::jsonb,
  unique(provider,provider_event_id),
+ check((tenant_id is null)=(connection_id is null)),
  foreign key(tenant_id,connection_id) references commerce.connected_payment_accounts(tenant_id,connection_id)
 );
 create index if not exists payment_provider_events_queue_idx on commerce.payment_provider_events(processing_status,received_at) where processing_status in ('received','verified','failed');
@@ -80,19 +81,28 @@ create table if not exists commerce.financial_journal_lines (
  check((debit_minor>0 and credit_minor=0) or (credit_minor>0 and debit_minor=0))
 );
 create index if not exists financial_journal_lines_journal_idx on commerce.financial_journal_lines(tenant_id,journal_id);
-create or replace function commerce.guard_financial_journal_line() returns trigger language plpgsql as $$
-declare v_status text; v_tenant text; v_journal text;
+create or replace function commerce.guard_financial_journal_line() returns trigger language plpgsql as $
+declare v_status text;
 begin
- if tg_op='DELETE' then v_tenant:=old.tenant_id; v_journal:=old.journal_id;
- else v_tenant:=new.tenant_id; v_journal:=new.journal_id; end if;
- select status into v_status from commerce.financial_journals where tenant_id=v_tenant and journal_id=v_journal for update;
- if v_status is distinct from 'draft' then raise exception 'Journal lines may only change while journal is draft'; end if;
- if tg_op='DELETE' then return old; end if; return new;
-end; $$;
+ if tg_op in ('UPDATE','DELETE') then
+  select status into v_status from commerce.financial_journals where tenant_id=old.tenant_id and journal_id=old.journal_id for update;
+  if v_status is distinct from 'draft' then raise exception 'Journal lines may only change while their original journal is draft'; end if;
+ end if;
+ if tg_op in ('INSERT','UPDATE') then
+  select status into v_status from commerce.financial_journals where tenant_id=new.tenant_id and journal_id=new.journal_id for update;
+  if v_status is distinct from 'draft' then raise exception 'Journal lines may only change while their target journal is draft'; end if;
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end; $;
 drop trigger if exists financial_journal_lines_guard on commerce.financial_journal_lines;
 create trigger financial_journal_lines_guard before insert or update or delete on commerce.financial_journal_lines for each row execute function commerce.guard_financial_journal_line();
-create or replace function commerce.guard_financial_journal_header() returns trigger language plpgsql as $$
+create or replace function commerce.guard_financial_journal_header() returns trigger language plpgsql as $
 begin
+ if tg_op='INSERT' then
+  if new.status<>'draft' or new.posted_at is not null then raise exception 'New journals must start as unposted drafts'; end if;
+  return new;
+ end if;
  if tg_op='DELETE' then raise exception 'Journal headers are retained; posted and draft journals cannot be deleted'; end if;
  if old.status='posted' then raise exception 'Posted journals are immutable'; end if;
  if new.status not in ('draft','posted') then raise exception 'Invalid journal state'; end if;
@@ -100,7 +110,7 @@ begin
  return new;
 end; $$;
 drop trigger if exists financial_journals_header_guard on commerce.financial_journals;
-create trigger financial_journals_header_guard before update or delete on commerce.financial_journals for each row execute function commerce.guard_financial_journal_header();
+create trigger financial_journals_header_guard before insert or update or delete on commerce.financial_journals for each row execute function commerce.guard_financial_journal_header();
 create or replace function commerce.post_financial_journal(p_tenant_id text,p_journal_id text) returns void
 language plpgsql security definer set search_path=pg_catalog,commerce as $$
 declare v_status text; v_count integer; v_debits numeric; v_credits numeric; v_currencies integer;
@@ -147,6 +157,7 @@ alter table commerce.reconciliation_runs enable row level security;
 alter table commerce.reconciliation_exceptions enable row level security;
 revoke all on commerce.payment_intents,commerce.payment_provider_events,commerce.refund_requests,commerce.settlement_batches,commerce.payout_requests,commerce.financial_journals,commerce.financial_journal_lines,commerce.reconciliation_runs,commerce.reconciliation_exceptions from public,anon,authenticated;
 grant select,insert,update,delete on commerce.payment_intents,commerce.payment_provider_events,commerce.refund_requests,commerce.settlement_batches,commerce.payout_requests,commerce.financial_journals,commerce.financial_journal_lines,commerce.reconciliation_runs,commerce.reconciliation_exceptions to service_role;
+revoke all on function commerce.post_financial_journal(text,text) from public,anon,authenticated;
 grant execute on function commerce.post_financial_journal(text,text) to service_role;
 comment on schema commerce is 'Backend-only merchant commerce, payment and financial records; all operations require trusted server APIs.';
 commit;
