@@ -15,7 +15,7 @@ function setup({permissions=["hr:employees:manage","hr:employees:read","hr:compe
   async get(){return null;},async submitForApproval(x){calls.push(["submit",x]);return {id:x.payrollId,status:"pending_approval"};},
   async recordApprovedPayment(x){calls.push(["approve",x]);return {id:x.payrollId,status:"paid"};}
  };
- const service=createEmployeeOperations({employeeRepository,payrollRepository,authorization:async({actor,permission})=>permissions.includes(permission),audit:async e=>calls.push(["audit",e]),careersAdapter:{publishOrUpdate:async x=>({vacancyId:"vac_1",mode:x.mode})},collaborationAdapter:{createWorkItem:async x=>({id:"task_1",title:x.workItem.title})},clock:()=>new Date("2026-08-01T00:00:00Z")});
+ const service=createEmployeeOperations({employeeRepository,payrollRepository,authorization:async({actor,permission})=>permissions.includes(permission),audit:async e=>calls.push(["audit",e]),careersAdapter:{publishOrUpdate:async x=>({vacancyId:"vac_1",mode:x.mode})},collaborationAdapter:{createWorkItem:async x=>({id:"task_1",title:x.workItem.title})},directoryScopeResolver:async()=>({allDepartments:true}),clock:()=>new Date("2026-08-01T00:00:00Z")});
  return {service,calls,employees};
 }
 const actor={accountId:"admin_1"};
