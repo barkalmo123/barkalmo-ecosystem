@@ -5,6 +5,7 @@
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const txt=v=>typeof v==="string"&&v.trim().length>0;
 const validCurrency=v=>typeof v==="string"&&/^[A-Z]{3}$/.test(v);
+const COMPANY_SOURCES=new Set(["barkalmo_company","barkalmo_subscription","academy","hybrid_cyber","professional_services","ordering","other_company_income"]);
 const RIGHTS=Object.freeze({post:"finance:journal:post",reverse:"finance:journal:reverse",read:"finance:journal:read"});
 export function createDoubleEntryLedger({accountRepository,journalRepository,authorization,audit,clock=()=>new Date()}={}){
  if(typeof accountRepository?.get!=="function"||typeof journalRepository?.createPosted!=="function"||typeof journalRepository?.get!=="function"||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Chart-of-accounts, journal, authorization and audit adapters are required.");
@@ -14,7 +15,7 @@ export function createDoubleEntryLedger({accountRepository,journalRepository,aut
   permissions:RIGHTS,
   async postJournal({actor,sourceScope,sourceReference,description,currency,occurredAt,lines,reason,idempotencyKey}){
    await permit(actor,RIGHTS.post);
-   if(sourceScope!=="barkalmo_company")fail("FINANCIAL_BOUNDARY_VIOLATION","Only company-owned transactions may be posted to this ledger.");
+   if(!COMPANY_SOURCES.has(sourceScope))fail("FINANCIAL_BOUNDARY_VIOLATION","Only Barkalmo company-owned sources may be posted to this ledger.");
    if(!txt(sourceReference)||!txt(description)||!txt(reason)||!txt(idempotencyKey)||!validCurrency(currency)||!Number.isFinite(new Date(occurredAt).getTime()))fail("INVALID_JOURNAL","Source, description, reason, idempotency key, currency and date are required.");
    const totals=validateLines(lines,currency);
    const normalized=[];
