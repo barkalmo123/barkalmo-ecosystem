@@ -238,3 +238,11 @@ The user has requested that the remaining work from Phase 63 onward be delivered
 ### Consolidated delivery rule
 
 For remaining work, group related modules into coherent implementation batches and include service logic, API contracts, role/security rules, repository interfaces, migrations/schema proposals, tests, documentation and preview where applicable. Do not mark a feature production-ready until its tests are executed and external integrations are verified. Database connection and real-data validation remain scheduled after the full database transfer.
+
+
+### Phase 63 extension — Careers administration API
+
+- Added `src/careers/admin-http-api.js` for recruiter-scoped application listing, AI vacancy draft generation/edit/approval, application stage changes, interviews, assessments, offers, offer approval and verified HR hire handoff.
+- Domain services remain the authorization authority. Vacancy publication continues to require an approved workforce requisition; AI drafts are not auto-published; hire handoff requires accepted offer verification.
+- Added administrative API tests, contract documentation and standalone preview.
+- Handler is not mounted; trusted identity, CSRF/origin enforcement, persistent repositories, monitoring and deployment remain integration dependencies. Tests are authored but not executed.
