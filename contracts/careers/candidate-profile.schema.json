@@ -1,0 +1,23 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Living Careers candidate profile",
+ "type":"object",
+ "required":["candidateId","profile","version","updatedAt"],
+ "properties":{
+  "candidateId":{"type":"string"},
+  "profile":{"type":"object","properties":{
+   "personal":{"type":"object","description":"Candidate-controlled contact and personal profile details."},
+   "education":{"type":"array","items":{"type":"object"}},
+   "professional":{"type":"object"},
+   "experience":{"type":"array","items":{"type":"object"}},
+   "hobbies":{"type":"array","items":{"type":"string"}},
+   "skills":{"type":"array","items":{"type":"string"}},
+   "certifications":{"type":"array","items":{"type":"object"}},
+   "languages":{"type":"array","items":{"type":"object"}},
+   "portfolio":{"type":"array","items":{"type":"object"}}
+  },"additionalProperties":false},
+  "version":{"type":"integer","minimum":1},
+  "updatedAt":{"type":"string","format":"date-time"}
+ },
+ "additionalProperties":false
+}
