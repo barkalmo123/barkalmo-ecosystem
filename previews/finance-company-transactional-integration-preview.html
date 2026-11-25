@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barkalmo Finance Integration — Phase 51 Preview</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#172033;background:#f4f6fa}*{box-sizing:border-box}body{margin:0}.shell{max-width:1180px;margin:auto;padding:28px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px}.brand{font-weight:800;font-size:21px;letter-spacing:-.7px}.brand span{color:#5376dd}.tag{background:#fff2d6;color:#845b08;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:700}.hero{margin:30px 0 22px;padding:28px;border-radius:22px;background:#14213d;color:white}.eyebrow{font-size:11px;letter-spacing:1.6px;color:#9fb4ee;font-weight:800}.hero h1{font-size:clamp(28px,5vw,42px);margin:10px 0}.hero p{color:#d0d8e8;max-width:720px;line-height:1.6}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:white;border:1px solid #e5e9f1;border-radius:16px;padding:18px;min-height:120px}.card small{color:#66738b}.card strong{display:block;font-size:26px;margin:12px 0 4px}.section{margin:24px 0}.section h2{font-size:20px}.panel{background:white;border:1px solid #e5e9f1;border-radius:16px;padding:18px;overflow:auto}table{border-collapse:collapse;width:100%;min-width:580px}th,td{text-align:left;padding:12px;border-bottom:1px solid #edf0f5;font-size:13px}th{color:#68758b;font-size:11px;text-transform:uppercase;letter-spacing:.7px}.pill{font-size:11px;padding:5px 8px;border-radius:12px;background:#e9f6ef;color:#26744a}.muted{color:#6d7890;font-size:13px;line-height:1.6}.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.step{padding:16px;background:#fff;border:1px solid #e5e9f1;border-radius:14px}.step b{display:block;margin-bottom:8px}.step p{font-size:13px;color:#68758b;line-height:1.5}.notice{padding:14px;border-left:4px solid #d69b2d;background:#fff8e9;border-radius:8px;color:#775819;font-size:13px;line-height:1.6}.footer{margin:28px 0;color:#7c879b;font-size:12px}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.flow{grid-template-columns:1fr}.shell{padding:16px}.top{align-items:flex-start;flex-direction:column}}
+</style></head><body><div class="shell">
+<div class="top"><div class="brand">barkalmo<span>.</span> / Finance Control</div><div class="tag">ILLUSTRATIVE PREVIEW · NOT LIVE DATA</div></div>
+<div class="hero"><div class="eyebrow">PHASE 51 · COMPANY FINANCE</div><h1>One controlled finance workflow.</h1><p>Company-owned entries, department budgets, supplier records, approvals and settlement evidence are designed to persist with their audit and event records in the same database transaction.</p></div>
+<div class="grid">
+<div class="card"><small>Company income</small><strong>—</strong><small>Live totals require an approved database connection</small></div>
+<div class="card"><small>Company expenditure</small><strong>—</strong><small>Currency-separated reporting</small></div>
+<div class="card"><small>Department budgets</small><strong>—</strong><small>Scoped by trusted department permissions</small></div>
+<div class="card"><small>Settlement exceptions</small><strong>—</strong><small>Not exposed as a cross-department count</small></div>
+</div>
+<div class="section"><h2>Transactional workflow</h2><div class="flow">
+<div class="step"><b>01 · Validate & authorize</b><p>Verified account, finance permission, legal entity and department scope.</p></div>
+<div class="step"><b>02 · Persist business record</b><p>Parameterized PostgreSQL write with idempotency and optimistic version checks where supported.</p></div>
+<div class="step"><b>03 · Audit + outbox together</b><p>Business row, audit event and outbox event commit or roll back as one unit.</p></div>
+</div></div>
+<div class="section"><h2>Control areas</h2><div class="panel"><table><thead><tr><th>Area</th><th>Backend status</th><th>Control</th></tr></thead><tbody>
+<tr><td>Company income & expenditure</td><td><span class="pill">Facade wired</span></td><td>Company legal entity only; merchant funds excluded</td></tr>
+<tr><td>Department budgets</td><td><span class="pill">Facade wired</span></td><td>Version-checked decisions and SQL department scope</td></tr>
+<tr><td>Suppliers</td><td><span class="pill">Facade wired</span></td><td>Private references require injected encryption adapter</td></tr>
+<tr><td>Approval requests</td><td><span class="pill">Facade wired</span></td><td>Self-approval blocked; department scope enforced</td></tr>
+<tr><td>Settlement evidence</td><td><span class="pill">Facade wired</span></td><td>Evidence only; no bank transfer or merchant payout</td></tr>
+</tbody></table></div></div>
+<div class="section"><h2>What is still required</h2><div class="notice">This is not a live finance dashboard. Migrations 007/008 remain unapplied, the production pool and encryption/authorization adapters are not connected, and the tests have not yet been run. A real dashboard UI and authenticated routes are still outstanding.</div></div>
+<div class="footer">Barkalmo ecosystem · Phase 51 · Preview data intentionally omitted</div>
+</div></body></html>
