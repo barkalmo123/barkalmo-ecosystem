@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-tenant.schema.json",
+  "title": "Barkalmo Merchant Tenant",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tenantId","applicationId","ownerAccountId","legalBusinessName","countryCode","status","createdAt"],
+  "properties": {
+    "tenantId":{"type":"string","minLength":8,"maxLength":160},
+    "applicationId":{"type":"string","minLength":8,"maxLength":160},
+    "ownerAccountId":{"type":"string","minLength":1,"maxLength":200},
+    "legalBusinessName":{"type":"string","minLength":2,"maxLength":160},
+    "tradingName":{"type":"string","maxLength":160},
+    "countryCode":{"type":"string","pattern":"^[A-Z]{2}$"},
+    "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+    "status":{"enum":["provisioning","active","restricted","suspended","closed"]},
+    "createdAt":{"type":"string","format":"date-time"},
+    "updatedAt":{"type":"string","format":"date-time"}
+  }
+}
