@@ -10,7 +10,9 @@ const ALLOWED = Object.freeze([
   "adminAccountAdministration",
   "hrEmployeeOperations",
   "hrPayrollVisibility",
-  "companyFinance"
+  "companyFinance",
+  "hrWorkforcePlanning",
+  "careers"
 ]);
 
 export function validateProductAdapters(adapters) {
