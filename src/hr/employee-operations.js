@@ -8,15 +8,15 @@ const nonempty=v=>typeof v==="string"&&v.trim().length>0;
 const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated"]);
 const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[]};
 const PERMISSIONS=Object.freeze({
- directory:"hr:employees:read",manage:"hr:employees:manage",
+ directory:"hr:employees:read",manage:"hr:employees:manage",transferDepartment:"hr:employees:department:transfer",
  compensation:"hr:compensation:read",payrollDraft:"hr:payroll:draft:create",payrollSubmit:"hr:payroll:submit-for-approval",payrollApprove:"hr:payroll:approve",
  hiring:"hr:vacancies:manage",collaboration:"team:collaboration:use"
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,clock=()=>new Date()}={}) {
- if(!employeeRepository||!payrollRepository||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
- for(const m of ["create","get","list","updateLifecycle"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
+export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,clock=()=>new Date()}={}) {
+ if(!employeeRepository||!payrollRepository||!departmentRepository||typeof departmentRepository.get!=="function"||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
+ for(const m of ["create","get","list","updateLifecycle","transferDepartment"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
  async function permit(actor,permission){if(!actor||!nonempty(actor.accountId))fail("AUTH_REQUIRED","Verified employee identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
  async function audited(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
@@ -25,6 +25,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
   async addEmployee({actor,employee,reason}) {
    await permit(actor,PERMISSIONS.manage);
    if(!rec(employee)||!nonempty(employee.displayName)||!nonempty(employee.departmentId)||!nonempty(employee.jobTitle)||!nonempty(employee.employmentType)||!nonempty(reason))fail("INVALID_EMPLOYEE","Required employee fields and an audit reason are required.");
+   const department=await departmentRepository.get({departmentId:employee.departmentId});if(!department)fail("DEPARTMENT_NOT_FOUND","The selected department does not exist.");if(department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be assigned to active departments.");
    const record={...employee,status:"onboarding",createdAt:clock().toISOString(),version:1};
    const saved=await employeeRepository.create({employee:record});
    await audited(actor,"employee.created",saved.id,reason);
@@ -40,6 +41,16 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
    const departmentIds=scope.allDepartments?null:(departmentId?[departmentId]:scope.departmentIds);
    const items=await employeeRepository.list({limit,departmentId:scope.allDepartments?departmentId:null,departmentIds});
    return Object.freeze(items.map(safeEmployee));
+  },
+  async transferDepartment({actor,employeeId,departmentId,reason,expectedVersion}) {
+   await permit(actor,PERMISSIONS.transferDepartment);
+   if(!nonempty(employeeId)||!nonempty(departmentId)||!nonempty(reason)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_DEPARTMENT_TRANSFER","Employee, target department, reason and expectedVersion are required.");
+   const current=await employeeRepository.get({employeeId});if(!current)return null;
+   const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
+   if(current.departmentId===departmentId)fail("SAME_DEPARTMENT","Employee is already assigned to this department.");
+   const updated=await employeeRepository.transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
+   if(updated)await audited(actor,"employee.department_transferred",employeeId,reason);
+   return updated?safeEmployee(updated):null;
   },
   async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
    await permit(actor,PERMISSIONS.manage);
