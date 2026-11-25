@@ -13,3 +13,6 @@ Each source is independently injected and remains backed by its own product data
 
 ## Production requirements
 Connect trusted identity/capability authorization, department scope resolution, read-only source adapters, monitoring, cache policy and server mounting. Department and finance services must enforce their own permissions again. The endpoint and service contract are committed; no live adapters are configured and tests have not been executed.
+
+## Browser host authentication contract
+The dashboard client expects the host application to provide `window.barkalmoAuth.getAccessToken()` and return a short-lived access token from its approved secure identity flow. The client sends that token as a Bearer credential and does not persist it in local storage or session storage. This provider is an integration contract only; no implementation or live identity session is included in this repository batch. Without it, the dashboard explicitly reports that secure authentication is not connected.
