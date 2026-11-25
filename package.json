@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
     "start": "node src/platform/server.js",
-    "test:platform": "node --test test/audit-security.test.js test/postgres-producer-verifier.test.js test/postgres-pool.test.js test/platform-adapter-contract.test.js test/product-adapter-contract.test.js test/supabase-auth.test.js test/supabase-browser.test.js test/bootstrap-admin.test.js test/role-permissions.test.js test/role-permissions-http.test.js test/workspace-bootstrap.test.js test/operational-dashboard-service.test.js test/ecosystem-gateway.test.js"
+    "test:platform": "node --test test/audit-security.test.js test/postgres-producer-verifier.test.js test/postgres-pool.test.js test/platform-adapter-contract.test.js test/product-adapter-contract.test.js test/supabase-auth.test.js test/supabase-browser.test.js test/bootstrap-admin.test.js test/role-permissions.test.js test/role-permissions-http.test.js test/workspace-bootstrap.test.js test/operational-dashboard-service.test.js test/ecosystem-gateway.test.js test/account-administration.test.js test/invitation-token-sealer.test.js"
   },
   "devDependencies": {
     "vite": "^6.4.1"
