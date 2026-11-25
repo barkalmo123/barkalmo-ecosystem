@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barkalmo | Identity Repository Conformance</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d32;--line:#293752;--muted:#aab6cc;--ink:#f4f7ff;--accent:#8bd5ca;--warn:#f4c982}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1b3151,var(--bg) 48%);color:var(--ink);font:15px/1.6 system-ui,sans-serif}.wrap{max-width:1050px;margin:auto;padding:36px 20px}.eyebrow{color:var(--accent);letter-spacing:.12em;text-transform:uppercase;font-size:12px;font-weight:700}h1{font-size:clamp(30px,5vw,48px);line-height:1.08;margin:12px 0}p{color:var(--muted)}.panel{background:#141d32dd;border:1px solid var(--line);border-radius:18px;padding:22px;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.tile{background:#0e1729;border:1px solid var(--line);border-radius:12px;padding:16px}.tile b{display:block;color:var(--accent);margin-bottom:6px}.status{display:inline-block;border:1px solid #8b7445;color:var(--warn);padding:4px 9px;border-radius:20px;font-size:12px}.case{padding:13px 0;border-bottom:1px solid var(--line)}.case:last-child{border:0}.case strong{color:var(--accent)}code{color:#d8e4ff;overflow-wrap:anywhere}footer{color:var(--muted);font-size:13px;padding:20px 0}
+</style></head><body><main class="wrap">
+<div class="eyebrow">Barkalmo ecosystem · Phase 16</div><h1>Shared identity repository conformance</h1>
+<p>A practical acceptance contract for the separate identity database project. It defines expected behavior without assuming its storage engine.</p>
+<div class="panel"><span class="status">Implementation pending · repository connection required</span><h2>What this phase establishes</h2><div class="grid">
+<div class="tile"><b>Atomic identity</b>Concurrent registration creates one stable account mapping.</div>
+<div class="tile"><b>Safe linking</b>An external identity cannot be silently moved between accounts.</div>
+<div class="tile"><b>Single-use sessions</b>Refresh rotation rejects replay and revocation is durable.</div>
+<div class="tile"><b>Audit integrity</b>Security events are append-only and contain no credentials or tokens.</div>
+</div></div>
+<div class="panel"><h2>Acceptance scenarios</h2>
+<div class="case"><strong>ID-001 / ID-002</strong><p>Concurrent and repeated registration resolve to one stable account.</p></div>
+<div class="case"><strong>ID-003 / ID-004</strong><p>Identity conflicts are rejected; matching email addresses never merge accounts.</p></div>
+<div class="case"><strong>ID-005 / ID-006</strong><p>Refresh tokens rotate once; account-wide revocation reaches every API instance.</p></div>
+<div class="case"><strong>ID-007 / ID-008</strong><p>Audit remains secret-free; storage failures fail closed.</p></div>
+<div class="case"><strong>ID-009 / ID-010</strong><p>Session metadata is safe and product business records remain outside identity storage.</p></div>
+</div>
+<div class="panel"><h2>Next implementation gate</h2><p>Connect the populated identity/database repository. Then inspect its real source tree and storage engine, implement the Phase 15 interfaces in that project, and run these acceptance scenarios against its actual transaction model.</p></div>
+<footer>Source contracts: <code>contracts/identity-service/repository-contract.md</code>, <code>error-codes.json</code> and <code>conformance-vectors.json</code>.</footer>
+</main></body></html>
