@@ -1,0 +1,47 @@
+/**
+ * Runtime conformance checks for HR persistence adapters.
+ *
+ * This module validates adapter shape only. It does not create persistence,
+ * guarantee database transactions, or prove tenant/department isolation.
+ */
+const METHODS=Object.freeze({
+ employeeRepository:["create","get","list","updateLifecycle","getByAccountId"],
+ payrollRepository:["createDraft","get","submitForApproval","recordApprovedPayment"],
+ paymentStatusRepository:["listForEmployees"],
+ payrollAmountRepository:["listForPeriod"],
+ auditRepository:["append"],
+ leaveRepository:["create","get","listForEmployee","review"],
+ attendanceRepository:["listForEmployee","report"],
+ payslipRepository:["listForEmployee"],
+ onboardingRepository:["getChecklist","updateChecklist"]
+});
+function validate(name,adapter,required){
+ if(!adapter||typeof adapter!=="object"||Array.isArray(adapter))throw new TypeError(name+" must be an adapter object.");
+ const missing=required.filter(method=>typeof adapter[method]!=="function");
+ if(missing.length)throw new TypeError(name+" is missing required methods: "+missing.join(", ")+".");
+}
+export function assertHrRepositoryBundle(bundle,{selfService=false}={}){
+ if(!bundle||typeof bundle!=="object"||Array.isArray(bundle))throw new TypeError("HR repository bundle is required.");
+ const keys=["employeeRepository","payrollRepository","paymentStatusRepository","payrollAmountRepository","auditRepository"];
+ if(selfService)keys.push("leaveRepository","attendanceRepository","payslipRepository","onboardingRepository");
+ for(const key of keys)validate(key,bundle[key],METHODS[key]);
+ return true;
+}
+export function createHrRepositoryBundle(bundle,options){
+ assertHrRepositoryBundle(bundle,options);
+ return Object.freeze(Object.fromEntries(Object.entries(bundle).map(([key,value])=>[key,value])));
+}
+/**
+ * Required adapter query guarantees:
+ * - employeeRepository.list({departmentIds}) must apply the department predicate
+ *   inside the database query before limit/pagination, not only in service memory.
+ * - payrollAmountRepository.listForPeriod({departmentIds}) must do the same.
+ * - paymentStatusRepository.listForEmployees({employeeIds,payPeriod}) must return
+ *   only requested employees and the requested pay period.
+ * - updateLifecycle/review/recordApprovedPayment must use expectedVersion in an
+ *   atomic compare-and-swap and return null on stale versions.
+ * - auditRepository.append must be durable and append-only; it must reject if it
+ *   cannot persist. Compensation reads fail closed when the append fails.
+ * - recordApprovedPayment must persist providerReference and paidAt as evidence;
+ *   it must never call a payment provider or initiate a transfer.
+ */
