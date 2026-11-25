@@ -16,7 +16,7 @@ The migration adds a database trigger as a backstop against posting into a close
 - All repository reads/writes are scoped to `barkalmo_company`.
 - Merchant balances, payouts, refunds and customer funds remain outside the company books.
 - Amounts use integer minor units and explicit ISO currency codes; currencies are not netted together.
-- Supplier registration, tax and contact references must be encrypted by an injected application/KMS adapter before storage. The operational repository refuses to persist those fields without an encryption adapter.
+- Supplier registration, tax and contact references must be encrypted by an upstream application/KMS adapter and supplied as ciphertext bytes. This repository layer does not implement key management or encryption; plaintext supplier references must never be passed to the bytea fields.
 - Posted journal immutability and balanced totals remain enforced by migration 007's database triggers.
 
 ## Integration status and known limitations
