@@ -34,3 +34,5 @@ test("gateway factory requires trusted infrastructure adapters", () => {
 test("every route has exactly one dispatcher mapping", () => {
   assert.deepEqual(Object.keys(ecosystemDispatcherMap).sort(),ecosystemRoutes.map(r=>r.id).sort());
 });
+
+test("audit producer intake is machine authenticated and has no browser-user capability",()=>{const route=ecosystemRoutes.find(r=>r.id==="audit-event-ingest");assert.equal(route.authenticationRequired,false);assert.deepEqual(route.requiredCapabilities,[]);});
