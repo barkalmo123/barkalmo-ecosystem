@@ -62,6 +62,30 @@ function createTransactionAdapter({ client, quoteShipping, calculateTax, idFacto
       return rows[0] ?? null;
     },
 
+    async findCustomerOrder({ accountId, orderId }) {
+      const { rows } = await client.query(
+        `select o.order_id as "orderId", o.currency,
+                o.subtotal_minor as "subtotalMinor", o.tax_minor as "taxMinor",
+                o.shipping_minor as "shippingMinor", o.total_minor as "totalMinor",
+                o.payment_status as "paymentStatus", o.fulfilment_status as "fulfilmentStatus",
+                o.created_at as "createdAt", s.name as "storefrontName",
+                coalesce(jsonb_agg(jsonb_build_object(
+                  'productName', i.product_name_snapshot,
+                  'sku', i.sku_snapshot, 'quantity', i.quantity,
+                  'unitPriceMinor', i.unit_price_minor,
+                  'lineTotalMinor', i.line_total_minor, 'currency', i.currency
+                )) filter (where i.order_item_id is not null), '[]'::jsonb) as items
+           from commerce.orders o
+           join commerce.storefronts s on s.tenant_id=o.tenant_id and s.storefront_id=o.storefront_id
+           left join commerce.order_items i on i.tenant_id=o.tenant_id and i.order_id=o.order_id
+          where o.customer_account_id=$1 and o.order_id=$2
+          group by o.order_id,s.name
+          limit 1`,
+        [accountId, orderId]
+      );
+      return rows[0] ?? null;
+    },
+
     async findOrderByIdempotencyKey({ accountId, storefrontId, idempotencyKey }) {
       const { rows } = await client.query(
         `select o.order_id as "orderId", o.currency,
