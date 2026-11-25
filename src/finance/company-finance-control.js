@@ -19,7 +19,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
  const required=[ledgerRepository&&["append","get","list"],budgetRepository&&["create","get","list","update"],supplierRepository&&["create","get","list"],approvalRepository&&["create","get","decide"],settlementRepository&&["recordEvidence","listEvidence"]];
  if(required.some(x=>!x)||typeof authorization!=="function"||typeof scopeResolver!=="function"||typeof audit!=="function")throw new TypeError("Finance repositories, authorization, scope and audit adapters are required.");
  async function access(actor,permission){if(!actor||!txt(actor.accountId))fail("AUTH_REQUIRED","Verified account session required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Finance permission denied.");const scope=await scopeResolver({actor});if(!scope||typeof scope.allDepartments!=="boolean")fail("FORBIDDEN","Trusted finance scope unavailable.");return scope;}
- async function log(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
+ async function log(actor,action,targetId,reason){if(audit.atomic===true)return;await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
  function money(amountMinor,currency){if(!minor(amountMinor)||!CURRENCIES.test(currency??""))fail("INVALID_MONEY","Amounts must be non-negative integer minor units with an ISO currency code.");}
  function companyScope(scope){if(!SOURCE_SCOPES.has(scope)||MERCHANT_SCOPES.has(scope))fail("FINANCIAL_BOUNDARY_VIOLATION","Only Barkalmo company-owned financial sources may enter this ledger.");}
  function deptAllowed(scope,departmentId){if(!scope.allDepartments&&(!departmentId||!scope.departmentIds?.includes(departmentId)))fail("FORBIDDEN","Department is outside the actor's finance scope.");}
@@ -29,13 +29,13 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   async recordCompanyEntry({actor,type,sourceScope,sourceReference,amountMinor,currency,occurredAt,departmentId=null,description,reason,idempotencyKey}){
    const s=await access(actor,RIGHTS.manage);if(!TYPES.has(type)||type==="settlement_evidence"||!txt(sourceReference)||!txt(description)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_ENTRY","Entry type, source, description, reason and idempotency key are required.");
    companyScope(sourceScope);money(amountMinor,currency);if(departmentId)deptAllowed(s,departmentId);if(!Number.isFinite(new Date(occurredAt).getTime()))fail("INVALID_DATE","A valid occurrence date is required.");
-   const entry=await ledgerRepository.append({type,scope:"barkalmo_company",sourceScope,sourceReference,amountMinor,currency,occurredAt:new Date(occurredAt).toISOString(),departmentId,description,createdBy:actor.accountId,status:"submitted",idempotencyKey});
+   const entry=await ledgerRepository.append({type,scope:"barkalmo_company",sourceScope,sourceReference,amountMinor,currency,occurredAt:new Date(occurredAt).toISOString(),departmentId,description,createdBy:actor.accountId,status:"submitted",idempotencyKey,reason});
    await log(actor,"finance.company_entry_recorded",entry.id,reason);return entry;
   },
   async recordSettlementEvidence({actor,provider,providerReference,settlementReference,amountMinor,currency,settledAt,sourceScope,reason,idempotencyKey}){
    await access(actor,RIGHTS.reconcile);companyScope(sourceScope);money(amountMinor,currency);
    if(!txt(provider)||!txt(providerReference)||!txt(settlementReference)||!txt(reason)||!txt(idempotencyKey)||!Number.isFinite(new Date(settledAt).getTime()))fail("INVALID_SETTLEMENT_EVIDENCE","Provider-confirmed settlement references, amount, date and reason are required.");
-   const result=await settlementRepository.recordEvidence({scope:"barkalmo_company",provider,providerReference,settlementReference,amountMinor,currency,settledAt:new Date(settledAt).toISOString(),sourceScope,idempotencyKey,recordedBy:actor.accountId});
+   const result=await settlementRepository.recordEvidence({scope:"barkalmo_company",provider,providerReference,settlementReference,amountMinor,currency,settledAt:new Date(settledAt).toISOString(),sourceScope,idempotencyKey,recordedBy:actor.accountId,reason});
    await log(actor,"finance.settlement_evidence_recorded",result.id,reason);return Object.freeze({evidence:result,transferred:false});
   },
   async recordMerchantLiabilityNotice({actor,merchantAccountId,liabilityType,amountMinor,currency,providerReference,reason}){
@@ -55,7 +55,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   },
   async registerSupplier({actor,name,registrationReference,taxReference,contactReference,reason}){
    await access(actor,RIGHTS.supplier);if(!txt(name)||!txt(reason))fail("INVALID_SUPPLIER","Supplier name and reason are required.");
-   const supplier=await supplierRepository.create({name,registrationReference:registrationReference??null,taxReference:taxReference??null,contactReference:contactReference??null,status:"pending_verification",createdBy:actor.accountId});await log(actor,"finance.supplier.registered",supplier.id,reason);return supplier;
+   const supplier=await supplierRepository.create({name,registrationReference:registrationReference??null,taxReference:taxReference??null,contactReference:contactReference??null,status:"pending_verification",createdBy:actor.accountId,reason});await log(actor,"finance.supplier.registered",supplier.id,reason);return supplier;
   },
   async requestApproval({actor,kind,referenceId,amountMinor,currency,departmentId=null,reason,idempotencyKey}){
    const s=await access(actor,RIGHTS.manage);if(!["purchase_request","supplier_invoice","expense_claim"].includes(kind)||!txt(referenceId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_APPROVAL_REQUEST","Approval request is incomplete.");money(amountMinor,currency);if(departmentId)deptAllowed(s,departmentId);
