@@ -23,7 +23,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  }
  const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
- const dashboardService=createOperationalDashboardService({authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),sources:{}});
+ const dashboardService=createOperationalDashboardService({authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),sources:{ecosystem:{read:({departmentIds})=>access.readAdminOverview({departmentIds})}}});
  const adminDashboard=createOperationalDashboardDispatch({dashboardService});
  const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
