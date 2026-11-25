@@ -1,4 +1,5 @@
 import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
 import {mountBarkalmoSignOut} from "../auth/signout.js";
 import { getDashboardSnapshot, filterSurfaces, ECOSYSTEM_SURFACES } from "./dashboard-model.js";
 
@@ -6,6 +7,7 @@ mountBarkalmoSignOut();
 
 const $=id=>document.getElementById(id);
 const snapshot=getDashboardSnapshot();
+const apiClient=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const labels={foundation:"Foundation",integration:"Integration","integration-pending":"Integration pending",planned:"Planned"};
 $("total").textContent=snapshot.total;
 $("foundation").textContent=snapshot.counts.foundation??0;
@@ -47,9 +49,7 @@ async function refreshWorkspace(){
   const accessToken=await tokenProvider();
   if(accessToken){const signIn=document.getElementById("sign-in-link");if(signIn)signIn.hidden=true;}
   if(typeof accessToken!=="string"||!accessToken)throw new Error("Sign in to load your workspace.");
-  const response=await fetch("/v1/admin/workspace/bootstrap",{method:"GET",headers:{accept:"application/json",authorization:`Bearer ${accessToken}`},cache:"no-store"});
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(payload?.error?.message||"Workspace permissions are unavailable.");
+  const payload=await apiClient.request("/v1/admin/workspace/bootstrap");
   const groups=payload?.data?.navigation;
   if(!Array.isArray(groups))throw new Error("The server returned an invalid workspace configuration.");
   root.replaceChildren();
@@ -72,16 +72,12 @@ async function refreshLive(){
   if(typeof tokenProvider!=="function")throw new Error("The host application has not connected its secure access-token provider.");
   const accessToken=await tokenProvider();
   if(typeof accessToken!=="string"||!accessToken)throw new Error("Sign in to view operational data.");
-  const response=await fetch("/v1/admin/dashboard/snapshot",{method:"GET",headers:{accept:"application/json",authorization:`Bearer ${accessToken}`},cache:"no-store"});
-  const payload=await response.json().catch(()=>({}));
-  if(response.status===401){status.textContent="Sign in required";throw new Error("Sign in to view operational data.");}
-  if(response.status===403){status.textContent="Access restricted";throw new Error("Your account does not have administrator dashboard access.");}
-  if(!response.ok)throw new Error(payload?.error?.message||"Operational data is temporarily unavailable.");
+  const payload=await apiClient.request("/v1/admin/dashboard/snapshot");
   renderLive(payload.data);status.textContent="Authenticated dashboard";
  }catch(error){
   root.replaceChildren(el("div","card",error.message||"Could not load operational data."));
   $("live-updated").textContent="No live snapshot available.";
-  if(status.textContent!=="Sign in required"&&status.textContent!=="Access restricted")status.textContent="Not connected";
+  if(error?.status===401)status.textContent="Sign in required";else if(error?.status===403)status.textContent="Access restricted";else status.textContent="Not connected";
  }
 }
 ["search","domain","status"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderRows));
