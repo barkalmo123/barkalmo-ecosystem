@@ -356,3 +356,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Validate department references during employee create/update and requisition creation.
 - [ ] Mount HR department and employee routes into the actual gateway and trusted authorization pipeline.
 - [ ] Connect the separately maintained database project when it is available to the linked GitHub connection.
+
+
+## Phase 31 — Employee department assignment and transfer
+- [x] Validate employee creation against an existing active department.
+- [x] Add permission-gated department transfers with reason, expected version and audit event.
+- [x] Add atomic employee-repository compare-and-swap transfer contract and protected HTTP route declaration.
+- [x] Add authored domain tests, implementation documentation and HTML preview.
+- [ ] Implement concrete department/employee repository adapters and enforce atomic transfer persistence.
+- [ ] Mount the route in the real gateway with trusted capability resolution; execute unit, integration and authorization tests.
+- [ ] Extend trusted manager scope and Careers requisition references using the same active department registry.
