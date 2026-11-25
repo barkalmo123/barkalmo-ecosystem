@@ -1,0 +1,17 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"HR employee onboarding case",
+ "type":"object",
+ "required":["id","handoffId","applicationId","offerId","candidateId","positionId","departmentId","status","tasks","accountProvisioning","version"],
+ "properties":{
+  "id":{"type":"string"},"handoffId":{"type":"string"},"applicationId":{"type":"string"},"offerId":{"type":"string"},"candidateId":{"type":"string"},"positionId":{"type":"string"},"departmentId":{"type":"string"},
+  "status":{"enum":["awaiting_hr_approval","onboarding","completed","cancelled"]},
+  "employeeId":{"type":["string","null"]},
+  "tasks":{"type":"array","items":{"type":"object","required":["key","status","ownerRole"],"properties":{"key":{"type":"string"},"status":{"enum":["pending","complete","waived"]},"ownerRole":{"type":"string"},"ownerAccountId":{"type":["string","null"]},"dueAt":{"type":["string","null"],"format":"date-time"},"completedAt":{"type":["string","null"],"format":"date-time"},"evidenceReference":{"type":["string","null"]}}}},
+  "documents":{"type":"array","description":"Restricted file references only; never embed file bytes."},
+  "equipment":{"type":"array","description":"Asset allocation and return references."},
+  "accountProvisioning":{"type":"object"},
+  "version":{"type":"integer","minimum":1}
+ },
+ "additionalProperties":false
+}
