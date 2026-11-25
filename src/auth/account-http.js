@@ -77,7 +77,7 @@ export function createAccountDispatch({ accountLifecycleService }) {
         return json(200, { data: result });
       }
 
-      if (route.id === "account-sessions-revoke-all" && request.method === "DELETE" && request.pathname === "/v1/account/sessions") {
+      if (route.id === "account-sessions-revoke-all" && request.method === "POST" && request.pathname === "/v1/account/sessions/revoke-all") {
         const result = await accountLifecycleService.revokeAllSessions({
           accountId,
           recentAuthentication: request.authenticationContext?.recentlyAuthenticated === true
