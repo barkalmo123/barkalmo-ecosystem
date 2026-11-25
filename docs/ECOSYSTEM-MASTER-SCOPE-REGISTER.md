@@ -274,3 +274,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Dispatcher derives the actor exclusively from verified gateway identity, rejects extra body fields and does not accept client-supplied actor metadata. Merchant liabilities remain a separate non-revenue operation.
 - Added `test/company-finance-http.test.js`, `docs/COMPANY-FINANCE-GATEWAY-API.md` and `previews/company-finance-gateway-preview.html`.
 - Pending: central gateway composition, PostgreSQL connection, migrations 007/008 review/application, KMS encryption, production identity/authorization/scope adapters, test execution and integration acceptance. No payments were initiated and Render remains deferred.
+
+
+## Consolidated implementation — central ecosystem gateway composition
+
+- Added `src/gateway/ecosystem-routes.js` to combine the current HR employee/payroll workflow, workforce planning, payroll visibility and company-finance route declarations into one validated registry.
+- Added deterministic collision checks for duplicate route IDs and overlapping path-prefix/method pairs.
+- Added `src/gateway/ecosystem-gateway.js` as a composition factory around the existing Fetch-standard security pipeline. It requires injected token authentication, capability authorization, rate limiting and server-configured product dispatchers.
+- Added a fixed route-ID-to-adapter map. Missing adapters fail closed with 503; unknown route IDs cannot select a product adapter. HR operations, workforce planning, payroll visibility and finance remain separate injected services and database boundaries.
+- Added `test/ecosystem-gateway.test.js`, `docs/CENTRAL-ECOSYSTEM-GATEWAY.md` and `previews/central-ecosystem-gateway-preview.html`.
+- Careers candidate and recruiter handlers are intentionally not included yet because their existing request/response contract and `/api` paths differ from the gateway's Fetch `Request`/`Response` contract and `/v1` route namespace. An explicit bridge and route declarations are required before integration.
+- This is a reusable composition factory, not a mounted server. Production identity, authorization, rate limiting, audit, DB adapters, Careers bridge and end-to-end acceptance remain pending. Tests are authored but not executed. Render deployment remains deferred; no deployment, billing, DNS or payment operation occurred.
