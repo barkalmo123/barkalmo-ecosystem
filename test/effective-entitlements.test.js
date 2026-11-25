@@ -51,7 +51,7 @@ test("rejects expired billing periods and defaults to Free",async()=>{
   assert.equal(result.planId,"free");
 });
 test("grace access is explicitly opt-in and bounded by grace deadline",async()=>{
-  const pastDue={...active,status:"past_due",graceEndsAt:"2026-05-12T00:00:00Z"};
+  const pastDue={...active,status:"past_due",currentPeriodEnd:"2026-05-09T00:00:00Z",graceEndsAt:"2026-05-12T00:00:00Z"};
   const {service}=setup(pastDue,{allowGraceAccess:true});
   const result=await service.authorizeFeature({accountId:"a1",productId:"builder",feature:"site.publish"});
   assert.equal(result.planId,"professional");assert.equal(result.graceAccess,true);
