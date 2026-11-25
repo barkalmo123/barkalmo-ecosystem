@@ -65,6 +65,7 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  async function transaction(work){
   const client=await pool.connect();
   const tx={
+   lockBootstrap:async()=>{await client.query("select id from access_private.roles where role_key='super-admin' and system_managed=true for update");const q=await client.query("select count(*)::int as total from access_private.role_assignments where revoked_at is null");return q.rows?.[0]?.total||0;},
    getRole:async({roleId})=>{const q=await client.query(ROLE_SELECT+" where r.id=$1 group by r.id",[roleId]);return q.rows?.[0]?roleRow(q.rows[0]):null;},
    createRole:async({role})=>{const q=await client.query(`insert into access_private.roles(role_key,name,description,scope,department_id,created_by) values($1,$2,$3,$4,$5,$6) returning id`,[role.key,role.name,role.description||"",role.scope,role.departmentId||null,role.createdBy]);const id=q.rows[0].id;if(role.capabilities.length)await client.query("insert into access_private.role_capabilities(role_id,capability_key) select $1,unnest($2::text[])",[id,role.capabilities]);return await tx.getRole({roleId:id});},
    updateRole:async({roleId,version,role,updatedBy})=>{const q=await client.query(`update access_private.roles set name=$3,description=$4,version=version+1,updated_by=$5,updated_at=$6 where id=$1 and version=$2 and system_managed=false returning id`,[roleId,version,role.name,role.description||"",updatedBy,clock()]);if(!q.rowCount)throw Object.assign(new Error("Role was changed or is system-managed."),{code:"STALE_ROLE_VERSION"});await client.query("delete from access_private.role_capabilities where role_id=$1",[roleId]);if(role.capabilities.length)await client.query("insert into access_private.role_capabilities(role_id,capability_key) select $1,unnest($2::text[])",[roleId,role.capabilities]);return await tx.getRole({roleId});},
@@ -83,7 +84,7 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  async function bootstrapFirstAdmin(accountId){
   if(!await verifyTargetAccount(accountId))throw Object.assign(new Error("Bootstrap account does not exist in Supabase Auth."),{code:"ACCOUNT_NOT_FOUND"});
   return transaction(async tx=>{
-   const count=await clientCountActiveAssignments(tx);
+   const count=await tx.lockBootstrap();
    if(count>0)throw Object.assign(new Error("Access control has already been bootstrapped."),{code:"BOOTSTRAP_LOCKED"});
    const roles=await tx.listRoles({allDepartments:true,departmentIds:[]});
    const root=roles.find(r=>r.key==="super-admin"&&r.systemManaged);
@@ -93,6 +94,5 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
    return {created:true,assignmentId:assignment.id};
   });
  }
- async function clientCountActiveAssignments(tx){const q=await pool.query("select count(*)::int as total from access_private.role_assignments where revoked_at is null");return q.rows?.[0]?.total||0;}
  return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,authorize,rateLimit,listRoles,listAssignments,getCapabilities,transaction,bootstrapFirstAdmin});
 }
