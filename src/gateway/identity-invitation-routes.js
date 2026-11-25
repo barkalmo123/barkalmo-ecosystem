@@ -1,0 +1,1 @@
+export const identityInvitationRoutes=Object.freeze([{id:"identity-invitation-accept",productId:"identity",pathPrefix:"/v1/identity/invitations/accept",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]}].map(route=>Object.freeze({...route,methods:Object.freeze(route.methods),requiredCapabilities:Object.freeze(route.requiredCapabilities)})));
