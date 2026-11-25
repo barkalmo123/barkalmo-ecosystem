@@ -1,222 +1,125 @@
 import registry from "../config/services.example.json";
+import courses from "../config/courses.example.json";
 import { featureFlags } from "./config/feature-flags.js";
 import { getVisibleServices } from "./config/service-registry.js";
 import "./styles.css";
 import "./ui/design-system.css";
+import "./platform.css";
 
 const app = document.querySelector("#app");
-
-const state = {
-  query: "",
-  category: "all"
-};
-
+const state = { query: "", category: "all", courseQuery: "" };
 const categories = [
-  ["all", "All services"],
-  ["learning", "Learning"],
-  ["technology", "Technology"],
-  ["business", "Business services"],
-  ["community", "Community"]
+  ["all", "All services"], ["learning", "Learning"], ["technology", "Technology"],
+  ["business", "Business services"], ["community", "Community"]
 ];
-
-function categoryFor(service) {
-  const category = service.category;
-  if (category === "education") return "learning";
-  if (category === "community") return "community";
-  if (["technology", "analytics", "cyber"].includes(category)) return "technology";
-  return "business";
-}
 
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
   })[char]);
 }
-
+function categoryFor(service) {
+  if (service.category === "education") return "learning";
+  if (service.category === "community") return "community";
+  if (["technology","analytics","cyber"].includes(service.category)) return "technology";
+  return "business";
+}
+function statusLabel(status) {
+  return ({available:"Listed as available","in-progress":"In progress",planned:"In the roadmap",maintenance:"Maintenance",retired:"Retired"})[status] ?? "Status unverified";
+}
+function services() {
+  return getVisibleServices(registry, featureFlags).filter((service) => {
+    const matchCategory = state.category === "all" || categoryFor(service) === state.category;
+    const text = `${service.name} ${service.description ?? ""} ${service.id}`.toLowerCase();
+    return matchCategory && text.includes(state.query.toLowerCase());
+  });
+}
+function courseList() {
+  return (courses.categories ?? []).flatMap(category =>
+    (category.courses ?? []).map(course => ({...course, category:category.name}))
+  ).filter(course => `${course.title} ${course.category} ${(course.topics ?? []).join(" ")}`.toLowerCase().includes(state.courseQuery.toLowerCase()));
+}
 function serviceCard(service) {
-  const status = service.status ?? "planned";
-  const statusLabel = { available: "Available", "in-progress": "In progress", planned: "Planned", maintenance: "Maintenance", retired: "Retired" }[status] ?? "Unverified";
-  const description = service.description ?? "Service information will be published as this integration is prepared.";
-  return `
-    <article class="service-card">
-      <div class="card-topline">
-        <span class="service-icon" aria-hidden="true">${safe(service.icon ?? "✦")}</span>
-        <span class="status status-${safe(status)}">${safe(statusLabel)}</span>
-      </div>
-      <h3>${safe(service.name)}</h3>
-      <p>${safe(description)}</p>
-      <div class="card-footer">
-        <span class="service-type">${safe(service.type ?? "Barkalmo service")}</span>
-${service.id === "building-with-barkalmo" ? '<a class="coming-soon" href="/builder.html">Builder preview ↗</a>' : service.id === "barkalmo-creative-studio" ? '<a class="coming-soon" href="/studio.html">Studio preview ↗</a>' : ""} <button class="details-trigger" type="button" data-service="${safe(service.id)}">Service profile →</button>
-      </div>
-    </article>
-  `;
+  return `<article class="platform-service-card">
+    <div class="platform-card-top"><span class="platform-service-icon">${safe(service.icon ?? "✦")}</span><span class="platform-status status-${safe(service.status ?? "planned")}">${safe(statusLabel(service.status))}</span></div>
+    <h3>${safe(service.name)}</h3><p>${safe(service.description)}</p>
+    <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><button class="platform-link" data-service="${safe(service.id)}">Explore details ↗</button></div>
+  </article>`;
 }
-
-function visibleServices() {
-  const services = getVisibleServices(registry, featureFlags);
-  return services.filter((service) => {
-    const matchesCategory = state.category === "all" || categoryFor(service) === state.category;
-    const haystack = `${service.name} ${service.description ?? ""} ${service.id}`.toLowerCase();
-    return matchesCategory && haystack.includes(state.query.toLowerCase());
-  });
+function courseCard(course) {
+  return `<article class="platform-course-card"><span class="platform-course-category">${safe(course.category)}</span><h3>${safe(course.title)}</h3>
+  <p>${safe((course.topics ?? []).slice(0,4).join(" · "))}</p><span class="platform-course-state">Catalogue entry · enrolment integration pending</span></article>`;
 }
-
+function showService(service) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "platform-dialog";
+  const route = service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : null;
+  dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon">${safe(service.icon ?? "✦")}</span><button class="platform-dialog-close" aria-label="Close">×</button></div>
+  <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
+  <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required when enabled" : "Not specified"}</dd></div></dl>
+  <div class="platform-dialog-note">${service.status === "available" ? "This is the readiness label in the service registry; it does not mean all ecosystem workflows are connected." : "This capability is included in the ecosystem plan and is not being presented as a live integrated service."}</div>
+  ${route ? `<a class="platform-primary-button" href="${route}">Open current preview ↗</a>` : '<span class="platform-muted">A connected access route is not configured yet.</span>'}`;
+  app.append(dialog);
+  dialog.querySelector(".platform-dialog-close").addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  dialog.showModal();
+}
 function render() {
-  const services = visibleServices();
-  const total = Array.isArray(registry.services) ? registry.services.length : 0;
-
+  const visible = services();
+  const courseItems = courseList();
+  const allServices = getVisibleServices(registry, featureFlags);
+  const productIds = ["academy","lms-school","hybrid-cyber","code-studio","community-hub","barkalmo-ai","careers","ordering","investor-platform","building-with-barkalmo","barkalmo-creative-studio"];
+  const products = productIds.map(id => allServices.find(item=>item.id===id)).filter(Boolean);
   app.innerHTML = `
-    <div class="site-shell">
-      <header class="topbar">
-        <a class="brand" href="#" aria-label="Barkalmo home">
-          <span class="brand-mark">b</span>
-          <span>barkalmo<span class="brand-dot">.</span></span>
-        </a>
-        <nav class="top-nav" aria-label="Main navigation">
-          <a class="active" href="#services">Ecosystem</a>
-          <a href="/builder.html">Website builder</a>
-          <a href="#about">About</a>
-          <a href="https://barkalmo.co.ke/" target="_blank" rel="noreferrer">Main platform ↗</a>
-        </nav>
-        <a class="top-cta" href="#services">Explore services <span aria-hidden="true">→</span></a>
-      </header>
-
-      <main>
-        <section class="hero" id="about">
-          <div class="hero-copy">
-            <div class="eyebrow"><span class="pulse"></span> ONE CONNECTED DIGITAL ECOSYSTEM</div>
-            <h1>Learn. Innovate.<br /><span>Build what’s next.</span></h1>
-            <p class="hero-intro">A connected home for Barkalmo’s learning, technology, hybrid cyber services and digital business solutions.</p>
-            <div class="hero-actions">
-              <a class="button-primary" href="#services">Explore the ecosystem <span aria-hidden="true">↗</span></a>
-              <a class="text-link" href="https://barkalmo.co.ke/" target="_blank" rel="noreferrer">Visit Barkalmo platform</a>
-            </div>
-            <div class="hero-note"><span class="note-line"></span> Independent products. Shared experience. Connected services.</div>
-          </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="orbit orbit-three"></div>
-            <div class="core"><span>b</span><small>BARKALMO</small></div>
-            <div class="orbit-node node-one">AI</div>
-            <div class="orbit-node node-two">⌘</div>
-            <div class="orbit-node node-three">学</div>
-            <div class="orbit-node node-four">↗</div>
-            <div class="art-caption">A network of ideas<br />and opportunities</div>
-          </div>
-        </section>
-
-        <section class="metrics" aria-label="Ecosystem overview">
-          <div><strong>${total.toString().padStart(2, "0")}</strong><span>Product areas mapped</span></div>
-          <div><strong>01</strong><span>Connected ecosystem</span></div>
-          <div><strong>∞</strong><span>Room to innovate</span></div>
-          <div class="metric-tag"><span class="pulse"></span> Foundation in development</div>
-        </section>
-
-        <section class="services-section" id="services">
-          <div class="section-heading">
-            <div>
-              <div class="eyebrow">THE BARKALMO NETWORK</div>
-              <h2>Explore the ecosystem<span>.</span></h2>
-              <p>Discover the products and services being brought together under one experience.</p>
-            </div>
-            <div class="registry-label"><span class="registry-dot"></span> Service directory</div>
-          </div>
-          <div class="filters">
-            <div class="category-tabs" role="group" aria-label="Filter services">
-              ${categories.map(([value, label]) => `<button class="filter-button ${state.category === value ? "selected" : ""}" data-category="${value}" aria-pressed="${state.category === value}">${label}</button>`).join("")}
-            </div>
-            <label class="search-box">
-              <span aria-hidden="true">⌕</span>
-              <input id="service-search" type="search" placeholder="Search services..." value="${safe(state.query)}" />
-            </label>
-          </div>
-          <div class="service-grid">
-            ${services.length ? services.map(serviceCard).join("") : '<div class="empty-state">No services match that search. Try another keyword or category.</div>'}
-          </div>
-          <p class="directory-footnote">Service status is read from the project registry. “Planned” means an integration is catalogued but is not yet presented as a live service.</p>
-        </section>
-
-        <section class="manifesto">
-          <div class="manifesto-symbol">✳</div>
-          <div><div class="eyebrow">THE BARKALMO IDEA</div><h2>Technology that brings<br />possibilities closer.</h2></div>
-          <p>From practical learning to digital solutions, Barkalmo is building an ecosystem where people, skills and services can work together.</p>
-        </section>
-      </main>
-
-      <footer class="footer">
-        <a class="brand footer-brand" href="#"><span class="brand-mark">b</span><span>barkalmo<span class="brand-dot">.</span></span></a>
-        <span>Learn, innovate, hybrid cyber services.</span>
-        <span>© ${new Date().getFullYear()} Barkalmo</span>
-      </footer>
-    </div>
-  `;
-
-  app.querySelectorAll("[data-category]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.category = button.dataset.category;
-      render();
-    });
-  });
-
-
-  app.querySelectorAll("[data-service]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const service = registry.services.find((item) => item.id === button.dataset.service);
-      if (!service) return;
-      const statusText = {
-        available: "Available",
-        "in-progress": "In progress",
-        planned: "Planned",
-        maintenance: "Under maintenance",
-        retired: "Retired"
-      }[service.status] ?? "Status not verified";
-      const accessUrl = service.publicUrl
-        ?? (service.id === "building-with-barkalmo" ? "/builder.html"
-        : service.id === "barkalmo-creative-studio" ? "/studio.html" : null);
-      const accessLabel = service.publicUrl ? "Open Barkalmo platform"
-        : service.id === "building-with-barkalmo" ? "Open builder preview"
-        : service.id === "barkalmo-creative-studio" ? "Open studio preview" : "";
-      const dialog = document.createElement("dialog");
-      dialog.className = "service-dialog";
-      dialog.innerHTML = `
-        <div class="dialog-top">
-          <span class="service-icon" aria-hidden="true">${safe(service.icon ?? "✦")}</span>
-          <button class="dialog-close" type="button" aria-label="Close service profile">×</button>
+  <div class="platform-shell">
+    <header class="platform-header">
+      <a class="platform-brand" href="#home" aria-label="Barkalmo home"><span class="platform-brand-mark">b</span><span>barkalmo<span>.</span></span></a>
+      <button class="platform-menu-toggle" aria-expanded="false" aria-controls="platform-nav">☰ <span>Menu</span></button>
+      <nav class="platform-nav" id="platform-nav" aria-label="Main navigation">
+        <a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#academy">Academy</a><a href="#products">Products</a><a href="#contact">Contact</a>
+      </nav>
+      <a class="platform-header-cta" href="#account">Sign in <span>↗</span></a>
+    </header>
+    <main>
+      <section class="platform-hero" id="home">
+        <div class="platform-hero-copy"><span class="platform-eyebrow"><i></i> LEARN · INNOVATE · HYBRID CYBER SERVICES</span>
+          <h1>Ideas become<br><em>digital possibilities.</em></h1>
+          <p>Barkalmo brings practical learning, technology, cyber services and digital solutions together—helping people and organisations move forward.</p>
+          <div class="platform-hero-actions"><a class="platform-primary-button" href="#services">Explore our services <span>↗</span></a><a class="platform-secondary-link" href="#about">Discover Barkalmo</a></div>
+          <div class="platform-trust-line"><span>✦</span> One ecosystem. Distinct products. Shared possibilities.</div>
         </div>
-        <div class="eyebrow">BARKALMO SERVICE PROFILE</div>
-        <h2>${safe(service.name)}</h2>
-        <p class="dialog-description">${safe(service.description ?? "Service details are being prepared.")}</p>
-        <dl class="service-facts">
-          <div><dt>Readiness</dt><dd>${safe(statusText)}</dd></div>
-          <div><dt>Integration approach</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-", " "))}</dd></div>
-          <div><dt>Account requirement</dt><dd>${service.requiresAuthentication ? "Sign-in required when enabled" : "No sign-in specified"}</dd></div>
-        </dl>
-        <p class="dialog-notice">${service.status === "available"
-          ? "This entry is marked available in the service registry. This does not imply that every ecosystem feature is connected."
-          : "This product is listed in the ecosystem plan, but it is not being represented as a live integrated service."}</p>
-        ${accessUrl ? `<a class="button-primary dialog-action" href="${safe(accessUrl)}"${service.publicUrl ? ' target="_blank" rel="noreferrer"' : ""}>${safe(accessLabel)} ↗</a>` : '<span class="dialog-unavailable">No active access route is configured yet.</span>'}
-      `;
-      app.append(dialog);
-      dialog.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
-      dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) dialog.close();
-      });
-      dialog.addEventListener("close", () => dialog.remove(), { once: true });
-      dialog.showModal();
-    });
-  });
-
-  const search = app.querySelector("#service-search");
-  search.addEventListener("input", (event) => {
-    const cursor = event.target.selectionStart;
-    state.query = event.target.value;
-    render();
-    const nextSearch = app.querySelector("#service-search");
-    nextSearch.focus();
-    nextSearch.setSelectionRange(cursor, cursor);
-  });
+        <div class="platform-hero-visual" aria-label="Illustration of connected Barkalmo services">
+          <div class="platform-glow"></div><div class="platform-ring ring-a"></div><div class="platform-ring ring-b"></div><div class="platform-ring ring-c"></div>
+          <div class="platform-orb"><b>b</b><small>BARKALMO</small></div>
+          <span class="platform-float float-ai">AI</span><span class="platform-float float-code">⌘</span><span class="platform-float float-learn">学</span><span class="platform-float float-data">↗</span>
+          <div class="platform-visual-caption">Connect skills<br>to opportunity</div>
+        </div>
+      </section>
+      <section class="platform-highlights" aria-label="Barkalmo focus areas"><div><b>01</b><span>Learning & development</span></div><div><b>02</b><span>Technology & innovation</span></div><div><b>03</b><span>Hybrid cyber services</span></div><div><b>04</b><span>Digital business solutions</span></div></section>
+      <section class="platform-section platform-about" id="about"><div class="platform-section-kicker">WHO WE ARE</div><div class="platform-about-grid"><div><h2>Technology with a<br><em>human purpose.</em></h2></div><div><p>Barkalmo is a technology and digital services company focused on helping people learn, create, connect and solve practical problems. Our work spans professional training, software and data services, AI-enabled innovation, cybersecurity and hybrid cyber-centre services.</p><p>Our ecosystem connects these experiences while allowing specialist products to retain their own workflows, teams and data responsibilities.</p><a class="platform-text-link" href="#products">Explore the ecosystem <span>→</span></a></div></div></section>
+      <section class="platform-section" id="services"><div class="platform-section-heading"><div><span class="platform-section-kicker">WHAT WE DO</span><h2>Services built around<br><em>your next step.</em></h2><p>Explore Barkalmo's service areas. Availability labels reflect the current project registry.</p></div><span class="platform-section-count">${String(allServices.length).padStart(2,"0")} AREAS MAPPED</span></div>
+        <div class="platform-filter-row"><div class="platform-filter-tabs" role="group" aria-label="Filter services">${categories.map(([value,label])=>`<button data-category="${value}" class="${state.category===value?"active":""}" aria-pressed="${state.category===value}">${label}</button>`).join("")}</div><label class="platform-search"><span>⌕</span><input id="platform-service-search" type="search" placeholder="Find a service..." value="${safe(state.query)}"></label></div>
+        <div class="platform-service-grid">${visible.length?visible.map(serviceCard).join(""):'<div class="platform-empty">No matching services. Try a different search or category.</div>'}</div>
+        <p class="platform-footnote">A listed service is not necessarily connected to live operations. Planned and in-progress products will be activated after integration and acceptance testing.</p>
+      </section>
+      <section class="platform-academy" id="academy"><div class="platform-academy-copy"><span class="platform-eyebrow">BARKALMO ACADEMY</span><h2>Learn skills that<br><em>move you forward.</em></h2><p>Explore learning pathways in productivity, data analysis, programming, AI, cybersecurity and digital marketing.</p><div class="platform-academy-actions"><a class="platform-light-button" href="#course-catalogue">Explore course catalogue ↗</a><span>Academy is distinct from LMS School.</span></div></div><div class="platform-academy-side"><div class="academy-mini-card"><span>01 / DATA</span><b>Data analysis<br>& statistics</b><small>R · Python · Stata · SPSS</small></div><div class="academy-mini-card"><span>02 / DIGITAL</span><b>Technology<br>& development</b><small>Web · Databases · AI</small></div><div class="academy-mini-card"><span>03 / CAREER</span><b>Professional<br>development</b><small>Office · Marketing · Cybersecurity</small></div></div></section>
+      <section class="platform-section" id="course-catalogue"><div class="platform-section-heading"><div><span class="platform-section-kicker">LEARNING PATHWAYS</span><h2>Explore the <em>catalogue.</em></h2><p>These are catalogue examples; enrolment, schedules, fees and availability will come from approved Academy records.</p></div><label class="platform-search"><span>⌕</span><input id="platform-course-search" type="search" placeholder="Search courses..." value="${safe(state.courseQuery)}"></label></div><div class="platform-course-grid">${courseItems.slice(0,9).map(courseCard).join("")}</div><p class="platform-footnote">Showing up to nine matching catalogue entries. The full catalogue remains maintained separately from LMS School.</p></section>
+      <section class="platform-section platform-products" id="products"><div class="platform-section-heading"><div><span class="platform-section-kicker">CONNECTED PRODUCTS</span><h2>Different tools.<br><em>One ecosystem.</em></h2><p>Specialist products keep their own identity and data boundaries while being connected through shared platform services.</p></div></div><div class="platform-product-grid">${products.map(p=>`<article><span class="platform-product-icon">${safe(p.icon??"✦")}</span><h3>${safe(p.name)}</h3><p>${safe(p.description)}</p><small>${safe(statusLabel(p.status))}</small><button data-service="${safe(p.id)}">View product details ↗</button></article>`).join("")}</div></section>
+      <section class="platform-cyber" id="hybrid-cyber"><div><span class="platform-eyebrow">HYBRID CYBER SERVICES</span><h2>Digital help,<br>closer to you.</h2><p>Discover online and physical cyber-centre services, technical assistance, digital support and cybersecurity guidance. Service requests and tracking will be introduced as the operational workflows are connected.</p><a href="#services" class="platform-light-button">Explore cyber services ↗</a></div><div class="platform-cyber-points"><span>01 <b>Digital services & support</b></span><span>02 <b>Technical assistance</b></span><span>03 <b>Cybersecurity awareness</b></span><span>04 <b>Remote and physical service journeys</b></span></div></section>
+      <section class="platform-contact" id="contact"><div><span class="platform-section-kicker">START A CONVERSATION</span><h2>What can we help<br><em>you make possible?</em></h2><p>Reach out about learning, digital services, technology projects or business support.</p></div><div class="platform-contact-card"><span>CONTACT BARKALMO</span><h3>Let's talk about your next step.</h3><p>Use the official Barkalmo contact channel while the native enquiry and support workflow is being built.</p><a class="platform-primary-button" href="https://barkalmo.co.ke/" target="_blank" rel="noreferrer">Visit current Barkalmo contact page ↗</a></div></section>
+      <section class="platform-account" id="account"><span>ACCOUNT ACCESS</span><h2>Your Barkalmo workspace is taking shape.</h2><p>Unified sign-in and account linking will be enabled after identity and product access integrations are verified. Existing product sign-in remains governed by each product.</p></section>
+    </main>
+    <footer class="platform-footer"><a class="platform-brand" href="#home"><span class="platform-brand-mark">b</span><span>barkalmo<span>.</span></span></a><span>Learn, innovate, hybrid cyber services.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
+  </div>`;
+  app.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{state.category=button.dataset.category;render();}));
+  app.querySelectorAll("[data-service]").forEach(button=>button.addEventListener("click",()=>{const item=allServices.find(s=>s.id===button.dataset.service);if(item)showService(item);}));
+  const serviceSearch=app.querySelector("#platform-service-search");
+  serviceSearch.addEventListener("input",event=>{const cursor=event.target.selectionStart;state.query=event.target.value;render();const next=app.querySelector("#platform-service-search");next.focus();next.setSelectionRange(cursor,cursor);});
+  const courseSearch=app.querySelector("#platform-course-search");
+  courseSearch.addEventListener("input",event=>{const cursor=event.target.selectionStart;state.courseQuery=event.target.value;render();const next=app.querySelector("#platform-course-search");next.focus();next.setSelectionRange(cursor,cursor);});
+  const menu=app.querySelector(".platform-menu-toggle");
+  menu.addEventListener("click",()=>{const nav=app.querySelector(".platform-nav");const open=nav.classList.toggle("is-open");menu.setAttribute("aria-expanded",String(open));});
+  app.querySelectorAll(".platform-nav a").forEach(link=>link.addEventListener("click",()=>{app.querySelector(".platform-nav").classList.remove("is-open");menu.setAttribute("aria-expanded","false");}));
 }
-
 render();
