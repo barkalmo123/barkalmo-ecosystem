@@ -1,0 +1,8 @@
+/** Employee and payroll administration routes. Payment execution/evidence ingestion is deliberately not exposed here. */
+export const hrAdministrationRoutes = Object.freeze([
+  Object.freeze({id:"hr-employee-directory",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:employees:read"]}),
+  Object.freeze({id:"hr-employee-create",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]}),
+  Object.freeze({id:"hr-employee-lifecycle",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["PATCH"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]}),
+  Object.freeze({id:"hr-payroll-draft-create",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:compensation:read"]}),
+  Object.freeze({id:"hr-payroll-submit",productId:"hr",pathPrefix:"/v1/hr/payroll",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:compensation:read"]})
+]);
