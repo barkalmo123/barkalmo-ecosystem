@@ -35,7 +35,7 @@ try {
    const response=await gateway(new Request(new URL(req.url||"/","http://"+(req.headers.host||"localhost")),init));
    res.writeHead(response.status,Object.fromEntries(response.headers));
    if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
-  } catch {if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
+  } catch(error) {if(url.pathname==="/health/ready"){console.error("Database readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN"});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
  });
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
