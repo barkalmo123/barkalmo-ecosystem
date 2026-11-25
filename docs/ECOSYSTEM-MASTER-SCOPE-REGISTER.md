@@ -345,7 +345,7 @@ For remaining work, group related modules into coherent implementation batches a
 - Added gateway route `/v1/admin/accounts/*` mapped to `adminAccountAdministration`. Gateway admission requires account-read capability; the service separately requires `admin:accounts:manage` for mutations.
 - Account listing returns an explicit safe projection. Actor identity is taken only from the verified gateway subject.
 - Invitations use a transactional outbox contract; the identity adapter must generate and hash a high-entropy, one-time token, enforce expiry and deliver it asynchronously. No invitation secret is returned.
-- Email matching is not used for external identity auto-linking. Provider subject verification, uniqueness and account recovery policy are required.
+- Email matching is not used for external identity auto-linking. One-time, account-bound provider assertions are verified and consumed server-side; identity uniqueness and account recovery policy are required.
 - Suspension revokes sessions; protected-account policy and audit are mandatory. Identity data remains separate from all product databases.
 - Added `admin-accounts.html`, `src/admin/accounts.js`, Vite build entry, role capability option, test suite and `docs/IDENTITY-ACCOUNT-ADMINISTRATION.md`.
 - Requires production identity repository, trusted capability resolver, provider verification, invitation worker, session revocation, audit persistence and gateway dispatcher composition. No migration/provider setup; tests/build not executed; no Render deployment.
