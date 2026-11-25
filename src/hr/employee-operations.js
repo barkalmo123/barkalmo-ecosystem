@@ -5,8 +5,8 @@
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const rec=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const nonempty=v=>typeof v==="string"&&v.trim().length>0;
-const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated"]);
-const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[]};
+const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated","retired"]);
+const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[],retired:[]};
 const PERMISSIONS=Object.freeze({
  directory:"hr:employees:read",manage:"hr:employees:manage",transferDepartment:"hr:employees:department:transfer",
  compensation:"hr:compensation:read",payrollDraft:"hr:payroll:draft:create",payrollSubmit:"hr:payroll:submit-for-approval",payrollApprove:"hr:payroll:approve",
