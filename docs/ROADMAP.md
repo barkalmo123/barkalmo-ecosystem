@@ -214,3 +214,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement persistent append-only storage with atomic idempotency and cumulative adjustment bounds.
 - [ ] Build and schedule the expired-reservation reconciliation worker with exception queue and observability.
 - [ ] Verify reservation-to-ledger consistency under concurrent and failure/retry scenarios in staging.
+
+ 
+## Phase 19 — Subscription and Plans Management Foundation
+- [x] Add a storage-neutral subscription contract and lifecycle service with account-scoped reads, optimistic version updates and injected trusted plan/payment adapters.
+- [x] Define Free, Starter, Professional, Business and Enterprise catalogue placeholders with monthly/yearly billing and the existing entitlement-engine data shape.
+- [x] Add pending checkout, verified-payment activation boundary, plan-change requests, past-due/grace/suspension and cancellation operations.
+- [x] Document the separation between Barkalmo subscription revenue and merchant customer payments; add an interactive HTML preview and authored tests.
+- [ ] Approve production prices, product entitlements, proration, grace-period and renewal policies.
+- [ ] Implement durable subscription repository, account/idempotency constraints and provider-specific M-Pesa/Paystack verification adapters.
+- [ ] Add renewal, pending-plan-change and cancellation schedulers, invoice/tax handling, dunning and notifications.
+- [ ] Connect subscription state to product access enforcement; run unit, provider sandbox, concurrency, recovery and cross-product staging tests.
