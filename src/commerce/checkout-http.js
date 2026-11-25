@@ -46,7 +46,9 @@ export function createCheckoutDispatch({ checkoutService, repository }) {
         return response(400, { error: { code: "IDEMPOTENCY_KEY_MISMATCH", message: "Use the same idempotency key in the request header and body." } });
       }
       input.idempotencyKey = headerKey || input.idempotencyKey;
-      const result = await checkoutService.createOrder(input, request.identity);
+      let result;
+      try { result = await checkoutService.createOrder(input, request.identity); }
+      catch (error) { return checkoutErrorResponse(error, request.requestId); }
       return response(result.reused ? 200 : 201, {
         data: {
           order: result.order,
@@ -63,10 +65,13 @@ export function createCheckoutDispatch({ checkoutService, repository }) {
         return response(404, { error: { code: "ORDER_NOT_FOUND", message: "The order was not found." } });
       }
       const orderId = decodeURIComponent(match[1]);
-      const order = await repository.transaction((tx) => tx.findCustomerOrder({
-        accountId: request.identity.subject,
-        orderId
-      }));
+      let order;
+      try {
+        order = await repository.transaction((tx) => tx.findCustomerOrder({
+          accountId: request.identity.subject,
+          orderId
+        }));
+      } catch (error) { return checkoutErrorResponse(error, request.requestId); }
       if (!order) return response(404, { error: { code: "ORDER_NOT_FOUND", message: "The order was not found." } });
       return response(200, { data: { order } });
     }
