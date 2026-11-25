@@ -14,12 +14,13 @@ export const EMPLOYEE_EXIT_PERMISSIONS=Object.freeze({
  request:"hr:employee-exit:request",approve:"hr:employee-exit:approve",
  clearance:"hr:employee-exit:clearance",process:"hr:employee-exit:process"
 });
-export function createEmployeeExitService({exitRepository,employeeRepository,authorization,audit,identityRevocationAdapter,productAccessAdapter,careersAdapter,clock=()=>new Date(),requiredClearanceItems=DEFAULT_ITEMS}={}){
+export function createEmployeeExitService({exitRepository,employeeRepository,authorization,audit,identityRevocationAdapter,productAccessAdapter,careersAdapter,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date(),requiredClearanceItems=DEFAULT_ITEMS}={}){
  if(!exitRepository||!employeeRepository||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Exit and employee repositories, authorization and audit are required.");
  for(const m of ["create","get","update","listDue"])if(typeof exitRepository[m]!=="function")throw new TypeError("exitRepository."+m+" is required.");
  for(const m of ["get","updateLifecycle"])if(typeof employeeRepository[m]!=="function")throw new TypeError("employeeRepository."+m+" is required.");
  async function permit(actor,permission){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
  async function record(actor,action,id,reason){await audit({actorId:actor.accountId,action,targetId:id,reason,occurredAt:isoNow(clock)});}
+ async function emitLifecycle(employee,eventType,sourceReference,idempotencyKey){if(!lifecycleEventPublisher||typeof lifecycleEventPublisher.publish!=="function"||!lifecycleEventActor?.accountId)return "not_configured";try{await lifecycleEventPublisher.publish({actor:lifecycleEventActor,event:{employeeId:employee.id,eventType,lifecycleVersion:employee.version,status:employee.status,departmentId:employee.departmentId??null,positionId:employee.positionId??null,managerEmployeeId:employee.managerEmployeeId??null,effectiveAt:employee.effectiveAt??null,sourceReference:sourceReference??null,idempotencyKey:idempotencyKey??employee.id+":v"+employee.version}});return "recorded";}catch(error){try{await audit({actorId:lifecycleEventActor.accountId,action:"employee.lifecycle_event_pending",targetId:employee.id,reason:eventType+":"+(error?.code??"OUTBOX_UNAVAILABLE"),occurredAt:isoNow(clock)});}catch{}return "pending_reconciliation";}}
  function checkVersion(v){if(!Number.isSafeInteger(v)||v<1)fail("INVALID_VERSION","A positive expectedVersion is required.");}
  function safeCase(c){return c?Object.freeze({...c}):null;}
  return Object.freeze({
@@ -36,7 +37,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    if(effective<minimum)fail("NOTICE_PERIOD_NOT_MET","Requested effective date is earlier than the stated notice period.");
    const items=requiredClearanceItems.map(key=>({key,status:"pending",ownerRole:key==="final_payroll_review"||key==="outstanding_leave_review"?"finance_hr":"department_manager",updatedAt:null,reason:null,evidenceReference:null}));
    const saved=await exitRepository.create({exitCase:{employeeId,departmentId:employee.departmentId??null,jobTitle:employee.jobTitle??null,type,status:"planned",requestedEffectiveAt:effective.toISOString(),noticePeriodDays,reason,replacementRequired,clearanceItems:items,finalPayrollReview:{status:"pending"},revocation:{status:"not_started"},careers:{status:"not_requested"},createdBy:actor.accountId,createdAt:isoNow(clock),version:1}});
-   await record(actor,"employee.exit_requested",saved.id,reason);return safeCase(saved);
+   await record(actor,"employee.exit_requested",saved.id,reason);const lifecycleEventStatus=await emitLifecycle(employee,"employee.exit_started",saved.id,employee.id+":exit:"+saved.id);return Object.freeze({...safeCase(saved),lifecycleEventStatus});
   },
   async approveExit({actor,exitCaseId,decision,reason,expectedVersion}){
    await permit(actor,EMPLOYEE_EXIT_PERMISSIONS.approve);checkVersion(expectedVersion);
@@ -101,7 +102,8 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    }
    const result=await exitRepository.update({exitCaseId,expectedVersion,patch:{status:"effective",effectiveAt:current.requestedEffectiveAt,revocation,careers,processedAt:isoNow(clock)}});
    await record(actor,"employee.exit_effective",exitCaseId,"Approved exit reached its effective date.");
-   return safeCase(result);
+   const eventType=targetStatus==="terminated"?"employee.terminated":targetStatus==="retired"?"employee.retired":"employee.status_changed";const lifecycleEventStatus=await emitLifecycle(updatedEmployee,eventType,current.id,updatedEmployee.id+":v"+updatedEmployee.version);
+   return Object.freeze({...safeCase(result),lifecycleEventStatus});
   },
   async retryAccessRevocation({actor,exitCaseId,expectedVersion}){
    await permit(actor,EMPLOYEE_EXIT_PERMISSIONS.process);checkVersion(expectedVersion);
