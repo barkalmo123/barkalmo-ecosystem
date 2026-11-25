@@ -4,8 +4,8 @@ const text=v=>typeof v==="string"&&v.trim().length>0;
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const RIGHTS=Object.freeze({receive:"hr:onboarding:receive",manage:"hr:onboarding:manage",documents:"hr:onboarding:documents:manage",equipment:"hr:onboarding:equipment:manage",activate:"hr:onboarding:account:activate",read:"hr:onboarding:read"});
 const TASKS=["personal_details","employment_contract","tax_and_payroll_details","equipment_handover","security_and_access_training","role_training","policy_acknowledgements","manager_induction","department_induction"];
-export function createEmployeeOnboardingService({repository,employeeRepository,departmentRepository,careersAdapter,identityAdapter,documentAdapter,authorization,audit,clock=()=>new Date()}={}){
- if(!repository||!employeeRepository||!departmentRepository||!careersAdapter||!identityAdapter||!documentAdapter||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Onboarding, employee, department, Careers, identity, document, authorization and audit adapters are required.");
+export function createEmployeeOnboardingService({repository,employeeRepository,departmentRepository,careersAdapter,careersServiceActor,identityAdapter,documentAdapter,authorization,audit,clock=()=>new Date()}={}){
+ if(!repository||!employeeRepository||!departmentRepository||!careersAdapter||!careersServiceActor||!text(careersServiceActor.accountId)||!identityAdapter||!documentAdapter||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Onboarding, employee, department, Careers, identity, document, authorization and audit adapters are required.");
  for(const m of ["getByHandoffId","createCase","getCase","updateCase","listCases","createTask","updateTask","listTasks","createDocumentRecord","listDocuments","createEquipmentAllocation","listEquipment","updateEquipment"])if(typeof repository[m]!=="function")throw new TypeError("repository."+m+" is required.");
  for(const m of ["create","get"])if(typeof employeeRepository[m]!=="function")throw new TypeError("employeeRepository."+m+" is required.");
  const permit=async(actor,right)=>{if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account required.");let ok=false;try{ok=await authorization({actor,permission:right});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");};
@@ -17,7 +17,7 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    await permit(actor,RIGHTS.receive);if(!text(handoffId)||!text(reason))fail("INVALID_HANDOFF","Hire handoff and reason are required.");
    const existing=await repository.getByHandoffId({handoffId});if(existing)return existing;
    if(typeof careersAdapter.getVerifiedAcceptedHireHandoff!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers must provide an authenticated accepted-offer verification endpoint.");
-   const handoff=await careersAdapter.getVerifiedAcceptedHireHandoff({handoffId});
+   const handoff=await careersAdapter.getVerifiedAcceptedHireHandoff({handoffId,serviceActor:careersServiceActor});
    if(!handoff||handoff.status!=="pending_hr_onboarding"||!text(handoff.applicationId)||!text(handoff.offerId)||!text(handoff.applicantId)||!text(handoff.positionId)||!text(handoff.departmentId)||!obj(handoff.acceptedOffer)||handoff.acceptedOffer.status!=="accepted")fail("ACCEPTED_OFFER_REQUIRED","Only a verified accepted offer with a pending HR handoff can be received.");
    const department=await departmentRepository.get({departmentId:handoff.departmentId});if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Handoff department must exist and be active.");
    const duplicate=await employeeRepository.getByHireHandoff?.({handoffId});if(duplicate)fail("EMPLOYEE_ALREADY_CREATED","This hire handoff already has an employee record.");
