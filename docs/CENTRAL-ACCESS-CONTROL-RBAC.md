@@ -29,3 +29,8 @@ The UI does not accept a caller-supplied actor ID. All actor identity is derived
 
 ## Database-enforced safeguards
 Migrations `20261125162322_access_control_database_guards.sql` and `20261125162329_fix_system_role_guard_return.sql` add database triggers that require every department assignment to match the role's department, prevent global roles from being assigned to a department, and block edits to the system-managed super-admin role or its capability set. The guard functions have fixed search paths and execute privileges are restricted to the backend role. The latest Supabase security advisor no longer flags private access/audit tables; the only remaining warning is the unrelated pre-existing `public.rls_auto_enable()` function.
+
+## Browser sign-in
+`login.html` and `src/auth/supabase-browser.js` now provide password and existing-account magic-link sign-in using the pinned Supabase JS SDK. Browser sessions are kept in `sessionStorage` (not `localStorage`), refreshed by the SDK, and exposed to existing admin pages through `window.barkalmoAuth.getAccessToken()`. Admin dashboard, account, audit and role pages initialize this bridge before making API calls. Self-registration is disabled in the magic-link flow; account creation remains invitation-controlled.
+
+Configure Supabase Auth's email provider and allow the exact redirect URL for the deployed sign-in page (for example `https://barkalmo.co.ke/login.html`, plus the local development URL if used). Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as build-time public variables; never use a secret/service-role key in Vite. The server independently verifies each bearer token against Supabase Auth and derives permissions from the private role store.
