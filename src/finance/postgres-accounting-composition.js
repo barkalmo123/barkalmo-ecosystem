@@ -18,7 +18,7 @@ export function createPostgresAccountingServices({baseRepositories,operationalRe
   supplierRepository:operationalRepositories.supplierRepository,
   approvalRepository:operationalRepositories.approvalRepository,
   settlementEvidenceRepository:{
-   async record({tx,evidence}){const db=tx;if(!db||typeof db.query!=="function")fail("TRANSACTION_REQUIRED","A transaction client is required.");return operationalRepositories.settlementEvidenceRepository.record({tx,evidence});},
+   async record({tx,evidence}){const persist=async client=>{const saved=await operationalRepositories.settlementEvidenceRepository.record({tx:client,evidence});await baseRepositories.auditRepository.append({tx:client,actorId:evidence.recordedBy,eventType:"finance.settlement.evidence_recorded",targetId:saved.id,reason:"Provider settlement evidence recorded"});await baseRepositories.outboxRepository.createIfAbsent({tx:client,eventType:"finance.settlement.evidence_recorded",aggregateType:"settlement_evidence",aggregateId:saved.id,aggregateVersion:1,idempotencyKey:"finance-settlement-evidence:"+evidence.idempotencyKey,payload:{evidenceId:saved.id,scope:"barkalmo_company"}});return saved;};return tx?persist(tx):baseRepositories.transactionRunner.withTransaction(persist);},
    getUnmatched:operationalRepositories.settlementEvidenceRepository.getUnmatched,
    list:operationalRepositories.settlementEvidenceRepository.listEvidence
   },
