@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/shared-account.schema.json",
+  "title": "Barkalmo Shared Account",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["accountId", "status", "createdAt"],
+  "properties": {
+    "accountId": { "type": "string", "minLength": 8, "maxLength": 128 },
+    "status": { "enum": ["active", "suspended", "closed", "pending"] },
+    "displayName": { "type": "string", "maxLength": 160 },
+    "primaryEmailVerified": { "type": "boolean" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "description": "Stable Barkalmo account identity. Product profiles, memberships, orders, learner records and merchant data remain owned by their respective products."
+}
