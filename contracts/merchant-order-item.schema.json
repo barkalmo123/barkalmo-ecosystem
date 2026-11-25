@@ -1,0 +1,13 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://barkalmo.co.ke/contracts/merchant-order-item.schema.json",
+  "title":"Merchant Order Line Item","type":"object","additionalProperties":false,
+  "required":["orderItemId","tenantId","orderId","productId","productNameSnapshot","quantity","unitPriceMinor","lineTotalMinor","currency"],
+  "properties":{
+    "orderItemId":{"type":"string","minLength":8},"tenantId":{"type":"string","minLength":8},"orderId":{"type":"string","minLength":8},
+    "productId":{"type":"string","minLength":8},"variantId":{"type":"string","minLength":8},"productNameSnapshot":{"type":"string","maxLength":180},
+    "skuSnapshot":{"type":"string","maxLength":100},"quantity":{"type":"integer","minimum":1},
+    "unitPriceMinor":{"type":"integer","minimum":0},"lineTotalMinor":{"type":"integer","minimum":0},
+    "currency":{"type":"string","pattern":"^[A-Z]{3}$"}
+  }
+}
