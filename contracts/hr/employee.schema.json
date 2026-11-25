@@ -13,7 +13,7 @@
     "jobTitle":{"type":"string","minLength":1},
     "managerEmployeeId":{"type":["string","null"]},
     "employmentType":{"enum":["full_time","part_time","contract","intern","temporary"]},
-    "status":{"enum":["onboarding","active","on_leave","resigned","terminated"]},
+    "status":{"enum":["onboarding","active","on_leave","resigned","terminated","retired"]},
     "startDate":{"type":"string","format":"date"},
     "effectiveAt":{"type":["string","null"],"format":"date-time"},
     "version":{"type":"integer","minimum":1}
