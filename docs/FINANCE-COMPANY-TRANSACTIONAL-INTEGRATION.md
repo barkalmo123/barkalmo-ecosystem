@@ -6,6 +6,7 @@ src/finance/postgres-company-finance-facade.js bridges createCompanyFinanceContr
 
 - Company income/expense entries, budget creation/decisions, supplier registration, approval requests/decisions and settlement evidence are written through transaction-aware repository calls.
 - Business row, append-only audit event and outbox event share the same PostgreSQL transaction. A failed audit/outbox insert therefore rolls back the business write.
+- Budget creation now supplies a stable idempotency key through to the database uniqueness constraint; replays with changed allocation details are rejected.
 - The service's post-operation audit callback is marked atomic and skipped to prevent duplicate post-commit audit writes.
 - Department dashboards constrain company-entry and budget queries in SQL before pagination. Department IDs come only from the trusted scope resolver.
 - Settlement counts are withheld from department-restricted dashboards because settlement evidence currently has no department ownership key; exposing a company-wide count would leak cross-department information.
