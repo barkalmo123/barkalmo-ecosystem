@@ -1,0 +1,28 @@
+# Central access control and role administration — Phase 71
+
+## Database foundation
+Migration `supabase/migrations/20261125161636_access_control_foundation.sql` is applied to Supabase project `vlmcfymcwzgzwwoedeoo`. It creates private `access_private` tables for the capability catalogue, roles, role capabilities, account-role assignments and rate-limit buckets. It seeds 44 capabilities and one system-managed `super-admin` role. No user has been assigned that role yet.
+
+The migration creates a dedicated `barkalmo_backend` database role with `NOLOGIN`, `NOSUPERUSER`, and `NOBYPASSRLS`. It has only the schema/table grants required by the backend, explicit RLS allow policies for that role, and no direct table access for `anon` or `authenticated`. It can check whether an Auth account exists only through the restricted boolean function `access_private.account_exists(uuid)`; it cannot read user emails or other Auth profile fields.
+
+Before a runtime can connect, set a strong password and enable login for `barkalmo_backend` in Supabase. Do not use the `postgres` superuser connection string for the application. The pooler username should be `barkalmo_backend.<project-ref>` in session mode.
+
+## Authentication and authorization
+- `src/platform/supabase-auth.js` verifies access tokens by requesting Supabase Auth `/auth/v1/user` over HTTPS. Only the verified subject UUID is returned to application code.
+- `src/platform/postgres-access-repository.js` resolves capabilities and department scopes from active role assignments, enforces gateway route capabilities, and applies PostgreSQL-backed rate limits.
+- `src/admin/role-permissions-service.js` creates and updates roles, assigns and revokes access, checks department boundaries, verifies target accounts, blocks self-assignment/self-revocation, prevents privilege escalation and protects the last root administrator.
+- `src/admin/role-permissions-dispatch.js` implements the UI's `/v1/admin/access/roles` and `/v1/admin/access/assignments` API contracts.
+- `src/platform/adapters.js` composes the built-in Supabase Auth and PostgreSQL access adapters into the central gateway. Other product dispatchers remain unavailable until connected.
+
+## First administrator bootstrap
+The migration creates the system-managed `super-admin` role but deliberately assigns it to nobody. To bootstrap the first administrator, create that person as a Supabase Auth user, then privately set `BARKALMO_BOOTSTRAP_ADMIN_SUBJECT` to that user's exact Auth UUID in the backend environment. Startup performs a transactionally locked, one-time assignment and writes an access event to the central audit chain. The operation is idempotent for the same account and refuses to bootstrap if any active role assignment already exists. Remove the environment variable after successful bootstrap.
+
+The UI does not accept a caller-supplied actor ID. All actor identity is derived from the verified bearer token. Reasons are hashed before persistence; raw reason text is not written to the audit trail.
+
+## Still outstanding
+- The backend database role is currently `NOLOGIN`; its password has not been configured.
+- No Render service exists, so the database URL, Supabase Auth publishable key and bootstrap subject have not been added to Render.
+- The first administrator has not been bootstrapped.
+- Product APIs beyond role administration are not yet connected to the built-in adapter.
+- Run the focused CI suite on the latest commit and complete full-suite stabilization before deployment.
+- Render deployment remains deferred. No billing or deployment action has been taken.
