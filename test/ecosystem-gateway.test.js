@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ecosystemRoutes, validateEcosystemRoutes, createEcosystemDispatch, ecosystemDispatcherMap } from "../src/gateway/ecosystem-routes.js";
+import { createEcosystemGateway } from "../src/gateway/ecosystem-gateway.js";
+
+test("central registry has unique IDs and no method collisions", () => {
+  assert.deepEqual(validateEcosystemRoutes(), []);
+  assert.equal(new Set(ecosystemRoutes.map(r => r.id)).size, ecosystemRoutes.length);
+});
+test("finance, workforce and payroll retain distinct capabilities", () => {
+  const byId = Object.fromEntries(ecosystemRoutes.map(r => [r.id,r]));
+  assert.deepEqual(byId["finance-dashboard"].requiredCapabilities, ["finance:company:read"]);
+  assert.deepEqual(byId["hr-workforce-positions"].requiredCapabilities, ["hr:workforce:read"]);
+  assert.deepEqual(byId["payroll-compensation-amounts"].requiredCapabilities, ["hr:payroll:amounts:read"]);
+  assert.equal(byId["finance-dashboard"].productId,"finance");
+});
+test("dispatch uses a fixed route ID map and propagates verified identity", async () => {
+  let received;
+  const dispatch=createEcosystemDispatch({dispatchers:{companyFinance:async(route,req)=>{received={id:route.id,subject:req.identity.subject};return new Response("ok");}}});
+  const response=await dispatch({id:"finance-dashboard"},{identity:{subject:"trusted-account"}});
+  assert.equal(response.status,200);
+  assert.deepEqual(received,{id:"finance-dashboard",subject:"trusted-account"});
+});
+test("missing adapter and unknown route fail closed", async () => {
+  const dispatch=createEcosystemDispatch();
+  const a=await dispatch({id:"finance-dashboard"},{requestId:"req-12345678"});
+  const b=await dispatch({id:"caller-controlled-route",productId:"finance"},{});
+  assert.equal(a.status,503); assert.equal(b.status,503);
+  assert.equal((await a.json()).error.code,"PRODUCT_ADAPTER_UNAVAILABLE");
+});
+test("gateway factory requires trusted infrastructure adapters", () => {
+  assert.throws(()=>createEcosystemGateway({}),/authenticate, authorize, rateLimit and dispatch adapters are required/);
+});
+test("every route has exactly one dispatcher mapping", () => {
+  assert.deepEqual(Object.keys(ecosystemDispatcherMap).sort(),ecosystemRoutes.map(r=>r.id).sort());
+});
