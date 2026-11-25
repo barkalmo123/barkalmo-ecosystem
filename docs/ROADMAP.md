@@ -4,9 +4,9 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 
 ## Ecosystem-wide upgrade
 - [x] Define the cross-product upgrade programme and product coverage.
-- [x] Add the public Barkalmo Digital Platform to the service registry.
+- [x] Decompose the former public-platform scope into independent ecosystem services; remove the standalone Barkalmo Digital Platform product entry.
 - [x] Upgrade the ecosystem shell with interactive service profiles and clear readiness states.
-- [ ] Complete repository, deployment, API and authentication inventory for all products.
+- [x] Add service definition registry with intake, pricing, scheduling, rendering, access, time and authority metadata.\n- [x] Document E-commerce Store Builder, Portfolio Builder, Business E-shops and Merchant Portal architecture.\n- [ ] Complete repository, deployment, API and authentication inventory for all products.
 - [ ] Connect trusted account experience and product-aware navigation.
 - [x] Add configurable shared entitlement decision logic and permission-driven admin navigation foundations.
 - [x] Add server-side service access policy for preview-first delivery, paid release, optional expiry and scoped authority override; [ ] connect persistence, audit, payments and protected file gateway.\n- [ ] Deliver durable usage metering, atomic quota reservations, billing and notifications.
@@ -76,7 +76,7 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [ ] Mount API handlers into the deployed backend and connect the builder UI.
 - [ ] Review, back up and apply the storage migration to the approved database.
 - [ ] Implement secure build/publish pipeline, rollback and per-site hosting isolation.
-- [ ] Connect a durable free Barkalmo subdomain allocator, verification and abuse controls.
+- [ ] Connect a durable free Barkalmo subdomain allocator, verification and abuse controls.\n- [ ] Build dedicated E-commerce Store Builder, Portfolio Builder and public Business E-shops.\n- [ ] Implement merchant registration, admin approval, automatic tenant/workspace provisioning and payment-provider connected-account onboarding.\n- [ ] Implement merchant financial ledger, reconciliation, refunds, settlements, payouts and statements.\n- [ ] Implement public shop SEO, product tags, categories, sitemap, structured data and ecosystem search.
 - [ ] Select and contract a registrar/reseller provider; implement live domain search, registration, transfer and renewal APIs.
 - [ ] Implement custom-domain verification, DNS management/guidance, SSL lifecycle and renewal reminders.
 - [ ] Implement domain and hosting customer dashboard.
