@@ -376,3 +376,15 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement concrete repository queries that filter team, leave and attendance data before pagination; enforce atomic leave-review version checks.
 - [ ] Connect trusted manager role/department assignments, mount routes in the gateway and run authorization/integration tests.
 - [ ] Connect actual attendance and leave-policy sources before production use.
+
+
+## Phase 33 — Employee exit and access revocation
+- [x] Add controlled resignation, termination and retirement exit cases with notice/effective dates, reason, approval and optimistic versioning.
+- [x] Add clearance checklist and final-payroll review distinct from payment execution; do not automatically withhold legally due pay for nonessential asset returns.
+- [x] Add central-session and product-membership revocation adapter boundaries with stable idempotency keys and retry-required state.
+- [x] Add HR-approved Careers draft-requisition handoff; no automatic vacancy publication.
+- [x] Add protected route declarations, HTTP dispatch contract, schema, authored tests, documentation and HTML preview.
+- [ ] Connect durable HR exit/employee repositories, scheduled due-case worker, gateway route mounting and notifications.
+- [ ] Connect verified account-to-employee binding, central session revocation and each product membership adapter; test partial failure and retry.
+- [ ] Confirm Kenya employment-law, notice, final dues, leave encashment, statutory deduction and records-retention policies before production.
+- [ ] Run automated tests and end-to-end staging acceptance.
