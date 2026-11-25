@@ -149,17 +149,18 @@ export function createCheckoutService({ repository, idFactory = () => globalThis
         const orderId = idFactory();
         if (typeof orderId !== "string" || !ID.test(orderId)) throw new CheckoutError("ID_GENERATION_FAILED", "Unable to create an order reference.", 500);
 
-        // Must be an atomic conditional reservation inside this same transaction.
-        await tx.reserveInventory({ tenantId: storefront.tenantId, orderId, items: snapshots, expiresAt: new Date(clock().getTime() + 15 * 60 * 1000) });
+        const reservationExpiresAt = new Date(clock().getTime() + 15 * 60 * 1000);
         const customerRecord = await tx.upsertCustomer({ tenantId: storefront.tenantId, ...customer });
         const order = await tx.createOrder({
           orderId, tenantId: storefront.tenantId, storefrontId: storefront.storefrontId,
-          customerId: customerRecord.customerId, currency, subtotalMinor, taxMinor,
-          shippingMinor, discountMinor, totalMinor, paymentStatus: "unpaid",
-          fulfilmentStatus: "new", idempotencyKey, deliveryMethod,
+          customerId: customerRecord.customerId, customerAccountId: identity.subject,
+          currency, subtotalMinor, taxMinor, shippingMinor, discountMinor, totalMinor,
+          paymentStatus: "unpaid", fulfilmentStatus: "new", idempotencyKey, deliveryMethod,
           deliveryAddress: address, deliveryInstructions: typeof input.deliveryInstructions === "string" ? input.deliveryInstructions.trim().slice(0, 500) : null,
-          reservationExpiresAt: new Date(clock().getTime() + 15 * 60 * 1000)
+          reservationExpiresAt
         });
+        // Order, stock reservation, and line snapshots commit or roll back together.
+        await tx.reserveInventory({ tenantId: storefront.tenantId, orderId, items: snapshots, expiresAt: reservationExpiresAt });
         await tx.createOrderItems({ tenantId: storefront.tenantId, orderId, items: snapshots });
         const tracking = await tx.createTrackingGrant({ tenantId: storefront.tenantId, orderId, customerId: customerRecord.customerId });
         return Object.freeze({
