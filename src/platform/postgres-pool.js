@@ -15,6 +15,16 @@ export function createPlatformPostgresPool({Pool,env=process.env}={}) {
 }
 export async function checkDatabaseReadiness(pool) {
   if (!pool || typeof pool.query !== "function") throw new TypeError("Database pool is required.");
-  await pool.query("select 1 as ready");
+  const result = await pool.query(`select
+    to_regclass('identity_private.accounts') is not null as identity_accounts,
+    to_regclass('identity_private.external_identities') is not null as external_identities,
+    to_regclass('access_private.roles') is not null as access_roles,
+    to_regclass('access_private.role_assignments') is not null as access_role_assignments,
+    to_regclass('access_private.role_capabilities') is not null as access_role_capabilities,
+    to_regclass('access_private.rate_limit_buckets') is not null as rate_limit_buckets`);
+  const row = result.rows?.[0] ?? {};
+  const required = ["identity_accounts", "external_identities", "access_roles", "access_role_assignments", "access_role_capabilities", "rate_limit_buckets"];
+  const missing = required.filter(key => row[key] !== true);
+  if (missing.length) throw Object.assign(new Error("Required identity/access database objects are missing."), { code: "SCHEMA_NOT_READY", missing });
   return Object.freeze({ status: "ready" });
 }
