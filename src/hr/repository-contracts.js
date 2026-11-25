@@ -5,7 +5,8 @@
  * guarantee database transactions, or prove tenant/department isolation.
  */
 const METHODS=Object.freeze({
- employeeRepository:["create","get","list","updateLifecycle","getByAccountId"],
+ employeeRepository:["create","get","list","updateLifecycle","transferDepartment","getByAccountId"],
+ departmentRepository:["create","get","list","update","archive"],
  payrollRepository:["createDraft","get","submitForApproval","recordApprovedPayment"],
  paymentStatusRepository:["listForEmployees"],
  payrollAmountRepository:["listForPeriod"],
@@ -22,7 +23,7 @@ function validate(name,adapter,required){
 }
 export function assertHrRepositoryBundle(bundle,{selfService=false}={}){
  if(!bundle||typeof bundle!=="object"||Array.isArray(bundle))throw new TypeError("HR repository bundle is required.");
- const keys=["employeeRepository","payrollRepository","paymentStatusRepository","payrollAmountRepository","auditRepository"];
+ const keys=["employeeRepository","departmentRepository","payrollRepository","paymentStatusRepository","payrollAmountRepository","auditRepository"];
  if(selfService)keys.push("leaveRepository","attendanceRepository","payslipRepository","onboardingRepository");
  for(const key of keys)validate(key,bundle[key],METHODS[key]);
  return true;
@@ -33,12 +34,13 @@ export function createHrRepositoryBundle(bundle,options){
 }
 /**
  * Required adapter query guarantees:
+ * - employeeRepository.transferDepartment must atomically compare expectedVersion and change departmentId with transfer metadata.
  * - employeeRepository.list({departmentIds}) must apply the department predicate
  *   inside the database query before limit/pagination, not only in service memory.
  * - payrollAmountRepository.listForPeriod({departmentIds}) must do the same.
  * - paymentStatusRepository.listForEmployees({employeeIds,payPeriod}) must return
  *   only requested employees and the requested pay period.
- * - updateLifecycle/review/recordApprovedPayment must use expectedVersion in an
+ * - transferDepartment/updateLifecycle/review/recordApprovedPayment must use expectedVersion in an
  *   atomic compare-and-swap and return null on stale versions.
  * - auditRepository.append must be durable and append-only; it must reject if it
  *   cannot persist. Compensation reads fail closed when the append fails.
