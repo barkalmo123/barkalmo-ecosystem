@@ -349,3 +349,15 @@ For remaining work, group related modules into coherent implementation batches a
 - Suspension revokes sessions; protected-account policy and audit are mandatory. Identity data remains separate from all product databases.
 - Added `admin-accounts.html`, `src/admin/accounts.js`, Vite build entry, role capability option, test suite and `docs/IDENTITY-ACCOUNT-ADMINISTRATION.md`.
 - Requires production identity repository, trusted capability resolver, provider verification, invitation worker, session revocation, audit persistence and gateway dispatcher composition. No migration/provider setup; tests/build not executed; no Render deployment.
+
+
+## Phase 69 — Central Audit Trail & Security Operations Centre
+
+- Confirmed the new Supabase organization **Barkalmo ecosystem** and connected healthy project **Barkalmo123** (`vlmcfymcwzgzwwoedeoo`, `eu-west-1`). The project was initially empty.
+- Added and applied `supabase/migrations/20261125183700_central_audit_security.sql`. It creates private producer registry, append-only event storage and a serialized SHA-256 hash chain. RLS is enabled and client roles have no schema/table grants.
+- Added `src/audit/audit-security-service.js`, `src/audit/postgres-audit-repository.js`, `src/audit/audit-security-http.js` and `src/gateway/audit-security-routes.js`.
+- Added signed producer intake, idempotency handling, pseudonymous actor/target references, metadata allowlists, sensitive-field rejection, paginated reads, department-scope filtering and restricted high-risk security overview.
+- Registered routes in the central gateway and added `admin:security:read` to the administrator capability catalogue. Added the audit/security workspace page and browser client.
+- Added privacy/authorization tests and implementation documentation. Tests have been authored but not executed.
+- The Supabase schema is live and verified; producer registrations, signing/replay verification, backend-only database pool, host gateway mounting, product emitters/outboxes, alert delivery and end-to-end tests remain pending. No database credentials are exposed to the browser.
+- Render account connection is visible as **Barkalmo ecosystem**; workspace `Moses's workspace` is currently empty. Deployment remains deferred by user instruction.
