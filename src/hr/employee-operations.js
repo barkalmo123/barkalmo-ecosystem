@@ -32,7 +32,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    await permit(actor,PERMISSIONS.manage);
    if(!rec(employee)||!nonempty(employee.displayName)||!nonempty(employee.departmentId)||!nonempty(employee.jobTitle)||!nonempty(employee.employmentType)||!nonempty(reason))fail("INVALID_EMPLOYEE","Required employee fields and an audit reason are required.");
    const department=await departmentRepository.get({departmentId:employee.departmentId});if(!department)fail("DEPARTMENT_NOT_FOUND","The selected department does not exist.");if(department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be assigned to active departments.");
-   const record={...employee,status:"onboarding",createdAt:clock().toISOString(),version:1};
+   const record={...employee,status:"onboarding",createdAt:clock().toISOString(),createdBy:actor.accountId,version:1};
    const saved=await employeeRepository.create({employee:record});
    await audited(actor,"employee.created",saved.id,reason);
    const lifecycleEventStatus=await emitLifecycle(saved,"employee.created",saved.id);
