@@ -2,6 +2,9 @@
 -- PROPOSAL ONLY: review and test on staging before applying. Requires migrations 003-005.
 begin;
 
+create unique index if not exists storefronts_tenant_storefront_uq
+  on commerce.storefronts(tenant_id,storefront_id);
+
 alter table commerce.orders
   add column if not exists customer_account_id text,
   add column if not exists idempotency_key text,
