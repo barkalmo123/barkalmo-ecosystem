@@ -81,6 +81,16 @@ The repository package currently exposes Vite dev/build/preview and Node test sc
 - Important: all displayed accounts are sample records. No live identity provider/service, persistent account repository, session middleware, invitation, approval queue, audit persistence or route mount was found or added. Browser-supplied roles and permissions must never be trusted. The independent identity-service/database boundary remains intact.
 - No production account was read or changed; no migration, deployment or production configuration was executed.
 
+
+## Phase 54 — Products and services administration workspace
+
+- Added `admin-products.html` as a responsive product control page, with registry-backed filtering by name/category/status/activation and visibility of feature flags, authentication requirement, integration mode and pricing configuration state.
+- Added `src/admin/products-model.js` to calculate operational activation as registry status `available` AND the product feature flag enabled; lifecycle changes require trusted permission, a reason, approval, audit and expected-current-status validation. Reactivating retired products requires separate review.
+- Added `previews/admin-products-preview.html`, `test/admin-products-model.test.js` and `docs/ADMIN-PRODUCTS-AND-SERVICES-WORKSPACE.md`.
+- Repository inspection found 22 example registry products, all marked `planned`. Feature-flag defaults do not cover every registry entry; absent flags evaluate false in the product workspace. Pricing and quotas are not invented and remain marked not configured.
+- Proposal controls are disabled. The page reads example JSON and build-time flags only. No production admin API, control-plane persistence, subscription source or route mount was added. No activation, billing, quota, payment, merchant payout, domain or integration setting was changed.
+- Tests are authored but not executed. No build, deployment, migration or production configuration was run.
+
 ## Cross-cutting requirements that apply to every product
 1. Separate product ownership and database boundaries; explicit API/event contracts.
 2. Secure identity, server-side authorization, least privilege, tenant isolation and scoped admin access.
