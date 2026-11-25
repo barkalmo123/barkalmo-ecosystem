@@ -1,0 +1,14 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Careers published vacancy",
+ "type":"object",
+ "required":["id","positionId","requisitionId","title","departmentId","description","closingAt","status","version"],
+ "properties":{
+  "id":{"type":"string"},"positionId":{"type":"string"},"requisitionId":{"type":"string"},
+  "title":{"type":"string","minLength":1},"departmentId":{"type":"string"},
+  "employmentType":{"enum":["full_time","part_time","contract","intern","temporary"]},
+  "description":{"type":"string","minLength":1},"closingAt":{"type":"string","format":"date-time"},
+  "status":{"enum":["draft","published","closed","cancelled"]},"version":{"type":"integer","minimum":1}
+ },
+ "additionalProperties":false
+}
