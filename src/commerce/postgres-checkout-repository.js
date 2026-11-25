@@ -187,7 +187,7 @@ function createTransactionAdapter({ client, quoteShipping, calculateTax, idFacto
 }
 
 function mapPostgresError(error) {
-  if (error?.code === "23505" && error?.constraint === "order_checkout_keys_account_id_storefront_id_idempotency_key_key") {
+  if (error?.code === "23505" && String(error?.constraint ?? "").startsWith("order_checkout_keys_account_id_storefront_id_idempotency")) {
     const conflict = new Error("A checkout with this idempotency key already exists. Retry to retrieve its order.");
     conflict.code = "IDEMPOTENCY_CONFLICT";
     conflict.status = 409;
