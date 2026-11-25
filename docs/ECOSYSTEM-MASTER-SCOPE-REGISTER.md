@@ -1,0 +1,73 @@
+# Barkalmo Ecosystem — Master Scope & Delivery Register
+
+This is the continuity register for the whole ecosystem. It is deliberately broader than the current HR workstream. A listed foundation or preview is not a claim of production readiness. Each module must reach design, implementation, persistence, security, integration, testing, operational readiness and explicit production acceptance.
+
+## Brand and platform architecture
+- Retire the standalone product identity “Barkalmo Digital Platform” only after its capabilities have been redistributed and parity, migration, redirects, account continuity, payments, notifications and SEO are verified.
+- Keep Barkalmo as the umbrella ecosystem brand.
+- Keep the public Pory site at barkalmo.co.ke until replacement is approved.
+- Separate product services and data stores; integrate through documented APIs/events, not shared-table shortcuts.
+
+## Product and service coverage
+
+| Domain | Required scope | Delivery position |
+|---|---|---|
+| Core ecosystem shell | Landing, product directory, navigation, account entry, user settings, notifications, help, accessibility, mobile responsive | Foundations exist; production integration pending |
+| Identity and access | Shared account contract, secure sessions, MFA/recovery, social sign-in, role/permission management, consent, audit, product entitlements | Contract/API foundations; live identity and Pory continuity pending |
+| Hybrid Cyber | Walk-in/customer operations, service catalogue, queue/ticketing, payments, inventory, receipts, staff shifts, reporting | Planned integration |
+| Academy | Courses, tutors, enrolment, payment, LMS content, quizzes, certificates, attendance, learner support | Separate Academy product; integration pending |
+| LMS School | School/learner/teacher/parent workflows, classes, timetable, assessments, reports, fees, communication | Separate product; integration pending |
+| Code Studio | Multi-language editor/runtime, projects, templates, offline desktop mode, collaboration, deployment | Separate product; runtime expansion and offline packaging pending |
+| Barkalmo AI | AI assistant, model/provider routing, user quotas, safe tools, document/CV assistance, analytics/recruitment support | Separate product; provider integration and governance pending |
+| Community Hub | Chat, groups, calls, files, moderation, notifications, identity bridge | Separate Render product; auth/email/provider integration pending |
+| Careers | Vacancies, requisitions, AI drafting, candidate living profile, CV parsing, applications, matching, interviews, offers | Foundations built; production adapters pending |
+| HR and workforce | Org structure, workforce planning, employee records, onboarding, performance, attendance, leave, exit, payroll controls, lifecycle events | Phases 23–41 foundations; adapters and live UI pending |
+| Asset management | Asset register, serials, warranties, custody, assignment, return, incidents, exit clearance | Phase 42 foundation |
+| Payroll | Salary records, period processing, statutory calculations, approvals, payslips, payment evidence, reconciliation, audit | Foundations; Kenya statutory engine and provider integration pending |
+| Team collaboration | Employee directory, projects, tasks, workspaces, internal communication, file sharing, calendar, approvals | Integration contracts planned; live collaboration product separate |
+| Ordering and fulfilment | Catalogue, orders, workflow, dispatch, delivery, refunds, customer updates | Foundations; operational integration pending |
+| Investor platform | Investor onboarding, packages, disclosure, contributions, statements, reporting, compliance | Planned; no investment or payment execution enabled |
+| Website Builder | Templates, custom code, preview, publish, hosting, free subdomains, custom domains, SSL, backups, usage limits | Builder foundation; hosting/domain automation pending |
+| E-commerce Store Builder | Store themes, products, catalogue, checkout, tax/shipping, order management, publish | Builder foundation; production commerce integration pending |
+| Business E-shops marketplace | Merchant applications, admin approval, merchant workspaces, storefronts, merchant accounts, payment onboarding, money-flow reporting, marketplace discovery | Foundations; KYC/provider/payout integration pending |
+| Portfolio Builder | Personal/business portfolios, templates, publishing, custom domain options | Builder foundation; production publishing pending |
+| Creative Studio | Image editing, design assets, exports, AI assistance, free limits and paid tiers | Preview/foundation; editor integration pending |
+| Web Development and Software Development | Project intake, code studio workflows, delivery, versioning, support, client portals | Planned integration |
+| Data Analytics and classroom | R/Python/Stata/SPSS analysis, training, dashboards, ML, datasets, reports, classroom management | Service scope defined; operational workflows pending |
+| Digital Marketing | Courses, campaign services, content, analytics, client approvals, reporting | Service scope defined; operational workflows pending |
+| Professional Services | Client onboarding, service requests, proposals, contracts, milestones, invoices, delivery and support | Planned |
+| Billing and entitlements | Plans, usage metering, free quotas, upgrades, invoices, provider webhooks, reconciliation | Contract and webhook foundations; live provider integration pending |
+| Domains and hosting | Domain search/registration, DNS, SSL, hosting, renewals, support, custom-domain mapping | Planned provider integration |
+| Analytics and reporting | Cross-product metrics, operational reports, financial dashboards, audit and exports | Foundations; governed data pipelines pending |
+| Cybersecurity and governance | Secure development, secrets, threat monitoring, backups, incident response, privacy, retention, compliance | Cross-cutting acceptance work; production controls pending |
+| Offline company system | Local server, synced computers, offline login/operations, sync/reconciliation, desktop deployment | Separate project; implementation pending |
+
+## Cross-cutting requirements that apply to every product
+1. Separate product ownership and database boundaries; explicit API/event contracts.
+2. Secure identity, server-side authorization, least privilege, tenant isolation and scoped admin access.
+3. Audit trails for financial, HR, identity, merchant and administrative actions.
+4. Data privacy, consent, retention, export/deletion, encryption and secure file handling.
+5. Mobile responsiveness, accessibility, performance, localization and reliable error states.
+6. Backups, disaster recovery, monitoring, alerting, incident response and support workflows.
+7. Automated unit, integration, security and end-to-end tests; CI build and deployment gates.
+8. Production database migrations, rollback plans, observability and reconciliation jobs.
+9. Usage limits, billing entitlements and server-side enforcement for free/paid services.
+10. Clear preview/demo versus production status, with no fake payment or approval success.
+
+## HR and finance guardrails
+- Team members can see who is paid, never salary amounts.
+- Salary/compensation is visible only to authorized finance, HR, department managers within approved scope, CEO, directors and administrators as explicitly granted.
+- Bank, national ID, tax PIN, credentials and private employee documents are never included in general directories.
+- Careers vacancy publication requires approval. Employee exits may create a replacement requisition draft but never publish a vacancy automatically.
+- Employee lifecycle events are delivered through durable outbox/reconciliation, not best-effort-only production messaging.
+- Kenyan statutory payroll rules must be checked against current law before live calculations.
+
+## Delivery status vocabulary
+- Foundation: code/contracts/previews exist; not necessarily connected.
+- Integration: persistent adapters and API wiring implemented.
+- Verified: automated tests/build/security checks executed and passed.
+- Production-ready: operations, monitoring, backups, recovery, support, compliance and acceptance completed.
+- Live: explicitly deployed and accepted by the owner.
+
+## Current continuation
+Phase 42 adds asset register and custody foundations. Next HR work should close asset assignment atomicity, employee exit clearance integration, and live HR workspace wiring before moving to broader collaboration and operational dashboards. This register must be updated as phases are completed; do not silently drop any domain above.
