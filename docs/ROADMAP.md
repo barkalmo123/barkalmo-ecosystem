@@ -27,7 +27,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 - [x] Define identity trust and account-linking contract.
 - [x] Define event, notification and payment event contracts.
 - [x] Define audit-event schema.
-- [ ] Define payment callback verification and idempotency contract.
+- [x] Define provider event verification, idempotency, refund, journal and payout contracts; draft merchant payments/settlement migration and finance operations preview. [ ] Implement provider-specific signature adapters, verified event posting, reconciliation, refunds, settlements and payout execution.
 - [x] Add adapter-based Fetch gateway handler foundation with route allowlist, injected authz, rate-limit and dispatch contracts.
 - [ ] Add architecture decision records for approved choices.
 - [x] Add configurable entitlement decision engine foundation and granular permission-driven admin navigation catalogue.
@@ -93,7 +93,8 @@ Integrate one product at a time after its API and access rules are confirmed:
 - [ ] Add server-side usage metering for AI generations, exports and premium features.
 
 ## Phase 6 — Shared payments and notifications
-- [ ] Payment orchestration, subscriptions, credits and reconciliation.
+- [x] Draft merchant payment intents, provider event inbox, double-entry journal posting, refund, reconciliation and payout-control foundations. [ ] Connect approved provider adapters and staging-tested operations.
+- [ ] Payment orchestration for ecosystem subscriptions, credits and shared service billing.
 - [ ] Email, SMS and in-app notification delivery.
 - [ ] Usage and entitlement service with transparent customer usage history.
 - [ ] Domain registration/renewal accounting and provider reconciliation.
