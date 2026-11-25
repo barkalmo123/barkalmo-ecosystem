@@ -70,6 +70,17 @@ The repository package currently exposes Vite dev/build/preview and Node test sc
 - This is a repository-backed status snapshot, not live monitoring. Role presets are demonstration-only; production role grants must come from trusted server sessions. Dashboard module routes are navigation references, not proof those pages or APIs are mounted. No live revenue, customer, employee, payment or service-health metrics are fabricated.
 - Tests have been authored but not executed. No deployment or production configuration was changed.
 
+
+## Phase 53 — Administrator accounts and access workspace
+
+- Added `admin-accounts.html` as a responsive account and access workspace with searchable/filterable sample directory, role catalogue, department list and security guardrails.
+- Added `src/admin/access-control.js` with a permission catalogue, protected system-role definitions, demonstration account/departments, directory filters and role-change policy validation.
+- Role-change validation blocks self-role changes, protects the last active super-administrator and routes protected-role assignment to a separate break-glass process. Ordinary changes are proposals requiring approval and audit.
+- Added `test/admin-access-control.test.js` for filters, role boundaries and privilege-escalation safeguards; tests are authored but not executed.
+- Added `previews/admin-accounts-preview.html` and `docs/ADMIN-ACCOUNTS-AND-ACCESS-WORKSPACE.md`.
+- Important: all displayed accounts are sample records. No live identity provider/service, persistent account repository, session middleware, invitation, approval queue, audit persistence or route mount was found or added. Browser-supplied roles and permissions must never be trusted. The independent identity-service/database boundary remains intact.
+- No production account was read or changed; no migration, deployment or production configuration was executed.
+
 ## Cross-cutting requirements that apply to every product
 1. Separate product ownership and database boundaries; explicit API/event contracts.
 2. Secure identity, server-side authorization, least privilege, tenant isolation and scoped admin access.
