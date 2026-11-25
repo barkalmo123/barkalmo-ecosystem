@@ -5,7 +5,7 @@
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const txt=v=>typeof v==="string"&&v.trim().length>0;
 const RIGHTS=Object.freeze({read:"finance:period:read",manage:"finance:period:manage",reopen:"finance:period:reopen"});
-export function createAccountingPeriodControl({periodRepository,authorization,audit}={}){
+export function createAccountingPeriodControl({periodRepository,authorization}={}){
  if(typeof periodRepository?.create!=="function"||typeof periodRepository?.get!=="function"||typeof periodRepository?.list!=="function"||typeof periodRepository?.close!=="function"||typeof periodRepository?.reopen!=="function"||typeof authorization!=="function")throw new TypeError("Accounting period repository, authorization and audit adapters are required.");
  async function permit(actor,permission){if(!actor||!txt(actor.accountId))fail("AUTH_REQUIRED","Verified finance identity is required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Accounting period permission denied.");}
  return Object.freeze({
