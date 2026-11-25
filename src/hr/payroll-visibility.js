@@ -9,8 +9,8 @@ const GLOBAL_AMOUNT_ROLES=new Set(["finance_manager","ceo","director","administr
 const DEPARTMENT_AMOUNT_ROLES=new Set(["department_manager"]);
 const TEAM_STATUS_ROLES=new Set(["employee","team_member","department_manager","finance_manager","ceo","director","administrator"]);
 const RIGHTS=Object.freeze({status:"hr:payroll:payment-status:read",amounts:"hr:payroll:amounts:read"});
-export function createPayrollVisibilityService({employeeRepository,paymentStatusRepository,payrollAmountRepository,accessResolver}={}){
- if(!employeeRepository||!paymentStatusRepository||!payrollAmountRepository||typeof accessResolver!=="function")throw new TypeError("Employee, payment-status, payroll-amount repositories and trusted accessResolver are required.");
+export function createPayrollVisibilityService({employeeRepository,paymentStatusRepository,payrollAmountRepository,accessResolver,auditRepository,clock=()=>new Date()}={}){
+ if(!employeeRepository||!paymentStatusRepository||!payrollAmountRepository||typeof accessResolver!=="function"||typeof auditRepository?.append!=="function")throw new TypeError("Employee, payment-status, payroll-amount repositories, trusted accessResolver and auditRepository.append are required.");
  async function access(actor){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account session required.");let a;try{a=await accessResolver({actor});}catch{}if(!a||!Array.isArray(a.roles))fail("FORBIDDEN","Payroll access could not be established.");return a;}
  function inScope(row,a){if(GLOBAL_AMOUNT_ROLES.has(a.primaryRole)||a.roles.some(r=>GLOBAL_AMOUNT_ROLES.has(r)))return true;if(DEPARTMENT_AMOUNT_ROLES.has(a.primaryRole)||a.roles.some(r=>DEPARTMENT_AMOUNT_ROLES.has(r))){const ids=Array.isArray(a.departmentIds)?a.departmentIds:[];return ids.includes(row.departmentId);}return false;}
  return Object.freeze({
@@ -20,7 +20,7 @@ export function createPayrollVisibilityService({employeeRepository,paymentStatus
    const a=await access(actor);if(a.permissions?.includes(RIGHTS.status)!==true)fail("FORBIDDEN","Team payment-status access is not granted.");
    const isDepartmentManager=a.roles.includes("department_manager");
    if(isDepartmentManager&&(!Array.isArray(a.departmentIds)||a.departmentIds.length===0))fail("FORBIDDEN","Department scope is not configured.");
-   const employees=await employeeRepository.list({limit,departmentId:isDepartmentManager?null:departmentId,departmentIds:isDepartmentManager?a.departmentIds:null});
+   const employeesRaw=await employeeRepository.list({limit,departmentId:isDepartmentManager?null:departmentId,departmentIds:isDepartmentManager?a.departmentIds:null});\n   const employees=isDepartmentManager?employeesRaw.filter(e=>a.departmentIds.includes(e.departmentId)):employeesRaw;
    const ids=employees.map(e=>e.id);const statuses=await paymentStatusRepository.listForEmployees({employeeIds:ids,payPeriod});
    const byId=new Map(statuses.map(s=>[s.employeeId,s]));
    return Object.freeze(employees.map(e=>{const s=byId.get(e.id);return Object.freeze({employeeId:e.id,displayName:e.displayName,departmentId:e.departmentId,jobTitle:e.jobTitle,payPeriod,paymentStatus:s&&STATUS.has(s.status)?s.status:"not_processed",paidAt:s?.status==="paid"?(s.paidAt??null):null});}));
