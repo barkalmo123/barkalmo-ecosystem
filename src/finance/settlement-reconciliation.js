@@ -16,7 +16,7 @@ export function createSettlementReconciliation({evidenceRepository,statementRepo
    if(!evidence||!line)fail("RECORD_UNAVAILABLE","Both records must exist and remain unmatched.");
    if(evidence.scope!=="barkalmo_company"||line.accountScope!=="barkalmo_company")fail("FINANCIAL_BOUNDARY_VIOLATION","Only company-owned settlement records can be reconciled here.");
    if(evidence.amountMinor!==line.amountMinor||evidence.currency!==line.currency)fail("AMOUNT_CURRENCY_MISMATCH","Settlement and bank statement amount/currency must match exactly.");
-   if(evidence.settlementReference&&line.providerReference&&evidence.settlementReference!==line.providerReference)fail("REFERENCE_MISMATCH","Provider settlement references do not match.");
+   if(evidence.settlementReference&&evidence.settlementReference!==line.providerReference)fail("REFERENCE_MISMATCH","A matching provider reference is required.");
    const result=await reconciliationRepository.matchAtomically({evidenceId,statementLineId,matchedBy:actor.accountId,matchedAt:clock().toISOString(),idempotencyKey,expectedEvidenceVersion:evidence.version,expectedStatementVersion:line.version});
    await audit({actorId:actor.accountId,eventType:"finance.settlement.matched",targetId:result.id,reason,occurredAt:clock().toISOString()});return result;
   },
