@@ -10,7 +10,7 @@ Phase 14 adds provider-neutral authenticated account route declarations and a di
 | PATCH | `/v1/account` | `account:profile:update` | Update display name only |
 | POST | `/v1/account/identities/link` | `account:identity:link` | Link an additional provider identity |
 | DELETE | `/v1/account/sessions/{sessionId}` | `account:sessions:revoke` | Revoke one account-owned session |
-| DELETE | `/v1/account/sessions` | `account:sessions:revoke-all` | Revoke all sessions after recent re-authentication |
+| POST | `/v1/account/sessions/revoke-all` | `account:sessions:revoke-all` | Revoke all sessions after recent re-authentication |
 
 All routes require gateway authentication and product capability authorization. Account identity comes only from the verified gateway identity subject. Request JSON cannot choose an account ID.
 
