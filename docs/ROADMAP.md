@@ -271,3 +271,16 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Enforce least-privilege separation for HR, salary/payroll, hiring managers, employees and collaboration data.
 - [ ] Keep HR/payroll data in its approved bounded repository; do not merge it into merchant commerce or shared identity stores.
 - [ ] Add audit, privacy, retention, payroll reconciliation, access reviews and staging acceptance before production use.
+
+ 
+### Phase 23 — Employee Operations initial foundation
+- [x] Add employee lifecycle service with trusted permission checks, effective dates, optimistic version input and audit adapter.
+- [x] Add salary/payroll draft validation using integer minor currency units and distinct compensation/approval permissions.
+- [x] Require provider reference and payment timestamp before recording a payroll payment as paid; no transfer initiation is exposed.
+- [x] Add approved-requisition Careers publish/update adapter boundary with auditable manual changes.
+- [x] Add team collaboration work-item adapter boundary.
+- [x] Add employee/payroll data contracts, permission-driven admin navigation entries, tests and HTML preview.
+- [ ] Implement durable HR/payroll repositories, maker-checker policy, Kenyan statutory payroll calculations, payslips and payment-provider integration.
+- [ ] Connect Careers requisitions, application-to-employee conversion and vacancy publication worker.
+- [ ] Build collaboration backend for projects, teams, files, discussions, meetings and notifications.
+- [ ] Implement employee exit access-revocation workflow across connected products and complete privacy/security review.
