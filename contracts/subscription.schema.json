@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/subscription.schema.json",
+  "title": "Barkalmo platform subscription",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","accountId","planId","interval","status","currentPeriodStart","currentPeriodEnd","cancelAtPeriodEnd","version","createdAt","updatedAt"],
+  "properties": {
+    "id": {"type":"string","minLength":1},
+    "accountId": {"type":"string","minLength":1},
+    "planId": {"type":"string","minLength":1},
+    "interval": {"enum":["month","year"]},
+    "status": {"enum":["pending","active","past_due","grace","suspended","cancelled","expired"]},
+    "currentPeriodStart": {"type":"string","format":"date-time"},
+    "currentPeriodEnd": {"type":"string","format":"date-time"},
+    "graceEndsAt": {"type":["string","null"],"format":"date-time"},
+    "cancelAtPeriodEnd": {"type":"boolean"},
+    "cancelledAt": {"type":["string","null"],"format":"date-time"},
+    "paymentReference": {"type":["string","null"]},
+    "pendingChange": {
+      "type":["object","null"],
+      "additionalProperties":false,
+      "required":["planId","interval","effectiveAt"],
+      "properties":{"planId":{"type":"string"},"interval":{"enum":["month","year"]},"effectiveAt":{"enum":["now","period_end"]}}
+    },
+    "version":{"type":"integer","minimum":1},
+    "createdAt":{"type":"string","format":"date-time"},
+    "updatedAt":{"type":"string","format":"date-time"}
+  }
+}
