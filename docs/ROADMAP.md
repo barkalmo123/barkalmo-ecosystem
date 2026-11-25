@@ -112,3 +112,11 @@ Integrate one product at a time after its API and access rules are confirmed:
 ## Release rule
 
 A Git push updates source control only. It does not authorize merging, provisioning paid infrastructure, changing DNS, registering domains, or deploying to production.
+
+
+## Phase 8 — Business E-shops customer commerce
+- [x] Build customer basket, delivery/contact capture, simulated payment choice, demo order confirmation and customer tracking prototype; link it from marketplace preview.
+- [x] Document production checkout sequence against commerce orders, customers, order items and payment intents.
+- [ ] Implement public approved/published catalogue API, server-priced checkout quotes, tenant-safe idempotent order creation and atomic stock reservation.
+- [ ] Implement provider-hosted/tokenized payment adapters, verified webhook processing, customer ownership checks, fulfilment tracking and notification delivery.
+- [ ] Complete staging, accessibility, security, concurrency and end-to-end acceptance tests.
