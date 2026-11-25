@@ -26,3 +26,8 @@ Render documents Static Sites as free to deploy. Static sites still consume the 
 
 ## Runtime truth
 The candidate workspace and administrator dashboard are front-end previews. Candidate profile edits are in-memory only; authentication, profile persistence, CV upload, AI extraction, vacancy matching APIs and application submission are not connected by this static-site deployment. The preview must not be used for real candidate records or hiring operations.
+
+
+## User decision — deployment deferred (2026-11-25)
+
+The user has asked to continue ecosystem development and defer deployment until a later time. Do not create or deploy this Render service unless the user explicitly asks to resume. The prior create-service requests failed before provisioning, so there is no service to terminate. No paid resources or billing method were created by those attempts.
