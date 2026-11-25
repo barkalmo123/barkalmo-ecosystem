@@ -10,7 +10,7 @@ export function createSupabaseAuthVerifier({supabaseUrl,publishableKey,fetchImpl
    if(!response.ok)return null;
    const user=await response.json();if(!user||typeof user.id!=="string"||!UUID.test(user.id)||user.is_anonymous===true||user.deleted_at)return null;const bannedUntil=Date.parse(user.banned_until||"");if(Number.isFinite(bannedUntil)&&bannedUntil>Date.now())return null;
    const email=typeof user.email==="string"?user.email.trim().toLowerCase():null;
-   const emailVerified=Boolean(user.email_confirmed_at)||user.email_verified===true;
+   const emailVerified=Boolean(user.email_confirmed_at);
    return Object.freeze({subject:user.id,verifiedIdentity:Object.freeze({provider:"supabase-auth",email,emailVerified})});
   }catch{return null;}
  };
