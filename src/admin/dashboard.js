@@ -45,6 +45,7 @@ async function refreshWorkspace(){
   const tokenProvider=window.barkalmoAuth?.getAccessToken;
   if(typeof tokenProvider!=="function")throw new Error("Secure sign-in is not connected.");
   const accessToken=await tokenProvider();
+  if(accessToken){const signIn=document.getElementById("sign-in-link");if(signIn)signIn.hidden=true;}
   if(typeof accessToken!=="string"||!accessToken)throw new Error("Sign in to load your workspace.");
   const response=await fetch("/v1/admin/workspace/bootstrap",{method:"GET",headers:{accept:"application/json",authorization:`Bearer ${accessToken}`},cache:"no-store"});
   const payload=await response.json().catch(()=>({}));
