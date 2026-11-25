@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "currency": "KES",
+  "note": "Illustrative plan catalogue. Set approved prices and entitlements before enabling checkout. null quota means unlimited.",
+  "plans": [
+    {"id":"free","name":"Free","prices":{"month":0,"year":0},"products":{}},
+    {"id":"starter","name":"Starter","prices":{"month":null,"year":null},"products":{}},
+    {"id":"professional","name":"Professional","prices":{"month":null,"year":null},"products":{}},
+    {"id":"business","name":"Business","prices":{"month":null,"year":null},"products":{}},
+    {"id":"enterprise","name":"Enterprise","prices":{"month":null,"year":null},"products":{}}
+  ],
+  "entitlementShape": {
+    "id":"starter",
+    "products": {
+      "building-with-barkalmo": {
+        "features":["website.publish","custom-code","custom-domain"],
+        "quotas":{"website.projects":3,"ai.generations":20,"asset.storage_mb":500}
+      }
+    }
+  },
+  "rules": [
+    "Resolve plans from trusted server configuration, never browser-submitted plan objects.",
+    "The products map must match src/billing/entitlements.js: productId -> features[] and quotas{}.",
+    "Configure explicit entitlements for every included ecosystem product before launch.",
+    "Do not infer payment status from a browser redirect; only verified provider events may activate or renew a subscription.",
+    "Barkalmo subscription revenue is separate from merchant customer orders, merchant balances, refunds and payouts."
+  ]
+}
