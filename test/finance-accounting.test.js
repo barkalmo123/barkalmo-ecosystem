@@ -5,7 +5,7 @@ import {createSettlementReconciliation} from "../src/finance/settlement-reconcil
 const actor={accountId:"finance",permissions:["finance:journal:post","finance:journal:reverse","finance:reconcile","finance:company:read"]};
 function journalFixture(){
  const journals=[];const accounts={cash:{status:"active",currency:"KES",allowPosting:true},income:{status:"active",currency:"KES",allowPosting:true}};
- const ledger=createDoubleEntryLedger({accountRepository:{get:async({accountId})=>accounts[accountId]},journalRepository:{createPosted:async x=>{const r={id:"j"+(journals.length+1),...x};journals.push(r);return r;},get:async({journalId})=>journals.find(x=>x.id===journalId)},authorization:async({actor,permission})=>actor.permissions.includes(permission),audit:async()=>{}});
+ const ledger=createDoubleEntryLedger({accountRepository:{get:async({accountId})=>accounts[accountId]},journalRepository:{createPosted:async x=>{const r={id:"j"+(journals.length+1),...x};journals.push(r);return r;},get:async({journalId})=>journals.find(x=>x.id===journalId),getReversalForOriginal:async({journalId})=>journals.find(x=>x.reversalOf===journalId)},authorization:async({actor,permission})=>actor.permissions.includes(permission),audit:async()=>{}});
  return {ledger,journals};
 }
 test("posts only balanced journals",async()=>{
