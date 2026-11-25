@@ -13,7 +13,8 @@ export function createFinanceOperationalRepositories({pool,baseRepositories}={})
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("A PostgreSQL pool is required.");
  if(!baseRepositories?.withTransaction||!baseRepositories?.journalRepository)throw new TypeError("Base finance PostgreSQL repositories are required.");
  const withTransaction=baseRepositories.withTransaction;
- const chartAccountRepository={\n  auditIsAtomic:false,
+ const chartAccountRepository={
+  auditIsAtomic:false,
   async create({tx,accountCode,accountName,accountType,currency,parentAccountId=null,allowPosting=true}){
    const db=txOf(tx);if(![accountCode,accountName].every(txt)||!cc(currency)||!["asset","liability","equity","income","expense"].includes(accountType)||typeof allowPosting!=="boolean")fail("INVALID_ACCOUNT","Chart account details are invalid.");
    return first(await db.query("INSERT INTO finance.chart_accounts(account_code,account_name,account_type,currency,parent_account_id,allow_posting) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[accountCode,accountName,accountType,currency,parentAccountId,allowPosting]));
