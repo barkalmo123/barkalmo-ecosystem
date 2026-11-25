@@ -15,6 +15,18 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
  async function audit(tx,event){if(typeof tx.appendAudit!=="function")fail("AUDIT_UNAVAILABLE","Identity audit storage is required.");await tx.appendAudit({...event,occurredAt:clock()});}
  function reason(value){if(!text(value)||value.trim().length>500)fail("INVALID_REASON","A reason of up to 500 characters is required.");return value.trim();}
  return Object.freeze({
+  async acceptInvitation({actor,token}={}){
+   if(!actor||!text(actor.accountId)||!text(actor.verifiedIdentity?.email)||actor.verifiedIdentity?.emailVerified!==true)fail("VERIFIED_EMAIL_REQUIRED","Sign in with a verified email address before accepting this invitation.");
+   if(!text(token)||token.length<32||token.length>256)fail("INVALID_INVITATION_TOKEN","Invitation token is invalid or expired.");
+   const tokenHash=createHash("sha256").update(token,"utf8").digest("hex");
+   return repository.transaction(async tx=>{
+    if(typeof tx.acceptInvitation!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Invitation acceptance is not configured.");
+    const accepted=await tx.acceptInvitation({tokenHash,subject:actor.accountId,email:actor.verifiedIdentity.email.trim().toLowerCase(),identityId:idFactory(),acceptedAt:clock()});
+    if(!accepted)fail("INVITATION_INVALID_OR_EXPIRED","Invitation is invalid, expired, already used, or does not match your verified email.");
+    await audit(tx,{actorId:actor.accountId,action:"identity.invitation.accepted",targetId:accepted.id,reason:"Verified Supabase Auth invitation acceptance",metadata:{provider:"supabase-auth"}});
+    return {account:safeAccount(accepted),accepted:true};
+   });
+  },
   async listAccounts({actor,query="",status=null,limit=50,cursor=null}={}){
    await actorContext(actor,"admin:accounts:read");
    if(typeof query!=="string"||query.length>120||cursor!==null&&(!text(cursor)||cursor.length>1000)||status!==null&&!["invited","active","suspended","closed"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account search filters are invalid.");
