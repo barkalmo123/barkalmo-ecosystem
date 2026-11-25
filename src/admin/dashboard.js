@@ -34,6 +34,31 @@ function renderLive(data){
  if(!root.children.length)root.append(el("div","card","No operational sections returned."));
  $("live-updated").textContent=data?.generatedAt?"Snapshot generated "+new Date(data.generatedAt).toLocaleString():"Operational snapshot received.";
 }
+async function refreshWorkspace(){
+ const root=$("role-nav");
+ root.replaceChildren(el("div","side-label","Loading permissions from your secure session…"));
+ try{
+  const tokenProvider=window.barkalmoAuth?.getAccessToken;
+  if(typeof tokenProvider!=="function")throw new Error("Secure sign-in is not connected.");
+  const accessToken=await tokenProvider();
+  if(typeof accessToken!=="string"||!accessToken)throw new Error("Sign in to load your workspace.");
+  const response=await fetch("/v1/admin/workspace/bootstrap",{method:"GET",headers:{accept:"application/json",authorization:`Bearer ${accessToken}`},cache:"no-store"});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload?.error?.message||"Workspace permissions are unavailable.");
+  const groups=payload?.data?.navigation;
+  if(!Array.isArray(groups))throw new Error("The server returned an invalid workspace configuration.");
+  root.replaceChildren();
+  for(const group of groups){
+   const section=el("section","group"),heading=el("h3","",group.label||"Modules");section.append(heading);
+   for(const item of Array.isArray(group.items)?group.items:[]){
+    if(typeof item.label!=="string"||typeof item.href!=="string"||!item.href.startsWith("/"))continue;
+    const link=el("a","",item.label);link.href=item.href;section.append(link);
+   }
+   if(section.children.length>1)root.append(section);
+  }
+  if(!root.children.length)root.append(el("div","side-label","No modules have been assigned to this account."));
+ }catch(error){root.replaceChildren(el("div","side-label",error.message||"Workspace permissions could not be loaded."));}
+}
 async function refreshLive(){
  const status=$("session-status");status.textContent="Checking authenticated session…";
  const root=$("live-sections");root.replaceChildren(el("div","card","Loading live operational snapshot…"));
@@ -57,4 +82,4 @@ async function refreshLive(){
 ["search","domain","status"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderRows));
 $("refresh-live").addEventListener("click",refreshLive);
 $("mobile-menu").addEventListener("click",()=>{const nav=$("role-nav");nav.style.display=nav.style.display==="block"?"none":"block";});
-renderRows();renderCounts();refreshLive();
+renderRows();renderCounts();refreshWorkspace();refreshLive();
