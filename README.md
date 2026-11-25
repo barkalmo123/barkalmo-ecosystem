@@ -43,7 +43,7 @@ Building with Barkalmo and Creative Studio are planned as free-to-start services
 
 ## Shared operational foundation
 
-The repository now includes transport-neutral event delivery helpers, event subscription policy, correlation ID utilities, structured logging with credential-key redaction, health-check helpers and an audit-event contract. These are reusable source foundations only; no production queue, durable audit store, log collector, metrics backend or alert manager is configured.
+The repository includes transport-neutral event delivery helpers, event subscription policy, correlation ID utilities, structured logging with credential-key redaction and health-check helpers. The new Barkalmo ecosystem Supabase project now has private append-only audit and access-control schemas, a database-enforced hash chain, scoped RBAC tables and a least-privilege backend role. The audit store is durable, but product event producers, alert delivery, log collection and metrics integrations are not yet connected.
 
 ## Repository boundaries
 
@@ -53,11 +53,11 @@ The database service is integrated only through approved APIs. No product receiv
 
 ## Backend runtime foundation
 
-A Node.js 22 gateway host, TLS-verified Supabase PostgreSQL pool, readiness checks, HMAC producer verification and fail-closed adapter contract are now in the repository. The production identity/authorization, department-scope, distributed rate-limit and product adapters remain to be connected. Render has no service yet and deployment is deferred. See [Render and Supabase backend connection](docs/RENDER-SUPABASE-BACKEND-CONNECTION.md).
+A Node.js 22 gateway host, TLS-verified PostgreSQL pool, Supabase Auth token verification, private capability/department resolvers, PostgreSQL-backed rate limiting, role administration, permission-driven workspace navigation and audit/security APIs are in the repository. Browser sign-in uses Supabase Auth PKCE and sessionStorage. The dedicated database role remains NOLOGIN until its password is configured; no first super-admin has been bootstrapped. HR, Careers, finance, merchant and other product adapters still need connecting. The new Render workspace is empty and deployment remains deferred. See [Render and Supabase backend connection](docs/RENDER-SUPABASE-BACKEND-CONNECTION.md).
 
 ## Current status
 
-This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter, authenticated asset HTTP handler contracts, short-lived owner-checked preview URLs for security-approved files and a local-session builder media-library UI and a browser cloud-asset client and optional cloud-enabled media-library UI with signed upload and preview workflows. The database migrations remain unapplied; no bucket, SDK client, production scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
+This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter, authenticated asset HTTP handler contracts, short-lived owner-checked preview URLs for security-approved files and a local-session builder media-library UI and a browser cloud-asset client and optional cloud-enabled media-library UI with signed upload and preview workflows. The database migrations remain unapplied; no bucket, SDK client, production scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, remaining product integrations, live payment-provider connections, notifications and production deployment remain pending. Supabase Auth is implemented but still needs email-provider/redirect configuration and first-admin bootstrap. Focused platform tests and the Vite build pass; the full legacy test suite still has 40 failing tests and remains a release blocker.
 
 See:
 - [Architecture](docs/ARCHITECTURE.md)
