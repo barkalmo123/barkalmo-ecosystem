@@ -77,7 +77,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    const employee=await employeeRepository.get({employeeId:current.employeeId});if(!employee)return null;
    // Mark the employment exit effective first with optimistic concurrency. Integrations are idempotent/retryable.
    let updatedEmployee=employee;
-   const targetStatus=current.type==="resignation"?"resigned":"terminated";
+   const targetStatus=current.type==="resignation"?"resigned":current.type==="retirement"?"retired":"terminated";
    // If a prior attempt changed the employee but failed before recording the exit case,
    // recognize that exact exitCaseId and continue the idempotent integration saga.
    if(employee.exitCaseId===current.id&&employee.status===targetStatus) {
