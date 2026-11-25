@@ -19,7 +19,7 @@ All endpoints require a verified gateway identity. The route is admitted by `adm
 - Directory responses use an explicit safe projection and never expose password hashes, session tokens, invitation tokens, provider access tokens or recovery secrets.
 - Invitation delivery is queued transactionally. The identity adapter must generate a high-entropy, single-use token, store only a secure hash, enforce expiry and rate limits, and deliver through an outbox worker. The token is never returned to this API.
 - Account email is not used to automatically link external identities. Linking requires an independently verified provider subject and uniqueness checks.
-- Suspension revokes active sessions. Status changes require an injected policy to protect privileged/system accounts and avoid disabling the final recovery administrator. Closing accounts is terminal in this endpoint.
+- Suspension and account closure revoke active sessions. Status changes require an injected policy to protect privileged/system accounts and avoid disabling the final recovery administrator. Closing accounts is terminal in this endpoint.
 - Unlinking an external identity requires a policy check that prevents account lockout.
 - Every mutation requires a reason and writes an audit record in the same durable transaction.
 - Security history is bounded and must be scoped to the requested account. Avoid exposing sensitive IP/device details; return only approved risk labels and safe metadata.
