@@ -4,7 +4,7 @@ import {validateProductAdapters,loadProductDispatchers} from "../src/platform/pr
 
 test("product adapter contract permits only approved dispatcher names",()=>{
  const fn=async()=>new Response();
- assert.deepEqual(Object.keys(validateProductAdapters({dispatchers:{adminAccountAdministration:fn,hrEmployeeOperations:fn}})).sort(),["adminAccountAdministration","hrEmployeeOperations"]);
+ assert.deepEqual(Object.keys(validateProductAdapters({dispatchers:{adminAccountAdministration:fn,hrEmployeeOperations:fn,hrWorkforcePlanning:fn,careers:fn}})).sort(),["adminAccountAdministration","careers","hrEmployeeOperations","hrWorkforcePlanning"]);
  assert.throws(()=>validateProductAdapters({dispatchers:{unknownProduct:fn}}),/Unapproved product dispatchers/);
  assert.throws(()=>validateProductAdapters({dispatchers:{companyFinance:{}}}),/must be a function/);
  assert.throws(()=>validateProductAdapters({}),/dispatchers object/);
