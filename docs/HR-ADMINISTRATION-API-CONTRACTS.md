@@ -12,8 +12,8 @@
 | GET | `/v1/hr/employees` | `hr:employees:read` |
 | POST | `/v1/hr/employees` | `hr:employees:manage` |
 | PATCH | `/v1/hr/employees/{id}/lifecycle` | `hr:employees:manage` |
-| POST | `/v1/hr/payroll/drafts` | `hr:compensation:read` |
-| POST | `/v1/hr/payroll/{id}/submit` | `hr:compensation:read` |
+| POST | `/v1/hr/payroll/drafts` | `hr:payroll:draft:create` |
+| POST | `/v1/hr/payroll/{id}/submit` | `hr:payroll:submit-for-approval` |
 
 ## Important boundaries
 - This is an API contract/dispatch adapter, not a mounted HTTP server.
