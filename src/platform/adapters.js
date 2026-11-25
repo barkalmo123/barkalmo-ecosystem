@@ -15,7 +15,7 @@ import {createWorkspaceBootstrapDispatch} from "../admin/workspace-bootstrap-htt
 import {loadProductDispatchers} from "./product-adapter-contract.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
- const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl});
+ const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query(`select exists(select 1 from auth.sessions s where s.id=$1::uuid and s.user_id=$2::uuid) and not exists(select 1 from identity_private.revoked_auth_sessions r where r.session_id=$1::uuid and r.user_id=$2::uuid) as active`,[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){
   await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});
