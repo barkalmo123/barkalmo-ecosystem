@@ -292,3 +292,11 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Connect employee-account mapping, leave/attendance/payslip repositories and API routes; enforce row-level and manager team-scope authorization.
 - [ ] Connect attendance source, leave policy/balances, approved payroll payslip generation and secure document delivery.
 - [ ] Run unit, integration, authorization-matrix and accessibility tests; stage acceptance.
+
+
+## Phase 25 — Payroll payment visibility and role-scoped compensation
+- [x] Define team-wide status-only salary payment register without amounts.
+- [x] Define amount visibility for department managers (assigned departments only), finance manager, CEO, directors and authorized administrators.
+- [x] Add backend visibility service, conformance tests, documentation and preview.
+- [ ] Connect trusted role/department resolver and tenant-scoped repositories; mount protected status and amount endpoints.
+- [ ] Audit amount reads and verify API, export, pagination and UI field-exposure controls with automated tests.
