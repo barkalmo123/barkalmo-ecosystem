@@ -6,11 +6,12 @@ import { careersGatewayRoutes } from "./careers-routes.js";
 import { adminDashboardRoutes } from "./admin-dashboard-routes.js";
 import { adminWorkspaceRoutes } from "./admin-workspace-routes.js";
 import { adminRolePermissionRoutes } from "./admin-role-permissions-routes.js";
+import { adminAccountAdministrationRoutes } from "./admin-account-administration-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -38,7 +39,8 @@ const routeDispatcherIds = Object.freeze({
   "careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard",
   "admin-workspace-bootstrap":"adminWorkspace",
-  "admin-role-permissions":"adminRolePermissions"
+  "admin-role-permissions":"adminRolePermissions",
+  "admin-account-administration":"adminAccountAdministration"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
