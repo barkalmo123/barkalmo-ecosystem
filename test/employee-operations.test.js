@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmployeeOperations} from "../src/hr/employee-operations.js";
-function setup({permissions=["hr:employees:manage","hr:employees:read","hr:compensation:read","hr:payroll:draft:create","hr:payroll:submit-for-approval","hr:payroll:approve","hr:vacancies:manage","team:collaboration:use"]}={}) {
+function setup({permissions=["hr:employees:manage","hr:employees:read","hr:employees:department:transfer","hr:compensation:read","hr:payroll:draft:create","hr:payroll:submit-for-approval","hr:payroll:approve","hr:vacancies:manage","team:collaboration:use"]}={}) {
  const calls=[];
  const employees=new Map();
  const departments=new Map([["ops",{id:"ops",status:"active"}],["tech",{id:"tech",status:"active"}],["closed",{id:"closed",status:"archived"}]]);
