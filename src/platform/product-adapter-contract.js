@@ -29,7 +29,7 @@ export function validateProductAdapters(adapters) {
   return Object.freeze({ ...dispatchers });
 }
 
-export async function loadProductDispatchers({ env = process.env, pool, platform } = {}) {
+export async function loadProductDispatchers({ env = process.env, platform } = {}) {
   const modulePath = env.BARKALMO_PRODUCT_ADAPTER_MODULE;
   if (!modulePath) return Object.freeze({});
   if (typeof modulePath !== "string" || !modulePath.trim()) throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULE must be an absolute module path.");
@@ -40,6 +40,6 @@ export async function loadProductDispatchers({ env = process.env, pool, platform
   if (typeof imported.createProductAdapters !== "function") {
     throw new Error("Product adapter module must export createProductAdapters({env,platform}).");
   }
-  const adapters = await imported.createProductAdapters({ env, platform, centralPool: pool });
+  const adapters = await imported.createProductAdapters({ env, platform });
   return validateProductAdapters(adapters);
 }
