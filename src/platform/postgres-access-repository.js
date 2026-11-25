@@ -1,3 +1,4 @@
+import {bootstrapFirstAdministrator} from "./bootstrap-admin.js";
 import {createHash,randomUUID} from "node:crypto";
 const ref=id=>id? "ref_"+createHash("sha256").update(String(id)).digest("hex"):null;
 const ROLE_SELECT=`select r.id,r.role_key,r.name,r.description,r.scope,r.department_id,r.system_managed,r.version,r.created_at,r.updated_at,coalesce(array_agg(rc.capability_key) filter(where rc.capability_key is not null),array[]::text[]) as capabilities from access_private.roles r left join access_private.role_capabilities rc on rc.role_id=r.id`;
@@ -81,18 +82,7 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
   catch(error){await client.query("rollback");if(error?.code==="23505")throw Object.assign(new Error("This role or assignment already exists."),{code:"ALREADY_EXISTS"});throw error;}
   finally{client.release?.();}
  }
- async function bootstrapFirstAdmin(accountId){
-  if(!await verifyTargetAccount(accountId))throw Object.assign(new Error("Bootstrap account does not exist in Supabase Auth."),{code:"ACCOUNT_NOT_FOUND"});
-  return transaction(async tx=>{
-   const count=await tx.lockBootstrap();
-   if(count>0)throw Object.assign(new Error("Access control has already been bootstrapped."),{code:"BOOTSTRAP_LOCKED"});
-   const roles=await tx.listRoles({allDepartments:true,departmentIds:[]});
-   const root=roles.find(r=>r.key==="super-admin"&&r.systemManaged);
-   if(!root)throw new Error("System super-admin role is missing.");
-   const assignment=await tx.assignRole({targetAccountId:accountId,roleId:root.id,departmentId:null,assignedBy:"system-bootstrap",reasonHash:createHash("sha256").update("Initial administrator bootstrap").digest("hex")});
-   await tx.appendAudit({action:"access.bootstrap.completed",actorId:null,targetId:accountId,severity:"critical",metadata:{roleKey:"super-admin"}});
-   return {created:true,assignmentId:assignment.id};
-  });
- }
+ async function bootstrapFirstAdmin(accountId){return bootstrapFirstAdministrator({pool,accountId,clock});}
+
  return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,authorize,rateLimit,listRoles,listAssignments,getCapabilities,transaction,bootstrapFirstAdmin});
 }
