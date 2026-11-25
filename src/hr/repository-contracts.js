@@ -85,3 +85,23 @@ export function assertPerformanceRepository(adapter){
  * - Review content and compensation data are separately permissioned and audit logged.
  * - Promotion recommendations never mutate employee jobTitle, salary or payroll.
  */
+
+
+/** Optional workforce planning repository conformance contract. */
+export function assertWorkforcePlanningRepository(adapter){
+ validate("workforceRepository",adapter,[
+  "createPosition","getPosition","listPositions","updatePosition",
+  "createBudget","getBudget","listBudgets","createRequisitionLink",
+  "getRequisitionLink","listOpenRequisitions"
+ ]);
+ return true;
+}
+/**
+ * Workforce adapter guarantees:
+ * - Position codes are unique within the organization and updates use atomic expectedVersion.
+ * - listPositions/listBudgets/listOpenRequisitions apply departmentIds in the database query before pagination.
+ * - listActiveByDepartments returns only current employee assignments and includes positionId.
+ * - Requisition links enforce a unique idempotencyKey and are safely retryable.
+ * - Budget compensation fields are returned only after a separately authorized service request.
+ * - Careers draft creation/approval is idempotent; approval is not publication unless Careers explicitly does so.
+ */
