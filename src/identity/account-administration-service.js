@@ -3,8 +3,8 @@ const text=v=>typeof v==="string"&&v.trim().length>0;
 const ID=/^[A-Za-z0-9][A-Za-z0-9_-]{2,99}$/;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const safeAccount=({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt})=>({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt});
-export function createAccountAdministrationService({repository,resolveAccess,idFactory,clock=()=>new Date().toISOString(),invitationTtlHours=72}={}){
- if(!repository||typeof repository.transaction!=="function"||typeof resolveAccess!=="function"||typeof idFactory!=="function")throw new TypeError("Identity repository, trusted access resolver and ID factory are required.");
+export function createAccountAdministrationService({repository,resolveAccess,verifyProviderAssertion,idFactory,clock=()=>new Date().toISOString(),invitationTtlHours=72}={}){
+ if(!repository||typeof repository.transaction!=="function"||typeof resolveAccess!=="function"||typeof verifyProviderAssertion!=="function"||typeof idFactory!=="function")throw new TypeError("Identity repository, trusted access resolver and ID factory are required.");
  async function actorContext(actor,capability){
   if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity is required.");
   const access=await resolveAccess({accountId:actor.accountId});
