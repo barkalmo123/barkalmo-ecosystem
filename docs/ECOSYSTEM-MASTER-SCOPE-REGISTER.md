@@ -394,3 +394,5 @@ For remaining work, group related modules into coherent implementation batches a
 - Wired the central administrator workspace bootstrap and operational dashboard APIs into the built-in Supabase/RBAC adapter. Navigation now derives from verified capabilities and department scope. The dashboard deliberately returns unavailable states for HR, Careers, finance and operations until their source adapters are connected; no operational counts are fabricated. Added workspace tests.
 
 - Tightened administrator navigation to show only the connected overview, role management and audit/security pages. Removed broken placeholder admin links; product interfaces with incomplete adapters are labelled as previews/adapter-pending in quick access rather than represented as live modules.
+
+- Re-verified the newly connected Render account (link `Barkalmo ecosystem`) and its actual workspace `Moses's workspace` (`tea-dc3ffjmtlv9c73c70t40`). It currently has zero services and zero Render Postgres instances. An older workspace ID belongs to a different Render account and is not used. No deployment was started.
