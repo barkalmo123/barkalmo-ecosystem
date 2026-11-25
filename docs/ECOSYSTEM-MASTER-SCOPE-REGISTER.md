@@ -130,3 +130,14 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Reuse boundary: the existing workforce planning service already receives an injected `departmentRepository`; employee transfers remain HR lifecycle-owned; Careers owns requisitions and vacancy publication; Finance owns budgets and compensation. This phase does not create duplicate persistence or bypass those services.
 - The workspace is not connected to a live department repository, authenticated route, identity provider or approval queue. Department/leadership figures in the preview are illustrative. Tests are authored but not run; no build, migration, deployment, employee transfer, budget update or vacancy publication was performed.
 - Before production mounting, locate and contract-check the prior HR department-management and employee-assignment modules, then connect the trusted repository, lifecycle, workforce, Careers and finance adapters with version checks, approvals, audit and integration tests.
+
+
+## Phase 56 — Workforce planning and Careers handoff workspace
+
+- Reused `src/hr/workforce-planning.js` and its existing test contract rather than creating a duplicate workforce or vacancy service.
+- Added `src/admin/workforce-model.js` for privacy-safe workforce summaries and department grouping; compensation and salary values are excluded.
+- Added `admin-workforce.html`, `previews/workforce-planning-admin-preview.html`, `test/workforce-model.test.js` and `docs/ADMIN-WORKFORCE-PLANNING-WORKSPACE.md`.
+- Linked workforce planning from the central administrator dashboard and organization workspace.
+- Corrected the existing workforce budget period validator to accept valid `YYYY-MM` periods only (months 01–12).
+- Vacancy lifecycle: approved position → staffing-gap analysis → idempotent Careers draft for an uncovered gap → separate HR approval → Careers-owned publication. Employee transfers remain HR lifecycle-owned.
+- No live repository, authenticated route, Careers provider, employee transfer or vacancy publication was connected. Preview metrics are illustrative. Tests are authored but not run; no build, deployment or migration was performed.
