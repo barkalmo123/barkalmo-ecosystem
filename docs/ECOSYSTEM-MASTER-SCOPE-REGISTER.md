@@ -318,3 +318,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Updated `src/admin/dashboard.js` to fetch `GET /v1/admin/dashboard/snapshot` using same-origin credentials and no-store caching. It renders returned product section health/counts, distinguishes sign-in/access failures from unavailable data, and uses DOM text nodes for dynamic values.
 - Repository readiness inventory remains explicitly separate from live operational data. No local/demo role grants are used to imply production permissions.
 - This is browser-client wiring only. The endpoint still requires the host server to mount the gateway and configure trusted identity, authorization, department scope and product source adapters. Until those are connected, the dashboard correctly displays a sign-in or unavailable state. Tests/build have not been executed in this environment.
+
+## Phase 66 — Server-derived administrator workspace permissions
+
+- Added `src/admin/admin-workspace-service.js`: navigation is derived from an injected authoritative access-grant resolver, filtered against the known capability catalogue. No client role labels or browser-supplied grants are accepted.
+- Added `src/admin/admin-workspace-http.js` and `src/gateway/admin-workspace-routes.js`: authenticated `GET /v1/admin/workspace/bootstrap`, requiring `admin:dashboard:read`; rejects query parameters and uses the verified gateway subject.
+- Registered the route and fixed dispatcher key `adminWorkspace` in the central gateway.
+- Updated `src/admin/dashboard.js` to load module navigation from the server bootstrap endpoint through the host secure token provider. Default state is no assigned modules; every destination API must still enforce its own authorization and scope.
+- Added `test/admin-workspace.test.js` and `docs/ADMIN-WORKSPACE-PERMISSIONS.md`.
+- Production identity/access resolver, host server mounting, dispatcher composition, secure token provider and live grants remain unconfigured. Tests are authored but not executed.
