@@ -54,12 +54,8 @@ export function createPostgresAccountAdministrationRepository({pool,revokeSessio
     async updateAccountStatus({accountId,status,changedAt}){const q=await client.query("update identity_private.accounts set status=$2,updated_at=$3 where id=$1 returning id,email,display_name,status,created_at,last_seen_at,verified_at,updated_at",[accountId,status,changedAt]);return account(q.rows?.[0]);},
     async revokeSessions(x){
      const reason=x.reason==="account_closed"?"account_closed":"account_suspended";
-     const q=await client.query(`insert into identity_private.revoked_auth_sessions(session_id,user_id,revoked_by,reason)
-      select s.id,s.user_id,$2::uuid,$3
-      from auth.sessions s
-      where s.user_id=(select ei.provider_subject::uuid from identity_private.external_identities ei where ei.account_id=$1 and ei.provider='supabase-auth' order by ei.active desc,ei.linked_at desc limit 1)
-      on conflict(session_id) do nothing returning session_id`,[x.accountId,x.revokedBy||null,reason]);
-     return {revokedCount:q.rowCount??q.rows?.length??0};
+     const q=await client.query("select identity_private.revoke_account_sessions($1::uuid,$2::uuid,$3) as revoked_count",[x.accountId,x.revokedBy||null,reason]);
+     return {revokedCount:Number(q.rows?.[0]?.revoked_count||0)};
     },
     async appendAudit(e){await client.query("insert into identity_private.account_security_events(account_id,actor_id,action,reason,metadata,before_state,after_state,occurred_at) values($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8)",[e.targetId,e.actorId,e.action,e.reason,JSON.stringify(e.metadata||{}),e.before?JSON.stringify(e.before):null,e.after?JSON.stringify(e.after):null,e.occurredAt]);},
     async findExternalIdentity({provider,providerSubject}){const q=await client.query("select id from identity_private.external_identities where provider=$1 and provider_subject=$2 and active=true",[provider,providerSubject]);return q.rows?.[0]||null;},
