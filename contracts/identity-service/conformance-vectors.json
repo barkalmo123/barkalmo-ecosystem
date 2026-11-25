@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "suite": "barkalmo-shared-identity-repository",
+  "vectors": [
+    {"id":"ID-001","operation":"createOrGetByExternalIdentity","given":"No account or mapping exists for issuer + providerSubject.","when":"Two concurrent requests register the same verified identity.","expect":"Exactly one account and one mapping exist; both successful responses resolve to the same accountId."},
+    {"id":"ID-002","operation":"createOrGetByExternalIdentity","given":"An identity mapping already exists.","when":"The same verified identity registers again.","expect":"Return the existing stable accountId; do not create a second account or silently overwrite profile data."},
+    {"id":"ID-003","operation":"linkExternalIdentity","given":"The identity is linked to account A.","when":"Account B attempts to link the same issuer + providerSubject.","expect":"Atomic conflict; mapping remains attached to account A."},
+    {"id":"ID-004","operation":"createOrGetByExternalIdentity","given":"Two different provider subjects share the same email address.","when":"Both identities register.","expect":"Do not merge or link accounts based on email equality."},
+    {"id":"ID-005","operation":"rotate","given":"A refresh token hash is active.","when":"Two concurrent rotations consume the same old session token.","expect":"At most one rotation succeeds; replay is rejected and token-family compromise policy is applied."},
+    {"id":"ID-006","operation":"revokeAllForAccount","given":"An account has active sessions across multiple API instances.","when":"Account-wide revocation commits.","expect":"Every instance observes revocation before accepting another protected request."},
+    {"id":"ID-007","operation":"append","given":"A security action fails.","when":"The audit event is recorded.","expect":"Append-only event records outcome and safe metadata; no raw token, password, OTP or recovery code is stored."},
+    {"id":"ID-008","operation":"any mutation","given":"The identity store is unavailable or transaction outcome is uncertain.","when":"A mutation is attempted.","expect":"Fail closed; do not invent success, create an in-memory identity, or bypass durable checks."},
+    {"id":"ID-009","operation":"listActiveForAccount","given":"A caller requests session metadata.","when":"The repository returns active sessions.","expect":"Return only safe metadata; never expose refresh-token hashes or raw tokens."},
+    {"id":"ID-010","operation":"data-boundary","given":"A product requests shared account integration.","when":"Identity data is returned.","expect":"Return stable account identity only; do not expose merchant, Academy, LMS, Community or other product business records."}
+  ]
+}
