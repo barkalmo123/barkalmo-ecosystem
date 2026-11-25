@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-connected-account.schema.json",
+  "title": "Merchant Payment Provider Connection",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["connectionId","tenantId","provider","countryCode","onboardingStatus","capabilities","createdAt","updatedAt"],
+  "properties": {
+    "connectionId":{"type":"string","minLength":8},
+    "tenantId":{"type":"string","minLength":8},
+    "provider":{"type":"string","minLength":2,"maxLength":80},
+    "providerAccountReference":{"type":"string","maxLength":240},
+    "countryCode":{"type":"string","pattern":"^[A-Z]{2}$"},
+    "onboardingStatus":{"enum":["not-started","link-created","pending-provider-review","needs-information","restricted","enabled","rejected","disconnected"]},
+    "capabilities":{"type":"array","uniqueItems":true,"items":{"enum":["accept-payments","refund-payments","receive-payouts","recurring-payments"]}},
+    "requirementsDue":{"type":"array","items":{"type":"string","maxLength":160}},
+    "lastProviderSyncAt":{"type":"string","format":"date-time"},
+    "createdAt":{"type":"string","format":"date-time"},
+    "updatedAt":{"type":"string","format":"date-time"}
+  }
+}
