@@ -118,3 +118,27 @@ export function assertWorkforcePlanningRepository(adapter){
 - [ ] Connect approved workforce requisition API and HR onboarding receiver with idempotent retries.
 - [ ] Mount routes behind trusted identity/capability checks, abuse controls and audit logging.
 - [ ] Complete Kenya employment, data protection, equal opportunity and retention review; run tests and staging acceptance.
+
+
+## Phase 37 — Living candidate profiles and AI-assisted recruitment
+- [x] Add candidate-owned editable profiles and reusable profile snapshots on applications.
+- [x] Add private CV extraction contract with consent, malware scan and candidate confirmation gates.
+- [x] Add transparent job-related vacancy match scoring, evidence and missing-criteria output.
+- [x] Add AI-assisted vacancy drafts with specifications, description, responsibilities, qualifications, skills and how-to-apply.
+- [x] Require administrator review and approved requisition before vacancy publication.
+- [x] Add schemas, route declarations, authored tests, docs and HTML preview.
+- [ ] Connect durable candidate profile repositories, CV parser/storage and approved AI provider.
+- [ ] Validate scoring taxonomy, accuracy, bias, correction and appeal workflows before production use.
+- [ ] Mount candidate/admin routes and complete privacy/security review.
+
+## Phase 38 — Employee onboarding and induction
+- [x] Add HR receiver for verified accepted Careers offer handoffs; duplicate handoffs resolve to existing onboarding case.
+- [x] Require HR approval before creating an employee record; new records begin in onboarding status.
+- [x] Add employment details, reporting manager validation and approved department inheritance.
+- [x] Add induction tasks, ownership/deadline assignment, evidence and reasoned completion/waiver.
+- [x] Add restricted employment document references and equipment allocation/return records.
+- [x] Add identity-verified, checklist-gated activation invitation request with idempotency key.
+- [x] Add schemas, route declarations, repository contract, authored tests, docs and HTML preview.
+- [ ] Implement durable HR onboarding and employee repositories with unique hire-handoff/employee-number constraints and atomic versions.
+- [ ] Connect authenticated Careers accepted-handoff verification, private document storage, asset inventory and identity provisioning.
+- [ ] Mount routes, enforce department-scoped reads, execute tests and complete Kenya employment/privacy review.
