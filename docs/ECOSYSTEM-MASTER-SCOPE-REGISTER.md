@@ -195,3 +195,12 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Candidate sections include personal details, education, professional summary, experience, skills, certifications, languages, portfolio/achievements and optional hobbies. Hobbies do not affect eligibility.
 - The page is a sample prototype with in-memory state. It is not connected to authenticated identity, profile persistence, CV upload, AI extraction, vacancy matching or application APIs. Backend CV extraction still requires consent, private ownership, malware scan and candidate confirmation.
 - Tests are authored but not executed. No build, deployment, migration, live candidate update, CV upload, application or hiring decision was performed.
+
+
+## Render free preview deployment preparation
+
+- Added `docs/RENDER-FREE-PREVIEW-DEPLOYMENT.md` with the free Static Site configuration for the ecosystem repository.
+- Updated `vite.config.js` to include `admin-dashboard.html` and `candidate-workspace.html` in the multi-page production build.
+- Intended Render settings: repository `barkalmo123/barkalmo-ecosystem`, branch `main`, build `npm install --no-audit --no-fund && npm run build`, publish directory `dist`, auto-deploy enabled.
+- Render service creation was attempted but rejected because Render reported the private GitHub repository as invalid or unfetchable. No service was created and no deployment started. The user must connect/authorize the GitHub owner/repository under Render Account Settings → Account Security → Git Deployment Credentials before retrying.
+- Static Site has no compute-plan charge, but uses included workspace bandwidth and build-pipeline minutes. Candidate and admin pages remain front-end previews only, not live authenticated applications.
