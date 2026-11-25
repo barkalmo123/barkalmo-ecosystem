@@ -14,7 +14,7 @@ const PERMISSIONS=Object.freeze({
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,authorization,audit,careersAdapter,collaborationAdapter,clock=()=>new Date()}={}) {
+export function createEmployeeOperations({employeeRepository,payrollRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
  for(const m of ["create","get","list","updateLifecycle"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
@@ -33,7 +33,12 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
   async directory({actor,limit=50,departmentId=null}) {
    await permit(actor,PERMISSIONS.directory);
    if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be 1..100.");
-   const items=await employeeRepository.list({limit,departmentId});
+   if(typeof directoryScopeResolver!=="function")fail("DIRECTORY_SCOPE_UNAVAILABLE","Trusted department scope is not configured.");
+   let scope;try{scope=await directoryScopeResolver({actor});}catch{scope=null;}
+   if(!scope||typeof scope.allDepartments!=="boolean"||(!scope.allDepartments&&(!Array.isArray(scope.departmentIds)||scope.departmentIds.length===0)))fail("FORBIDDEN","Employee directory scope could not be established.");
+   if(departmentId&&!scope.allDepartments&&!scope.departmentIds.includes(departmentId))fail("FORBIDDEN","You cannot view employees outside your assigned departments.");
+   const departmentIds=scope.allDepartments?null:(departmentId?[departmentId]:scope.departmentIds);
+   const items=await employeeRepository.list({limit,departmentId:scope.allDepartments?departmentId:null,departmentIds});
    return Object.freeze(items.map(safeEmployee));
   },
   async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
