@@ -12,7 +12,7 @@
   "experience":{"type":"array","items":{"type":"string"}},
   "skills":{"type":"array","items":{"type":"string"}},
   "howToApply":{"type":"string","minLength":1},
-  "criteria":{"type":"object"},
+  "criteria":{"type":"object","properties":{"education":{"type":"array","items":{"type":"string"}},"experience":{"type":"array","items":{"type":"string"}},"skills":{"type":"array","items":{"type":"string"}},"professional":{"type":"array","items":{"type":"string"}},"certifications":{"type":"array","items":{"type":"string"}},"languages":{"type":"array","items":{"type":"string"}},"mandatory":{"type":"array","items":{"type":"string"}}},"additionalProperties":false},
   "status":{"enum":["draft","published","rejected"]},
   "requiresAdminReview":{"const":true},
   "version":{"type":"integer","minimum":1}
