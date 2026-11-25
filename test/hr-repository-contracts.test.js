@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {assertHrRepositoryBundle,createHrRepositoryBundle} from "../src/hr/repository-contracts.js";
 const fn=async()=>{};
 const base={
- employeeRepository:{create:fn,get:fn,list:fn,updateLifecycle:fn,getByAccountId:fn},
+ employeeRepository:{create:fn,get:fn,list:fn,updateLifecycle:fn,transferDepartment:fn,getByAccountId:fn},
+ departmentRepository:{create:fn,get:fn,list:fn,update:fn,archive:fn},
  payrollRepository:{createDraft:fn,get:fn,submitForApproval:fn,recordApprovedPayment:fn},
  paymentStatusRepository:{listForEmployees:fn},payrollAmountRepository:{listForPeriod:fn},
  auditRepository:{append:fn}
