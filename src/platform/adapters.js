@@ -1,4 +1,9 @@
+import {randomUUID} from "node:crypto";
 import {createSupabaseAuthVerifier} from "./supabase-auth.js";
+import {createPostgresAccountAdministrationRepository} from "../identity/postgres-account-administration-repository.js";
+import {createAccountAdministrationService} from "../identity/account-administration-service.js";
+import {createAccountAdministrationDispatch} from "../identity/account-administration-http.js";
+import {createInvitationTokenSealer} from "../identity/invitation-token-sealer.js";
 import {createPostgresAccessRepository} from "./postgres-access-repository.js";
 import {createRolePermissionsService} from "../admin/role-permissions-service.js";
 import {createRolePermissionsDispatch} from "../admin/role-permissions-dispatch.js";
@@ -29,6 +34,11 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  };
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
+ const identityRepository=createPostgresAccountAdministrationRepository({pool});
+ let invitationSealer=null;
+ const sealInvitationToken=async context=>{invitationSealer??=createInvitationTokenSealer({key:env.BARKALMO_INVITATION_ENCRYPTION_KEY});return invitationSealer.seal(context);};
+ const identityService=createAccountAdministrationService({repository:identityRepository,resolveAccess:access.resolveAccess,verifyProviderAssertion:async()=>null,idFactory:randomUUID,sealInvitationToken});
+ const identityAdministration=createAccountAdministrationDispatch({service:identityService});
  return Object.freeze({
   authenticate:auth,
   authorize:access.authorize,
@@ -36,6 +46,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveAccess:access.resolveAccess,
   resolveDepartmentScope:access.resolveDepartmentScope,
   resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,...productDispatchers})
+  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,...productDispatchers,adminAccountAdministration:identityAdministration,identityAdministration})
  });
 }
