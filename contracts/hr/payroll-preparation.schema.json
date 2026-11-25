@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Payroll Preparation Entry",
+  "type": "object",
+  "required": [
+    "employeeId",
+    "departmentId",
+    "payPeriod",
+    "grossMinor",
+    "deductionsMinor",
+    "netMinor",
+    "currency",
+    "attendanceReference",
+    "leaveReference",
+    "status"
+  ],
+  "properties": {
+    "employeeId": {
+      "type": "string"
+    },
+    "departmentId": {
+      "type": "string"
+    },
+    "payPeriod": {
+      "type": "string",
+      "pattern": "^\\\\d{4}-(0[1-9]|1[0-2])$"
+    },
+    "grossMinor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deductionsMinor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "netMinor": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "attendanceReference": {
+      "type": "string"
+    },
+    "leaveReference": {
+      "type": "string"
+    },
+    "calculationVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "deductionLines": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "approved",
+        "returned",
+        "submitted"
+      ]
+    }
+  },
+  "additionalProperties": false
+}
