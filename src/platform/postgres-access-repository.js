@@ -53,6 +53,31 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
   const row=q.rows?.[0],count=Number(row?.request_count||0),retry=Math.max(1,Math.ceil(windowSeconds-(Date.now()-Date.parse(row.window_started_at))/1000));
   return {allowed:count<=limit,retryAfterSeconds:retry};
  }
+ async function readAdminOverview({departmentIds=null}={}) {
+  const scoped=Array.isArray(departmentIds);
+  const ids=scoped?departmentIds:[];
+  const q=await pool.query(`select
+   (select count(*)::int from identity_private.accounts ia
+    where ia.status='active' and ($1::boolean or exists(
+     select 1 from access_private.role_assignments a join access_private.roles r on r.id=a.role_id
+     where a.account_id=ia.id and a.revoked_at is null and
+      (r.scope='global' or (r.scope='department' and a.department_id=any($2::text[])))
+    ))) as active_accounts,
+   (select count(*)::int from access_private.roles r
+    where $1::boolean or r.scope='global' or (r.scope='department' and r.department_id=any($2::text[]))) as active_roles,
+   (select count(*)::int from access_private.role_assignments a join access_private.roles r on r.id=a.role_id
+    where a.revoked_at is null and ($1::boolean or r.scope='global' or a.department_id=any($2::text[]))) as active_assignments,
+   (select count(distinct a.account_id)::int from access_private.role_assignments a
+    join access_private.role_capabilities rc on rc.role_id=a.role_id
+    join identity_private.accounts ia on ia.id=a.account_id
+    where a.revoked_at is null and ia.status='active' and rc.capability_key='admin:dashboard:read'
+     and ($1::boolean or a.department_id=any($2::text[]))) as active_administrators`,[!scoped,ids]);
+  const row=q.rows?.[0]||{};
+  return {status:"healthy",updatedAt:clock(),counts:{
+   activeAccounts:Number(row.active_accounts||0),activeRoles:Number(row.active_roles||0),
+   activeAssignments:Number(row.active_assignments||0),activeAdministrators:Number(row.active_administrators||0)
+  }};
+ }
  async function listRoles({allDepartments=false,departmentIds=[]}={}){
   const q=await pool.query(ROLE_SELECT+` where (($1::boolean and true) or (r.scope='department' and r.department_id=any($2::text[]))) group by r.id order by r.scope,r.name`,[allDepartments,departmentIds]);
   return (q.rows||[]).map(roleRow);
@@ -91,5 +116,5 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  }
  async function bootstrapFirstAdmin(accountId){return bootstrapFirstAdministrator({pool,accountId,clock});}
 
- return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,isIdentityActive,authorize,rateLimit,listRoles,listAssignments,getCapabilities,transaction,bootstrapFirstAdmin});
+ return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,isIdentityActive,authorize,rateLimit,listRoles,listAssignments,getCapabilities,readAdminOverview,transaction,bootstrapFirstAdmin});
 }
