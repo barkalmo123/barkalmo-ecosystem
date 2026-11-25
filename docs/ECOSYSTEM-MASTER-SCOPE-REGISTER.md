@@ -152,3 +152,14 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Reporting-line changes must reject self-reporting, cycles and inactive managers, and require trusted permission, reason, effective date and expected employee version. Acting appointments require explicit authority and an end date.
 - Directory output excludes salary/compensation, bank details, national ID, tax PIN, personal email and credentials. Team payroll visibility remains paid-status only.
 - The directory and sample hierarchy are illustrative; no live HR repository, authenticated route, approval queue, reporting-line mutation API or collaboration event consumer was connected. Tests are authored but not executed; no build, migration, deployment or real employee change was performed.
+
+
+## Phase 58 — Employee lifecycle control workspace
+
+- Reused the existing HR-owned services: `src/hr/employee-onboarding.js`, `src/hr/employee-exit.js`, `src/hr/employee-operations.js` and `src/hr/employee-lifecycle-relay.js`. Careers remains the source of accepted-offer handoffs; HR owns the employee record and lifecycle.
+- Added `src/admin/employee-lifecycle-model.js` with privacy-safe onboarding/exit summaries, a worklist and lifecycle readiness aggregation.
+- Added `admin-employee-lifecycle.html`, `previews/employee-lifecycle-control-preview.html`, `test/employee-lifecycle-model.test.js` and `docs/ADMIN-EMPLOYEE-LIFECYCLE-CONTROL.md`.
+- Linked the lifecycle workspace from the central administrator dashboard.
+- Covers accepted-hire handoff and HR approval, onboarding tasks/documents/equipment/account invitation, existing HR employee movements, exit approvals and clearance, final payroll/leave review, effective exit, retryable identity revocation and separate replacement requisition approval.
+- No duplicate employee movement, onboarding, exit or asset service was created. Effective exit does not initiate payment; identity revocation remains retryable and replacement hiring is a separate Careers requisition.
+- The workspace uses synthetic examples only. No live aggregate API, authenticated route, persistent read model, approval queue, reconciliation worker or event consumer was connected. Tests are authored but not executed; no build, deployment, migration, employee lifecycle action, payment or access revocation was performed.
