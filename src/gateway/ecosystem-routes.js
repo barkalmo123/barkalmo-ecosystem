@@ -1,0 +1,44 @@
+import { employeeOperationsRoutes } from "./employee-operations-routes.js";
+import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
+import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
+import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
+import { validateGatewayRoutes } from "./route-policy.js";
+
+export const ecosystemRoutes = Object.freeze([
+  ...employeeOperationsRoutes, ...workforcePlanningRoutes,
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes
+].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
+
+export function validateEcosystemRoutes(routes = ecosystemRoutes) {
+  const errors = validateGatewayRoutes(routes);
+  const ids = new Set();
+  for (const route of routes) {
+    if (ids.has(route.id)) errors.push("Duplicate ecosystem route id: " + route.id);
+    ids.add(route.id);
+  }
+  for (let i = 0; i < routes.length; i++) for (let j = i + 1; j < routes.length; j++) {
+    const a = routes[i], b = routes[j];
+    const overlaps = a.pathPrefix === b.pathPrefix || a.pathPrefix.startsWith(b.pathPrefix + "/") || b.pathPrefix.startsWith(a.pathPrefix + "/");
+    if (overlaps && a.methods.some(method => b.methods.includes(method))) errors.push("Ambiguous route match: " + a.id + " and " + b.id);
+  }
+  return errors;
+}
+const routeDispatcherIds = Object.freeze({
+  "hr-employee-directory":"hrEmployeeOperations","hr-employee-create":"hrEmployeeOperations","hr-employee-item-write":"hrEmployeeOperations",
+  "hr-payroll-workflow":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
+  "hr-workforce-positions":"hrWorkforcePlanning","hr-workforce-position-write":"hrWorkforcePlanning","hr-workforce-budgets":"hrWorkforcePlanning",
+  "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
+  "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
+  "finance-entry":"companyFinance","finance-settlement":"companyFinance","finance-merchant-liability":"companyFinance",
+  "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance"
+});
+export function createEcosystemDispatch({ dispatchers = {} } = {}) {
+  return async function dispatch(route, request) {
+    const key = routeDispatcherIds[route?.id];
+    if (!key || typeof dispatchers[key] !== "function") return new Response(JSON.stringify({ error: {
+      code:"PRODUCT_ADAPTER_UNAVAILABLE", message:"The requested product adapter is not configured.", requestId:request?.requestId
+    }}), { status:503, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"} });
+    return dispatchers[key](route, request);
+  };
+}
+export const ecosystemDispatcherMap = routeDispatcherIds;
