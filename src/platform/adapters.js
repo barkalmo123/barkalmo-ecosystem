@@ -7,6 +7,8 @@ import {createOperationalDashboardService} from "../admin/operational-dashboard-
 import {createOperationalDashboardDispatch} from "../admin/operational-dashboard-http.js";
 import {createWorkspaceBootstrapService} from "../admin/workspace-bootstrap-service.js";
 import {createWorkspaceBootstrapDispatch} from "../admin/workspace-bootstrap-http.js";
+import {loadProductDispatchers} from "./product-adapter-contract.js";
+
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl});
  const access=createPostgresAccessRepository({pool});
@@ -25,6 +27,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");
   return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;
  };
+ const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize});
+ const productDispatchers=await loadProductDispatchers({env,pool,platform});
  return Object.freeze({
   authenticate:auth,
   authorize:access.authorize,
@@ -32,6 +36,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveAccess:access.resolveAccess,
   resolveDepartmentScope:access.resolveDepartmentScope,
   resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace})
+  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,...productDispatchers})
  });
 }
