@@ -8,7 +8,7 @@ export function createSupabaseAuthVerifier({supabaseUrl,publishableKey,fetchImpl
   try{
    const response=await fetchImpl(endpoint,{method:"GET",headers:{apikey:publishableKey,authorization:"Bearer "+accessToken,accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(timeoutMs)});
    if(!response.ok)return null;
-   const user=await response.json();if(!user||typeof user.id!=="string"||!UUID.test(user.id))return null;
+   const user=await response.json();if(!user||typeof user.id!=="string"||!UUID.test(user.id)||user.is_anonymous===true||user.deleted_at)return null;const bannedUntil=Date.parse(user.banned_until||"");if(Number.isFinite(bannedUntil)&&bannedUntil>Date.now())return null;
    return Object.freeze({subject:user.id,verifiedIdentity:Object.freeze({provider:"supabase-auth"})});
   }catch{return null;}
  };
