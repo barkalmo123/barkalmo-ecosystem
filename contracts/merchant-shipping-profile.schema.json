@@ -1,0 +1,16 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://barkalmo.co.ke/contracts/merchant-shipping-profile.schema.json",
+  "title":"Merchant Shipping Profile","type":"object","additionalProperties":false,
+  "required":["shippingProfileId","tenantId","name","status","createdAt"],
+  "properties":{
+    "shippingProfileId":{"type":"string","minLength":8},"tenantId":{"type":"string","minLength":8},
+    "name":{"type":"string","minLength":2,"maxLength":120},"status":{"enum":["active","inactive"]},
+    "zones":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["zoneName","countries","rateMinor","currency"],"properties":{
+      "zoneName":{"type":"string","maxLength":100},"countries":{"type":"array","items":{"type":"string","pattern":"^[A-Z]{2}$"}},
+      "rateMinor":{"type":"integer","minimum":0},"currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+      "freeShippingThresholdMinor":{"type":"integer","minimum":0}
+    }}},
+    "createdAt":{"type":"string","format":"date-time"}
+  }
+}
