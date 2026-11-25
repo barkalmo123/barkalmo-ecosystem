@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildOrganizationTree,getOrganizationSummary,canViewDepartment,validateDepartmentChange} from "../src/admin/organization-model.js";
+const departments=[{id:"exec",name:"Executive",status:"active",headEmployeeId:"e1"},{id:"ops",name:"Operations",parentId:"exec",status:"active",headEmployeeId:"e2"},{id:"old",name:"Legacy",status:"archived"}];
+const employees=[{id:"e1",status:"active",departmentId:"exec"},{id:"e2",status:"active",departmentId:"ops"}];
+test("builds a nested organization tree",()=>{const tree=buildOrganizationTree(departments);assert.equal(tree.length,2);assert.equal(tree[0].children[0].id,"ops");});
+test("rejects missing parents and cycles",()=>{assert.throws(()=>buildOrganizationTree([{id:"a",name:"A",parentId:"b"},{id:"b",name:"B",parentId:"a"}]),{code:"HIERARCHY_CYCLE"});assert.throws(()=>buildOrganizationTree([{id:"a",name:"A",parentId:"missing"}]),{code:"PARENT_NOT_FOUND"});});
+test("summarizes active departments and vacant leadership",()=>{assert.deepEqual(getOrganizationSummary(departments),{total:3,active:2,archived:1,withoutHead:0,subdepartments:1});});
+test("enforces department scope",()=>{assert.equal(canViewDepartment("ops",{departmentIds:["ops"]}),true);assert.equal(canViewDepartment("exec",{departmentIds:["ops"]}),false);});
+test("requires approval/audit and valid head for changes",()=>{const p=validateDepartmentChange({departmentId:"ops",parentId:"exec",headEmployeeId:"e2",reason:"Annual restructure",expectedVersion:2,departments,employees});assert.equal(p.requiresApproval,true);assert.throws(()=>validateDepartmentChange({departmentId:"ops",headEmployeeId:"e1",reason:"x",expectedVersion:1,departments,employees}),{code:"INVALID_DEPARTMENT_HEAD"});});
