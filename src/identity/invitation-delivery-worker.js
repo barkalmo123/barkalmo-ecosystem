@@ -1,10 +1,13 @@
 import {createInvitationTokenSealer} from "./invitation-token-sealer.js";
 const codeOf=e=>typeof e?.code==="string"&&/^[A-Z0-9_]{3,80}$/.test(e.code)?e.code:"DELIVERY_FAILED";
-export function createInvitationDeliveryWorker({pool,sealer,sender,clock=()=>new Date(),batchSize=10,maxAttempts=8}={}){
+export function createInvitationDeliveryWorker({pool,sealer,sender,appUrl=process.env.BARKALMO_PUBLIC_APP_URL,clock=()=>new Date(),batchSize=10,maxAttempts=8}={}){
  if(!pool||typeof pool.connect!=="function"||!sealer||typeof sealer.open!=="function"||typeof sender!=="function")throw new TypeError("Pool, invitation token sealer and delivery sender are required.");
+ const publicBase=new URL(appUrl);if(publicBase.protocol!=="https:"||publicBase.username||publicBase.password||publicBase.search||publicBase.hash)throw new TypeError("A clean HTTPS invitation app URL is required.");
  if(!Number.isInteger(batchSize)||batchSize<1||batchSize>100||!Number.isInteger(maxAttempts)||maxAttempts<1||maxAttempts>20)throw new TypeError("Worker limits are invalid.");
  async function claim(){
   const client=await pool.connect();try{await client.query("begin");
+   await client.query("update identity_private.invitations set status='expired' where status='pending' and expires_at<=now()");
+   await client.query("update identity_private.invitation_outbox set status='cancelled',locked_at=null,last_error_code='INVITATION_EXPIRED' where status in ('queued','failed','processing') and invitation_id in (select id from identity_private.invitations where status='expired')");
    const q=await client.query(`select o.id,o.invitation_id,o.account_id,o.delivery_envelope,o.attempts,i.expires_at,a.email,a.display_name
     from identity_private.invitation_outbox o
     join identity_private.invitations i on i.id=o.invitation_id
@@ -28,7 +31,7 @@ export function createInvitationDeliveryWorker({pool,sealer,sender,clock=()=>new
   for(const row of rows){
    try{
     const token=sealer.open({envelope:row.delivery_envelope,accountId:row.account_id,invitationId:row.invitation_id,expiresAt:new Date(row.expires_at).toISOString()});
-    const url=new URL("/accept-invitation",process.env.BARKALMO_PUBLIC_APP_URL);url.searchParams.set("token",token);
+    const url=new URL("/accept-invitation",publicBase);url.searchParams.set("token",token);
     await sender({to:row.email,displayName:row.display_name,invitationUrl:url.toString(),expiresAt:new Date(row.expires_at).toISOString()});
     await settle(row,{sent:true});sent++;
    }catch(error){await settle(row,{sent:false,errorCode:codeOf(error)});failed++;}
