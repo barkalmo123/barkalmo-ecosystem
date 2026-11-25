@@ -163,3 +163,14 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Covers accepted-hire handoff and HR approval, onboarding tasks/documents/equipment/account invitation, existing HR employee movements, exit approvals and clearance, final payroll/leave review, effective exit, retryable identity revocation and separate replacement requisition approval.
 - No duplicate employee movement, onboarding, exit or asset service was created. Effective exit does not initiate payment; identity revocation remains retryable and replacement hiring is a separate Careers requisition.
 - The workspace uses synthetic examples only. No live aggregate API, authenticated route, persistent read model, approval queue, reconciliation worker or event consumer was connected. Tests are authored but not executed; no build, deployment, migration, employee lifecycle action, payment or access revocation was performed.
+
+
+## Phase 59 — Team operations and collaboration workspace
+
+- Added `src/admin/team-operations-model.js` with privacy-safe work-item projections, filters, summary/readiness calculations and assignment validation.
+- Added `admin-team-operations.html`, `previews/team-operations-preview.html`, `test/team-operations-model.test.js` and `docs/ADMIN-TEAM-OPERATIONS-WORKSPACE.md`.
+- Added the workspace to central admin quick access and updated the permission-driven team navigation target.
+- Reuses employee IDs and department scopes from HR; the existing employee lifecycle relay's collaboration consumer remains the intended joiner/transfer/leaver membership integration seam.
+- Internal work management covers projects, tasks, owners/contributors, milestones, due dates, blockers, approvals, work reporting, manager summaries, audit and notification receipts.
+- Community Hub remains a separate chat/community product; no messaging or employee identity database is duplicated. Team work excludes salary and private HR data.
+- The current page uses synthetic tasks only. No project/task persistence, authenticated API, approval queue, calendar service, notification delivery, live collaboration consumer, Community Hub connector or HR connector was added. Tests are authored but not executed; no build, migration, deployment or real work assignment occurred.
