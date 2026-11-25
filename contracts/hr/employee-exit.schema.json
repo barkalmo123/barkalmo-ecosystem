@@ -1,0 +1,19 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Barkalmo Employee Exit Case",
+ "type":"object",
+ "required":["id","employeeId","type","status","requestedEffectiveAt","noticePeriodDays","reason","replacementRequired","clearanceItems","finalPayrollReview","revocation","version"],
+ "properties":{
+  "id":{"type":"string","minLength":1},"employeeId":{"type":"string","minLength":1},
+  "type":{"enum":["resignation","termination","retirement"]},
+  "status":{"enum":["planned","approved","effective","cancelled"]},
+  "requestedEffectiveAt":{"type":"string","format":"date-time"},
+  "effectiveAt":{"type":"string","format":"date-time"},
+  "noticePeriodDays":{"type":"integer","minimum":0,"maximum":365},
+  "reason":{"type":"string","minLength":1},"replacementRequired":{"type":"boolean"},
+  "clearanceItems":{"type":"array","items":{"type":"object","required":["key","status","ownerRole"],"properties":{"key":{"type":"string"},"status":{"enum":["pending","complete","waived"]},"ownerRole":{"type":"string"},"reason":{"type":"string"},"evidenceReference":{"type":["string","null"]},"updatedAt":{"type":["string","null"],"format":"date-time"}},"additionalProperties":true}},
+  "finalPayrollReview":{"type":"object"},"revocation":{"type":"object"},"careers":{"type":"object"},
+  "version":{"type":"integer","minimum":1}
+ },
+ "additionalProperties":true
+}
