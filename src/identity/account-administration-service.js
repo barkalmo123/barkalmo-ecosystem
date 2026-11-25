@@ -46,12 +46,14 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
     return safeAccount(updated);
    });
   },
-  async linkExternalIdentity({actor,accountId,provider,providerSubject,reason:why}={}){
-   const actorId=await actorContext(actor,"admin:accounts:manage");if(!ID.test(accountId)||!["google","facebook","microsoft","github","apple"].includes(provider)||!text(providerSubject)||providerSubject.length>255)fail("INVALID_IDENTITY_LINK","Account, supported provider and verified provider subject are required.");why=reason(why);
+  async linkExternalIdentity({actor,accountId,provider,providerAssertion,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!ID.test(accountId)||!["google","facebook","microsoft","github","apple"].includes(provider)||!text(providerAssertion)||providerAssertion.length>4096)fail("INVALID_IDENTITY_LINK","Account, supported provider and one-time provider assertion are required.");why=reason(why);
    return repository.transaction(async tx=>{
     const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
-    if(typeof tx.assertProviderSubjectVerified!=="function"||!await tx.assertProviderSubjectVerified({provider,providerSubject,verifiedBy:actorId}))fail("PROVIDER_SUBJECT_UNVERIFIED","Provider subject must be verified by the identity provider.");
+    const verified=await verifyProviderAssertion({provider,providerAssertion,accountId,actorId,expectedAudience:"barkalmo-account-link"});const providerSubject=verified?.subject;
+    if(!verified||verified.verified!==true||!text(providerSubject)||providerSubject.length>255||verified.accountId!==accountId||!text(verified.assertionId))fail("PROVIDER_SUBJECT_UNVERIFIED","A valid, one-time provider assertion bound to this account is required.");
     if(typeof tx.findExternalIdentity!=="function"||await tx.findExternalIdentity({provider,providerSubject}))fail("IDENTITY_ALREADY_LINKED","This external identity is already linked.");
+    if(typeof tx.consumeProviderAssertion!=="function"||!await tx.consumeProviderAssertion({assertionId:verified.assertionId,consumedBy:actorId,consumedAt:clock()}))fail("PROVIDER_SUBJECT_UNVERIFIED","Provider assertion is expired or already used.");
     if(typeof tx.linkExternalIdentity!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","External identity linking is unavailable.");
     const link=await tx.linkExternalIdentity({id:idFactory(),accountId,provider,providerSubject,linkedBy:actorId,linkedAt:clock()});
     await audit(tx,{actorId,action:"identity.external_identity.linked",targetId:accountId,reason:why,metadata:{provider,linkId:link.id}});
