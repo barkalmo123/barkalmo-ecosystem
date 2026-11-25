@@ -7,8 +7,10 @@ export function createPayrollVisibilityDispatch({payrollVisibilityService}={}){
  return async function dispatch(route,request){
   const accountId=request.identity?.subject;
   if(typeof accountId!=="string"||!accountId)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+  const expectedPath=route.id==="payroll-team-payment-status"?"/v1/hr/payroll/payment-status":route.id==="payroll-compensation-amounts"?"/v1/hr/payroll/compensation":null;
+  if(route.productId!=="hr"||!expectedPath||request.pathname!==expectedPath||request.method!=="GET")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const params=new URLSearchParams(request.search??"");
-  for(const key of params.keys())if(!["payPeriod","departmentId","limit"].includes(key))return reply(400,{error:{code:"INVALID_QUERY",requestId:request.requestId}});
+  for(const key of params.keys())if(!["payPeriod","departmentId","limit"].includes(key)||params.getAll(key).length!==1)return reply(400,{error:{code:"INVALID_QUERY",requestId:request.requestId}});
   const payPeriod=params.get("payPeriod"),departmentId=params.get("departmentId")||null,rawLimit=params.get("limit");
   const limit=rawLimit===null?100:Number(rawLimit);
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(payPeriod??"")||!Number.isSafeInteger(limit)||limit<1||limit>500)return reply(400,{error:{code:"INVALID_QUERY",message:"Supply payPeriod as YYYY-MM and limit from 1 to 500.",requestId:request.requestId}});
