@@ -86,7 +86,7 @@ export function createGatewayHandler({
     }
 
     let limit;
-    try { limit = await rateLimit({ route, identity, requestId }); }
+    try { limit = await rateLimit({ route, identity, requestId, producerId: route.id === "audit-event-ingest" ? request.headers.get("x-barkalmo-producer") : null }); }
     catch {
       record({ outcome: "error", routeId: route.id, reason: "rate_limit_unavailable" });
       return json(503, "RATE_LIMIT_UNAVAILABLE", "The API is temporarily unavailable.", requestId);
