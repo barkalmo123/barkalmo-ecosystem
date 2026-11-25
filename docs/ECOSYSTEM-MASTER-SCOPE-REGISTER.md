@@ -297,3 +297,8 @@ For remaining work, group related modules into coherent implementation batches a
 - Added `test/careers-gateway-dispatch.test.js`. Tests are authored but not executed.
 - Careers is now included in the central route registry through two namespace route groups to avoid ambiguous prefix collisions. The adapter is not yet wired to production database-backed services, and the gateway is still not mounted in a live server. CV private-storage scanning, malware checks and parser/AI adapters remain dependent on their existing service implementations.
 - Render deployment remains deferred; no billing or deployment action was taken.
+
+## Cross-product integration checkpoint — 25 November 2026
+- Careers-to-HR accepted-hire event boundary authored at `src/integrations/careers-hr-handoff.js`. It validates a versioned accepted-offer event, requires the event gateway to authenticate the Careers producer, uses a durable idempotency adapter contract, and asks HR to create its own onboarding case. Candidate CV contents, hobbies and recruitment scoring are not copied into HR.
+- Contract tests, integration documentation and an HTML preview added. Tests are authored but not executed. Event transport, durable idempotency, HR onboarding adapter, audit/retry worker and live mounting remain pending. This is not yet an operational end-to-end hire workflow.
+- Central gateway and Careers dispatch composition remain code-level foundations; server mounting, trusted identity/capability adapters, production repositories and live integration verification are still outstanding. Render deployment remains deferred by user instruction.
