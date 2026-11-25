@@ -17,7 +17,7 @@
 - Chart-of-accounts structure, account classes, opening balances, accrual policy, tax treatment and reporting standards must be approved by a qualified accountant for the actual legal entity.
 
 ## Persistence adapter requirements
-Implement database transactions for journal header plus all lines, unique idempotency keys, immutable posted rows, foreign keys to active accounts, account-currency validation, optimistic versioning for reconciliation and durable audit append. The reconciliation repository must atomically claim both unmatched records so concurrent workers cannot match either record twice.
+Implement database transactions for journal header plus all lines, unique idempotency keys, a unique reversal-of constraint (one reversal per original journal), immutable posted rows, foreign keys to active accounts, account-currency validation, optimistic versioning for reconciliation and durable audit append. The reconciliation repository must atomically claim both unmatched records so concurrent workers cannot match either record twice.
 
 ## Remaining production work
 No database migration, chart-of-accounts seed, bank statement importer, provider settlement connector, transaction adapter, journal query UI, financial statement generator, period-close workflow, automated tests execution or deployment is included. The route declarations are not mounted. A successful match is an accounting evidence link, not a bank transfer.
