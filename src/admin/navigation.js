@@ -19,7 +19,7 @@ export const ADMIN_MODULES = Object.freeze([
   { id: "careers", label: "Careers & applications", group: "Business", permission: "admin:careers:manage", href: "/admin/careers" },
   { id: "employees", label: "Employees & HR", group: "People & teams", permission: "hr:employees:read", href: "/hr-workspace.html" },
   { id: "payroll", label: "Payroll & salaries", group: "People & teams", permission: "hr:compensation:read", href: "/hr-workspace.html" },
-  { id: "team-collaboration", label: "Team collaboration", group: "People & teams", permission: "team:collaboration:use", href: "/workspace/team" },
+  { id: "team-collaboration", label: "Team operations", group: "People & teams", permission: "team:collaboration:use", href: "/admin-team-operations.html" },
   { id: "ordering", label: "Orders & fulfilment", group: "Business", permission: "admin:orders:manage", href: "/admin/orders" },
   { id: "investors", label: "Investor workflows", group: "Business", permission: "admin:investors:manage", href: "/admin/investors" },
   { id: "company-finance", label: "Company finance", group: "Finance", permission: "finance:dashboard:read", href: "/admin/finance" },
