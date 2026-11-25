@@ -22,9 +22,11 @@ export function createBankStatementImport({transactionRunner,bankStatementReposi
   return transactionRunner.withTransaction(async tx=>{
    const imported=await bankStatementRepository.createImport({tx,bankAccountRefCiphertext,digest,periodStart:new Date(periodStart).toISOString().slice(0,10),periodEnd:new Date(periodEnd).toISOString().slice(0,10),importedBy:actor.accountId});
    const savedLines=await bankStatementRepository.addLines({tx,importId:imported.id,lines:normalized});
-   await auditRepository.append({tx,actorId:actor.accountId,eventType:"finance.bank_statement.imported",targetId:imported.id,reason:"Bank statement imported after malware scan",metadata:{digest,lineCount:savedLines.length}});
-   await outboxRepository.createIfAbsent({tx,eventType:"finance.bank_statement.imported",aggregateType:"bank_statement_import",aggregateId:imported.id,aggregateVersion:1,idempotencyKey,payload:{importId:imported.id,lineCount:savedLines.length,digest}});
-   return Object.freeze({importId:imported.id,digest,lineCount:savedLines.length,replayed:imported.source_file_digest===digest});
+   if(imported.__created){
+    await auditRepository.append({tx,actorId:actor.accountId,eventType:"finance.bank_statement.imported",targetId:imported.id,reason:"Bank statement imported after malware scan",metadata:{digest,lineCount:savedLines.length}});
+    await outboxRepository.createIfAbsent({tx,eventType:"finance.bank_statement.imported",aggregateType:"bank_statement_import",aggregateId:imported.id,aggregateVersion:1,idempotencyKey,payload:{importId:imported.id,lineCount:savedLines.length,digest}});
+   }
+   return Object.freeze({importId:imported.id,digest,lineCount:savedLines.length,replayed:imported.__created===false});
   });
  }});
 }
