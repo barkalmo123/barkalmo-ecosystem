@@ -9,7 +9,7 @@ All endpoints require a verified gateway identity. The route is admitted by `adm
 - `GET /v1/admin/accounts?q=&status=&limit=&cursor=` — safe account directory projection.
 - `POST /v1/admin/accounts/invitations` — body `{email, displayName, reason}`; creates a pending account and invitation then enqueues delivery through a transactional outbox.
 - `PATCH /v1/admin/accounts/:accountId/status` — body `{status, reason}`; statuses are active, suspended or closed.
-- `POST /v1/admin/accounts/:accountId/identities` — body `{provider, providerSubject, reason}`; provider subject must be verified by a trusted identity-provider adapter.
+- `POST /v1/admin/accounts/:accountId/identities` — body `{provider, providerAssertion, reason}`; the assertion must be one-time, cryptographically verified, audience-bound and bound to the target account. The verified provider subject is extracted server-side and the assertion is consumed transactionally.
 - `DELETE /v1/admin/accounts/:accountId/identities/:linkId` — body `{reason}`; identity recovery policy must ensure another safe authentication path remains.
 - `GET /v1/admin/accounts/:accountId/security-history?limit=` — bounded security event history.
 
