@@ -9,7 +9,7 @@ const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminate
 const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[]};
 const PERMISSIONS=Object.freeze({
  directory:"hr:employees:read",manage:"hr:employees:manage",
- compensation:"hr:compensation:read",payrollApprove:"hr:payroll:approve",
+ compensation:"hr:compensation:read",payrollDraft:"hr:payroll:draft:create",payrollSubmit:"hr:payroll:submit-for-approval",payrollApprove:"hr:payroll:approve",
  hiring:"hr:vacancies:manage",collaboration:"team:collaboration:use"
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
@@ -53,7 +53,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
    return updated?safeEmployee(updated):null;
   },
   async createPayrollDraft({actor,payPeriod,entries,reason}) {
-   await permit(actor,PERMISSIONS.compensation);
+   await permit(actor,PERMISSIONS.payrollDraft);
    if(!nonempty(payPeriod)||!Array.isArray(entries)||entries.length===0||!nonempty(reason))fail("INVALID_PAYROLL","Pay period, entries and reason are required.");
    for(const e of entries)if(!rec(e)||!nonempty(e.employeeId)||!Number.isSafeInteger(e.grossMinor)||e.grossMinor<0||!Number.isSafeInteger(e.deductionsMinor)||e.deductionsMinor<0||e.deductionsMinor>e.grossMinor||!/^[A-Z]{3}$/.test(e.currency))fail("INVALID_PAYROLL_ENTRY","Each payroll entry needs employee, non-negative integer minor-unit amounts and currency.");
    const draft=await payrollRepository.createDraft({payPeriod,entries:entries.map(e=>({...e,netMinor:e.grossMinor-e.deductionsMinor})),createdBy:actor.accountId,reason});
@@ -61,7 +61,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
    return draft;
   },
   async submitPayrollForApproval({actor,payrollId,reason}) {
-   await permit(actor,PERMISSIONS.compensation);
+   await permit(actor,PERMISSIONS.payrollSubmit);
    if(!nonempty(reason))fail("AUDIT_REASON_REQUIRED","Reason is required.");
    const result=await payrollRepository.submitForApproval({payrollId,submittedBy:actor.accountId,reason});
    if(result)await audited(actor,"payroll.submitted_for_approval",payrollId,reason);
