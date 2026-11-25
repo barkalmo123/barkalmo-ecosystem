@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-ledger-entry.schema.json",
+  "title": "Append-only Merchant Ledger Entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["entryId","tenantId","entryType","direction","amountMinor","currency","status","sourceReference","occurredAt"],
+  "properties": {
+    "entryId":{"type":"string","minLength":8},
+    "tenantId":{"type":"string","minLength":8},
+    "entryType":{"enum":["sale","platform-fee","provider-fee","refund","chargeback","reserve-hold","reserve-release","settlement","payout","payout-reversal","adjustment"]},
+    "direction":{"enum":["credit","debit"]},
+    "amountMinor":{"type":"integer","minimum":0},
+    "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+    "status":{"enum":["pending","posted","reversed","failed"]},
+    "sourceReference":{"type":"string","minLength":1,"maxLength":240},
+    "relatedEntryId":{"type":"string","maxLength":160},
+    "description":{"type":"string","maxLength":500},
+    "occurredAt":{"type":"string","format":"date-time"}
+  }
+}
