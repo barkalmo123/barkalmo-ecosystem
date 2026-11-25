@@ -388,3 +388,16 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Connect verified account-to-employee binding, central session revocation and each product membership adapter; test partial failure and retry.
 - [ ] Confirm Kenya employment-law, notice, final dues, leave encashment, statutory deduction and records-retention policies before production.
 - [ ] Run automated tests and end-to-end staging acceptance.
+
+
+## Phase 34 — Employee performance and development
+- [x] Add measurable employee objectives with targets, due dates, weighting and progress.
+- [x] Add department-scoped performance review cycles, ratings, manager submission and employee acknowledgement/comments.
+- [x] Add probation records with confirm, extend and end-employment recommendations.
+- [x] Add skills and training development plans.
+- [x] Add evidence-backed promotion recommendations without automatic job-title or salary changes.
+- [x] Add protected route declarations, performance schema, repository conformance contract, authored tests, documentation and HTML preview.
+- [ ] Connect durable performance repository, employee-account binding and HR database adapters.
+- [ ] Mount routes and build authenticated production UI with employee/manager/HR role views.
+- [ ] Approve review calibration, confidentiality, employee response/appeal, probation and retention policies.
+- [ ] Run automated tests and staging acceptance.
