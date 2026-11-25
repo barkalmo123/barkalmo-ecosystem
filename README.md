@@ -51,6 +51,10 @@ This repository contains ecosystem architecture, integration contracts, shared e
 
 The database service is integrated only through approved APIs. No product receives unrestricted access to another product's data store.
 
+## Backend runtime foundation
+
+A Node.js 22 gateway host, TLS-verified Supabase PostgreSQL pool, readiness checks, HMAC producer verification and fail-closed adapter contract are now in the repository. The production identity/authorization, department-scope, distributed rate-limit and product adapters remain to be connected. Render has no service yet and deployment is deferred. See [Render and Supabase backend connection](docs/RENDER-SUPABASE-BACKEND-CONNECTION.md).
+
 ## Current status
 
 This is the architecture and governance foundation. The website builder and Creative Studio now have early browser prototypes. Building with Barkalmo also has account-owned project/version service foundations, a PostgreSQL adapter, a proposed private storage migration, a tenant-scoped asset service, a PostgreSQL asset repository, an S3-compatible storage adapter, authenticated asset HTTP handler contracts, short-lived owner-checked preview URLs for security-approved files and a local-session builder media-library UI and a browser cloud-asset client and optional cloud-enabled media-library UI with signed upload and preview workflows. The database migrations remain unapplied; no bucket, SDK client, production scanner, deployed API mounting or browser cloud-sync is connected yet. Registrar integration, authenticated AI generation, product integrations, authentication, payments, notifications and production deployments remain planned until implemented and tested.
