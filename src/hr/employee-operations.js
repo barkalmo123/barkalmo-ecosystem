@@ -12,7 +12,7 @@ const PERMISSIONS=Object.freeze({
  compensation:"hr:compensation:read",payrollApprove:"hr:payroll:approve",
  hiring:"hr:vacancies:manage",collaboration:"team:collaboration:use"
 });
-const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,...safe}=e;return Object.freeze(safe);};
+const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
 export function createEmployeeOperations({employeeRepository,payrollRepository,authorization,audit,careersAdapter,collaborationAdapter,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
@@ -50,7 +50,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
   async createPayrollDraft({actor,payPeriod,entries,reason}) {
    await permit(actor,PERMISSIONS.compensation);
    if(!nonempty(payPeriod)||!Array.isArray(entries)||entries.length===0||!nonempty(reason))fail("INVALID_PAYROLL","Pay period, entries and reason are required.");
-   for(const e of entries)if(!rec(e)||!nonempty(e.employeeId)||!Number.isSafeInteger(e.grossMinor)||e.grossMinor<0||!Number.isSafeInteger(e.deductionsMinor)||e.deductionsMinor<0||e.deductionsMinor>e.grossMinor||!nonempty(e.currency))fail("INVALID_PAYROLL_ENTRY","Each payroll entry needs employee, non-negative integer minor-unit amounts and currency.");
+   for(const e of entries)if(!rec(e)||!nonempty(e.employeeId)||!Number.isSafeInteger(e.grossMinor)||e.grossMinor<0||!Number.isSafeInteger(e.deductionsMinor)||e.deductionsMinor<0||e.deductionsMinor>e.grossMinor||!/^[A-Z]{3}$/.test(e.currency))fail("INVALID_PAYROLL_ENTRY","Each payroll entry needs employee, non-negative integer minor-unit amounts and currency.");
    const draft=await payrollRepository.createDraft({payPeriod,entries:entries.map(e=>({...e,netMinor:e.grossMinor-e.deductionsMinor})),createdBy:actor.accountId,reason});
    await audited(actor,"payroll.draft_created",draft.id,reason);
    return draft;
@@ -62,7 +62,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
    if(result)await audited(actor,"payroll.submitted_for_approval",payrollId,reason);
    return result;
   },
-  async approvePayrollPayment({actor,payrollId,approvalReason,expectedVersion}) {
+  async approvePayrollPayment({actor,payrollId,approvalReason,providerReference,paidAt,expectedVersion}) {
    await permit(actor,PERMISSIONS.payrollApprove);
    if(!nonempty(approvalReason))fail("AUDIT_REASON_REQUIRED","Approval reason is required.");
    // Payment execution is deliberately delegated; this method records an approved,
