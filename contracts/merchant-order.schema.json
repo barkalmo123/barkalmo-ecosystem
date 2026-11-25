@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-order.schema.json",
+  "title": "Merchant Store Order",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orderId","tenantId","storefrontId","currency","subtotalMinor","totalMinor","paymentStatus","fulfilmentStatus","createdAt"],
+  "properties": {
+    "orderId":{"type":"string","minLength":8},
+    "tenantId":{"type":"string","minLength":8},
+    "storefrontId":{"type":"string","minLength":8},
+    "customerReference":{"type":"string","maxLength":200},
+    "currency":{"type":"string","pattern":"^[A-Z]{3}$"},
+    "subtotalMinor":{"type":"integer","minimum":0},
+    "taxMinor":{"type":"integer","minimum":0},
+    "shippingMinor":{"type":"integer","minimum":0},
+    "discountMinor":{"type":"integer","minimum":0},
+    "totalMinor":{"type":"integer","minimum":0},
+    "paymentStatus":{"enum":["unpaid","pending","paid","partially-refunded","refunded","failed"]},
+    "fulfilmentStatus":{"enum":["new","processing","ready","dispatched","completed","cancelled","returned"]},
+    "createdAt":{"type":"string","format":"date-time"}
+  }
+}
