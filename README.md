@@ -8,7 +8,7 @@ Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo'
 
 - Keep each product independently owned, versioned, deployable and maintainable.
 - Integrate through documented, authenticated APIs and explicit contracts.
-- Preserve the existing Barkalmo main website and its Pory.io implementation.
+- Retire the former standalone public-platform product identity; distribute its capabilities into independent ecosystem services while preserving Pory.io as a migration source until acceptance.
 - Treat the Academy and LMS School as distinct products.
 - Give every service a clear user journey, access policy and operational owner.
 - Build security, accessibility, observability and data protection into the foundation.
@@ -18,15 +18,15 @@ Barkalmo Digital Ecosystem is the integration and experience layer for Barkalmo'
 
 | Product / service | Responsibility |
 |---|---|
-| Main Barkalmo Digital Platform | Public gateway, navigation, account entry points and service discovery |
+| Ecosystem root experience | Shared navigation and discovery for independent services; not a separately sold or operated product |
 | Hybrid Cyber Services | Online and physical cyber-service requests, job tracking and customer support |
 | Barkalmo Academy | Course catalogue, enrolment, learning materials, assessments and certificates |
 | LMS School | Separate school-focused learning and administration product |
 | Code Studio | Programming workspace and supported execution environments |
 | Barkalmo AI | AI assistant capabilities exposed through controlled service interfaces |
 | Community Hub | Groups, messaging, calls, file sharing and community experiences |
-| Building with Barkalmo | Website builder, templates, custom code, hosted subdomains and custom-domain services |
-| Barkalmo Creative Studio | CV/resume builder, AI application letters and image editing |
+| Website Builder | Visual/custom-code websites, templates, hosting and domain services |\n| E-commerce Store Builder | Business storefront creation, catalogue, cart, checkout and order operations |\n| Portfolio Builder | Personal and professional portfolios, galleries and SEO |\n| Business E-shops | Public searchable merchant storefronts and customer checkout |\n| Merchant Business Portal | Approved merchant workspace, products, staff, money flows, settlements and reports |
+| Creative Studio | CV/resume builder, AI application letters and image editing |
 | Careers | Vacancies, applications and recruitment workflows |
 | Ordering Platform | Product/service orders, fulfilment and payment status |
 | Investor Platform | Investment and business-opportunity workflows |
