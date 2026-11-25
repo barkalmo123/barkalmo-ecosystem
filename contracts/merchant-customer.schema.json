@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://barkalmo.co.ke/contracts/merchant-customer.schema.json",
+  "title":"Merchant Store Customer","type":"object","additionalProperties":false,
+  "required":["customerId","tenantId","createdAt"],
+  "properties":{
+    "customerId":{"type":"string","minLength":8},"tenantId":{"type":"string","minLength":8},
+    "displayName":{"type":"string","maxLength":160},"email":{"type":"string","format":"email"},
+    "phone":{"type":"string","maxLength":40},"marketingConsent":{"type":"boolean","default":false},
+    "createdAt":{"type":"string","format":"date-time"},"updatedAt":{"type":"string","format":"date-time"}
+  }
+}
