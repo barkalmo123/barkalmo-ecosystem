@@ -236,3 +236,14 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Implement the durable current-subscription lookup and trusted Free/paid plan resolver in the approved billing data service.
 - [ ] Integrate entitlement checks and atomic usage reservations into each product API; add subscription event propagation and cache invalidation.
 - [ ] Validate product-by-product access behavior, account isolation, grace expiry, concurrency and staging rollback.
+
+ 
+## Phase 21 — Customer Billing Portal and Billing Administration
+- [x] Add account-scoped customer billing overview and bounded subscription invoice history.
+- [x] Add permission-checked admin subscription metrics, subscription listing and reconciliation queue read services.
+- [x] Enforce the explicit `barkalmo_subscription` reporting scope to keep merchant sales and merchant financial flows separate.
+- [x] Add adapter contract documentation, authored tests and customer/admin HTML preview.
+- [ ] Implement durable billing query repository, invoice records and currency/tax-aware reporting.
+- [ ] Mount authenticated customer and admin APIs; enforce account identity and `admin:billing:manage` in the gateway.
+- [ ] Connect provider event reconciliation, invoice generation, notification delivery and safe export.
+- [ ] Run repository integration, permission, tenant-isolation and financial reconciliation tests before release.
