@@ -22,7 +22,7 @@ This is the continuity register for the whole ecosystem. It is deliberately broa
 | Community Hub | Chat, groups, calls, files, moderation, notifications, identity bridge | Separate Render product; auth/email/provider integration pending |
 | Careers | Vacancies, requisitions, AI drafting, candidate living profile, CV parsing, applications, matching, interviews, offers | Foundations built; production adapters pending |
 | HR and workforce | Org structure, workforce planning, employee records, onboarding, performance, attendance, leave, exit, payroll controls, lifecycle events | Phases 23–41 foundations; adapters and live UI pending |
-| Asset management | Asset register, serials, warranties, custody, assignment, return, incidents, exit clearance | Phase 42 foundation |
+| Attendance and shifts | Clock-in/out, shift planning, employee assignments, leave balances, approvals, department reports | Phase 43 foundation; timezone/policy/reconciliation integration pending\n| Asset management | Asset register, serials, warranties, custody, assignment, return, incidents, exit clearance | Phase 42 foundation |
 | Payroll | Salary records, period processing, statutory calculations, approvals, payslips, payment evidence, reconciliation, audit | Foundations; Kenya statutory engine and provider integration pending |
 | Team collaboration | Employee directory, projects, tasks, workspaces, internal communication, file sharing, calendar, approvals | Integration contracts planned; live collaboration product separate |
 | Ordering and fulfilment | Catalogue, orders, workflow, dispatch, delivery, refunds, customer updates | Foundations; operational integration pending |
@@ -70,4 +70,4 @@ This is the continuity register for the whole ecosystem. It is deliberately broa
 - Live: explicitly deployed and accepted by the owner.
 
 ## Current continuation
-Phase 42 adds asset register and custody foundations. Next HR work should close asset assignment atomicity, employee exit clearance integration, and live HR workspace wiring before moving to broader collaboration and operational dashboards. This register must be updated as phases are completed; do not silently drop any domain above.
+Phase 42 adds asset register and custody foundations. Phase 43 adds attendance, shift and leave-policy operation foundations. Next HR work should close asset assignment atomicity, employee exit clearance integration, attendance correction and policy rules, payroll-approved-hours handoff, and live HR workspace wiring before moving to broader collaboration and operational dashboards. This register must be updated as phases are completed; do not silently drop any domain above.
