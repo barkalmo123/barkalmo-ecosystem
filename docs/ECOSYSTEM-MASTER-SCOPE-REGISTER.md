@@ -311,3 +311,10 @@ For remaining work, group related modules into coherent implementation batches a
 - Added `src/admin/operational-dashboard-http.js`, `src/gateway/admin-dashboard-routes.js`, tests, API documentation and a standalone preview.
 - Registered the dashboard snapshot endpoint in `src/gateway/ecosystem-routes.js` under `admin:dashboard:read` and the fixed `adminDashboard` dispatcher key.
 - This is a data/API foundation, not a live dashboard: no source adapters are configured, the gateway is not mounted in a server, and the browser dashboard does not yet fetch this endpoint. Tests are authored but not executed. No production data is displayed or changed.
+
+## Phase 65 — Administrator dashboard live-data client wiring
+
+- Updated `admin-dashboard.html` to remove the demonstration role selector and add an authenticated operational snapshot panel with refresh and session/access states.
+- Updated `src/admin/dashboard.js` to fetch `GET /v1/admin/dashboard/snapshot` using same-origin credentials and no-store caching. It renders returned product section health/counts, distinguishes sign-in/access failures from unavailable data, and uses DOM text nodes for dynamic values.
+- Repository readiness inventory remains explicitly separate from live operational data. No local/demo role grants are used to imply production permissions.
+- This is browser-client wiring only. The endpoint still requires the host server to mount the gateway and configure trusted identity, authorization, department scope and product source adapters. Until those are connected, the dashboard correctly displays a sign-in or unavailable state. Tests/build have not been executed in this environment.
