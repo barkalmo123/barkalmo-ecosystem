@@ -1,1 +1,29 @@
-export async function createPlatformAdapters(){throw new Error('Platform adapters are not configured');}
+import {createSupabaseAuthVerifier} from "./supabase-auth.js";
+import {createPostgresAccessRepository} from "./postgres-access-repository.js";
+import {createRolePermissionsService} from "../admin/role-permissions-service.js";
+import {createRolePermissionsDispatch} from "../admin/role-permissions-dispatch.js";
+import {bootstrapFirstAdministrator} from "./bootstrap-admin.js";
+export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
+ const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl});
+ const access=createPostgresAccessRepository({pool});
+ if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){
+  await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});
+  env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";
+ }
+ const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
+ const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
+ const resolveProducerSecret=async({producerId,keyVersion})=>{
+  if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;
+  const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");
+  return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;
+ };
+ return Object.freeze({
+  authenticate:auth,
+  authorize:access.authorize,
+  rateLimit:access.rateLimit,
+  resolveAccess:access.resolveAccess,
+  resolveDepartmentScope:access.resolveDepartmentScope,
+  resolveProducerSecret,
+  dispatchers:Object.freeze({adminRolePermissions})
+ });
+}
