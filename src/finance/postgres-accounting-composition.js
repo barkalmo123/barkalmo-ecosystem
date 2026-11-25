@@ -1,0 +1,46 @@
+/**
+ * Production composition boundary for the double-entry ledger and settlement reconciliation.
+ * Injected adapters only: this module never opens a pool or performs startup I/O.
+ */
+import {createDoubleEntryLedger} from "./double-entry-ledger.js";
+import {createSettlementReconciliation} from "./settlement-reconciliation.js";
+import {assertFinanceRepositoryBundle} from "./repository-contracts.js";
+
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+export function createPostgresAccountingServices({baseRepositories,operationalRepositories,authorization,clock=()=>new Date()}={}){
+ if(!baseRepositories||!operationalRepositories||typeof authorization!=="function")throw new TypeError("Base repositories, operational repositories and trusted authorization are required.");
+ const bundle={
+  transactionRunner:baseRepositories.transactionRunner,
+  chartAccountRepository:operationalRepositories.chartAccountRepository,
+  journalRepository:operationalRepositories.journalRepository,
+  companyEntryRepository:operationalRepositories.companyEntryRepository,
+  budgetRepository:operationalRepositories.budgetRepository,
+  supplierRepository:operationalRepositories.supplierRepository,
+  approvalRepository:operationalRepositories.approvalRepository,
+  settlementEvidenceRepository:{record:async()=>fail("USE_SERVICE_ADAPTER","Use the transaction-aware settlement evidence service adapter.") ,getUnmatched:operationalRepositories.settlementEvidenceRepository.getUnmatched,list:operationalRepositories.settlementEvidenceRepository.listEvidence},
+  bankStatementRepository:baseRepositories.bankStatementRepository,
+  reconciliationRepository:baseRepositories.reconciliationRepository,
+  auditRepository:baseRepositories.auditRepository,
+  outboxRepository:baseRepositories.outboxRepository
+ };
+ // Validate the complete persistence surface before exposing the accounting services.
+ assertFinanceRepositoryBundle(bundle);
+ if(operationalRepositories.journalRepository.auditIsAtomic!==true)fail("ATOMIC_AUDIT_REQUIRED","Journal posting and reversal must persist audit/outbox in their transaction.");
+ if(baseRepositories.reconciliationRepository.auditIsAtomic!==true)fail("ATOMIC_AUDIT_REQUIRED","Reconciliation matching must persist audit/outbox in its transaction.");
+ const ledger=createDoubleEntryLedger({
+  accountRepository:operationalRepositories.chartAccountRepository,
+  journalRepository:operationalRepositories.journalRepository,
+  authorization,
+  audit:async()=>{ /* journal adapter writes audit and outbox before commit */ },
+  clock
+ });
+ const reconciliation=createSettlementReconciliation({
+  evidenceRepository:operationalRepositories.settlementEvidenceRepository,
+  statementRepository:baseRepositories.bankStatementRepository,
+  reconciliationRepository:baseRepositories.reconciliationRepository,
+  authorization,
+  audit:async()=>{ /* reconciliation adapter writes audit and outbox before commit */ },
+  clock
+ });
+ return Object.freeze({ledger,reconciliation,repositoryBundle:Object.freeze(bundle)});
+}
