@@ -1,3 +1,4 @@
+const MAX_BODY_BYTES=64*1024;
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const response=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:JSON_HEADERS});
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
@@ -14,6 +15,7 @@ export function createCareersGatewayDispatch({workspaceService,profileService,re
   const accountId=req.identity?.subject;if(!str(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Verified identity is required.",req.requestId);
   const method=req.method,path=req.pathname,headers=req.headers||new Headers(),admin=route.id==="careers-admin-api";
   if(!await csrf(verifyCsrf,method,path,headers))return fail(403,"CSRF_REJECTED","Request origin or CSRF proof was not accepted.",req.requestId);
+  if(req.body instanceof Uint8Array&&req.body.byteLength>MAX_BODY_BYTES)return fail(413,"BODY_TOO_LARGE","Request body exceeds the Careers limit.",req.requestId);
   const body=await readBody(req.body);if(body===null)return fail(400,"INVALID_BODY","A valid JSON object is required.",req.requestId);
   const actor=Object.freeze({accountId,issuer:req.identity.issuer});
   try{
