@@ -1,10 +1,11 @@
+import {createHash,randomBytes} from "node:crypto";
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const ID=/^[A-Za-z0-9][A-Za-z0-9_-]{2,99}$/;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const safeAccount=({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt})=>({id,email,displayName,status,createdAt,lastSeenAt,verifiedAt,updatedAt});
-export function createAccountAdministrationService({repository,resolveAccess,verifyProviderAssertion,idFactory,clock=()=>new Date().toISOString(),invitationTtlHours=72}={}){
- if(!repository||typeof repository.transaction!=="function"||typeof resolveAccess!=="function"||typeof verifyProviderAssertion!=="function"||typeof idFactory!=="function")throw new TypeError("Identity repository, trusted access resolver and ID factory are required.");
+export function createAccountAdministrationService({repository,resolveAccess,verifyProviderAssertion,idFactory,sealInvitationToken,tokenFactory=()=>randomBytes(32).toString("base64url"),clock=()=>new Date().toISOString(),invitationTtlHours=72}={}){
+ if(!repository||typeof repository.transaction!=="function"||typeof resolveAccess!=="function"|| typeof verifyProviderAssertion!=="function"||typeof idFactory!=="function"||typeof sealInvitationToken!=="function"||typeof tokenFactory!=="function")throw new TypeError("Identity repository, trusted access resolver, ID factory and invitation-token sealer are required.");
  async function actorContext(actor,capability){
   if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity is required.");
   const access=await resolveAccess({accountId:actor.accountId});
@@ -25,8 +26,16 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
     if(typeof tx.findAccountByEmail!=="function"||typeof tx.createPendingAccount!=="function"||typeof tx.createInvitation!=="function"||typeof tx.enqueueInvitationDelivery!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Invitation adapter is unavailable.");
     if(await tx.findAccountByEmail(email.trim().toLowerCase()))fail("ACCOUNT_EXISTS","An account already exists for this email. Use the existing account workflow.");
     const account=await tx.createPendingAccount({id:idFactory(),email:email.trim().toLowerCase(),displayName:displayName.trim(),status:"invited",createdAt:clock(),createdBy:actorId});
-    const invitation=await tx.createInvitation({id:idFactory(),accountId:account.id,tokenHash:null,expiresAt:new Date(Date.parse(clock())+invitationTtlHours*3600000).toISOString(),createdBy:actorId,createdAt:clock()});
-    await tx.enqueueInvitationDelivery({accountId:account.id,invitationId:invitation.id});
+    const invitationId=idFactory();
+    const createdAt=clock();
+    const expiresAt=new Date(Date.parse(createdAt)+invitationTtlHours*3600000).toISOString();
+    const token=tokenFactory();
+    if(!text(token)||token.length<32||token.length>256)fail("INVITATION_TOKEN_UNAVAILABLE","A cryptographically strong invitation token could not be generated.");
+    const tokenHash=createHash("sha256").update(token,"utf8").digest("hex");
+    const invitation=await tx.createInvitation({id:invitationId,accountId:account.id,tokenHash,expiresAt,createdBy:actorId,createdAt});
+    const deliveryEnvelope=await sealInvitationToken({token,accountId:account.id,invitationId:invitation.id,expiresAt});
+    if(!deliveryEnvelope||typeof deliveryEnvelope!=="object"||Array.isArray(deliveryEnvelope))fail("INVITATION_DELIVERY_UNAVAILABLE","Encrypted invitation delivery is not configured.");
+    await tx.enqueueInvitationDelivery({accountId:account.id,invitationId:invitation.id,deliveryEnvelope,expiresAt});
     await audit(tx,{actorId,action:"identity.account.invited",targetId:account.id,reason:why,metadata:{invitationId:invitation.id}});
     return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt:invitation.expiresAt,deliveryStatus:"queued"}};
    });
