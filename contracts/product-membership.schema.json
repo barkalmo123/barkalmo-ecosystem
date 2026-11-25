@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/product-membership.schema.json",
+  "title": "Product Membership",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["accountId", "productId", "status", "capabilities"],
+  "properties": {
+    "accountId": { "type": "string", "minLength": 8, "maxLength": 128 },
+    "productId": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" },
+    "status": { "enum": ["active", "suspended", "revoked", "pending"] },
+    "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9*.-]*:[a-z][a-z0-9*.-]*$" } }
+  },
+  "description": "Product-owned authorization grant. Shared authentication does not grant access to every product; each product continues to own its roles, memberships and resource-level policies."
+}
