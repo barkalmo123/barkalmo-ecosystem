@@ -6,7 +6,7 @@ export default defineConfig({
     outDir: "dist",
     sourcemap: true,
     rollupOptions: {
-      input: ["login.html", "accept-invitation.html", "index.html", "builder.html", "store-builder.html", "portfolio-builder.html", "business-eshops.html", "merchant-onboarding.html", "merchant-workspace.html", "merchant-finance-operations.html", "customer-checkout.html", "hr-workspace.html", "admin-dashboard.html", "admin-permissions.html", "admin-accounts.html", "admin-audit.html", "candidate-workspace.html"]
+      input: ["login.html", "accept-invitation.html", "account-security.html", "index.html", "builder.html", "store-builder.html", "portfolio-builder.html", "business-eshops.html", "merchant-onboarding.html", "merchant-workspace.html", "merchant-finance-operations.html", "customer-checkout.html", "hr-workspace.html", "admin-dashboard.html", "admin-permissions.html", "admin-accounts.html", "admin-audit.html", "candidate-workspace.html"]
     }
   }
 });
