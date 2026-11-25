@@ -26,3 +26,6 @@ The UI does not accept a caller-supplied actor ID. All actor identity is derived
 - Product APIs beyond role administration are not yet connected to the built-in adapter.
 - Run the focused CI suite on the latest commit and complete full-suite stabilization before deployment.
 - Render deployment remains deferred. No billing or deployment action has been taken.
+
+## Database-enforced safeguards
+Migrations `20261125162322_access_control_database_guards.sql` and `20261125162329_fix_system_role_guard_return.sql` add database triggers that require every department assignment to match the role's department, prevent global roles from being assigned to a department, and block edits to the system-managed super-admin role or its capability set. The guard functions have fixed search paths and execute privileges are restricted to the backend role. The latest Supabase security advisor no longer flags private access/audit tables; the only remaining warning is the unrelated pre-existing `public.rls_auto_enable()` function.
