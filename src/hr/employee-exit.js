@@ -75,7 +75,6 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    if(current.clearanceItems.some(x=>x.status==="pending"&&["handover","final_payroll_review","outstanding_leave_review"].includes(x.key)))fail("CLEARANCE_INCOMPLETE","Handover, final-payroll and outstanding-leave reviews must be completed or waived with reasons.");
    if(!["reviewed","not_due"].includes(current.finalPayrollReview?.status))fail("FINAL_PAYROLL_REVIEW_REQUIRED","Finance must review final payroll; this does not mean payment has been executed.");
    const employee=await employeeRepository.get({employeeId:current.employeeId});if(!employee)return null;
-   if(!["active","on_leave"].includes(employee.status))fail("EMPLOYEE_NOT_ACTIVE","Employee lifecycle is no longer eligible for exit processing.");
    // Mark the employment exit effective first with optimistic concurrency. Integrations are idempotent/retryable.
    let updatedEmployee=employee;
    const targetStatus=current.type==="resignation"?"resigned":"terminated";
