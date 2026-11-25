@@ -3,7 +3,7 @@
 ## Careers-to-HR handoff
 HR receives only an authenticated, verified Careers handoff whose offer status is accepted and whose handoff remains pending HR onboarding. Careers remains authoritative for candidate and offer records. Receiving a handoff creates an HR onboarding case only. An HR-authorized reviewer must approve it before an employee record is created. Employee records begin in `onboarding`, never directly in active payroll or product access.
 
-The Careers adapter must implement `getVerifiedAcceptedHireHandoff({handoffId})`, verifying the accepted offer and handoff server-to-server. A duplicate handoff must resolve to the existing case; employee persistence must enforce a unique hireHandoffId.
+The Careers adapter must implement `getVerifiedAcceptedHireHandoff({handoffId, serviceActor})`, verifying the accepted offer and handoff server-to-server. HR sends a trusted service identity with the dedicated `careers:hire:handoff:verify` permission; candidate-supplied payloads are never treated as proof of acceptance. A duplicate handoff must resolve to the existing case; employee persistence must enforce a unique hireHandoffId.
 
 ## Employment record
 HR confirms employee number, display name, job title, employment type, start date, approved department, position and optional active reporting manager. Department is inherited from the approved requisition; later changes use the established department-transfer workflow. The employee repository must atomically enforce employee-number and hire-handoff uniqueness.
