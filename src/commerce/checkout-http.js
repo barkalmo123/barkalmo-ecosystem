@@ -61,10 +61,10 @@ export function createCheckoutDispatch({ checkoutService, repository }) {
     if (route.id === "checkout-order-read") {
       if (request.method !== "GET") return response(404, { error: { code: "ROUTE_NOT_FOUND" } });
       const match = /^\/v1\/checkout\/orders\/([^/]+)$/.exec(request.pathname);
-      if (!match || !ORDER_ID.test(decodeURIComponent(match[1]))) {
+      if (!match || !ORDER_ID.test(match[1])) {
         return response(404, { error: { code: "ORDER_NOT_FOUND", message: "The order was not found." } });
       }
-      const orderId = decodeURIComponent(match[1]);
+      const orderId = match[1];
       let order;
       try {
         order = await repository.transaction((tx) => tx.findCustomerOrder({
