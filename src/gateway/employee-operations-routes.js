@@ -1,0 +1,11 @@
+/** HR employee, payroll and team routes for central gateway composition. */
+export const employeeOperationsRoutes=Object.freeze([
+ {id:"hr-employee-directory",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:employees:read"]},
+ {id:"hr-employee-create",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]},
+ {id:"hr-employee-item-write",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["PATCH"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]},
+ {id:"hr-payroll-prepare",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:payroll:draft:create"]},
+ {id:"hr-payroll-review",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:payroll:review"]},
+ {id:"hr-payroll-submit",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:payroll:submit-for-approval"]},
+ {id:"hr-careers-vacancy-sync",productId:"hr",pathPrefix:"/v1/hr/careers/vacancies/sync",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:vacancies:manage"]},
+ {id:"hr-team-work-item",productId:"hr",pathPrefix:"/v1/hr/team/work-items",methods:["POST"],authenticationRequired:true,requiredCapabilities:["team:collaboration:use"]}
+]);
