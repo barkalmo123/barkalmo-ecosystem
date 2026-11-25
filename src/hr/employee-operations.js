@@ -1,0 +1,90 @@
+/**
+ * Employee operations domain foundation. Persistence, payroll execution,
+ * Careers APIs and collaboration delivery are injected and independently secured.
+ */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const rec=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const nonempty=v=>typeof v==="string"&&v.trim().length>0;
+const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated"]);
+const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[]};
+const PERMISSIONS=Object.freeze({
+ directory:"hr:employees:read",manage:"hr:employees:manage",
+ compensation:"hr:compensation:read",payrollApprove:"hr:payroll:approve",
+ hiring:"hr:vacancies:manage",collaboration:"team:collaboration:use"
+});
+const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,...safe}=e;return Object.freeze(safe);};
+
+export function createEmployeeOperations({employeeRepository,payrollRepository,authorization,audit,careersAdapter,collaborationAdapter,clock=()=>new Date()}={}) {
+ if(!employeeRepository||!payrollRepository||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
+ for(const m of ["create","get","list","updateLifecycle"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
+ for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
+ async function permit(actor,permission){if(!actor||!nonempty(actor.accountId))fail("AUTH_REQUIRED","Verified employee identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
+ async function audited(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
+ return Object.freeze({
+  permissions:PERMISSIONS,
+  async addEmployee({actor,employee,reason}) {
+   await permit(actor,PERMISSIONS.manage);
+   if(!rec(employee)||!nonempty(employee.displayName)||!nonempty(employee.departmentId)||!nonempty(employee.jobTitle)||!nonempty(employee.employmentType)||!nonempty(reason))fail("INVALID_EMPLOYEE","Required employee fields and an audit reason are required.");
+   const record={...employee,status:"onboarding",createdAt:clock().toISOString(),version:1};
+   const saved=await employeeRepository.create({employee:record});
+   await audited(actor,"employee.created",saved.id,reason);
+   return safeEmployee(saved);
+  },
+  async directory({actor,limit=50,departmentId=null}) {
+   await permit(actor,PERMISSIONS.directory);
+   if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be 1..100.");
+   const items=await employeeRepository.list({limit,departmentId});
+   return Object.freeze(items.map(safeEmployee));
+  },
+  async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
+   await permit(actor,PERMISSIONS.manage);
+   if(!EMPLOYMENT.has(status)||!nonempty(reason)||!nonempty(effectiveAt))fail("INVALID_CHANGE","Valid status, effective date and reason are required.");
+   const current=await employeeRepository.get({employeeId});
+   if(!current) return null;
+   if(!TRANSITIONS[current.status]?.includes(status))fail("INVALID_TRANSITION","Employment status transition is not permitted.");
+   const date=new Date(effectiveAt);if(!Number.isFinite(date.getTime()))fail("INVALID_DATE","Effective date is invalid.");
+   const updated=await employeeRepository.updateLifecycle({employeeId,expectedVersion,patch:{status,effectiveAt:date.toISOString(),statusReason:reason,updatedAt:clock().toISOString()}});
+   if(updated)await audited(actor,"employee.status_changed",employeeId,reason);
+   return updated?safeEmployee(updated):null;
+  },
+  async createPayrollDraft({actor,payPeriod,entries,reason}) {
+   await permit(actor,PERMISSIONS.compensation);
+   if(!nonempty(payPeriod)||!Array.isArray(entries)||entries.length===0||!nonempty(reason))fail("INVALID_PAYROLL","Pay period, entries and reason are required.");
+   for(const e of entries)if(!rec(e)||!nonempty(e.employeeId)||!Number.isSafeInteger(e.grossMinor)||e.grossMinor<0||!Number.isSafeInteger(e.deductionsMinor)||e.deductionsMinor<0||e.deductionsMinor>e.grossMinor||!nonempty(e.currency))fail("INVALID_PAYROLL_ENTRY","Each payroll entry needs employee, non-negative integer minor-unit amounts and currency.");
+   const draft=await payrollRepository.createDraft({payPeriod,entries:entries.map(e=>({...e,netMinor:e.grossMinor-e.deductionsMinor})),createdBy:actor.accountId,reason});
+   await audited(actor,"payroll.draft_created",draft.id,reason);
+   return draft;
+  },
+  async submitPayrollForApproval({actor,payrollId,reason}) {
+   await permit(actor,PERMISSIONS.compensation);
+   if(!nonempty(reason))fail("AUDIT_REASON_REQUIRED","Reason is required.");
+   const result=await payrollRepository.submitForApproval({payrollId,submittedBy:actor.accountId,reason});
+   if(result)await audited(actor,"payroll.submitted_for_approval",payrollId,reason);
+   return result;
+  },
+  async approvePayrollPayment({actor,payrollId,approvalReason,expectedVersion}) {
+   await permit(actor,PERMISSIONS.payrollApprove);
+   if(!nonempty(approvalReason))fail("AUDIT_REASON_REQUIRED","Approval reason is required.");
+   // Payment execution is deliberately delegated; this method records an approved,
+   // provider-confirmed payment result only, never initiates a transfer.
+   const result=await payrollRepository.recordApprovedPayment({payrollId,approvedBy:actor.accountId,approvalReason,expectedVersion,approvedAt:clock().toISOString()});
+   if(result)await audited(actor,"payroll.payment_recorded",payrollId,approvalReason);
+   return result;
+  },
+  async publishVacancy({actor,vacancy,mode="automatic",reason}) {
+   await permit(actor,PERMISSIONS.hiring);
+   if(!careersAdapter||typeof careersAdapter.publishOrUpdate!=="function")fail("CAREERS_UNAVAILABLE","Careers adapter is not configured.");
+   if(!rec(vacancy)||!nonempty(vacancy.requisitionId)||!nonempty(vacancy.title)||!nonempty(vacancy.departmentId)||!["automatic","manual"].includes(mode))fail("INVALID_VACANCY","Approved requisition details and a valid mode are required.");
+   if(mode==="manual"&&!nonempty(reason))fail("AUDIT_REASON_REQUIRED","Manual vacancy updates require a reason.");
+   const result=await careersAdapter.publishOrUpdate({vacancy,mode,actorId:actor.accountId,reason:reason??"Approved requisition sync"});
+   await audited(actor,"careers.vacancy_published",vacancy.requisitionId,reason??"Approved requisition sync");
+   return result;
+  },
+  async createTeamWorkItem({actor,workItem}) {
+   await permit(actor,PERMISSIONS.collaboration);
+   if(!collaborationAdapter||typeof collaborationAdapter.createWorkItem!=="function")fail("COLLABORATION_UNAVAILABLE","Collaboration adapter is not configured.");
+   if(!rec(workItem)||!nonempty(workItem.title)||!nonempty(workItem.teamId)||!nonempty(workItem.projectId))fail("INVALID_WORK_ITEM","Title, team and project are required.");
+   return collaborationAdapter.createWorkItem({workItem,createdBy:actor.accountId});
+  }
+ });
+}
