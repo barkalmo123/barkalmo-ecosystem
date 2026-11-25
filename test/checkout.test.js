@@ -46,7 +46,7 @@ test("returns the prior order for an idempotent retry without reserving stock ag
   const prior={orderId:"existing-order"};
   const {repository,calls}=fixture({findOrderByIdempotencyKey:async()=>prior});
   const result=await createCheckoutService({repository}).createOrder(input,identity);
-  assert.equal(result.order,prior);
+  assert.equal(result.order.orderId,prior.orderId);\n  assert.equal(result.tracking,null);
   assert.equal(result.reused,true);
   assert.equal(calls.length,0);
 });
