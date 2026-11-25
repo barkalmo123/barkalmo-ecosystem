@@ -51,7 +51,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
    await validateCatalog(input.capabilities);
    return repository.transaction(async tx=>{
     const created=await tx.createRole({role:{...input,createdBy:ctx.actorId}});
-    await tx.appendAudit({actorId:ctx.actorId,targetId:ctx.actorId,departmentId:input.departmentId,action:"access.role.created",reasonHash,metadata:{roleId:created.id,roleKey:created.key,scope:created.scope,capabilityCount:created.capabilities.length}});
+    await tx.appendAudit({actorId:ctx.actorId,targetId:created.id,departmentId:input.departmentId,action:"access.role.created",reasonHash,metadata:{roleId:created.id,roleKey:created.key,scope:created.scope,capabilityCount:created.capabilities.length}});
     return created;
    });
   },
@@ -65,7 +65,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
     const input=roleInput({...role,key:existing.key,scope:existing.scope,departmentId:existing.departmentId},ctx.capabilities,ctx.scope);
     await validateCatalog(input.capabilities);
     const updated=await tx.updateRole({roleId,version,role:input,updatedBy:ctx.actorId});
-    await tx.appendAudit({actorId:ctx.actorId,targetId:ctx.actorId,departmentId:existing.departmentId,action:"access.role.updated",reasonHash,metadata:{roleId,roleKey:existing.key,version:updated.version,capabilityCount:updated.capabilities.length}});
+    await tx.appendAudit({actorId:ctx.actorId,targetId:roleId,departmentId:existing.departmentId,action:"access.role.updated",reasonHash,metadata:{roleId,roleKey:existing.key,version:updated.version,capabilityCount:updated.capabilities.length}});
     return updated;
    });
   },
