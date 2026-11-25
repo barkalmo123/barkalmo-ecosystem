@@ -361,3 +361,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Added privacy/authorization tests and implementation documentation. Tests have been authored but not executed.
 - The Supabase schema is live and verified; producer registrations, signing/replay verification, backend-only database pool, host gateway mounting, product emitters/outboxes, alert delivery and end-to-end tests remain pending. No database credentials are exposed to the browser.
 - Render account connection is visible as **Barkalmo ecosystem**; workspace `Moses's workspace` is currently empty. Deployment remains deferred by user instruction.
+
+## Phase 70 — Supabase database connection and Node backend host
+
+- Verified Supabase project **Barkalmo123** (`vlmcfymcwzgzwwoedeoo`), PostgreSQL 17.12, healthy, in the Barkalmo ecosystem organization.
+- Verified Render account/workspace **Barkalmo ecosystem / Moses's workspace**. The workspace has no services or Render Postgres instances. No deployment was started; deployment remains deferred.
+- Added a Node.js 22 HTTP server host, health/readiness endpoints, TLS-verified `pg` pool configuration with a small connection cap, central audit runtime composition and a fail-closed trusted adapter contract.
+- Added HMAC-SHA256 product producer verification against the private producer registry, exact raw-body signing, five-minute timestamp validation, key-version lookup and secret-manager injection.
+- Added `.env.example` private variable placeholders, connection instructions, tests for pool config, HMAC verification and adapter contracts, plus a GitHub Actions test/build workflow.
+- Added `pg` 8.16.3 as a pinned dependency. A committed lockfile is not yet present; CI installs from package metadata until lockfile generation is completed.
+- Production identity token verification, role/capability and department resolvers, distributed rate limiting, actual product dispatch adapters, producer registrations, private Render secrets and runtime deployment remain outstanding. The server deliberately fails closed without these adapters.
