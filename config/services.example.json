@@ -2,18 +2,6 @@
   "schemaVersion": "1.0.0",
   "services": [
     {
-      "id": "main-platform",
-      "name": "Barkalmo Digital Platform",
-      "category": "business",
-      "description": "The public-facing Barkalmo website for discovering services, courses and official information.",
-      "status": "available",
-      "integrationMode": "link",
-      "requiresAuthentication": false,
-      "publicUrl": "https://barkalmo.co.ke/",
-      "icon": "⌂",
-      "featureFlag": "SERVICE_MAIN_PLATFORM"
-    },
-    {
       "id": "hybrid-cyber",
       "name": "Hybrid Cyber Services",
       "category": "cyber",
@@ -142,6 +130,96 @@
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_CREATIVE_STUDIO"
+    },
+    {
+      "id": "web-development",
+      "name": "Web Development",
+      "category": "technology",
+      "description": "Business websites, landing pages and custom web development.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_WEB_DEVELOPMENT"
+    },
+    {
+      "id": "ecommerce-builder",
+      "name": "E-commerce Store Builder",
+      "category": "business",
+      "description": "Build branded online stores with product catalogues, carts, checkout and order management.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_ECOMMERCE_BUILDER"
+    },
+    {
+      "id": "portfolio-builder",
+      "name": "Portfolio Builder",
+      "category": "technology",
+      "description": "Create professional personal, creative and business portfolios.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_PORTFOLIO_BUILDER"
+    },
+    {
+      "id": "business-eshops",
+      "name": "Business E-shops",
+      "category": "business",
+      "description": "Hosted business storefronts with merchant onboarding, product listings, orders, customer discovery and merchant workspaces.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_BUSINESS_ESHOPS"
+    },
+    {
+      "id": "merchant-portal",
+      "name": "Merchant Business Portal",
+      "category": "business",
+      "description": "Approved merchants manage their stores, staff, products, orders, payments, balances, settlements and business reports.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_MERCHANT_PORTAL"
+    },
+    {
+      "id": "digital-marketing",
+      "name": "Digital Marketing Services",
+      "category": "business",
+      "description": "Marketing campaigns, content, SEO, analytics and business visibility services.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_DIGITAL_MARKETING"
+    },
+    {
+      "id": "software-development",
+      "name": "Software Development",
+      "category": "technology",
+      "description": "Custom software, web applications, integrations and automation.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_SOFTWARE_DEVELOPMENT"
+    },
+    {
+      "id": "data-analysis-classroom",
+      "name": "Data Analysis Classroom",
+      "category": "education",
+      "description": "Practical analytics training, project work and supported statistical tools.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_DATA_ANALYSIS_CLASSROOM"
+    },
+    {
+      "id": "professional-services",
+      "name": "Professional & ICT Services",
+      "category": "business",
+      "description": "ICT support, software automation, technical consultancy and digital transformation.",
+      "status": "planned",
+      "integrationMode": "server-api",
+      "requiresAuthentication": true,
+      "featureFlag": "SERVICE_PROFESSIONAL_SERVICES"
     }
   ]
 }
