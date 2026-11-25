@@ -54,7 +54,7 @@ function normalizeItems(items) {
  * inventory adapter MUST lock/update stock atomically (e.g. conditional UPDATE).
  *
  * Required repository methods:
- * transaction(work), findOrderByIdempotencyKey(tenantId,key),
+ * transaction(work), findOrderByIdempotencyKey({ accountId, storefrontId, idempotencyKey }),
  * findPublishedStorefront(slug), loadCheckoutProducts(tenantId,storefrontId,items),
  * quoteShipping(...), calculateTax(...), reserveInventory(...),
  * upsertCustomer(...), createOrder(...), createOrderItems(...),
@@ -102,6 +102,14 @@ export function createCheckoutService({ repository, idFactory = () => globalThis
         if (!storefront || storefront.status !== "published" || storefront.tenantStatus !== "active") {
           throw new CheckoutError("STOREFRONT_UNAVAILABLE", "This shop is not currently available.", 404);
         }
+        const prior = await tx.findOrderByIdempotencyKey({
+          accountId: identity.subject, storefrontId: storefront.storefrontId, idempotencyKey
+        });
+        if (prior) return Object.freeze({ order: Object.freeze({
+          orderId: prior.orderId, currency: prior.currency, subtotalMinor: prior.subtotalMinor,
+          taxMinor: prior.taxMinor, shippingMinor: prior.shippingMinor, totalMinor: prior.totalMinor,
+          paymentStatus: prior.paymentStatus, fulfilmentStatus: prior.fulfilmentStatus
+        }), tracking: null, reused: true });
         const products = await tx.loadCheckoutProducts(storefront.tenantId, storefront.storefrontId, items);
         if (!Array.isArray(products) || products.length !== items.length) {
           throw new CheckoutError("PRODUCT_UNAVAILABLE", "One or more basket items are unavailable.", 409);
