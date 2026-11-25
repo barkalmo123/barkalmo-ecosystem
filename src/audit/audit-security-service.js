@@ -20,7 +20,7 @@ export function createAuditSecurityService({repository,verifyProducer,resolveAcc
   async ingest({rawBody,producerId,signature,timestamp}={}){
    if(!(rawBody instanceof Uint8Array)||rawBody.length<2||rawBody.length>32768)fail("INVALID_EVENT","Event body size is invalid.");
    const verified=await verifyProducer({producerId,signature,timestamp,rawBody});
-   if(!verified||verified.verified!==true||verified.producerId!==producerId||!ID.test(verified.productId)||!Number.isInteger(verified.keyVersion))fail("PRODUCER_UNVERIFIED","A valid signed product event is required.");
+   if(!verified||verified.verified!==true||verified.producerId!==producerId||!(/^[a-z0-9][a-z0-9-]{1,62}$/.test(verified.productId))||!Number.isInteger(verified.keyVersion))fail("PRODUCER_UNVERIFIED","A valid signed product event is required.");
    let body;try{body=JSON.parse(new TextDecoder().decode(rawBody));}catch{fail("INVALID_EVENT","Event body must be valid JSON.");}
    if(!body||typeof body!=="object"||Array.isArray(body))fail("INVALID_EVENT","Event body must be an object.");
    const allowed=["idempotencyKey","eventType","category","severity","actorRef","targetRef","departmentId","summary","metadata","occurredAt"];
