@@ -221,3 +221,20 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Render free preview deployment is intentionally paused until the user requests resumption.
 - The earlier Render create-service attempts failed before provisioning; no Render service or deploy exists to stop.
 - No Render resource creation, deploy, paid upgrade, billing method or DNS change is authorized in this phase.
+
+
+## Consolidated implementation programme — active
+
+The user has requested that the remaining work from Phase 63 onward be delivered as coordinated, substantial implementation batches rather than pausing for approval after every small phase. Continue to reuse existing domain services, keep independent projects and data ownership boundaries, and prepare database adapters/migrations for final integration after the full database transfer. This does not authorize production deployment, billing, DNS changes, destructive migrations or live payment operations.
+
+### Phase 63 — Careers candidate HTTP API and security boundary
+
+- Added `src/careers/candidate-http-api.js`, a framework-neutral handler for candidate workspace/profile, profile updates, vacancy listing, match assessments, application submission/withdrawal and consent-based CV import/confirmation.
+- Access token verification is injected; actor identity is derived only from the verified token subject. Mutations require an injected CSRF/origin verifier. Client-supplied roles/account IDs are not trusted.
+- Added request size limits, input checks, safe error envelopes and tests for authentication, CSRF, actor scoping, profile versioning, applications and CV consent.
+- Added API security/mounting documentation and an HTML preview.
+- This handler is not mounted in a live server. It requires production identity verification, origin/CSRF policy, applicant-scoped database adapters, private file storage/scanning, rate limiting, monitoring and server deployment. Tests were authored but not executed.
+
+### Consolidated delivery rule
+
+For remaining work, group related modules into coherent implementation batches and include service logic, API contracts, role/security rules, repository interfaces, migrations/schema proposals, tests, documentation and preview where applicable. Do not mark a feature production-ready until its tests are executed and external integrations are verified. Database connection and real-data validation remain scheduled after the full database transfer.
