@@ -1,0 +1,19 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Barkalmo HR Department",
+ "type":"object",
+ "required":["id","name","code","status","version"],
+ "properties":{
+  "id":{"type":"string","minLength":1},
+  "name":{"type":"string","minLength":1,"maxLength":100},
+  "code":{"type":"string","pattern":"^[A-Z0-9][A-Z0-9_-]{1,19}$"},
+  "description":{"type":"string","maxLength":500},
+  "status":{"enum":["active","archived"]},
+  "version":{"type":"integer","minimum":1},
+  "createdAt":{"type":"string","format":"date-time"},
+  "createdBy":{"type":"string","minLength":1},
+  "updatedAt":{"type":"string","format":"date-time"},
+  "archivedAt":{"type":"string","format":"date-time"}
+ },
+ "additionalProperties":false
+}
