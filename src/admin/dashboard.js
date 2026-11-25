@@ -1,4 +1,6 @@
+mountBarkalmoSignOut();
 import "../auth/supabase-browser.js";
+import {mountBarkalmoSignOut} from "../auth/signout.js";
 import { getDashboardSnapshot, filterSurfaces, ECOSYSTEM_SURFACES } from "./dashboard-model.js";
 
 const $=id=>document.getElementById(id);
