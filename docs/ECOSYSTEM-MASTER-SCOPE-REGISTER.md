@@ -265,3 +265,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Employee directory delegates trusted department scope and uses the domain safe projection; payment status and salary amounts remain separate services with different authorization rules.
 - Added `test/employee-operations-http.test.js`, `docs/HR-EMPLOYEE-PAYROLL-API.md` and `previews/hr-employee-payroll-api-preview.html`.
 - Integration remains pending: central gateway composition, durable HR/payroll repositories, trusted statutory calculator, audit, scope resolver, Careers/collaboration adapters, database transfer and end-to-end verification. Tests are authored but not executed. Render remains deferred.
+
+
+## Consolidated implementation — company finance gateway
+
+- Added `src/finance/company-finance-http.js`, a Fetch-standard HTTP dispatcher for company entries, settlement evidence, merchant liability evidence, budgets, supplier registration, approval requests/decisions and scoped dashboard reads.
+- Added `src/gateway/company-finance-gateway-routes.js` with authenticated gateway route declarations and coarse finance capabilities. Fine-grained authorization, scope and segregation-of-duties checks remain in `createCompanyFinanceControl`.
+- Dispatcher derives the actor exclusively from verified gateway identity, rejects extra body fields and does not accept client-supplied actor metadata. Merchant liabilities remain a separate non-revenue operation.
+- Added `test/company-finance-http.test.js`, `docs/COMPANY-FINANCE-GATEWAY-API.md` and `previews/company-finance-gateway-preview.html`.
+- Pending: central gateway composition, PostgreSQL connection, migrations 007/008 review/application, KMS encryption, production identity/authorization/scope adapters, test execution and integration acceptance. No payments were initiated and Render remains deferred.
