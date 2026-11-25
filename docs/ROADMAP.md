@@ -142,3 +142,16 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Configure approved identity-provider token verification for audience `barkalmo-api` and trusted account capability lookup.
 - [ ] Mount the routes into a deployed API runtime with distributed rate limiting and fixed upstream dispatch.
 - [ ] Configure PostgreSQL, shipping/tax policies and tracking notification delivery; run staging authentication, isolation and checkout tests.
+
+
+## Phase 12 — Shared Barkalmo Account Identity Foundation
+- [x] Define the stable shared account, external identity link and product membership contracts.
+- [x] Add provider-neutral gateway trust adapter that validates verified issuer/audience/expiry claims and resolves a stable Barkalmo account ID.
+- [x] Enforce product-scoped capabilities from a trusted server-side authorization repository; ignore provider token roles and email for authorization.
+- [x] Add tests for untrusted/expired claims, unlinked and suspended accounts, capability checks and fail-closed verifier errors.
+- [x] Document account linking safety, product data boundaries and identity-provider selection requirements; add HTML preview.
+- [ ] Select and approve the OIDC identity provider and configure a vetted token-verification SDK.
+- [ ] Implement persistent shared account and external identity link storage with unique issuer/subject mapping.
+- [ ] Build verified registration, sign-in, email/phone verification, MFA, recovery, account linking/unlinking and session revocation.
+- [ ] Implement persistent product capability and membership adapters; integrate products individually without merging their databases.
+- [ ] Run cross-product account-isolation, account recovery, session revocation and security tests before production rollout.
