@@ -5,6 +5,8 @@
  */
 export const ADMIN_MODULES = Object.freeze([
  {id:"overview",label:"Overview",group:"Workspace",permission:"admin:dashboard:read",href:"/admin-dashboard.html"},
+ {id:"hr-employees",label:"Employee administration",group:"People & HR",permission:"hr:employees:read",href:"/admin-employees.html"},
+ {id:"hr-departments",label:"Department management",group:"People & HR",permission:"hr:employees:manage",href:"/admin-hr-departments.html"},
  {id:"roles",label:"Roles & permissions",group:"Access control",permission:"admin:permissions:manage",href:"/admin-permissions.html"},
  {id:"audit",label:"Audit trail",group:"Governance",permission:"admin:audit:read",href:"/admin-audit.html"},
  {id:"security-operations",label:"Security Operations Centre",group:"Governance",permission:"admin:security:read",href:"/admin-audit.html"}
