@@ -40,7 +40,7 @@ test("composition maps statement snake_case fields and reconciles exact company 
  assert.equal(calls[0][0],"match");
  assert.equal(calls[0][1].reason,"Provider settlement matched");
 });
-test("composition fails closed when atomic journal audit is unavailable",()=>{
+test("composition exposes the journal permission contract after validation",()=>{
  const {services}=fixture();
  assert.equal(services.ledger.permissions.post,"finance:journal:post");
 });
