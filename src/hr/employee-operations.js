@@ -64,10 +64,15 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,a
   },
   async approvePayrollPayment({actor,payrollId,approvalReason,providerReference,paidAt,expectedVersion}) {
    await permit(actor,PERMISSIONS.payrollApprove);
-   if(!nonempty(approvalReason))fail("AUDIT_REASON_REQUIRED","Approval reason is required.");
-   // Payment execution is deliberately delegated; this method records an approved,
-   // provider-confirmed payment result only, never initiates a transfer.
-   const result=await payrollRepository.recordApprovedPayment({payrollId,approvedBy:actor.accountId,approvalReason,expectedVersion,approvedAt:clock().toISOString()});
+   if(!nonempty(payrollId)||!nonempty(approvalReason))fail("AUDIT_REASON_REQUIRED","Payroll ID and approval reason are required.");
+   if(!nonempty(providerReference)||!nonempty(paidAt))fail("PAYMENT_EVIDENCE_REQUIRED","A verified provider reference and payment timestamp are required.");
+   const paymentDate=new Date(paidAt);
+   if(!Number.isFinite(paymentDate.getTime()))fail("INVALID_PAYMENT_DATE","Provider payment timestamp is invalid.");
+   // This records provider-confirmed evidence; it never initiates a transfer.
+   const result=await payrollRepository.recordApprovedPayment({
+    payrollId,approvedBy:actor.accountId,approvalReason,providerReference:providerReference.trim(),
+    paidAt:paymentDate.toISOString(),expectedVersion,approvedAt:clock().toISOString()
+   });
    if(result)await audited(actor,"payroll.payment_recorded",payrollId,approvalReason);
    return result;
   },
