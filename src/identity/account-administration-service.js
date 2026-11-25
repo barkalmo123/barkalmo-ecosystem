@@ -16,7 +16,7 @@ export function createAccountAdministrationService({repository,resolveAccess,idF
  return Object.freeze({
   async listAccounts({actor,query="",status=null,limit=50,cursor=null}={}){
    await actorContext(actor,"admin:accounts:read");
-   if(typeof query!=="string"||query.length>120||status!==null&&!["invited","active","suspended","closed"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account search filters are invalid.");
+   if(typeof query!=="string"||query.length>120||cursor!==null&&(!text(cursor)||cursor.length>1000)||status!==null&&!["invited","active","suspended","closed"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account search filters are invalid.");
    return repository.transaction(async tx=>{const result=await tx.searchAccounts({query:query.trim(),status,limit,cursor});return {accounts:(result.items||[]).map(safeAccount),nextCursor:result.nextCursor??null};});
   },
   async inviteAccount({actor,email,displayName,reason:why}={}){
@@ -72,7 +72,7 @@ export function createAccountAdministrationService({repository,resolveAccess,idF
   },
   async getAccountSecurityHistory({actor,accountId,limit=50}={}){
    await actorContext(actor,"admin:accounts:read");if(!ID.test(accountId)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account and history limit are invalid.");
-   return repository.transaction(async tx=>{if(typeof tx.getSecurityHistory!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Security history is unavailable.");const events=await tx.getSecurityHistory({accountId,limit});return events.map(({id,action,occurredAt,actorId,ipRiskLabel,metadata})=>({id,action,occurredAt,actorId,ipRiskLabel,metadata}));});
+   return repository.transaction(async tx=>{if(typeof tx.getSecurityHistory!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Security history is unavailable.");const events=await tx.getSecurityHistory({accountId,limit});return events.map(({id,action,occurredAt,actorId,ipRiskLabel})=>({id,action,occurredAt,actorId,ipRiskLabel}));});
   }
  });
 }
