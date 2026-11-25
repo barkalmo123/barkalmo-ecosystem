@@ -188,3 +188,10 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Connect the separate database repository to the GitHub installation and implement this contract in that project only.
 - [ ] Validate the database engine's transaction/uniqueness guarantees, then implement adapters and integration tests.
 - [ ] Implement refresh-token rotation, revocation propagation, retention, backup encryption and operational audit controls.
+
+## Phase 16 — Identity Repository Conformance
+- [x] Define stable identity repository error codes and safe response semantics.
+- [x] Add machine-readable acceptance vectors for concurrent registration, identity conflicts, no email auto-linking, refresh-token replay, revocation, audit integrity and product-data separation.
+- [x] Document the separate database project's conformance gates and failure behavior; add an HTML preview.
+- [ ] Connect the populated identity/database repository and inspect its actual storage engine and transaction guarantees.
+- [ ] Implement the Phase 15 repository interfaces in that separate project and execute the Phase 16 acceptance suite against real storage.
