@@ -70,12 +70,12 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   async dashboard({actor,period:reportPeriod,departmentId=null}){
    const s=await access(actor,RIGHTS.read);period(reportPeriod);if(departmentId)deptAllowed(s,departmentId);
    const [ledger,budgets,settlements]=await Promise.all([
-    ledgerRepository.list({scope:"barkalmo_company",period:reportPeriod,departmentId,departmentIds:s.allDepartments?null:s.departmentIds}),
+    ledgerRepository.list({scope:"barkalmo_company",period:reportPeriod,departmentId,departmentIds:s.allDepartments?null:s.departmentIds,postedOnly:true}),
     budgetRepository.list({period:reportPeriod,departmentId,departmentIds:s.allDepartments?null:s.departmentIds}),
     settlementRepository.listEvidence({scope:"barkalmo_company",period:reportPeriod})
    ]);
    // Values are reported by currency; never net unlike currencies.
-   const totals={};for(const row of ledger??[]){const c=row.currency;if(!totals[c])totals[c]={incomeMinor:0,expenseMinor:0};if(row.type==="income")totals[c].incomeMinor+=row.amountMinor;if(["expense","supplier_invoice","expense_claim"].includes(row.type))totals[c].expenseMinor+=row.amountMinor;}
+   const totals={};for(const row of ledger??[]){if(!["approved","paid"].includes(row.status))continue;const c=row.currency;if(!totals[c])totals[c]={incomeMinor:0,expenseMinor:0};if(row.type==="income")totals[c].incomeMinor+=row.amountMinor;if(["expense","supplier_invoice","expense_claim"].includes(row.type))totals[c].expenseMinor+=row.amountMinor;}
    for(const [currency,v] of Object.entries(totals))v.netRecordedMinor=v.incomeMinor-v.expenseMinor;
    return Object.freeze({scope:"barkalmo_company",period:reportPeriod,generatedAt:clock().toISOString(),totalsByCurrency:totals,budgets:budgets??[],settlementEvidenceCount:(settlements??[]).length,ledgerEntryCount:(ledger??[]).length,merchantFundsExcluded:true});
   }
