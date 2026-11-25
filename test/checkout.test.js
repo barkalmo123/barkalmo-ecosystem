@@ -37,8 +37,9 @@ test("creates an order using server prices and a transactional stock reservation
   assert.equal(result.order.currency,"KES");
   assert.equal(result.order.paymentStatus,"unpaid");
   assert.equal(result.reused,false);
-  assert.equal(calls[0][0],"reserve");
-  assert.equal(calls[1][0],"order");
+  assert.equal(calls[0][0],"order");
+  assert.equal(calls[1][0],"reserve");
+  assert.equal(calls[0][1].customerAccountId,identity.subject);
   assert.equal(calls[1][1].subtotalMinor,250000);
 });
 
