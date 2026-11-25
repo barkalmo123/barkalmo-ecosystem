@@ -6,9 +6,10 @@ export function createPlatformPostgresPool({Pool,env=process.env}={}) {
   try { parsed = new URL(connectionString); } catch { throw new Error("BARKALMO_DATABASE_URL must be a PostgreSQL URL."); }
   if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname !== "/postgres") throw new Error("BARKALMO_DATABASE_URL is invalid.");
   if (["disable", "allow", "prefer"].includes(parsed.searchParams.get("sslmode"))) throw new Error("Database TLS is mandatory.");
+  parsed.searchParams.delete("sslmode");
   const ssl = { rejectUnauthorized: true };
   if (env.BARKALMO_DATABASE_SSL_CA) ssl.ca = env.BARKALMO_DATABASE_SSL_CA;
-  const pool = new Pool({ connectionString, ssl, max: 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000, allowExitOnIdle: false });
+  const pool = new Pool({ connectionString: parsed.toString(), ssl, max: 3, idleTimeoutMillis: 30000, connectionTimeoutMillis: 10000, allowExitOnIdle: false });
   pool.on?.("error", () => {});
   return pool;
 }
