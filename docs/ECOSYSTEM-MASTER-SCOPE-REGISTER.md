@@ -184,3 +184,14 @@ Phase 52 adds the central administrator dashboard UI and repository-backed ecosy
 - Employee workspace scope includes personal employment summary, assigned work, leave, attendance, own payslips, onboarding, equipment/expense/profile requests, policies and development.
 - The current HTML is a synthetic prototype and is not connected to live identity, HR, payroll, attendance, team work or notifications. Existing self-service methods are service foundations; API routes and runtime composition remain pending.
 - No employee profile mutation, expense claims, equipment request workflow, unified request centre, live leave submission, payslip download, calendar or notification integration was added. Tests are authored but not executed; no build, migration, deployment or real employee data was changed.
+
+
+## Phase 61 — Careers candidate self-service workspace
+
+- Added `src/careers/candidate-workspace-model.js` for candidate profile completeness, required-section readiness, safe candidate-facing application/match projections and patch validation.
+- Added `candidate-workspace.html` and `previews/candidate-workspace-preview.html` for the living candidate profile, CV workflow, vacancy match explanations, application tracking and privacy controls.
+- Added `test/candidate-workspace-model.test.js` and `docs/CAREERS-CANDIDATE-WORKSPACE.md`.
+- Reuses the existing Careers candidate-profile AI and recruitment services; no duplicate candidate repository or HR data store was created.
+- Candidate sections include personal details, education, professional summary, experience, skills, certifications, languages, portfolio/achievements and optional hobbies. Hobbies do not affect eligibility.
+- The page is a sample prototype with in-memory state. It is not connected to authenticated identity, profile persistence, CV upload, AI extraction, vacancy matching or application APIs. Backend CV extraction still requires consent, private ownership, malware scan and candidate confirmation.
+- Tests are authored but not executed. No build, deployment, migration, live candidate update, CV upload, application or hiring decision was performed.
