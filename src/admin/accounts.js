@@ -1,4 +1,6 @@
+mountBarkalmoSignOut();
 import "../auth/supabase-browser.js";
+import {mountBarkalmoSignOut} from "../auth/signout.js";
 const $=id=>document.getElementById(id);let token=null;
 const node=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;};
 function notice(value,error=false){$("notice").textContent=value;$("notice").className="notice"+(error?" error":"");}
