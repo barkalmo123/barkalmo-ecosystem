@@ -401,3 +401,16 @@ A Git push updates source control only. It does not authorize merging, provision
 - [ ] Mount routes and build authenticated production UI with employee/manager/HR role views.
 - [ ] Approve review calibration, confidentiality, employee response/appeal, probation and retention policies.
 - [ ] Run automated tests and staging acceptance.
+
+
+## Phase 35 — Organization-wide workforce planning
+- [x] Add approved position establishment, employment type, department ownership and reporting-line cycle checks.
+- [x] Add department headcount and compensation-envelope budget contracts with separate budget-read permission.
+- [x] Add scoped staffing-gap analysis that subtracts open requisition coverage to avoid duplicate vacancy suggestions.
+- [x] Add idempotent Careers draft requisition handoff and separate HR approval capability; no automatic publication.
+- [x] Add schemas, repository conformance contract, authored tests, documentation and HTML preview.
+- [ ] Implement durable position, budget and requisition-link repositories; enforce unique codes and atomic expected-version updates.
+- [ ] Connect verified manager/reporting assignments, employee position assignment and approved budget workflow.
+- [ ] Implement authenticated route dispatch and mount behind trusted capability/department resolvers.
+- [ ] Connect the separate Careers API and test idempotency, draft approval, and publication lifecycle.
+- [ ] Execute automated tests and staging security/accessibility acceptance.
