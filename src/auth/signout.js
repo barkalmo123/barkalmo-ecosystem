@@ -1,5 +1,6 @@
-export function mountBarkalmoSignOut(){
+export async function mountBarkalmoSignOut(){
  if(typeof document==="undefined"||typeof window==="undefined"||document.getElementById("barkalmo-signout"))return;
+ const token=await window.barkalmoAuth?.getAccessToken?.();if(!token)return;
  const host=document.querySelector(".top-actions")||document.querySelector("header.top")||document.querySelector("header");
  if(!host)return;
  const button=document.createElement("button");button.id="barkalmo-signout";button.type="button";button.textContent="Sign out";
