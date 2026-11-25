@@ -1,0 +1,23 @@
+/**
+ * Department-scoped manager operations. Role and department assignments are
+ * resolved by trusted server adapters; browser-supplied department IDs never
+ * expand a manager's authority.
+ */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const text=v=>typeof v==="string"&&v.trim().length>0;
+const RIGHTS=Object.freeze({teamRead:"hr:team:read",leaveReview:"hr:leave:review",attendanceRead:"hr:attendance:read"});
+export function createDepartmentManagerOperations({employeeRepository,leaveRepository,attendanceRepository,scopeResolver,authorization,audit,clock=()=>new Date()}={}){
+ if(!employeeRepository||!leaveRepository||!attendanceRepository||typeof scopeResolver!=="function"||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Manager HR repositories and trusted scope, authorization and audit adapters are required.");
+ async function permit(actor,permission){if(!actor||!text(actor.accountId))fail("AUTH_REQUIRED","Verified account identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
+ async function scope(actor){let s;try{s=await scopeResolver({actor});}catch{}if(!s||typeof s.allDepartments!=="boolean"||(!s.allDepartments&&(!Array.isArray(s.departmentIds)||!s.departmentIds.length)))fail("FORBIDDEN","Trusted department scope is unavailable.");return Object.freeze({allDepartments:s.allDepartments,departmentIds:s.allDepartments?null:[...new Set(s.departmentIds.filter(text))]});}
+ function requestedDepartment(s,departmentId){if(departmentId&&!s.allDepartments&&!s.departmentIds.includes(departmentId))fail("FORBIDDEN","You cannot access another department.");return departmentId??null;}
+ async function employeeInScope(employeeId,s){const e=await employeeRepository.get({employeeId});if(!e)return null;if(!s.allDepartments&&!s.departmentIds.includes(e.departmentId))fail("FORBIDDEN","This employee is outside your assigned departments.");return e;}
+ async function log(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
+ return Object.freeze({
+  permissions:RIGHTS,
+  async teamDirectory({actor,departmentId=null,limit=50}){await permit(actor,RIGHTS.teamRead);if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be from 1 to 100.");const s=await scope(actor),selected=requestedDepartment(s,departmentId);const rows=await employeeRepository.list({departmentId:s.allDepartments?selected:null,departmentIds:s.allDepartments?(selected?[selected]:null):(selected?[selected]:s.departmentIds),limit});return Object.freeze(rows.map(({nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe})=>Object.freeze(safe)));},
+  async leaveQueue({actor,departmentId=null,limit=50}){await permit(actor,RIGHTS.leaveReview);if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be from 1 to 100.");const s=await scope(actor),selected=requestedDepartment(s,departmentId);return leaveRepository.listForDepartments({departmentId:s.allDepartments?selected:null,departmentIds:s.allDepartments?(selected?[selected]:null):(selected?[selected]:s.departmentIds),status:"pending",limit});},
+  async reviewTeamLeave({actor,requestId,decision,reason,expectedVersion}){await permit(actor,RIGHTS.leaveReview);if(!text(requestId)||!["approved","declined"].includes(decision)||!text(reason)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_LEAVE_DECISION","Request, decision, reason and expected version are required.");const s=await scope(actor),request=await leaveRepository.get({requestId});if(!request||request.status!=="pending")fail("LEAVE_NOT_PENDING","Only pending leave requests can be reviewed.");await employeeInScope(request.employeeId,s);const updated=await leaveRepository.review({requestId,decision,reason,reviewedBy:actor.accountId,expectedVersion,reviewedAt:clock().toISOString()});if(updated)await log(actor,"hr.leave_reviewed",requestId,reason);return updated;},
+  async attendanceReport({actor,from,to,departmentId=null,limit=100}){await permit(actor,RIGHTS.attendanceRead);if(!text(from)||!text(to)||!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_REPORT_QUERY","Valid date range and limit are required.");const s=await scope(actor),selected=requestedDepartment(s,departmentId);return attendanceRepository.report({from,to,departmentId:s.allDepartments?selected:null,departmentIds:s.allDepartments?(selected?[selected]:null):(selected?[selected]:s.departmentIds),limit});}
+ });
+}
