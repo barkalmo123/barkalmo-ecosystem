@@ -1,0 +1,21 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"AI-assisted Careers vacancy draft",
+ "type":"object",
+ "required":["requisitionId","specifications","description","keyResponsibilities","qualifications","howToApply","criteria","status","requiresAdminReview"],
+ "properties":{
+  "requisitionId":{"type":"string"},
+  "specifications":{"type":"array","items":{"type":"string"}},
+  "description":{"type":"string","minLength":1},
+  "keyResponsibilities":{"type":"array","minItems":1,"items":{"type":"string"}},
+  "qualifications":{"type":"array","minItems":1,"items":{"type":"string"}},
+  "experience":{"type":"array","items":{"type":"string"}},
+  "skills":{"type":"array","items":{"type":"string"}},
+  "howToApply":{"type":"string","minLength":1},
+  "criteria":{"type":"object"},
+  "status":{"enum":["draft","published","rejected"]},
+  "requiresAdminReview":{"const":true},
+  "version":{"type":"integer","minimum":1}
+ },
+ "additionalProperties":false
+}
