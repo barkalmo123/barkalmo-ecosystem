@@ -42,7 +42,7 @@ Status labels: **Planned**, **In progress**, **Verified**. Work must not be mark
 
 ## Phase 3 — Product integrations
 Integrate one product at a time after its API and access rules are confirmed:
-- [ ] Rebuild and migrate the original Pory platform content, pages, customer journeys and admin workflows into native ecosystem modules; retire Pory only after parity and explicit approval.
+- [x] Deliver first native public-platform shell: home, about, service discovery, Academy catalogue discovery, product directory, Hybrid Cyber overview and contact/account entry points; [ ] complete content/workflow parity and migrate Pory-era admin workflows before retirement.
 - [ ] Hybrid Cyber Services.
 - [ ] Barkalmo Academy.
 - [ ] LMS School (separate product).
