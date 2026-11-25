@@ -16,7 +16,10 @@ if(typeof window!=="undefined"&&!window.barkalmoAuth){
  const url=env.VITE_SUPABASE_URL,key=env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(typeof url==="string"&&url.startsWith("https://")&&typeof key==="string"&&key.length>10){
   const client=createClient(url,key,{auth:{storage:window.sessionStorage,storageKey:"barkalmo-auth-session",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
-  window.barkalmoAuth=createBarkalmoAuthBridge(client,{redirectTo:new URL("/login.html",window.location.origin).href});
+  const callback=new URL("/login.html",window.location.origin);
+  const returnTo=new URLSearchParams(window.location.search).get("returnTo");
+  if(returnTo&&returnTo.startsWith("/")&&!returnTo.startsWith("//")&&!returnTo.includes("\\"))callback.searchParams.set("returnTo",returnTo);
+  window.barkalmoAuth=createBarkalmoAuthBridge(client,{redirectTo:callback.href});
  }else{
   window.barkalmoAuth=Object.freeze({isConfigured:false,getAccessToken:async()=>null,signInWithPassword:async()=>({error:new Error("Supabase browser authentication is not configured.")}),sendMagicLink:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signOut:async()=>({error:new Error("Supabase browser authentication is not configured.")})});
  }
