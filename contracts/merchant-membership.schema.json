@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://barkalmo.co.ke/contracts/merchant-membership.schema.json",
+  "title": "Merchant Workspace Membership",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["membershipId","tenantId","accountId","role","status","createdAt"],
+  "properties": {
+    "membershipId":{"type":"string","minLength":8},
+    "tenantId":{"type":"string","minLength":8},
+    "accountId":{"type":"string","minLength":1},
+    "role":{"enum":["owner","administrator","store-manager","orders-manager","catalog-manager","finance-viewer","support-agent"]},
+    "permissions":{"type":"array","uniqueItems":true,"items":{"type":"string","maxLength":120}},
+    "status":{"enum":["invited","active","suspended","revoked"]},
+    "createdAt":{"type":"string","format":"date-time"}
+  }
+}
