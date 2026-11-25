@@ -300,3 +300,13 @@ A Git push updates source control only. It does not authorize merging, provision
 - [x] Add backend visibility service, conformance tests, documentation and preview.
 - [ ] Connect trusted role/department resolver and tenant-scoped repositories; mount protected status and amount endpoints.
 - [ ] Audit amount reads and verify API, export, pagination and UI field-exposure controls with automated tests.
+
+
+## Phase 26 — Payroll visibility API and compensation audit
+- [x] Add protected read-only team payment-status and restricted compensation route declarations.
+- [x] Add gateway dispatch adapter that uses only the verified identity subject and validates query parameters.
+- [x] Enforce trusted department scope in the status projection and require durable compensation-read audit append; fail closed when audit append fails.
+- [x] Add implementation documentation and HTML API preview.
+- [ ] Implement and connect durable HR employee/payment/payroll repositories, trusted role/department resolver and append-only audit repository.
+- [ ] Mount routes in the real gateway, run unit/integration/security tests, and verify query-level department isolation, exports and pagination before production use.
+
