@@ -1,0 +1,25 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "title":"Employee workspace record",
+ "type":"object",
+ "required":["employee"],
+ "properties":{
+  "employee":{"type":"object","properties":{
+   "id":{"type":"string"},"employeeNumber":{"type":"string"},"displayName":{"type":"string"},
+   "departmentId":{"type":"string"},"positionId":{"type":"string"},"jobTitle":{"type":"string"},
+   "managerEmployeeId":{"type":"string"},"employmentType":{"type":"string"},
+   "startDate":{"type":"string"},"status":{"enum":["onboarding","active","on_leave","resigned","terminated","retired"]},
+   "version":{"type":"integer","minimum":1}
+  },"additionalProperties":false},
+  "lifecycleHistory":{"type":"array","items":{"type":"object","properties":{
+   "eventType":{"type":"string"},"status":{"type":"string"},"departmentId":{"type":"string"},
+   "positionId":{"type":"string"},"managerEmployeeId":{"type":"string"},
+   "effectiveAt":{"type":"string"},"createdAt":{"type":"string"},"sourceReference":{"type":"string"}
+  },"additionalProperties":false}},
+  "assets":{"type":"array","items":{"type":"object","properties":{
+   "assetId":{"type":"string"},"assetName":{"type":"string"},"category":{"type":"string"},
+   "assignedAt":{"type":"string"},"status":{"type":"string"},"returnedAt":{"type":"string"}
+  },"additionalProperties":false}}
+ },
+ "additionalProperties":false
+}
