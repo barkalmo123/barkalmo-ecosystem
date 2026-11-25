@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HR Attendance Record",
+  "type": "object",
+  "required": [
+    "id",
+    "employeeId",
+    "departmentId",
+    "clockInAt",
+    "status",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "employeeId": {
+      "type": "string"
+    },
+    "departmentId": {
+      "type": "string"
+    },
+    "clockInAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "clockOutAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "clockInLocation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "clockOutLocation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "enum": [
+        "web",
+        "mobile",
+        "kiosk",
+        "admin"
+      ]
+    },
+    "status": {
+      "enum": [
+        "open",
+        "closed",
+        "adjusted",
+        "void"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}
