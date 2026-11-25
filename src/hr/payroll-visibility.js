@@ -17,9 +17,10 @@ export function createPayrollVisibilityService({employeeRepository,paymentStatus
   permissions:RIGHTS,
   async teamPaymentStatus({actor,payPeriod,departmentId=null,limit=100}){
    if(!text(payPeriod)||!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_QUERY","A pay period and limit from 1 to 500 are required.");
-   const a=await access(actor);if(!a.roles.some(r=>TEAM_STATUS_ROLES.has(r)))fail("FORBIDDEN","Team payment-status access is not granted.");
-   const scopedDepartment=(a.primaryRole==="department_manager"||a.roles.includes("department_manager"))?null:departmentId;
-   const employees=await employeeRepository.list({limit,departmentId:scopedDepartment});
+   const a=await access(actor);if(a.permissions?.includes(RIGHTS.status)!==true)fail("FORBIDDEN","Team payment-status access is not granted.");
+   const isDepartmentManager=a.roles.includes("department_manager");
+   if(isDepartmentManager&&(!Array.isArray(a.departmentIds)||a.departmentIds.length===0))fail("FORBIDDEN","Department scope is not configured.");
+   const employees=await employeeRepository.list({limit,departmentId:isDepartmentManager?null:departmentId,departmentIds:isDepartmentManager?a.departmentIds:null});
    const ids=employees.map(e=>e.id);const statuses=await paymentStatusRepository.listForEmployees({employeeIds:ids,payPeriod});
    const byId=new Map(statuses.map(s=>[s.employeeId,s]));
    return Object.freeze(employees.map(e=>{const s=byId.get(e.id);return Object.freeze({employeeId:e.id,displayName:e.displayName,departmentId:e.departmentId,jobTitle:e.jobTitle,payPeriod,paymentStatus:s&&STATUS.has(s.status)?s.status:"not_processed",paidAt:s?.status==="paid"?(s.paidAt??null):null});}));
@@ -33,7 +34,7 @@ export function createPayrollVisibilityService({employeeRepository,paymentStatus
    if(department&&!global){const allowed=Array.isArray(a.departmentIds)?a.departmentIds:[];if(departmentId&&!allowed.includes(departmentId))fail("FORBIDDEN","Department managers may only view their assigned departments.");}
    const effectiveDepartment=global?departmentId:(departmentId??(a.departmentIds?.length===1?a.departmentIds[0]:null));
    const rows=await payrollAmountRepository.listForPeriod({payPeriod,departmentId:effectiveDepartment,departmentIds:global?null:a.departmentIds,limit});
-   return Object.freeze(rows.map(r=>Object.freeze({employeeId:r.employeeId,displayName:r.displayName,departmentId:r.departmentId,payPeriod:r.payPeriod,grossMinor:r.grossMinor,deductionsMinor:r.deductionsMinor,netMinor:r.netMinor,currency:r.currency,paymentStatus:r.paymentStatus})));
+   return Object.freeze(rows.filter(r=>inScope(r,a)).map(r=>Object.freeze({employeeId:r.employeeId,displayName:r.displayName,departmentId:r.departmentId,payPeriod:r.payPeriod,grossMinor:r.grossMinor,deductionsMinor:r.deductionsMinor,netMinor:r.netMinor,currency:r.currency,paymentStatus:r.paymentStatus})));
   }
  });
 }
