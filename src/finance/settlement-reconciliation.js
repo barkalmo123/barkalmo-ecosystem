@@ -17,8 +17,8 @@ export function createSettlementReconciliation({evidenceRepository,statementRepo
    if(evidence.scope!=="barkalmo_company"||line.accountScope!=="barkalmo_company")fail("FINANCIAL_BOUNDARY_VIOLATION","Only company-owned settlement records can be reconciled here.");
    if(evidence.amountMinor!==line.amountMinor||evidence.currency!==line.currency)fail("AMOUNT_CURRENCY_MISMATCH","Settlement and bank statement amount/currency must match exactly.");
    if(evidence.settlementReference&&evidence.settlementReference!==line.providerReference)fail("REFERENCE_MISMATCH","A matching provider reference is required.");
-   const result=await reconciliationRepository.matchAtomically({evidenceId,statementLineId,matchedBy:actor.accountId,matchedAt:clock().toISOString(),idempotencyKey,expectedEvidenceVersion:evidence.version,expectedStatementVersion:line.version});
-   await audit({actorId:actor.accountId,eventType:"finance.settlement.matched",targetId:result.id,reason,occurredAt:clock().toISOString()});return result;
+   const result=await reconciliationRepository.matchAtomically({evidenceId,statementLineId,matchedBy:actor.accountId,matchedAt:clock().toISOString(),idempotencyKey,reason,expectedEvidenceVersion:evidence.version,expectedStatementVersion:line.version});
+   if(reconciliationRepository.auditIsAtomic!==true)await audit({actorId:actor.accountId,eventType:"finance.settlement.matched",targetId:result.id,reason,occurredAt:clock().toISOString()});return result;
   },
   async exceptions({actor,limit=100}){
    await permit(actor,RIGHTS.read);if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Limit must be between 1 and 500.");
