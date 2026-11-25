@@ -79,6 +79,7 @@ create table if not exists commerce.storefronts (
   updated_at timestamptz not null default now()
 );
 create index if not exists storefronts_tenant_idx on commerce.storefronts(tenant_id, status);
+create unique index if not exists storefronts_tenant_storefront_uq on commerce.storefronts(tenant_id,storefront_id);
 
 create table if not exists commerce.orders (
   order_id text primary key,
