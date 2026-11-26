@@ -1,0 +1,13 @@
+node_modules
+.env
+community.db*
+uploads
+
+# Generated desktop/mobile build output and local tool caches
+dist/
+release/
+android/
+.gradle/
+**/.gradle/
+coverage/
+*.log
