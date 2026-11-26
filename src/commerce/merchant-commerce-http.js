@@ -19,6 +19,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    const receiptReview=/^\/v1\/merchant\/payment-submissions\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
    if(receiptReview&&request.method==="PATCH"){
     const input=body(request.body),status=input.status,reason=text(input.reason,"Review reason",500);
+    if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A review reason of at least 12 characters is required.");
     if(!["accepted","rejected"].includes(status))fail("INVALID_PAYMENT_REVIEW","Choose accepted or rejected.");
     const client=await pool.connect();let began=false;
     try{
