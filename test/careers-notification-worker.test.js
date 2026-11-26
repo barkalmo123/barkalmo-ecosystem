@@ -19,6 +19,6 @@ test("Careers worker records bounded provider failures for retry",async()=>{
  const worker=createCareersNotificationWorker({pool,sender:async()=>{throw Object.assign(new Error("Temporary"),{code:"RESEND_TEMPORARY_ERROR"});}});
  const result=await worker.runOnce();
  assert.deepEqual(result,{claimed:1,sent:0,failed:1});
- const update=calls.find(x=>x.sql.includes("status='failed'"));
+ const update=calls.find(x=>x.sql.includes("last_error_code=$4"));
  assert.ok(update);assert.equal(update.values[3],"RESEND_TEMPORARY_ERROR");
 });
