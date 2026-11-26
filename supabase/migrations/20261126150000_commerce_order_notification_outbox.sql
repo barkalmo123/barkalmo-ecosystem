@@ -2,7 +2,7 @@ create table if not exists commerce.notification_outbox (
   notification_id uuid primary key default gen_random_uuid(),
   event_key text not null unique check (length(event_key) between 8 and 240),
   tenant_id text not null,
-  order_id text not null,
+  order_id text not null references commerce.orders(order_id) on delete restrict,
   customer_id text not null,
   event_type text not null check (event_type in ('order_received','payment_confirmed','fulfilment_updated')),
   variables jsonb not null default '{}'::jsonb check (jsonb_typeof(variables)='object'),
@@ -14,7 +14,6 @@ create table if not exists commerce.notification_outbox (
   provider_message_id text,
   last_error_code text,
   created_at timestamptz not null default now(),
-  foreign key (tenant_id,order_id) references commerce.orders(tenant_id,order_id) on delete restrict,
   foreign key (tenant_id,customer_id) references commerce.customers(tenant_id,customer_id) on delete restrict
 );
 create index if not exists commerce_notification_outbox_due_idx
