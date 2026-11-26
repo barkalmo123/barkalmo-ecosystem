@@ -22,3 +22,12 @@ This migration and repository target a **dedicated HR PostgreSQL database**. The
 4. Only then compose the HR product adapter and mount the HR dispatcher. This commit does not point the running API at a new database or claim that the HR endpoints are live.
 
 The migration is intentionally not included in Supabase central migrations. The central DB remains responsible for identity, access control and platform audit.
+
+
+## Phase 83B — Employee lifecycle API hardening
+
+- The public HR employee-create API now accepts only an explicit allowlist of non-sensitive employment fields. It rejects arbitrary payload keys, salary/compensation data, direct account identity links and Careers handoff IDs. Verified identity linking remains the responsibility of the dedicated HR onboarding handoff service.
+- Employee creation validates employment type against the HR database enum, bounds display name/job title/employee number, validates calendar dates, and always creates the record in `onboarding` status.
+- Employment-status changes require a positive `expectedVersion`; employee lifecycle and department-transfer writes now return a conflict when an optimistic update loses a race rather than misreporting a missing employee.
+- Added HR domain tests for input allowlisting, identity-link rejection, valid employment types/dates, mandatory version checks, stale-write conflicts and privacy-safe directory output.
+- These are source and CI changes only. They do not apply migrations to an HR database or activate HR endpoints. The separate HR database and its TLS credentials remain a release prerequisite.
