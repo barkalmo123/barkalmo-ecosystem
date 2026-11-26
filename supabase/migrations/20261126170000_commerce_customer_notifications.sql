@@ -9,7 +9,6 @@ create table if not exists commerce.customer_notifications (
   body text not null check (length(body) between 2 and 500),
   read_at timestamptz,
   created_at timestamptz not null default now(),
-  foreign key (tenant_id,order_id) references commerce.orders(tenant_id,order_id) on delete restrict
 );
 create index if not exists commerce_customer_notifications_account_created_idx
   on commerce.customer_notifications(account_id,created_at desc);
