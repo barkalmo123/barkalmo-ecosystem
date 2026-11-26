@@ -11,6 +11,7 @@ export default defineConfig({
         "account.html",
         "login.html",
         "workspace.html",
+        "customer-dashboard.html",
         "create-account.html",
         "accept-invitation.html",
         "account-security.html",
