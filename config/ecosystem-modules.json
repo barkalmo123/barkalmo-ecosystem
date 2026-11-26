@@ -335,6 +335,123 @@
       "path": "/admin-team-operations.html",
       "private": true,
       "keywords": []
+    },
+    {
+      "id": "barkalmo-database",
+      "name": "Barkalmo Database v1.0",
+      "group": "Platform Infrastructure",
+      "description": "Independent Barkalmo database product, integrated only through approved APIs; it is not merged into the ecosystem identity database.",
+      "status": "planned",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "offline-company-system",
+      "name": "Offline Company System",
+      "group": "Internal Operations",
+      "description": "Separate offline-first company operations product with controlled synchronization and reconciliation.",
+      "status": "planned",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "barkalmo-family-system",
+      "name": "Barkalmo Family System",
+      "group": "Restricted Administration",
+      "description": "Separate family membership, governance and finance workspace with its own restricted access and data boundaries.",
+      "status": "planned",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "admin-accounts",
+      "name": "Account Administration",
+      "group": "Administration",
+      "description": "Manage existing accounts, invitations, role assignments and access reviews.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-accounts.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-permissions",
+      "name": "Roles & Permissions",
+      "group": "Administration",
+      "description": "Manage role grants and permission policies with audit controls.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-permissions.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-audit",
+      "name": "Audit & Security",
+      "group": "Administration",
+      "description": "Review security events, audit trails and access operations.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-audit.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-organization",
+      "name": "Organization Management",
+      "group": "Administration",
+      "description": "Manage organizational structure and assigned administrative scopes.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-organization.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-employees",
+      "name": "Employee Directory",
+      "group": "Administration",
+      "description": "Manage employee directory records and authorized employee administration.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-employees.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-departments",
+      "name": "Department Management",
+      "group": "Administration",
+      "description": "Manage departments and department-level permissions.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-hr-departments.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-employee-lifecycle",
+      "name": "Employee Lifecycle",
+      "group": "Administration",
+      "description": "Manage employee lifecycle, onboarding and exit processes.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-employee-lifecycle.html",
+      "keywords": []
+    },
+    {
+      "id": "admin-workforce",
+      "name": "Workforce Planning",
+      "group": "Administration",
+      "description": "Plan positions, budgets and workforce requirements.",
+      "status": "foundation",
+      "private": true,
+      "path": "/admin-workforce.html",
+      "keywords": []
+    },
+    {
+      "id": "employee-self-service",
+      "name": "Employee Self-Service",
+      "group": "Internal Operations",
+      "description": "Employee-facing workspace for authorized personal records and HR actions.",
+      "status": "foundation",
+      "private": true,
+      "path": "/employee-dashboard.html",
+      "keywords": []
     }
   ],
   "statusLabels": {
