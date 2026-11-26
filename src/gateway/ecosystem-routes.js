@@ -53,7 +53,7 @@ const routeDispatcherIds = Object.freeze({
   "admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
   "identity-invitation-accept":"identityAdministration",
   "audit-event-ingest":"auditSecurity", "admin-audit-events":"auditSecurity", "admin-security-overview":"auditSecurity",
-  "hr-onboarding-receive-hire":"hrEmployeeOnboarding", "hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
+  "hr-onboarding-receive-hire":"hrEmployeeOnboarding", "hr-onboarding-departments":"hrEmployeeOnboarding", "hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
   "hr-onboarding-tasks":"hrEmployeeOnboarding", "hr-onboarding-documents":"hrEmployeeOnboarding",
   "hr-onboarding-equipment":"hrEmployeeOnboarding", "hr-onboarding-account-activation":"hrEmployeeOnboarding",
   "hr-onboarding-directory":"hrEmployeeOnboarding",
