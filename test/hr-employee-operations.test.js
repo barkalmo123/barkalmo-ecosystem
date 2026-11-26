@@ -27,7 +27,7 @@ test("employee creation accepts only approved HR fields and forces onboarding st
  const {service,calls}=setup();
  const result=await service.addEmployee({actor,reason:"Approved recruitment",employee:{
   displayName:"  Alex User ",departmentId:"dep-1",jobTitle:"Analyst",employmentType:"full_time",
-  employeeNumber:"EMP-01",startDate:"2026-12-01",status:"active"
+  employeeNumber:"EMP-01",startDate:"2026-12-01"
  }});
  assert.equal(result.displayName,"Alex User");
  assert.equal(result.status,"onboarding");
