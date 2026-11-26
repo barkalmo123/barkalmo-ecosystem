@@ -45,9 +45,10 @@ export function createEmployeeOnboardingDispatch({onboardingService}={}){
     if(Object.keys(b).some(k=>!["action","status","evidenceReference","expectedVersion","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(200,{data:{task:await onboardingService.completeTask({actor,onboardingId:match[1],taskKey:match[2],status:b.status,evidenceReference:b.evidenceReference,expectedVersion:b.expectedVersion,reason:b.reason})}});
    }
-   if(route.id==="hr-onboarding-documents"&&method==="POST"&&path.match(/^\\/v1\\/hr\\/onboarding\\/documents\\/([A-Za-z0-9_-]{1,100})\\/upload$/)){
-    const id=path.match(/^\\/v1\\/hr\\/onboarding\\/documents\\/([A-Za-z0-9_-]{1,100})\\/upload$/)?.[1];
-    const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>![ "filename","contentType","sizeBytes","reason" ].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
+   if(route.id==="hr-onboarding-documents"&&method==="POST"&&path.startsWith("/v1/hr/onboarding/documents/")&&path.endsWith("/upload")){
+    const id=path.split("/")[5];
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||""))return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
+    const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>!["filename","contentType","sizeBytes","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(201,{data:{upload:await onboardingService.createEmploymentDocumentUpload({actor,onboardingId:id,...b})}});
    }
    if(route.id==="hr-onboarding-documents"&&method==="POST"){
