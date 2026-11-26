@@ -25,6 +25,8 @@ HR approval is a separate, explicit action. Only after HR approval creates the e
 
 The HR routing queue is department-scoped. If no active HR departments exist, routing is blocked until an authorised HR administrator creates one. Private CV/document storage and employee account activation remain disabled until their secure storage and identity-invitation integrations are configured.
 
+Careers email updates use a private transactional outbox in the central database. Interview scheduling/changes, assessment assignments and offer events enqueue notices in the same transaction as the business action. A bounded Resend worker sends only to active, verified central identity accounts, escapes all candidate/recruiter text, retries transient failures with backoff and records provider delivery IDs. The worker runs in the existing API process; no additional Render service is required. These are transactional notices, not marketing subscriptions.
+
 ## Source and content consolidation
 
 Legacy GitHub repositories and Pory/Airtable content are imported as source and data, then adapted to internal routes and shared authentication. They are not embedded as external pages or exposed as outbound links for the normal user journey. Preserve source assets and datasets; inventory storage and external dependencies before migration.
