@@ -41,7 +41,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
        order by s.name asc limit $3`,[query,category,limit]);
     return reply(200,{data:{items:rows}});
    }
-   if(route.id==="marketplace-storefront-detail"){
+   if(route.id==="marketplace-storefront-list"&&request.pathname!=="/v1/marketplace/storefronts"){
     const match=/^\/v1\/marketplace\/storefronts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(request.pathname);
     if(!match)return reply(404,{error:{code:"STOREFRONT_NOT_FOUND",requestId:request.requestId}});
     const {rows}=await pool.query(`
