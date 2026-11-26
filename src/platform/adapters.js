@@ -22,6 +22,7 @@ import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 import {createCommerceDispatcher} from "../commerce/commerce-dispatch.js";
 import {createCommercePaymentAdminDispatch} from "../commerce/commerce-payment-admin-http.js";
+import {createMerchantCommerceDispatch} from "../commerce/merchant-commerce-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -50,5 +51,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const careers=createCentralCareersDispatcher({pool});
  const commerce=createCommerceDispatcher({pool,env});
  const commercePayments=createCommercePaymentAdminDispatch({pool});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,adminAccountAdministration:identityAdministration,identityAdministration})});
+ const merchantCommerce=createMerchantCommerceDispatch({pool});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
