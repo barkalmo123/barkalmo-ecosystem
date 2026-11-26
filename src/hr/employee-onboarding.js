@@ -68,7 +68,7 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    const saved=await repository.createEquipmentAllocation({onboardingId,employeeId:current.employeeId,allocation:{assetId:asset.assetId,conditionAtHandover:asset.condition,serialNumber:asset.serialNumber||null,handedOverBy:actor.accountId,handedOverAt:clock().toISOString(),employeeAcknowledgementReference:asset.employeeAcknowledgementReference||null,status:"allocated"}});await log(actor,"hr.onboarding_equipment_allocated",saved.id,reason);return saved;
   },
   async returnEquipment({actor,onboardingId,allocationId,condition,reason}){
-   await permit(actor,RIGHTS.equipment);if(!text(allocationId)||!text(condition)||!text(reason))fail("INVALID_ASSET_RETURN","Allocation, return condition and reason required.");
+   await permit(actor,RIGHTS.equipment);if(!text(allocationId)||!text(condition)||!text(reason))fail("INVALID_ASSET_RETURN","Allocation, return condition and reason required.");const current=await caseOf(onboardingId);await permitDepartment(actor,current.departmentId);
    const saved=await repository.updateEquipment({onboardingId,allocationId,patch:{status:"returned",conditionAtReturn:condition,returnedBy:actor.accountId,returnedAt:clock().toISOString(),returnReason:reason}});if(!saved)fail("ASSET_ALLOCATION_NOT_FOUND","Equipment allocation not found.");await log(actor,"hr.onboarding_equipment_returned",allocationId,reason);return saved;
   },
   async requestAccountActivation({actor,onboardingId,reason}){
