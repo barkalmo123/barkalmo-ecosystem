@@ -725,13 +725,9 @@ const [backendReady, setBackendReady] =
 
   // Cloud workspace session and project sync.
   const [cloudOpen, setCloudOpen] = useState(false);
-  const [cloudMode, setCloudMode] = useState("login");
-  const [cloudEmail, setCloudEmail] = useState("");
-  const [cloudPassword, setCloudPassword] = useState("");
+
   const [cloudUser, setCloudUser] = useState(null);
-  const [cloudToken, setCloudToken] = useState(() =>
-    window.sessionStorage.getItem("barkalmo-cloud-token") || ""
-  );
+  const [cloudToken, setCloudToken] = useState("");
   const [cloudProjects, setCloudProjects] = useState([]);
   const [cloudProjectId, setCloudProjectId] = useState(null);
   const [cloudRevision, setCloudRevision] = useState(0);
@@ -755,56 +751,51 @@ const [backendReady, setBackendReady] =
 
 
   useEffect(() => {
-    if (!cloudToken) return undefined;
+    const auth = window.barkalmoAuth;
+    if (!auth?.isConfigured) {
+      setCloudError("Central Barkalmo account authentication is not configured.");
+      return undefined;
+    }
     let cancelled = false;
-    cloudApi.me(cloudToken)
-      .then(async result => {
+    const syncAccount = async (session) => {
+      try {
+        const accessToken = session?.access_token || await auth.getAccessToken();
+        const { data, error } = await auth.getUser();
+        if (error) throw error;
         if (cancelled) return;
-        setCloudUser(result.user);
-        const data = await cloudApi.listProjects(cloudToken);
-        if (!cancelled) setCloudProjects(data.projects || []);
-      })
-      .catch(error => {
-        if (cancelled) return;
-        window.sessionStorage.removeItem("barkalmo-cloud-token");
-        setCloudToken("");
-        setCloudUser(null);
-        setCloudProjects([]);
-        setCloudError(error.message || "Cloud session expired. Sign in again.");
-      });
-    return () => { cancelled = true; };
-  }, [cloudToken]);
+        setCloudUser(data?.user || null);
+        setCloudToken(accessToken || "");
+        if (data?.user && accessToken) {
+          const projects = await cloudApi.listProjects(accessToken);
+          if (!cancelled) setCloudProjects(projects.projects || []);
+        } else {
+          setCloudProjects([]);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setCloudUser(null);
+          setCloudToken("");
+          setCloudProjects([]);
+          setCloudError(error.message || "Could not load your central account session.");
+        }
+      }
+    };
+    syncAccount();
+    const listener = auth.onAuthStateChange((_event, session) => { syncAccount(session); });
+    return () => {
+      cancelled = true;
+      listener?.data?.subscription?.unsubscribe?.();
+    };
+  }, []);
 
   async function handleCloudAuth(event) {
-    event.preventDefault();
-    setCloudBusy(true);
-    setCloudError("");
-    try {
-      const result = cloudMode === "register"
-        ? await cloudApi.register(cloudEmail, cloudPassword)
-        : await cloudApi.login(cloudEmail, cloudPassword);
-      window.sessionStorage.setItem("barkalmo-cloud-token", result.token);
-      setCloudToken(result.token);
-      setCloudUser(result.user);
-      setCloudPassword("");
-      const data = await cloudApi.listProjects(result.token);
-      setCloudProjects(data.projects || []);
-      setCloudError("");
-    } catch (error) {
-      setCloudError(error.message || "Could not connect to the cloud account.");
-    } finally {
-      setCloudBusy(false);
-    }
+    event?.preventDefault?.();
+    window.location.assign("/account.html?mode=signin&returnTo=%2Fcode-studio%2F");
   }
 
   function signOutCloud() {
-    window.sessionStorage.removeItem("barkalmo-cloud-token");
-    setCloudToken("");
-    setCloudUser(null);
-    setCloudProjects([]);
-    setCloudProjectId(null);
-    setCloudRevision(0);
-    setCloudError("");
+    setCloudOpen(false);
+    setCloudError("Your central Barkalmo account remains signed in. Use Account Security to sign out everywhere.");
   }
 
   async function refreshCloudProjects() {
@@ -1676,93 +1667,34 @@ async function runCode() {
         <div className="modal-backdrop" onClick={() => setCloudOpen(false)}>
           <div className="modal cloud-modal" onClick={event => event.stopPropagation()}>
             <div className="cloud-modal-heading">
-              <div>
-                <h3>Barkalmo Cloud</h3>
-                <p>Sign in to sync projects across your devices.</p>
-              </div>
-              <button className="cloud-close" onClick={() => setCloudOpen(false)} aria-label="Close cloud panel">
-                <X size={16} />
-              </button>
+              <div><h3>Code Studio projects</h3><p>Projects are saved under your central Barkalmo account.</p></div>
+              <button className="cloud-close" onClick={() => setCloudOpen(false)} aria-label="Close projects panel"><X size={16} /></button>
             </div>
-
             {cloudUser ? (
               <>
-                <div className="cloud-account">
-                  <strong>{cloudUser.email}</strong>
-                  <span>Cloud account connected</span>
-                </div>
+                <div className="cloud-account"><strong>{cloudUser.email}</strong><span>Central account connected</span></div>
                 <div className="cloud-project-actions">
-                  <button className="modal-primary" onClick={saveCloudProject} disabled={cloudBusy}>
-                    {cloudBusy ? "Working..." : "Save current project"}
-                  </button>
-                  <button className="modal-secondary" onClick={refreshCloudProjects} disabled={cloudBusy}>
-                    Refresh list
-                  </button>
+                  <button className="modal-primary" onClick={saveCloudProject} disabled={cloudBusy}>{cloudBusy ? "Working..." : "Save current project"}</button>
+                  <button className="modal-secondary" onClick={refreshCloudProjects} disabled={cloudBusy}>Refresh list</button>
                 </div>
-                <div className="cloud-project-list">
-                  <strong>Saved projects</strong>
-                  {cloudProjects.length === 0 ? (
-                    <p>No cloud projects yet. Save this project to get started.</p>
-                  ) : cloudProjects.map(project => (
+                <div className="cloud-project-list"><strong>Saved projects</strong>
+                  {cloudProjects.length === 0 ? <p>No cloud projects yet. Save this project to get started.</p> : cloudProjects.map(project => (
                     <div className="cloud-project-row" key={project.id}>
-                      <div>
-                        <strong>{project.name}</strong>
-                        <span>Revision {project.revision} · {new Date(project.updated_at).toLocaleString()}</span>
-                      </div>
-                      <button className="modal-secondary" onClick={() => loadCloudProject(project.id)} disabled={cloudBusy}>
-                        Open
-                      </button>
+                      <div><strong>{project.name}</strong><span>Revision {project.revision} · {new Date(project.updated_at).toLocaleString()}</span></div>
+                      <button className="modal-secondary" onClick={() => loadCloudProject(project.id)} disabled={cloudBusy}>Open</button>
                     </div>
                   ))}
                 </div>
-                <div className="modal-actions">
-                  <button className="modal-secondary" onClick={signOutCloud}>Sign out</button>
-                  <button className="modal-secondary" onClick={() => setCloudOpen(false)}>Close</button>
-                </div>
+                <div className="modal-actions"><button className="modal-secondary" onClick={() => setCloudOpen(false)}>Close</button></div>
               </>
             ) : (
-              <form onSubmit={handleCloudAuth}>
-                <label className="cloud-label" htmlFor="cloud-email">Email</label>
-                <input
-                  id="cloud-email"
-                  className="cloud-input"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={cloudEmail}
-                  onChange={event => setCloudEmail(event.target.value)}
-                  placeholder="you@example.com"
-                />
-                <label className="cloud-label" htmlFor="cloud-password">Password</label>
-                <input
-                  id="cloud-password"
-                  className="cloud-input"
-                  type="password"
-                  autoComplete={cloudMode === "register" ? "new-password" : "current-password"}
-                  minLength={cloudMode === "register" ? 12 : 1}
-                  maxLength={128}
-                  required
-                  value={cloudPassword}
-                  onChange={event => setCloudPassword(event.target.value)}
-                  placeholder={cloudMode === "register" ? "At least 12 characters" : "Your password"}
-                />
-                {cloudError && <div className="cloud-message" role="status">{cloudError}</div>}
-                <div className="cloud-auth-actions">
-                  <button className="modal-primary" type="submit" disabled={cloudBusy}>
-                    {cloudBusy ? "Please wait..." : cloudMode === "register" ? "Create account" : "Sign in"}
-                  </button>
-                  <button
-                    className="modal-secondary"
-                    type="button"
-                    onClick={() => { setCloudMode(cloudMode === "login" ? "register" : "login"); setCloudError(""); }}
-                  >
-                    {cloudMode === "login" ? "Create account" : "Back to sign in"}
-                  </button>
-                </div>
-                <p className="cloud-security-note">Your password is protected with Argon2id hashing. Your session token is kept in this browser tab.</p>
-              </form>
+              <div className="cloud-account">
+                <strong>Sign in to your Barkalmo account</strong>
+                <span>Code Studio uses the same account as the rest of the Ecosystem. It does not create a separate account.</span>
+                <div className="cloud-project-actions"><button className="modal-primary" onClick={handleCloudAuth}>Continue to Barkalmo sign in</button></div>
+              </div>
             )}
-            {cloudUser && cloudError && <div className="cloud-message" role="status">{cloudError}</div>}
+            {cloudError && <div className="cloud-message" role="status">{cloudError}</div>}
           </div>
         </div>
       )}

@@ -1,48 +1,8 @@
-const rawApiUrl = import.meta.env.VITE_API_URL || "http://localhost:10000";
-const API_BASE = /^https?:\/\//i.test(rawApiUrl) ? rawApiUrl.replace(/\/$/, "") : `https://${rawApiUrl}`;
-
-async function request(path, { token, method = "GET", body } = {}) {
-  const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (token) headers.Authorization = `Bearer ${token}`;
-  let response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-  } catch {
-    throw new Error("Cannot reach Barkalmo Cloud. Check your connection and try again.");
-  }
-  const payload = response.status === 204 ? null : await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload?.error || `Cloud request failed (${response.status}).`);
-  return payload;
-}
-
-export const register = (email, password) =>
-  request("/api/auth/register", { method: "POST", body: { email, password } });
-
-export const login = (email, password) =>
-  request("/api/auth/login", { method: "POST", body: { email, password } });
-
-export const me = token => request("/api/me", { token });
-
-export const listProjects = token => request("/api/projects", { token });
-
-export const getProject = (token, id) =>
-  request(`/api/projects/${encodeURIComponent(id)}`, { token });
-
-export const saveProject = (token, id, project) =>
-  request(`/api/projects/${encodeURIComponent(id)}`, {
-    token,
-    method: "PUT",
-    body: project
-  });
-
-
-export const createRuntimeJob = (token, job) =>
-  request("/api/runtime/jobs", { token, method: "POST", body: job });
-
-export const getRuntimeJob = (token, jobToken) =>
-  request(`/api/runtime/jobs/${encodeURIComponent(jobToken)}`, { token });
+function client(){const value=window.barkalmoSupabase;if(!value?.auth)throw new Error("Central Barkalmo account session is unavailable.");return value;}
+async function currentUser(){const {data,error}=await client().auth.getUser();if(error||!data?.user)throw new Error("Sign in with your Barkalmo account to use cloud projects.");return data.user;}
+export async function me(){const user=await currentUser();return {user};}
+export async function listProjects(){await currentUser();const {data,error}=await client().from("studio_projects").select("id,name,revision,updated_at").order("updated_at",{ascending:false}).limit(100);if(error)throw new Error(error.message||"Could not load Code Studio projects.");return {projects:data||[]};}
+export async function getProject(_token,id){await currentUser();const {data,error}=await client().from("studio_projects").select("id,name,files,revision,updated_at").eq("id",id).single();if(error)throw new Error(error.message||"Could not load this project.");return {project:data};}
+export async function saveProject(_token,id,project){const user=await currentUser();const {data:existing,error:readError}=await client().from("studio_projects").select("revision").eq("id",id).maybeSingle();if(readError)throw new Error(readError.message||"Could not check project revision.");let result;if(existing){if(Number(existing.revision)!==Number(project.revision))throw new Error("This project changed in another session. Refresh your project list before saving.");result=await client().from("studio_projects").update({name:project.name,files:project.files,revision:Number(existing.revision)+1,updated_at:new Date().toISOString()}).eq("id",id).select("id,name,revision,updated_at").single();}else{result=await client().from("studio_projects").insert({id,owner_id:user.id,name:project.name,files:project.files,revision:1}).select("id,name,revision,updated_at").single();}if(result.error)throw new Error(result.error.message||"Could not save project.");return {project:result.data};}
+export async function createRuntimeJob(){throw new Error("Managed cloud execution is not yet connected to the isolated runtime worker. Browser JavaScript and installed desktop runtimes remain available.");}
+export async function getRuntimeJob(){throw new Error("Managed cloud execution is not yet connected to the isolated runtime worker.");}

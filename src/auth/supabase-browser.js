@@ -21,6 +21,7 @@ if(typeof window!=="undefined"&&!window.barkalmoAuth){
   const callback=new URL("/login.html",window.location.origin);
   const returnTo=new URLSearchParams(window.location.search).get("returnTo");
   if(returnTo&&returnTo.startsWith("/")&&!returnTo.startsWith("//")&&!returnTo.includes("\\"))callback.searchParams.set("returnTo",returnTo);
+  window.barkalmoSupabase=client;
   window.barkalmoAuth=createBarkalmoAuthBridge(client,{redirectTo:callback.href});
  }else{
   window.barkalmoAuth=Object.freeze({isConfigured:false,getAccessToken:async()=>null,signInWithPassword:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signUp:async()=>({error:new Error("Supabase browser authentication is not configured.")}),sendMagicLink:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signOut:async()=>({error:new Error("Supabase browser authentication is not configured.")})});
