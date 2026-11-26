@@ -125,9 +125,9 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
      const q=await pool.query("update commerce.customer_notifications set read_at=now() where account_id=$1 and read_at is null returning notification_id",[actor]);
      return reply(200,{data:{markedRead:q.rowCount||0}});
     }
-    const readNotification=/^\\/v1\\/customer\\/notifications\\/([0-9a-f-]{36})\\/read$/.exec(request.pathname);
+    const readNotification=/^\/v1\/customer\/notifications\/([0-9a-f-]{36})\/read$/.exec(request.pathname);
     if(readNotification&&request.method==="POST"){
-     const q=await pool.query("update commerce.customer_notifications set read_at=coalesce(read_at,now()) where notification_id=$1 and account_id=$2 returning notification_id as \\"notificationId\\",read_at as \\"readAt\\"",[readNotification[1],actor]);
+     const q=await pool.query(`update commerce.customer_notifications set read_at=coalesce(read_at,now()) where notification_id=$1 and account_id=$2 returning notification_id as "notificationId",read_at as "readAt"`,[readNotification[1],actor]);
      if(!q.rows[0])return reply(404,{error:{code:"NOTIFICATION_NOT_FOUND",requestId:request.requestId}});
      return reply(200,{data:{notification:q.rows[0]}});
     }
