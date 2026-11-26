@@ -46,3 +46,20 @@ test("unsupported extensions and oversized files are rejected",async()=>{
  const tooLarge=createPrivateHrDocumentAdapter({env,fetchImpl:async()=>({ok:true,headers:new Headers({"content-length":String(huge.length)})})});
  await assert.rejects(()=>tooLarge.getPrivateFile({fileId:"candidate/file.pdf",ownerId:"candidate"}),{code:"DOCUMENT_TOO_LARGE"});
 });
+
+test("HR upload tickets are short-lived, private and scoped to candidate onboarding",async()=>{
+ let request;
+ const adapter=createPrivateHrDocumentAdapter({env,fetchImpl:async(url,options)=>{request={url,options};return {ok:true,json:async()=>({signedURL:"/object/upload/sign/hr-private-documents/candidate/case/file.pdf",token:"signed-upload-token"})};}});
+ const ticket=await adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-123",filename:"employment.pdf",contentType:"application/pdf",sizeBytes:2048});
+ assert.equal(ticket.method,"PUT");
+ assert.equal(ticket.expiresIn,120);
+ assert.match(ticket.fileId,/^candidate\/case-123\/[0-9a-f-]+\.pdf$/);
+ assert.match(ticket.uploadUrl,/token=signed-upload-token/);
+ assert.equal(request.options.method,"POST");
+ assert.equal(request.options.headers.apikey,env.BARKALMO_HR_STORAGE_SERVICE_ROLE_KEY);
+});
+test("HR upload tickets reject unsupported or oversized files before storage calls",async()=>{
+ const adapter=createPrivateHrDocumentAdapter({env,fetchImpl:async()=>{throw new Error("must not fetch");}});
+ await assert.rejects(()=>adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-1",filename:"cv.exe",contentType:"application/octet-stream",sizeBytes:100}),{code:"DOCUMENT_TYPE_NOT_ALLOWED"});
+ await assert.rejects(()=>adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-1",filename:"cv.pdf",contentType:"application/pdf",sizeBytes:10*1024*1024+1}),{code:"INVALID_DOCUMENT_UPLOAD"});
+});
