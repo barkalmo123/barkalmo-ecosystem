@@ -45,7 +45,9 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
- const aiChat=createAiChatDispatch({client:createSharedAiClient({env,fetchImpl})});
+ const sharedAiClient=createSharedAiClient({env,fetchImpl});
+ console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
+ const aiChat=createAiChatDispatch({client:sharedAiClient});
  const careers=createCentralCareersDispatcher({pool});
  return Object.freeze({
   authenticate:auth,
