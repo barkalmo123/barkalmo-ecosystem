@@ -16,7 +16,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "careers",
   "aiChat",
   "commerce",
-  "commercePayments"
+  "commercePayments",
+  "merchantCommerce"
 ]);
 
 export function validateProductAdapters(adapters) {
