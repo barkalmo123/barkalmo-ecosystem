@@ -33,7 +33,7 @@ The owner predicate must be part of every SQL statement, not merely a prior appl
 
 `database/migrations/001_builder_project_storage.sql` defines a private `builder` schema with projects and immutable version snapshots. It enables RLS and deliberately grants access only to the server-side `service_role`. The schema must not be exposed to the Data API. The service role bypasses RLS, so it must remain server-side and must never be sent to the browser.
 
-**The SQL file is a proposal only. It has not been applied to the connected Supabase project.** Before applying it, review the migration against the live project, confirm the backend's database connection method, configure backups and run migration verification.
+**The original SQL file remains a historical proposal. The production-shaped Supabase migration `20261127150000_website_builder_cloud_projects.sql` has been applied to the connected Ecosystem project; forced RLS and backend-only policies were verified on both project tables.** Before applying it, review the migration against the live project, confirm the backend's database connection method, configure backups and run migration verification.
 
 ## Limits and validation
 
