@@ -51,7 +51,8 @@ function renderAuthoring(host,c){
 }
 async function run(fn){if(state.busy)return;state.busy=true;try{await fn()}catch(e){msg(e.message||"The operation failed.")}finally{state.busy=false}}
 async function select(c){state.selected=c;await Promise.all([loadModules(c),loadAssessments(c)]);render()}
-async function loadModules(c){const r=await api.request("/api/tutor/academy/courses/"+encodeURIComponent(c.courseKey)+"/modules");state.modules=r.data||[]}\nasync function loadAssessments(c){const r=await api.request("/api/tutor/academy/assessments/course/"+encodeURIComponent(c.courseKey));state.assessments=r.data||[]}
+async function loadModules(c){const r=await api.request("/api/tutor/academy/courses/"+encodeURIComponent(c.courseKey)+"/modules");state.modules=r.data||[]}
+async function loadAssessments(c){const r=await api.request("/api/tutor/academy/assessments/course/"+encodeURIComponent(c.courseKey));state.assessments=r.data||[]}
 async function load(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy-operations.html");return}
  try{const r=await api.request("/api/admin/academy/courses");state.admin=true;state.courses=r.data||[]}catch{try{const r=await api.request("/api/tutor/academy/assigned-courses");state.assigned=r.data||[]}catch(e){msg(e.message||"Your account does not have Academy staff permissions.");render();return}}
