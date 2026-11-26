@@ -155,7 +155,7 @@ export function createCheckoutService({ repository, idFactory = () => globalThis
           reservationExpiresAt
         });
         // Order, stock reservation, and line snapshots commit or roll back together.
-        await tx.reserveInventory({ tenantId: storefront.tenantId, orderId, items: snapshots, expiresAt: reservationExpiresAt });
+        await tx.reserveInventory({ tenantId: storefront.tenantId, orderId, items: snapshots, subtotalMinor, expiresAt: reservationExpiresAt });
         await tx.createOrderItems({ tenantId: storefront.tenantId, orderId, items: snapshots });
         const tracking = await tx.createTrackingGrant({ tenantId: storefront.tenantId, orderId, customerId: customerRecord.customerId });
         return Object.freeze({
