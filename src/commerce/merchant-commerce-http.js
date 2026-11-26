@@ -50,7 +50,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,status,seo)
       select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,'draft',$9::jsonb
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
-       where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and
+       where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and t.default_currency is not null and
         (t.owner_account_id=$10 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$10 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
       returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",status`,
       [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
