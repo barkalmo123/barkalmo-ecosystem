@@ -77,7 +77,7 @@ function render() {
       <a class="platform-brand" href="#home" aria-label="Barkalmo home"><span class="platform-brand-mark">b</span><span>barkalmo<span>.</span></span></a>
       <button class="platform-menu-toggle" aria-expanded="false" aria-controls="platform-nav">☰ <span>Menu</span></button>
       <nav class="platform-nav" id="platform-nav" aria-label="Main navigation">
-        <a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#academy">Academy</a><a href="#products">Products</a><a href="#contact">Contact</a>
+        <a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#academy">Academy</a><a href="#products">Products</a><a href="/portal.html">All modules</a><a href="#contact">Contact</a>
       </nav>
       <a class="platform-header-cta" href="/login.html">Sign in <span>↗</span></a>
     </header>
