@@ -8,11 +8,11 @@ declare display_name_value text;
 begin
  display_name_value := coalesce(nullif(btrim(new.raw_user_meta_data->>'display_name'),''), split_part(new.email,'@',1));
  insert into identity_private.accounts(id,email,display_name,status,created_at,verified_at)
- values(new.id::text,lower(new.email),left(display_name_value,100),'active',coalesce(new.created_at,now()),new.email_confirmed_at)
+ values(new.id::text,lower(new.email),left(display_name_value,100),case when new.email_confirmed_at is null then 'invited' else 'active' end,coalesce(new.created_at,now()),new.email_confirmed_at)
  on conflict(id) do update set
   email=excluded.email,
   display_name=case when identity_private.accounts.display_name='' then excluded.display_name else identity_private.accounts.display_name end,
-  status=case when identity_private.accounts.status='invited' then 'active' else identity_private.accounts.status end,
+  status=case when identity_private.accounts.status='invited' and excluded.verified_at is not null then 'active' else identity_private.accounts.status end,
   verified_at=coalesce(excluded.verified_at,identity_private.accounts.verified_at),
   updated_at=now();
  return new;
