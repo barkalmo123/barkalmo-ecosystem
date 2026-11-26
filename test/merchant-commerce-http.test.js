@@ -43,3 +43,13 @@ test("merchant storefront design rejects unsafe themes and unknown fields",async
  const result=await response.json();
  assert.equal(response.status,400);assert.equal(result.error.code,"INVALID_THEME");
 });
+
+test("merchant product creation assigns a tenant-owned category, search tags and opening stock",async()=>{
+ const statements=[];let seq=0;
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select s.tenant_id"))return {rows:[{tenant_id:"tenant-123",default_currency:"KES"}]};if(sql.includes("insert into commerce.product_categories"))return {rows:[{category_id:"category-1"}]};if(sql.includes("insert into commerce.products"))return {rows:[{productId:"product-1",tenantId:"tenant-123",storefrontId:"store-123",name:"Wireless headphones",slug:"wireless-headphones",description:"Bluetooth audio",currency:"KES",priceMinor:250000,imageUrl:null,categoryId:"category-1",status:"draft"}]};if(sql.includes("insert into commerce.product_tags"))return {rows:[{tag_id:"tag-1"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client},idFactory:()=>("id-"+(++seq))});
+ const response=await dispatch(route,request("POST","/v1/merchant/stores/store-123/products",{name:"Wireless headphones",slug:"wireless-headphones",description:"Bluetooth audio",priceMinor:250000,stockQuantity:12,categoryName:"Electronics",tags:["Bluetooth","audio"]}));
+ const result=await response.json();
+ assert.equal(response.status,201);assert.equal(result.data.product.categoryName,"Electronics");assert.deepEqual(result.data.product.tags,["bluetooth","audio"]);
+ assert.ok(statements.some(x=>x.includes("insert into commerce.product_categories")));assert.ok(statements.some(x=>x.includes("insert into commerce.product_tag_assignments")));assert.ok(statements.some(x=>x.includes("insert into commerce.inventory_movements")));assert.ok(statements.includes("commit"));
+});
