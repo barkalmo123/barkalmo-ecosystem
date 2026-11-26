@@ -1,6 +1,6 @@
 import "../auth/supabase-browser.js";
 const $=id=>document.getElementById(id),messages=$("messages"),history=[];
-const api="https://barkalmo-ecosystem-api.onrender.com/api/ai/chat";
+const api="/api/ai/chat";
 const notice=(value,kind="")=>{$("notice").textContent=value;$("notice").className="notice"+(kind?" "+kind:"");};
 function add(role,content){const node=document.createElement("div");node.className="msg "+role;node.textContent=content;messages.append(node);messages.scrollTop=messages.scrollHeight;}
 (async()=>{if(!window.barkalmoAuth?.isConfigured){$("connection").textContent="Account authentication is not configured.";notice("Please contact the platform administrator.","error");$("send").disabled=true;return;}const token=await window.barkalmoAuth.getAccessToken();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fbarkalmo-ai%2F");return;}$("connection").textContent="Signed in · ready to connect";})();
