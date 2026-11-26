@@ -26,14 +26,6 @@ export function createPostgresEmployeeExitRepository({pool,idFactory=randomUUID,
   async get({exitCaseId}){const q=await pool.query("select * from hr_private.employee_exit_cases where id=$1::uuid",[exitCaseId]);return row(q.rows?.[0]);},
   async update({exitCaseId,expectedVersion,patch}){
    if(!patch||Object.keys(patch).some(k=>!PATCH.has(k)))throw new TypeError("Unsupported employee exit patch.");
-   const keys=[...PATCH],vals=[exitCaseId,expectedVersion];
-   const sets=keys.map((key,i)=>{
-    const present=Object.hasOwn(patch,key),value=patch[key];
-    vals.push(key==="clearanceItems"||key==="finalPayrollReview"||key==="revocation"||key==="careers"?(present?JSON.stringify(value):null):(present?value:null));
-    const idx=vals.length;
-    const json=["clearanceItems","finalPayrollReview","revocation","careers"].includes(key);
-    return `${({decisionReason:"decision_reason",decidedBy:"decided_by",decidedAt:"decided_at",clearanceItems:"clearance_items",finalPayrollReview:"final_payroll_review",effectiveAt:"effective_at",processedAt:"processed_at"}[key]||key)}=case when $ ${idx+1}::boolean then $ ${idx+2}${json?"::jsonb":""} else ${({decisionReason:"decision_reason",decidedBy:"decided_by",decidedAt:"decided_at",clearanceItems:"clearance_items",finalPayrollReview:"final_payroll_review",effectiveAt:"effective_at",processedAt:"processed_at"}[key]||key)} end`;
-   });
    // Use explicit boolean/value pairs so null can intentionally clear a field.
    const pairs=[],params=[exitCaseId,expectedVersion];
    for(const key of keys){const present=Object.hasOwn(patch,key);params.push(present);let v=patch[key];if(["clearanceItems","finalPayrollReview","revocation","careers"].includes(key)&&present)v=JSON.stringify(v);params.push(present?v:null);const col=({decisionReason:"decision_reason",decidedBy:"decided_by",decidedAt:"decided_at",clearanceItems:"clearance_items",finalPayrollReview:"final_payroll_review",effectiveAt:"effective_at",processedAt:"processed_at"}[key]||key);const cast=["clearance_items","final_payroll_review","revocation","careers"].includes(col)?"::jsonb":(["decided_by"].includes(col)?"::uuid":(["decided_at","effective_at","processed_at"].includes(col)?"::timestamptz":""));pairs.push(`${col}=case when $ ${params.length-1}::boolean then $ ${params.length}${cast} else ${col} end`);}
