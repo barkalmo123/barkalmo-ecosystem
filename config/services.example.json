@@ -6,8 +6,8 @@
       "name": "Hybrid Cyber Services",
       "category": "cyber",
       "description": "Online and physical cyber-centre service requests and tracking.",
-      "status": "planned",
-      "integrationMode": "link",
+      "status": "in-progress",
+      "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_HYBRID_CYBER"
     },
