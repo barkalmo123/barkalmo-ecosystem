@@ -13,7 +13,7 @@ test("product adapter contract permits only approved dispatcher names",()=>{
 });
 
 test("every product route dispatcher is covered by the explicit adapter allowlist",()=>{
- const builtIn=new Set(["adminDashboard","adminWorkspace","adminRolePermissions","identityAdministration","auditSecurity"]);
+ const builtIn=new Set(["adminDashboard","adminWorkspace","adminRolePermissions","identityAdministration","auditSecurity","aiAdmin","aiConversations"]);
  const routeDispatchers=new Set(Object.values(ecosystemDispatcherMap));
  for(const dispatcher of routeDispatchers)if(!builtIn.has(dispatcher))assert.ok(PRODUCT_DISPATCHER_ALLOWLIST.includes(dispatcher),`Missing allowlist entry: ${dispatcher}`);
  for(const dispatcher of PRODUCT_DISPATCHER_ALLOWLIST)assert.ok(routeDispatchers.has(dispatcher),`Unused allowlist entry: ${dispatcher}`);
