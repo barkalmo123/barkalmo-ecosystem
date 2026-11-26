@@ -627,3 +627,16 @@ For remaining work, group related modules into coherent implementation batches a
 - Render static and API services deployed the follow-up commit and API startup logs show the platform adapters initialized successfully. Browser-level acceptance remains unverified because the preview host could not be opened by the web viewer.
 - Verified preview route: `https://barkalmo-ecosystem-preview.onrender.com/academy-operations.html`.
 - Still pending: payment reconciliation/activation, richer lesson content and attachments, module publication workflow, assessments/grading, schedules/attendance, certificates and tutor capability assignment to the appropriate staff role.
+
+
+## Phase 93 — Academy quotations, learner payment submissions and verification
+- Added `awaiting_quote` to the enrolment status constraint so quote-required course requests can be stored correctly.
+- Added quote fields, enrolment fee/currency snapshots, payment verification metadata, a private payment-submissions ledger and an enrolment event timeline. All new Academy tables use forced RLS and revoke direct client-role access.
+- Added assignable `admin:academy:payments:verify` capability to the access capability catalogue. Existing Academy capabilities continue to govern course administration, learner queue visibility, tutor assignment and tutor workspace access.
+- Learners can view quotations and submit payment method, amount, currency, receipt reference and optional payer phone. Submissions remain pending review; no client action activates access.
+- Staff can issue a quote, verify or reject a submitted reference, and only an authorized verification action matching the exact amount and currency activates the learner's enrolment.
+- Added the learner payment form to `/academy.html` and the staff review queue at `/academy-enrolments.html`; linked it from the staff/tutor workspace.
+- Fee snapshots prevent later course catalogue price changes from changing the amount already owed by an enrolled learner. Re-enrolment after cancellation/refund resets stale quote and activation data.
+- Supabase migrations applied and RLS/forced-RLS verified for the new tables. Platform tests and production build passed on commit `bf17d69b2cad88673482af0ab08ddd93526c570d`; the full suite still reports unrelated existing legacy failures.
+- Render API and static services are live on commit `bf17d69b2cad88673482af0ab08ddd93526c570d`. Browser-level acceptance and custom-domain verification remain outstanding.
+- Current payment handling is manual receipt-reference review; automated M-Pesa/Paystack/bank gateway integration and secure proof uploads are not yet enabled.
