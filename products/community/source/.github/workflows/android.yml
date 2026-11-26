@@ -1,0 +1,53 @@
+name: Build and publish Barkalmo Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'mobile-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: barkalmo-android-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Build installable debug APK
+        run: |
+          cd android
+          ./gradlew assembleDebug
+      - name: Publish APK to Barkalmo downloads
+        env:
+          SUPABASE_URL: https://qgwwnsofmdzrufhcgcpx.supabase.co
+          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnd3duc29mbWR6cnVmaGNnY3B4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5NTAzMTksImV4cCI6MjEwODUyNjMxOX0.MydN2heQVjoz4BzmO_j9XEMhYhVmF2kRm9JiDOUUxFs
+          DOWNLOAD_UPLOAD_TOKEN: ${{ secrets.DOWNLOAD_UPLOAD_TOKEN }}
+        run: node scripts/publish-download.cjs android/app/build/outputs/apk/debug/app-debug.apk android/latest.apk application/vnd.android.package-archive
+      - name: Keep build artifact for diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: barkalmo-community-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
