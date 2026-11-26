@@ -124,7 +124,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
      if(!q.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
      return reply(201,{data:{item:q.rows[0]}});
     }
-    const remove=/^\\/v1\\/customer\\/wishlist\\/([A-Za-z0-9._:-]{3,128})\\/([A-Za-z0-9._:-]{3,128})$/.exec(request.pathname);
+    const prefix="/v1/customer/wishlist/";const parts=request.pathname.startsWith(prefix)?request.pathname.slice(prefix.length).split("/") : [];const remove=parts.length===2&&parts.every(value=>/^[A-Za-z0-9._:-]{3,128}$/.test(value))?[null,...parts]:null;
     if(remove&&request.method==="DELETE"){
      const q=await pool.query("delete from commerce.customer_wishlist_items where account_id=$1 and tenant_id=$2 and product_id=$3 returning wishlist_item_id",[actor,remove[1],remove[2]]);
      return reply(200,{data:{removed:q.rowCount===1}});
