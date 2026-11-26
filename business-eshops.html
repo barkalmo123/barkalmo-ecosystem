@@ -31,7 +31,7 @@ async function load(){
  shopsNode.replaceChildren(el("div","empty","Loading approved shops…"));productsNode.replaceChildren(el("div","empty","Loading published products…"));
  const params=new URLSearchParams();if(q.value.trim())params.set("q",q.value.trim());if(cat.value)params.set("category",cat.value);
  try{
-  const [sr,pr]=await Promise.all([fetch(API_BASE+"/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch(API_BASE+"/v1/marketplace/products?q="+encodeURIComponent(q.value.trim()),{headers:{accept:"application/json"}})]);
+  const [sr,pr]=await Promise.all([fetch(API_BASE+"/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch(API_BASE+"/v1/marketplace/products?"+params.toString(),{headers:{accept:"application/json"}})]);
   if(!sr.ok||!pr.ok)throw new Error("Marketplace API unavailable");
   const [sj,pj]=await Promise.all([sr.json(),pr.json()]);shops=Array.isArray(sj.data?.items)?sj.data.items:[];let products=Array.isArray(pj.data?.items)?pj.data.items:[];
   if(sort.value==="name")shops.sort((a,b)=>a.name.localeCompare(b.name));
