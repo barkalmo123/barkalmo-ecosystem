@@ -30,6 +30,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    checkVersion(expectedVersion);
    if(!text(employeeId)||!TYPES.has(type)||!text(reason)||typeof replacementRequired!=="boolean"||!Number.isSafeInteger(noticePeriodDays)||noticePeriodDays<0||noticePeriodDays>365)fail("INVALID_EXIT_REQUEST","Employee, exit type, reason, notice period and replacement choice are required.");
    const employee=await employeeRepository.get({employeeId});if(!employee)return null;
+   if(employee.version!==expectedVersion)fail("STALE_EMPLOYEE_VERSION","Employee record changed; reload before requesting exit.");
    if(!["active","on_leave"].includes(employee.status))fail("EMPLOYEE_NOT_ACTIVE","Only active or on-leave employees can enter an exit process.");
    const effective=date(requestedEffectiveAt);if(!effective)fail("INVALID_DATE","A valid requested effective date is required.");
    if(effective.getTime()<clock().getTime())fail("PAST_EFFECTIVE_DATE","The requested effective date cannot be in the past.");
@@ -101,6 +102,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
     // No vacancy is created or published here. HR must approve a separate requisition.
    }
    const result=await exitRepository.update({exitCaseId,expectedVersion,patch:{status:"effective",effectiveAt:current.requestedEffectiveAt,revocation,careers,processedAt:isoNow(clock)}});
+   if(!result)fail("STALE_EXIT_VERSION","Exit case changed while processing; reconcile employee lifecycle before retrying.");
    await record(actor,"employee.exit_effective",exitCaseId,"Approved exit reached its effective date.");
    const eventType=targetStatus==="terminated"?"employee.terminated":targetStatus==="retired"?"employee.retired":"employee.status_changed";const lifecycleEventStatus=await emitLifecycle(updatedEmployee,eventType,current.id,updatedEmployee.id+":v"+updatedEmployee.version);
    return Object.freeze({...safeCase(result),lifecycleEventStatus});
@@ -113,7 +115,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    await identityRevocationAdapter.revokeAllSessions({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id,reason:"employment_exit"});
    if(productAccessAdapter&&typeof productAccessAdapter.revokeEmployeeMemberships==="function")await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
    const updated=await exitRepository.update({exitCaseId,expectedVersion,patch:{revocation:{status:"completed",completedAt:isoNow(clock)}}});
-   if(updated)await record(actor,"employee.exit_access_revocation_retried",exitCaseId,"Access revocation retry completed.");return safeCase(updated);
+   if(!updated)fail("STALE_EXIT_VERSION","Exit case changed during access-revocation retry.");await record(actor,"employee.exit_access_revocation_retried",exitCaseId,"Access revocation retry completed.");return safeCase(updated);
   },
   async requestReplacementRequisition({actor,exitCaseId,reason}){
    await permit(actor,EMPLOYEE_EXIT_PERMISSIONS.approve);
