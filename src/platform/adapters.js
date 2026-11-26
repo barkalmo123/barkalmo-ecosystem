@@ -12,6 +12,8 @@ import {createOperationalDashboardService} from "../admin/operational-dashboard-
 import {createOperationalDashboardDispatch} from "../admin/operational-dashboard-http.js";
 import {createWorkspaceBootstrapService} from "../admin/workspace-bootstrap-service.js";
 import {createWorkspaceBootstrapDispatch} from "../admin/workspace-bootstrap-http.js";
+import {createWorkspaceHomeService} from "../admin/workspace-home-service.js";
+import {createWorkspaceHomeDispatch} from "../admin/workspace-home-http.js";
 import {loadProductDispatchers} from "./product-adapter-contract.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
@@ -27,6 +29,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const adminDashboard=createOperationalDashboardDispatch({dashboardService});
  const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
+ const workspaceHome=createWorkspaceHomeDispatch({service:createWorkspaceHomeService({resolveAccess:access.resolveAccess})});
  const resolveProducerSecret=async({producerId,keyVersion})=>{
   if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;
   const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");
@@ -46,6 +49,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveAccess:access.resolveAccess,
   resolveDepartmentScope:access.resolveDepartmentScope,
   resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,...productDispatchers,adminAccountAdministration:identityAdministration,identityAdministration})
+  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,...productDispatchers,adminAccountAdministration:identityAdministration,identityAdministration})
  });
 }
