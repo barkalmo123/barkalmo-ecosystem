@@ -30,8 +30,8 @@ async function loadStore(){
 function renderCatalog(){
  $("catalogue").replaceChildren();
  if(!products.length){$("catalogue").textContent="This shop has no published products yet.";return;}
- for(const p of products){const card=document.createElement("article");card.className="product";const pic=document.createElement("div");pic.className="pic";pic.textContent="▦";const info=document.createElement("div"),name=document.createElement("h3"),desc=document.createElement("small"),price=document.createElement("div"),button=document.createElement("button");
- name.textContent=p.name;desc.textContent=p.description||"Published merchant product";price.className="price";price.textContent=fmt(p.priceMinor,p.currency);button.className="btn";button.textContent="Add to basket";button.addEventListener("click",()=>{cart[p.productId]=(cart[p.productId]||0)+1;renderCart();button.textContent="Added ✓";});info.append(name,desc,price,button);card.append(pic,info);$("catalogue").append(card);
+ for(const p of products){const card=document.createElement("article");card.className="product";const pic=document.createElement("div");pic.className="pic";if(p.imageUrl){const img=document.createElement("img");img.src=p.imageUrl;img.alt=p.name;img.loading="lazy";pic.append(img);}else pic.textContent="📦";const info=document.createElement("div"),name=document.createElement("h3"),desc=document.createElement("small"),price=document.createElement("div"),button=document.createElement("button");
+ name.textContent=p.name;desc.textContent=p.description||"Published merchant product";price.className="price";price.textContent=fmt(p.priceMinor,p.currency);button.className="btn";button.textContent=p.trackInventory&&Number(p.stockOnHand)<=0?"Out of stock":"Add to basket";button.disabled=Boolean(p.trackInventory&&Number(p.stockOnHand)<=0);button.addEventListener("click",()=>{cart[p.productId]=(cart[p.productId]||0)+1;renderCart();button.textContent="Added ✓";});info.append(name,desc,price,button);card.append(pic,info);$("catalogue").append(card);
  }
 }
 function renderCart(){
@@ -52,7 +52,7 @@ $("#placeOrder").onclick=async()=>{
  try{
   const deliveryMethod=document.querySelector('input[name="delivery"]:checked')?.value==="pickup"?"collection":"delivery";
   const idempotencyKey=crypto.randomUUID();
-  const result=await api.request("/v1/checkout/orders",{method:"POST",headers:{"idempotency-key":idempotencyKey},body:{storefrontSlug:storefront.slug,idempotencyKey,items:products.filter(p=>cart[p.productId]).map(p=>({productId:p.productId,quantity:cart[p.productId]})),customer:{displayName:$("#name").value.trim(),email:$("#email").value.trim(),phone:$("#phone").value.trim()},deliveryAddress:{countryCode:"KE",locality:$("#county").value,addressLine:$("#address").value.trim()},deliveryMethod,deliveryInstructions:$("#notes").value.trim()}});
+  const result=await api.request("/v1/checkout/orders",{method:"POST",headers:{"idempotency-key":idempotencyKey},body:{storefrontSlug:storefront.slug,idempotencyKey,items:products.filter(p=>cart[p.productId]).map(p=>({productId:p.productId,variantId:p.variantId||null,quantity:cart[p.productId]})),customer:{displayName:$("#name").value.trim(),email:$("#email").value.trim(),phone:$("#phone").value.trim()},deliveryAddress:{countryCode:"KE",locality:$("#county").value,addressLine:$("#address").value.trim()},deliveryMethod,deliveryInstructions:$("#notes").value.trim()}});
   order=result.data?.order;if(!order)throw new Error("The server did not confirm an order.");
   $("#orderRef").textContent=order.orderId;$("#confirmationMessage").textContent="Order "+order.orderId+" was created with payment status "+order.paymentStatus+". No payment has been collected.";
   $("#orderSummary").textContent="Amount: "+fmt(order.totalMinor,order.currency);show("confirmation");
