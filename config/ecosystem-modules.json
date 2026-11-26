@@ -85,7 +85,8 @@
       "name": "Barkalmo AI",
       "group": "Technology",
       "description": "AI assistant and approved AI-powered workflows across Barkalmo services.",
-      "status": "planned",
+      "status": "foundation",
+      "path": "/barkalmo-ai",
       "publicPath": "/services/barkalmo-ai/",
       "keywords": [
         "AI assistant Kenya",

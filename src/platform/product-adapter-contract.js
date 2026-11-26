@@ -13,7 +13,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "hrWorkforcePlanning",
   "hrEmployeeOnboarding",
   "hrEmployeeExit",
-  "careers"
+  "careers",
+  "aiChat"
 ]);
 
 export function validateProductAdapters(adapters) {
