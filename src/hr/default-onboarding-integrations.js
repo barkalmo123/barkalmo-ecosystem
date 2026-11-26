@@ -2,7 +2,7 @@
  * In-process, server-only Careers -> HR bridge.
  * Careers records stay in the central pool; HR records stay in the dedicated HR pool.
  */
-export function createHrOnboardingIntegrations({centralPool,platform}={}){
+export function createHrOnboardingIntegrations({centralPool,platform,env=process.env,fetchImpl=fetch}={}){
  if(!centralPool||typeof centralPool.query!=="function")throw new TypeError("Central Ecosystem pool is required for Careers verification.");
  if(!platform?.access?.resolveAccess)throw new TypeError("Trusted platform access is required.");
  const careersAdapter=Object.freeze({
