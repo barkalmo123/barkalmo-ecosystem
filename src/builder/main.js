@@ -67,6 +67,7 @@ function render() {
           <div class="builder-divider"></div>
           <label class="builder-label" for="cloud-project-select">Cloud projects</label>
           <select id="cloud-project-select"><option value="">Open a saved project…</option>${state.cloudProjects.map(project => `<option value="${escapeHtml(project.projectId)}" ${state.projectId===project.projectId?"selected":""}>${escapeHtml(project.name)} · v${project.currentVersion}</option>`).join("")}</select>
+          <button id="new-cloud-project" class="builder-button secondary" type="button">＋ New project</button>
           <div class="builder-divider"></div>
           <span class="builder-label">Editor mode</span>
           <div class="builder-mode-switch">
@@ -138,6 +139,12 @@ function render() {
   }));
   root.querySelector("#save-draft").addEventListener("click", saveDraft);
   root.querySelector("#cloud-project-select").addEventListener("change", event => { if(event.target.value) openCloudProject(event.target.value); });
+  root.querySelector("#new-cloud-project").addEventListener("click", () => {
+    state.projectId = null; state.currentVersion = null; state.projectName = "My Barkalmo Website";
+    state.templateId = templates[0].id; state.mode = "visual"; state.html = templates[0].html;
+    state.css = templates[0].css; state.js = templates[0].js; state.content = {...templates[0].contentFields};
+    state.notice = "New project ready. Save draft to create it in your account cloud."; render();
+  });
   root.querySelector("#export-site").addEventListener("click", exportSite);
 
   if (state.mode === "code") {
