@@ -24,7 +24,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "merchantFulfilment",
   "commerceCatalogueAdmin",
   "commerceMerchantPaymentReview",
-  "hybridCyber"
+  "hybridCyber",
+  "websiteBuilder"
 ]);
 
 export function validateProductAdapters(adapters) {
