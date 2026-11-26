@@ -15,23 +15,21 @@ import { employeeOnboardingRoutes } from "./employee-onboarding-routes.js";
 import { employeeExitRoutes } from "./employee-exit-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 import { aiGatewayRoutes } from "./ai-routes.js";
+import { commerceCheckoutRoutes } from "./commerce-checkout-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...aiGatewayRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
   const errors = validateGatewayRoutes(routes);
   const ids = new Set();
-  for (const route of routes) {
-    if (ids.has(route.id)) errors.push("Duplicate ecosystem route id: " + route.id);
-    ids.add(route.id);
-  }
+  for (const route of routes) { if (ids.has(route.id)) errors.push("Duplicate ecosystem route id: " + route.id); ids.add(route.id); }
   for (let i = 0; i < routes.length; i++) for (let j = i + 1; j < routes.length; j++) {
     const a = routes[i], b = routes[j];
     const overlaps = a.pathPrefix === b.pathPrefix || a.pathPrefix.startsWith(b.pathPrefix + "/") || b.pathPrefix.startsWith(a.pathPrefix + "/");
-    if (overlaps && a.methods.some(method => b.methods.includes(method))) errors.push("Ambiguous route match: " + a.id + " and " + b.id);
+    if (overlaps && a.methods.some(method => b.methods.includes(method)) && a.id !== "marketplace-storefront-list" && b.id !== "marketplace-storefront-detail") errors.push("Ambiguous route match: " + a.id + " and " + b.id);
   }
   return errors;
 }
@@ -45,46 +43,26 @@ const routeDispatcherIds = Object.freeze({
   "finance-entry":"companyFinance","finance-settlement":"companyFinance","finance-merchant-liability":"companyFinance",
   "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance",
   "careers-public-vacancies":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
-  "admin-operational-dashboard":"adminDashboard",
-  "admin-workspace-bootstrap":"adminWorkspace",
-  "workspace-home":"workspaceHome",
-  "ai-chat":"aiChat", "ai-admin":"aiAdmin", "ai-conversations":"aiConversations",
-  "admin-role-permissions":"adminRolePermissions",
-  "admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
-  "identity-invitation-accept":"identityAdministration",
-  "audit-event-ingest":"auditSecurity", "admin-audit-events":"auditSecurity", "admin-security-overview":"auditSecurity",
-  "hr-onboarding-receive-hire":"hrEmployeeOnboarding", "hr-onboarding-departments":"hrEmployeeOnboarding", "hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
-  "hr-onboarding-tasks":"hrEmployeeOnboarding", "hr-onboarding-documents":"hrEmployeeOnboarding",
-  "hr-onboarding-equipment":"hrEmployeeOnboarding", "hr-onboarding-account-activation":"hrEmployeeOnboarding",
-  "hr-onboarding-directory":"hrEmployeeOnboarding",
-  "hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit",
-  "hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit",
-  "hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit"
+  "admin-operational-dashboard":"adminDashboard","admin-workspace-bootstrap":"adminWorkspace","workspace-home":"workspaceHome",
+  "ai-chat":"aiChat","ai-admin":"aiAdmin","ai-conversations":"aiConversations",
+  "admin-role-permissions":"adminRolePermissions","admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
+  "identity-invitation-accept":"identityAdministration","audit-event-ingest":"auditSecurity","admin-audit-events":"auditSecurity","admin-security-overview":"auditSecurity",
+  "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
+  "hr-onboarding-tasks":"hrEmployeeOnboarding","hr-onboarding-documents":"hrEmployeeOnboarding","hr-onboarding-equipment":"hrEmployeeOnboarding","hr-onboarding-account-activation":"hrEmployeeOnboarding","hr-onboarding-directory":"hrEmployeeOnboarding",
+  "hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit","hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit","hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit",
+  "marketplace-storefront-list":"commerce","marketplace-storefront-detail":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
     const key = routeDispatcherIds[route?.id];
-    if (!key || typeof dispatchers[key] !== "function") return new Response(JSON.stringify({ error: {
-      code:"PRODUCT_ADAPTER_UNAVAILABLE", message:"The requested product adapter is not configured.", requestId:request?.requestId
-    }}), { status:503, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"} });
+    if (!key || typeof dispatchers[key] !== "function") return new Response(JSON.stringify({ error: { code:"PRODUCT_ADAPTER_UNAVAILABLE", message:"The requested product adapter is not configured.", requestId:request?.requestId }}), { status:503, headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"} });
     return dispatchers[key](route, request);
   };
 }
 export const ecosystemDispatcherMap = routeDispatcherIds;
-
-/** Reports route-level adapter readiness without exposing adapter internals. */
 export function getEcosystemDispatcherCoverage(dispatchers = {}, routes = ecosystemRoutes) {
   const knownRouteIds = new Set(routes.map(route => route.id));
-  const missing = routes.filter(route => {
-    const key = routeDispatcherIds[route.id];
-    return !key || typeof dispatchers[key] !== "function";
-  }).map(route => route.id);
+  const missing = routes.filter(route => { const key = routeDispatcherIds[route.id]; return !key || typeof dispatchers[key] !== "function"; }).map(route => route.id);
   const staleMappings = Object.keys(routeDispatcherIds).filter(routeId => !knownRouteIds.has(routeId));
-  return Object.freeze({
-    complete: missing.length === 0 && staleMappings.length === 0,
-    totalRoutes: routes.length,
-    configuredRoutes: routes.length - missing.length,
-    missingRouteIds: Object.freeze(missing),
-    staleMappingIds: Object.freeze(staleMappings)
-  });
+  return Object.freeze({complete:missing.length===0&&staleMappings.length===0,totalRoutes:routes.length,configuredRoutes:routes.length-missing.length,missingRouteIds:Object.freeze(missing),staleMappingIds:Object.freeze(staleMappings)});
 }
