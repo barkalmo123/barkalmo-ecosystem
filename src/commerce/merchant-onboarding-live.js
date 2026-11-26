@@ -1,0 +1,28 @@
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const form=document.getElementById("applicationForm"),message=document.getElementById("formMessage");
+const types={"Individual":"individual","Sole proprietor":"sole-proprietor","Partnership":"partnership","Limited company":"limited-company","Nonprofit":"nonprofit","Other":"other"};
+form.onsubmit=async event=>{
+ event.preventDefault();
+ if(!form.reportValidity())return;
+ const values=Object.fromEntries(new FormData(form).entries());
+ const token=await window.barkalmoAuth?.getAccessToken?.();
+ if(!token){location.assign("/account.html?mode=signin&returnTo=%2Fmerchant-onboarding.html");return;}
+ const button=document.getElementById("submit");button.disabled=true;message.textContent="Submitting your application securely…";
+ try{
+  const result=await api.request("/v1/merchant/applications",{method:"POST",body:{
+   businessName:values.business, businessType:types[values.type]||"other",countryCode:values.country,
+   contactEmail:values.email,contactPhone:values.phone,description:values.description
+  }});
+  const app=result.data?.application;
+  message.textContent="Application "+(app?.applicationId||"")+" submitted. Status: "+(app?.status||"submitted")+". We will show your shop URL after approval and provisioning.";
+  document.querySelectorAll(".formstep").forEach(x=>x.classList.add("hidden"));
+  document.getElementById("summary").textContent="Your application has been received. You can return to this page to check its status.";
+  document.querySelector('[data-page="3"]').classList.remove("hidden");
+  document.getElementById("submit").classList.add("hidden");
+  document.getElementById("next").classList.add("hidden");
+ }catch(error){message.textContent=error.message||"Application submission failed. Please try again.";button.disabled=false;}
+};
+const adminMode=document.getElementById("adminMode");
+adminMode?.addEventListener("click",event=>{event.preventDefault();location.assign("/admin-commerce.html");});
