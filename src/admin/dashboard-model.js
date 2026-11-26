@@ -1,12 +1,12 @@
 import { ADMIN_MODULES, buildAdminNavigation } from "./navigation.js";
 
 export const DASHBOARD_ROLE_PRESETS = Object.freeze({
-  "CEO / Director": ["admin:dashboard:read","admin:accounts:read","admin:permissions:manage","admin:products:manage","admin:academy:courses:manage","admin:academy:learners:read","admin:academy:tutors:manage","admin:lms:manage","admin:cyber:manage","admin:community:manage","admin:code-studio:manage","admin:ai:manage","admin:careers:manage","hr:employees:read","hr:compensation:read","team:collaboration:use","admin:orders:manage","admin:investors:manage","finance:dashboard:read","finance:accounting:read","admin:billing:manage","admin:usage:read","admin:domains:manage","admin:reports:read","admin:notifications:manage","admin:audit:read","admin:integrations:manage","admin:settings:manage"],
-  "Finance manager": ["admin:dashboard:read","finance:dashboard:read","finance:accounting:read","admin:billing:manage","admin:usage:read","admin:reports:read","admin:audit:read"],
-  "HR manager": ["admin:dashboard:read","admin:careers:manage","hr:employees:read","hr:compensation:read","team:collaboration:use","admin:reports:read"],
-  "Department manager": ["admin:dashboard:read","hr:employees:read","team:collaboration:use","admin:reports:read"],
-  "Administrator": ["admin:dashboard:read","admin:accounts:read","admin:products:manage","admin:notifications:manage","admin:integrations:manage"],
-  "Employee": ["admin:dashboard:read","team:collaboration:use"]
+ "CEO / Director":["admin:dashboard:read","admin:accounts:read","admin:permissions:manage","admin:products:manage","admin:academy:courses:manage","admin:academy:learners:read","admin:academy:tutors:manage","admin:lms:manage","admin:cyber:manage","admin:community:manage","admin:code-studio:manage","admin:ai:manage","careers:recruitment:access","hr:employees:read","hr:employees:manage","hr:workforce:read","hr:workforce:manage","hr:payroll:payment-status:read","hr:payroll:amounts:read","team:collaboration:use","finance:company:read","finance:company:manage","finance:reconcile","finance:budget:manage","finance:supplier:manage","admin:billing:manage","admin:usage:read","admin:domains:manage","admin:reports:read","admin:notifications:manage","admin:audit:read","admin:security:read","admin:integrations:manage","admin:settings:manage"],
+ "Finance manager":["admin:dashboard:read","finance:company:read","finance:company:manage","finance:reconcile","finance:budget:manage","finance:supplier:manage","admin:reports:read","admin:audit:read"],
+ "HR manager":["admin:dashboard:read","careers:recruitment:access","hr:employees:read","hr:employees:manage","hr:workforce:read","hr:workforce:manage","hr:payroll:payment-status:read","hr:payroll:workflow:use","team:collaboration:use","admin:reports:read"],
+ "Department manager":["admin:dashboard:read","hr:employees:read","hr:workforce:read","hr:payroll:payment-status:read","team:collaboration:use","admin:reports:read"],
+ "Administrator":["admin:dashboard:read","admin:accounts:read","admin:products:manage","admin:notifications:manage","admin:integrations:manage"],
+ "Employee":["admin:dashboard:read","team:collaboration:use"]
 });
 
 export const ECOSYSTEM_SURFACES = Object.freeze([
