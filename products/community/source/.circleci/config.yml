@@ -1,0 +1,95 @@
+version: 2.1
+
+# Free CircleCI builders for Barkalmo Community.
+# Runs only when a release-v* tag is pushed; ordinary commits do not consume build credits.
+jobs:
+  android_apk:
+    machine:
+      image: android:default
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Check Android build tools
+          command: |
+            java -version
+            if ! command -v node >/dev/null 2>&1; then
+              sudo apt-get update
+              sudo apt-get install -y nodejs npm
+            fi
+            node --version
+            npm --version
+            if ! node -e "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)"; then
+              echo "Node.js 18 or newer is required."
+              exit 1
+            fi
+      - run:
+          name: Check publishing credentials availability
+          command: |
+            node -e "for (const k of ['SUPABASE_URL','SUPABASE_ANON_KEY','DOWNLOAD_UPLOAD_TOKEN']) console.log(k + ': ' + (process.env[k] ? 'SET' : 'MISSING'))"
+      - run:
+          name: Install application dependencies
+          command: npm install --no-audit --no-fund
+      - run:
+          name: Generate and synchronize Android project
+          command: |
+            npx cap add android
+            npx cap sync android
+      - run:
+          name: Build installable Android APK
+          command: |
+            cd android
+            chmod +x ./gradlew
+            ./gradlew assembleDebug
+      - run:
+          name: Publish Android APK to existing Supabase bucket
+          command: |
+            node scripts/publish-download.cjs android/app/build/outputs/apk/debug/app-debug.apk android/latest.apk application/vnd.android.package-archive
+
+  windows_installer:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Check Windows build tools
+          command: |
+            node --version
+            npm --version
+      - run:
+          name: Check publishing credentials availability
+          command: |
+            node -e "for (const k of ['SUPABASE_URL','SUPABASE_ANON_KEY','DOWNLOAD_UPLOAD_TOKEN']) console.log(k + ': ' + (process.env[k] ? 'SET' : 'MISSING'))"
+      - run:
+          name: Install application dependencies
+          command: npm install --no-audit --no-fund
+      - run:
+          name: Build Windows installer
+          command: npm run desktop:dist
+      - run:
+          name: Publish Windows installer and updater metadata
+          command: |
+            $installer = Get-ChildItem dist -Filter '*.exe' | Select-Object -First 1
+            if (-not $installer) { throw 'Windows installer was not generated.' }
+            if (-not (Test-Path 'dist/latest.yml')) { throw 'electron-builder did not generate dist/latest.yml.' }
+            node scripts/publish-download.cjs $installer.FullName windows/$($installer.Name) application/octet-stream
+            node scripts/publish-download.cjs $installer.FullName windows/latest.exe application/octet-stream
+            node scripts/publish-download.cjs dist/latest.yml windows/latest.yml text/yaml
+
+workflows:
+  build_and_publish_installers:
+    jobs:
+      - android_apk:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^release-v.*/
+      - windows_installer:
+          filters:
+            branches:
+              ignore: /.*/
+            tags:
+              only: /^release-v.*/
