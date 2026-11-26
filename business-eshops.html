@@ -21,7 +21,7 @@ function shopCard(s){
  const card=el("article","card"),cover=el("div","cover","▦"),body=el("div","body"),meta=el("div","meta");
  meta.append(el("span","",s.categoryName||"Business"),el("span","","Published"));
  const name=el("h3","",s.name),desc=el("p","",s.description||"Approved merchant storefront."),foot=el("div","meta"),loc=el("span","",s.countryCode||""),btn=el("button","textbtn","Visit shop →");
- btn.type="button";btn.addEventListener("click",()=>{if(s.subdomain)location.assign("https://"+s.subdomain+".barkalmo.co.ke");else openShop(s.slug);});foot.append(loc,btn);body.append(meta,name,desc,foot);card.append(cover,body);return card;
+ btn.type="button";btn.addEventListener("click",()=>{if(s.subdomain){if(location.hostname.endsWith(".onrender.com"))location.assign("/storefront.html?slug="+encodeURIComponent(s.slug));else location.assign("https://"+s.subdomain+".barkalmo.co.ke");}else openShop(s.slug);});foot.append(loc,btn);body.append(meta,name,desc,foot);card.append(cover,body);return card;
 }
 function addToCart(p){
  if(cart.size&&[...cart.values()].some(item=>item.storefrontSlug!==p.storefrontSlug)){if(!confirm("Checkout is processed one merchant shop at a time. Clear the current basket and start a basket for "+(p.storefrontName||"this shop")+"?"))return;cart.clear();}
