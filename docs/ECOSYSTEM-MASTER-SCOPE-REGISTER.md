@@ -555,3 +555,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Employee lifecycle updates persist their exit-case reference with optimistic concurrency, supporting idempotent recovery.
 - Added authenticated, capability-gated exit endpoints with distinct prefixes and tests for route registration, caller identity and strict payloads.
 - Exit dispatcher remains unavailable until the HR database and trusted identity-revocation integration are configured. No payroll transfer or Careers vacancy publication is performed by this workflow.
+
+
+## Phase 86 — HR database provisioning and runtime credentials (2026-11-26)
+
+- Confirmed the dedicated Supabase project `Barkalmo HR` (`lelhitonszdahndwibai`) is healthy and separate from the central identity project.
+- Applied HR migrations 012 (onboarding), 013 (employee exit) and 014 (runtime grants) after verifying the existing HR core schema. Confirmed RLS and application-role policies on the new tables; no employee records were inserted.
+- Created a dedicated non-superuser runtime login inheriting the HR app role, verified its database privileges and stored its generated password as a Render secret.
+- Updated the HR PostgreSQL pool to accept exact Supabase session-pooler host/user/password configuration with TLS, a 3-connection maximum and host validation.
+- Remaining configuration dependency: exact session-pooler hostname from the Barkalmo HR project's Connect panel. The HR adapter module list is intentionally not enabled until this host is supplied and a connection can be tested.
