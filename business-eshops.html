@@ -10,6 +10,7 @@
 <footer class="foot"><div class="wrap">Barkalmo Business E-shops · Live catalogue from approved merchant storefronts. Checkout is subject to merchant policy and verified payment configuration.</div></footer>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="shopTitle"><div class="panel"><div class="panelhead"><div><div class="eyebrow">BUSINESS STOREFRONT PREVIEW</div><h2 id="shopTitle"></h2></div><button class="close" id="close" aria-label="Close">×</button></div><p id="shopDesc"></p><div class="meta"><span id="shopLocation"></span><span id="shopSlug"></span></div><div class="notice">Published merchant catalogue. Product availability and checkout are confirmed by the merchant backend.</div><h3>Shop products</h3><div class="shopitems" id="shopItems"></div></div></div>
 <script>
+const API_BASE=window.BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com";
 const q=document.querySelector("#q"),cat=document.querySelector("#category"),sort=document.querySelector("#sort");
 const shopsNode=document.querySelector("#shops"),productsNode=document.querySelector("#products"),countNode=document.querySelector("#count");
 const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
@@ -30,7 +31,7 @@ async function load(){
  shopsNode.replaceChildren(el("div","empty","Loading approved shops…"));productsNode.replaceChildren(el("div","empty","Loading published products…"));
  const params=new URLSearchParams();if(q.value.trim())params.set("q",q.value.trim());if(cat.value)params.set("category",cat.value);
  try{
-  const [sr,pr]=await Promise.all([fetch("/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch("/v1/marketplace/products?q="+encodeURIComponent(q.value.trim()),{headers:{accept:"application/json"}})]);
+  const [sr,pr]=await Promise.all([fetch(API_BASE+"/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch(API_BASE+"/v1/marketplace/products?q="+encodeURIComponent(q.value.trim()),{headers:{accept:"application/json"}})]);
   if(!sr.ok||!pr.ok)throw new Error("Marketplace API unavailable");
   const [sj,pj]=await Promise.all([sr.json(),pr.json()]);shops=Array.isArray(sj.data?.items)?sj.data.items:[];let products=Array.isArray(pj.data?.items)?pj.data.items:[];
   if(sort.value==="name")shops.sort((a,b)=>a.name.localeCompare(b.name));
@@ -41,7 +42,7 @@ async function load(){
 }
 async function openShop(slug){
  try{
-  const response=await fetch("/v1/marketplace/storefronts/"+encodeURIComponent(slug),{headers:{accept:"application/json"}});
+  const response=await fetch(API_BASE+"/v1/marketplace/storefronts/"+encodeURIComponent(slug),{headers:{accept:"application/json"}});
   if(!response.ok)throw new Error("Storefront unavailable");
   const payload=await response.json();active=payload.data?.storefront;if(!active)throw new Error("Storefront unavailable");
   document.querySelector("#shopTitle").textContent=active.name;document.querySelector("#shopDesc").textContent=active.description||"Published merchant storefront";
