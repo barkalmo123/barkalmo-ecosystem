@@ -47,3 +47,11 @@ The migration is intentionally not included in Supabase central migrations. The 
 - Added `src/hr/postgres-onboarding-repository.js` implementing the onboarding repository contract, with version-checked case/task updates, unique handoff references, private document references and equipment custody history.
 - Added tests for repository conformance, handoff lookup, optimistic case/task writes, approved patch fields and document/equipment persistence.
 - The migration has **not** been applied to any database. The repository is not activated by the API until the separate HR database is provisioned, the migration is applied there, and trusted Careers, identity, private-file and asset adapters are composed.
+
+
+## Phase 84B — Department-scoped onboarding access
+
+- The onboarding service now requires a trusted department-scope resolver for listing, reading, receiving and changing onboarding records. Department managers cannot operate on cases outside their assigned departments.
+- The PostgreSQL onboarding repository applies department IDs in the SQL query before pagination; it does not fetch global records and filter them in memory.
+- Equipment return operations also resolve the onboarding case and enforce the same department boundary.
+- Added service and repository tests for fail-closed scope handling and SQL-level department filtering.
