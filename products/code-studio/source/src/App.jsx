@@ -733,6 +733,12 @@ const [backendReady, setBackendReady] =
   const [cloudRevision, setCloudRevision] = useState(0);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudError, setCloudError] = useState("");
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiConsent, setAiConsent] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMessages, setAiMessages] = useState([]);
+  const [aiError, setAiError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const uploadInputRef = useRef(null);
   const [analysisData, setAnalysisData] = useState(null);
@@ -760,7 +766,7 @@ const [backendReady, setBackendReady] =
     const syncAccount = async (session) => {
       try {
         const accessToken = session?.access_token || await auth.getAccessToken();
-        const { data, error } = await auth.getUser();
+        const { data, error } = session?.user ? {data:{user:session.user},error:null} : await auth.getUser();
         if (error) throw error;
         if (cancelled) return;
         setCloudUser(data?.user || null);
@@ -796,6 +802,39 @@ const [backendReady, setBackendReady] =
   function signOutCloud() {
     setCloudOpen(false);
     setCloudError("Your central Barkalmo account remains signed in. Use Account Security to sign out everywhere.");
+  }
+
+  async function sendStudioAi(event) {
+    event?.preventDefault?.();
+    const message = aiPrompt.trim();
+    if (!message || !aiConsent || aiBusy) return;
+    const token = await window.barkalmoAuth?.getAccessToken?.();
+    if (!token) {
+      window.location.assign("/account.html?mode=signin&returnTo=%2Fcode-studio%2F");
+      return;
+    }
+    setAiBusy(true);
+    setAiError("");
+    setAiMessages(previous => [...previous, {role:"user",content:message}]);
+    setAiPrompt("");
+    try {
+      const response = await fetch("https://barkalmo-ecosystem-api.onrender.com/api/ai/chat", {
+        method:"POST",
+        headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},
+        body:JSON.stringify({message,history:aiMessages.slice(-12),product:"code-studio",consent:true}),
+        cache:"no-store"
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error?.message || "Barkalmo AI is temporarily unavailable.");
+      const answer = payload?.data?.text;
+      if (typeof answer !== "string" || !answer.trim()) throw new Error("The AI service returned an empty response.");
+      setAiMessages(previous => [...previous, {role:"assistant",content:answer}]);
+    } catch (error) {
+      setAiError(error.message || "Could not reach Barkalmo AI.");
+    } finally {
+      setAiBusy(false);
+      setAiConsent(false);
+    }
   }
 
   async function refreshCloudProjects() {
@@ -1552,6 +1591,10 @@ async function runCode() {
             onChange={handleFolderInput}
           />
 
+          <button className="top-button" title="Open Barkalmo AI assistant" onClick={() => setAiOpen(true)}>
+            <Code2 size={16} /><span>AI Assistant</span>
+          </button>
+
           <button
             className="top-button"
             title="Open cloud workspace"
@@ -1659,6 +1702,26 @@ async function runCode() {
               <label className="settings-check"><input type="checkbox" checked={studioSettings.autosave} onChange={event => setStudioSettings(s => ({...s,autosave:event.target.checked}))} /> Save local project automatically</label>
             </div>
             <div className="cloud-project-actions"><button className="modal-secondary" onClick={() => setStudioSettings({theme:"vs-dark",fontSize:14,fontFamily:"Cascadia Code, Consolas, monospace",minimap:true,wordWrap:"off",tabSize:4,autosave:true})}>Reset defaults</button><button className="modal-primary" onClick={() => setSettingsOpen(false)}>Done</button></div>
+          </section>
+        </div>
+      )}
+
+      {aiOpen && (
+        <div className="modal-backdrop" onClick={() => setAiOpen(false)}>
+          <section className="modal cloud-modal" role="dialog" aria-modal="true" aria-labelledby="studio-ai-title" onClick={event => event.stopPropagation()}>
+            <div className="cloud-modal-heading">
+              <div><h3 id="studio-ai-title">Barkalmo AI · Code assistant</h3><p>Independent AI Engine, securely connected through your Ecosystem account.</p></div>
+              <button className="cloud-close" onClick={() => setAiOpen(false)} aria-label="Close AI assistant"><X size={16} /></button>
+            </div>
+            <div className="cloud-project-list" style={{maxHeight:360,overflowY:"auto"}}>
+              {aiMessages.length===0 ? <p>Ask for code explanations, debugging help, refactoring ideas or learning guidance. Your active file is not sent automatically.</p> : aiMessages.map((item,index) => <div className="cloud-project-row" key={index}><div><strong>{item.role==="user"?"You":"Barkalmo AI"}</strong><span style={{whiteSpace:"pre-wrap"}}>{item.content}</span></div></div>)}
+            </div>
+            <form onSubmit={sendStudioAi}>
+              <textarea className="cloud-input" rows={4} maxLength={8000} value={aiPrompt} onChange={event=>setAiPrompt(event.target.value)} placeholder="Describe the code problem or ask a question…" required />
+              <label className="cloud-security-note" style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={aiConsent} onChange={event=>setAiConsent(event.target.checked)} required /><span>I agree to send this message and the displayed recent conversation to the independent Barkalmo AI service. I will not include secrets or private records.</span></label>
+              {aiError && <div className="cloud-message" role="status">{aiError}</div>}
+              <div className="cloud-project-actions"><button className="modal-primary" type="submit" disabled={aiBusy||!aiConsent||!aiPrompt.trim()}>{aiBusy?"Thinking…":"Send to Barkalmo AI"}</button><button className="modal-secondary" type="button" onClick={()=>setAiMessages([])}>Clear chat</button></div>
+            </form>
           </section>
         </div>
       )}
