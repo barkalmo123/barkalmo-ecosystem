@@ -40,6 +40,7 @@ export default defineConfig({
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
+        "storefront.html",
         "merchant-onboarding.html",
         "merchant-workspace.html",
         "merchant-finance-operations.html",
