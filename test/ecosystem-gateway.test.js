@@ -47,3 +47,10 @@ test("CORS permits the checkout idempotency header for the approved app origin",
  assert.equal(response.status,204);
  assert.match(response.headers.get("access-control-allow-headers"),/Idempotency-Key/i);
 });
+
+test("CORS permits only the registered Barkalmo ecosystem frontends by default",()=>{
+ const cors=createCorsPolicy();
+ assert.equal(cors.preflight("https://ecosystem.barkalmo.co.ke")?.status,204);
+ assert.equal(cors.preflight("https://barkalmo-ecosystem-preview.onrender.com")?.status,204);
+ assert.equal(cors.preflight("https://untrusted.example") ,null);
+});
