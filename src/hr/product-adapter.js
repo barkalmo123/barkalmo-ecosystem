@@ -1,4 +1,5 @@
 import {createPostgresHrRepositories} from "./postgres-repositories.js";
+import {createPostgresHrPool} from "./postgres-pool.js";
 import {createEmployeeOperations} from "./employee-operations.js";
 import {createEmployeeOperationsDispatch} from "./employee-operations-http.js";
 import {createDepartmentOperations} from "./department-operations.js";
@@ -12,13 +13,12 @@ import {createEmployeeExitService} from "./employee-exit.js";
 import {createEmployeeExitDispatch} from "./employee-exit-http.js";
 
 /**
- * HR is a protected product schema inside the single Barkalmo ecosystem
- * Supabase project. It reuses the platform's central PostgreSQL pool; it must
- * never open a second Supabase project connection. The HR schema and RLS role
- * preserve product-level data isolation within that shared database.
+ * HR uses its dedicated Barkalmo HR database. It is intentionally independent
+ * from the central ecosystem database. The shared platform is used only for
+ * trusted identity/capability checks; all HR domain repositories use this pool.
  */
-export async function createProductAdapters({env=process.env,platform,pool}={}){
- if(!pool||typeof pool.query!=="function")throw new TypeError("The shared ecosystem PostgreSQL pool is required.");
+export async function createProductAdapters({env=process.env,platform}={}){
+ const pool=createPostgresHrPool({env});
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
  try{
   const probe=await pool.query(`select
@@ -42,9 +42,10 @@ export async function createProductAdapters({env=process.env,platform,pool}={}){
    )) as rls_enabled`);
   const health=probe.rows?.[0];
   if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("Shared HR schema, RLS or least-privilege grants are incomplete."),{code:"HR_SCHEMA_NOT_READY"});
-  console.info("HR product schema readiness verified",{schema:"hr_private",database:"shared-ecosystem"});
+  console.info("HR product schema readiness verified",{schema:"hr_private",database:"dedicated-hr"});
  }catch(error){
   console.warn("HR product schema is unavailable or not ready; HR dispatchers disabled",{code:typeof error?.code==="string"?error.code:"HR_SCHEMA_UNAVAILABLE"});
+  await pool.end();
   return Object.freeze({dispatchers:Object.freeze({})});
  }
  const repositories=createPostgresHrRepositories({pool});
