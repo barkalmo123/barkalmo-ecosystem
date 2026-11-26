@@ -50,7 +50,14 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    const employee=await employeeRepository.create({employee:{displayName:employment.displayName.trim(),employeeNumber:employment.employeeNumber.trim(),departmentId:current.departmentId,positionId:current.positionId==="unassigned"?null:current.positionId,jobTitle:employment.jobTitle.trim(),managerEmployeeId:employment.managerEmployeeId||null,employmentType:employment.employmentType,startDate:employment.startDate,status:"onboarding",hireHandoffId:current.handoffId,createdAt:clock().toISOString(),version:1}});
    const saved=await repository.updateCase({onboardingId,expectedVersion,patch:{status:"onboarding",employeeId:employee.id,approvedBy:actor.accountId,approvedAt:clock().toISOString()}});
    if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Employee created but onboarding case update failed; reconcile by hireHandoffId before retrying.");
-   await log(actor,"hr.onboarding_employee_created",employee.id,reason);const lifecycleEventStatus=await emitLifecycle(employee,"employee.onboarding_started",current.handoffId);return {onboarding:saved,employee,lifecycleEventStatus};
+   await log(actor,"hr.onboarding_employee_created",employee.id,reason);
+   let careersSyncStatus="not_configured";
+   if(typeof careersAdapter.markHireHandoffCompleted==="function"){
+    try{await careersAdapter.markHireHandoffCompleted({handoffId:current.handoffId,actorId:actor.accountId});careersSyncStatus="recorded";}
+    catch(error){careersSyncStatus="pending_reconciliation";try{await audit({actorId:actor.accountId,action:"hr.careers_hire_completion_pending",targetId:current.handoffId,reason:error?.code??"CAREERS_SYNC_FAILED",occurredAt:clock().toISOString()});}catch{}}
+   }
+   const lifecycleEventStatus=await emitLifecycle(employee,"employee.onboarding_started",current.handoffId);
+   return {onboarding:saved,employee,lifecycleEventStatus,careersSyncStatus};
   },
   async assignTask({actor,onboardingId,taskKey,ownerAccountId,dueAt,expectedVersion,reason}){
    await permit(actor,RIGHTS.manage);if(!text(taskKey)||!TASKS.includes(taskKey)||!text(ownerAccountId)||!text(reason)||!validVersion(expectedVersion))fail("INVALID_TASK","Valid task, owner, reason and version required.");
