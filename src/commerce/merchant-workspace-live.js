@@ -32,6 +32,13 @@ async function renderPayments(accounts,stores){
  list.append(rows);grid.append(storeWrap,methodWrap,typeWrap,shortcode,display,reference,environmentWrap);panel.append(grid,credentials,save,note);section.append(panel,list);await renderFulfilmentPolicies(section,stores);
  const toggle=()=>{credentials.classList.toggle("hidden",method.value!=="daraja_stk");typeWrap.classList.toggle("hidden",method.value!=="daraja_stk");};method.addEventListener("change",toggle);toggle();
 }
+let liveProducts=[],liveOrders=[];
+function renderOverview(){
+ const host=$("merchantOverviewStats");if(!host)return;
+ const metrics=[["Business shops",stores.length],["Products",liveProducts.length],["Orders",liveOrders.length],["Awaiting payment",liveOrders.filter(x=>["unpaid","pending"].includes(x.paymentStatus)).length]];
+ host.replaceChildren(...metrics.map(([label,value])=>{const card=el("div","stat");card.append(el("small","",label),el("strong","",String(value)));return card;}));
+ const identity=$("merchantIdentity");if(identity)identity.textContent=stores[0]?.merchantName||"Merchant account";
+}
 function notice(message){const n=$("merchantLiveNotice");if(n)n.textContent=message;else{const x=el("div","notice info",message);$("payments").prepend(x);x.id="merchantLiveNotice";}}
 let stores=[];
 
@@ -54,7 +61,7 @@ async function renderFulfilmentPolicies(section,stores){
 
 async function loadPayments(){
  const [s,a]=await Promise.all([api.request("/v1/merchant/stores"),api.request("/v1/merchant/payment-accounts")]);
- stores=s.data?.items||[];await renderPayments(a.data?.items||[],stores);
+ stores=s.data?.items||[];renderOverview();await renderPayments(a.data?.items||[],stores);
  const storeSection=$("store");if(storeSection){let banner=$("merchantPublicUrl");if(!banner){banner=el("div","notice info");banner.id="merchantPublicUrl";storeSection.prepend(banner);}const live=stores[0];banner.textContent=live?.publicUrl?"Your shop URL: "+live.publicUrl+" · Status: "+live.status:"Your shop URL will appear here after your business is approved and its storefront is provisioned.";}
 }
 
@@ -76,7 +83,7 @@ async function loadProducts(){
 }
 async function renderProductRows(storefrontId){
  const host=$("liveMerchantProductRows");if(!host)return;host.replaceChildren(el("p","muted","Loading products…"));
- try{const result=await api.request("/v1/merchant/stores/"+encodeURIComponent(storefrontId)+"/products"),items=result.data?.items||[];
+ try{const result=await api.request("/v1/merchant/stores/"+encodeURIComponent(storefrontId)+"/products"),items=result.data?.items||[];liveProducts=items;renderOverview();
   host.replaceChildren();if(!items.length){host.append(el("p","muted","No products yet. Add your first product above."));return;}
   const table=el("table",""),thead=el("thead",""),tr=el("tr","");["Product","Price","Stock","Status","Action"].forEach(x=>tr.append(el("th","",x)));thead.append(tr);table.append(thead);const tbody=el("tbody","");
   for(const p of items){const row=el("tr","");row.append(el("td","",p.name),el("td","",new Intl.NumberFormat("en-KE",{style:"currency",currency:p.currency||"KES"}).format(p.priceMinor/100)),el("td","",p.trackInventory?String(p.stockQuantity??0):"Not tracked"),el("td","",p.status));const cell=el("td","");if(p.status==="draft"){const submit=el("button","btn light","Submit for review");submit.addEventListener("click",async()=>{submit.disabled=true;try{await api.request("/v1/merchant/products/"+encodeURIComponent(p.productId)+"/submit",{method:"POST",body:{}});notice("Product submitted for administrator review.");await renderProductRows(storefrontId);}catch(e){notice(e.message||"Could not submit product.");submit.disabled=false;}});cell.append(submit);}else cell.textContent="—";if(p.variantId){const delta=el("input","reason");delta.type="number";delta.placeholder="Stock +/-";const why=el("input","reason");why.placeholder="Adjustment reason";const adjust=el("button","btn light","Adjust stock");adjust.addEventListener("click",async()=>{const n=Number(delta.value);if(!Number.isInteger(n)||n===0||why.value.trim().length<12){notice("Enter a non-zero whole stock adjustment and a reason of at least 12 characters.");return;}adjust.disabled=true;try{await api.request("/v1/merchant/products/"+encodeURIComponent(p.productId)+"/stock",{method:"POST",body:{quantityDelta:n,reason:why.value.trim()}});notice("Inventory adjusted.");await renderProductRows(storefrontId);}catch(e){notice(e.message||"Stock adjustment failed.");adjust.disabled=false;}});cell.append(delta,why,adjust);}row.append(cell);tbody.append(row);}
@@ -89,7 +96,7 @@ async function loadOrders(){
  const section=$("orders");if(!section)return;
  section.replaceChildren();const head=el("div","heading"),title=el("div","");title.append(el("div","eyebrow","MERCHANT SALES"),el("h1","","Customer orders"),el("p","","Orders are loaded from the commerce database. Fulfilment actions are blocked until payment is confirmed."));head.append(title);section.append(head);
  const host=el("div","card");host.append(el("h2","","Recent orders"));const rows=el("div","tablewrap");rows.id="merchantOrderRows";host.append(rows);section.append(host);
- try{const result=await api.request("/v1/merchant/orders"),items=result.data?.items||[];rows.replaceChildren();
+ try{const result=await api.request("/v1/merchant/orders"),items=result.data?.items||[];liveOrders=items;renderOverview();rows.replaceChildren();
   if(!items.length){rows.append(el("p","muted","No customer orders have been placed yet."));return;}
   const table=el("table",""),thead=el("thead",""),tr=el("tr","");["Order","Items","Total","Payment","Fulfilment","Action"].forEach(x=>tr.append(el("th","",x)));thead.append(tr);table.append(thead);const tbody=el("tbody","");
   for(const order of items){const row=el("tr",""),itemsText=(order.items||[]).map(x=>x.productName+" × "+x.quantity).join(", ");row.append(el("td","",order.orderId),el("td","",itemsText),el("td","",new Intl.NumberFormat("en-KE",{style:"currency",currency:order.currency||"KES"}).format(order.totalMinor/100)),el("td","",order.paymentStatus),el("td","",order.fulfilmentStatus));
@@ -114,5 +121,6 @@ async function loadOrders(){
  }catch(e){rows.replaceChildren(el("p","muted",e.message||"Orders could not be loaded."));}
 }
 
+document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".section").forEach(section=>section.classList.toggle("active",section.id===button.dataset.tab));const crumb=$("crumbName");if(crumb)crumb.textContent=button.textContent.trim();}));
 async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();await loadOrders();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
