@@ -77,3 +77,12 @@ The central identity, access-control and invitation schema migrations have been 
 - The acceptance page retains the token in browser session storage while the invited user signs in, requires the same verified email, consumes the token through the authenticated API, and then links to the shared workspace resolver. The workspace resolver performs a fresh server-side access lookup after acceptance.
 - GitHub Actions and Render deployment for the new correction are running; this phase is not considered live until the latest CI and deployments complete and the outbox worker is provisioned with the API's database URL, invitation encryption key, Resend API key, verified sender, and public app URL.
 - No worker service or cron job has been created yet. Do not create one with missing/guessed secrets; configure it using the existing secret values in the Render dashboard or a secure shared environment group.
+
+
+## Phase 81 — Cost-conscious invitation delivery runtime
+
+- The invitation outbox worker now runs as a bounded polling loop inside the existing API process when all four invitation-delivery settings are present: `BARKALMO_INVITATION_ENCRYPTION_KEY`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `BARKALMO_PUBLIC_APP_URL`.
+- The worker reuses the API's existing PostgreSQL pool and Resend sender. It claims outbox rows with row-level locking, skips locked rows, retries temporary failures with backoff, cancels expired invitations, and records sent/failed status without logging invitation tokens or email addresses.
+- The loop does not overlap batches, catches failures, and stops before the database pool closes during graceful shutdown.
+- This avoids creating a separate Render worker or introducing a new paid service. It is active only when the required settings exist; otherwise the API logs the names of missing settings and keeps serving requests.
+- CI tests cover the sender, encrypted delivery link, polling loop and graceful stop. Live email delivery still requires the Render environment to contain valid existing secrets and a verified Resend sender. A successful deploy alone does not prove that an email was sent.
