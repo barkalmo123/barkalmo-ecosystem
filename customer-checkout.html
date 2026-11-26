@@ -21,7 +21,7 @@ async function loadStore(){
  const slug=new URLSearchParams(location.search).get("store");
  if(!slug){$("storeName").textContent="Choose a published shop";$("storeMeta").textContent="Open a shop from the marketplace to start checkout.";$("catalogue").textContent="No storefront selected. Return to the marketplace and select a published shop.";return;}
  try{
-  const result=await api.request("/v1/marketplace/storefronts/"+encodeURIComponent(slug));storefront=result.data?.storefront;products=result.data?.products||[];
+  const result=await api.request("/v1/marketplace/storefronts/"+encodeURIComponent(slug));storefront=result.data?.storefront;products=result.data?.products||[];try{const saved=JSON.parse(localStorage.getItem("barkalmo.checkout.cart")||"null");if(saved?.storefrontSlug===slug&&Array.isArray(saved.items)){cart={};for(const item of saved.items){if(products.some(p=>p.productId===item.productId)&&Number.isInteger(item.quantity)&&item.quantity>0&&item.quantity<=99)cart[item.productId]=item.quantity;}localStorage.removeItem("barkalmo.checkout.cart");}}catch{localStorage.removeItem("barkalmo.checkout.cart");}
   if(!storefront)throw new Error("This storefront is not currently available.");
   $("storeName").textContent=storefront.name;$("storeMeta").textContent=(storefront.merchantName||"Approved merchant")+" · "+(storefront.countryCode||"");
   renderCatalog();
