@@ -27,10 +27,12 @@ test("HR pool refuses incomplete or non-Supabase host component configuration",(
  assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{BARKALMO_HR_DATABASE_USER:"u",BARKALMO_HR_DATABASE_PASSWORD:"p"}}),/all of BARKALMO_HR_DATABASE_HOST/);
  assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{BARKALMO_HR_DATABASE_HOST:"localhost",BARKALMO_HR_DATABASE_USER:"u",BARKALMO_HR_DATABASE_PASSWORD:"p"}}),/exact Supabase shared session-pooler/);
 });
-test("HR pool refuses mixed URL and component configuration",()=>{
- assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{
-  BARKALMO_HR_DATABASE_URL:"postgres://user:pass@host/postgres",
+test("HR pool prefers the established full URL when future component credentials are also staged",()=>{
+ const pool=createHrPostgresPool({Pool:FakePool,env:{
+  BARKALMO_HR_DATABASE_URL:"postgres://existing:secret@existing-host/postgres",
   BARKALMO_HR_DATABASE_HOST:"aws-1-eu-west-1.pooler.supabase.com",
-  BARKALMO_HR_DATABASE_USER:"user",BARKALMO_HR_DATABASE_PASSWORD:"pass"
- }}),/either BARKALMO_HR_DATABASE_URL/);
+  BARKALMO_HR_DATABASE_USER:"future-user",BARKALMO_HR_DATABASE_PASSWORD:"future-pass"
+ }});
+ assert.match(pool.options.connectionString,/existing-host/);
+ assert.doesNotMatch(pool.options.connectionString,/aws-1-eu-west-1/);
 });
