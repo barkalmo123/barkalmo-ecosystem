@@ -11,11 +11,12 @@ import { adminAccountAdministrationRoutes } from "./admin-account-administration
 import { identityInvitationRoutes } from "./identity-invitation-routes.js";
 import { auditSecurityRoutes } from "./audit-security-routes.js";
 import { workspaceHomeRoutes } from "./workspace-home-routes.js";
+import { employeeOnboardingRoutes } from "./employee-onboarding-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -48,7 +49,11 @@ const routeDispatcherIds = Object.freeze({
   "admin-role-permissions":"adminRolePermissions",
   "admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
   "identity-invitation-accept":"identityAdministration",
-  "audit-event-ingest":"auditSecurity", "admin-audit-events":"auditSecurity", "admin-security-overview":"auditSecurity"
+  "audit-event-ingest":"auditSecurity", "admin-audit-events":"auditSecurity", "admin-security-overview":"auditSecurity",
+  "hr-onboarding-receive-hire":"hrEmployeeOnboarding", "hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
+  "hr-onboarding-tasks":"hrEmployeeOnboarding", "hr-onboarding-documents":"hrEmployeeOnboarding",
+  "hr-onboarding-equipment":"hrEmployeeOnboarding", "hr-onboarding-account-activation":"hrEmployeeOnboarding",
+  "hr-onboarding-directory":"hrEmployeeOnboarding"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
