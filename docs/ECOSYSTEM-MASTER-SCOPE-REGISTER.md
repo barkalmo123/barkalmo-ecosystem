@@ -595,3 +595,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Seeded only the previously specified Digital Marketing Beginner/Intermediate/Expert levels (KSh 3,000 / 6,000 / 7,000), facilitator Agnes Adongo and four weekly module placeholders per level. No lesson content or assessment rules have been fabricated.
 - Documented Academy as distinct from LMS School. Enrolment begins in `awaiting_payment`; verified payment activation and lesson access controls are still required.
 - This is a schema foundation only. Migration is not yet applied, and public catalogue, learner/tutor/admin APIs, screens, assessments, certificate rules, payment reconciliation and end-to-end verification remain pending.
+
+
+## Phase 90 — Academy full catalogue and learner API (2026-11-27)
+
+- Added the full known Academy course catalogue: Digital Marketing (three confirmed tiers), Microsoft Office Suite, Data Analysis with R/Python/Stata/SPSS, Machine Learning with R/Python, AI & Innovation, Web Page Creation & Development and Professional ICT Skills.
+- Confirmed Digital Marketing fees remain KSh 3,000 / 6,000 / 7,000, facilitator Agnes Adongo and four weekly modules per tier. Unknown fees, levels, durations, tutors and syllabi remain unset; they are not treated as free courses.
+- Applied Academy schema and full-catalogue migrations to the Ecosystem Supabase project. Verified 13 published catalogue entries and forced RLS on Academy tables.
+- Added public catalogue, authenticated enrolment requests/list, gated course-content and learner progress APIs, plus the Academy portal page at `/academy.html`.
+- Requests for unpriced courses enter `awaiting_quote`; fixed-price requests enter `awaiting_payment`. No payment activation is implemented yet; content stays locked until trusted activation.
+- Academy remains distinct from LMS School. HR and Family System data are not included.
+- Code/CI validation and deployment remain in progress for this phase; do not claim the Academy portal is live until Render deployment and browser-level verification are confirmed.
