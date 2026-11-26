@@ -19,9 +19,9 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
   for(const item of data.workspaces){
    const href=safeHref(item.href);if(!href)continue;
    const card=document.createElement("article");card.className="card";
-   const tag=document.createElement("div");tag.className="tag";tag.textContent=item.group||"Workspace";
+   const tag=document.createElement("div");tag.className="tag";tag.textContent=(item.group||"Workspace")+" · "+(item.status==="preview"?"PREVIEW":item.status==="verification_pending"?"VERIFY INTEGRATION":"AVAILABLE");
    const title=document.createElement("h2");title.textContent=item.label||"Workspace";
-   const description=document.createElement("p");description.textContent="Open the workspace available to your account permissions.";
+   const description=document.createElement("p");description.textContent=item.description||"Open the workspace available to your account permissions.";
    const link=document.createElement("a");link.href=href;link.textContent="Open workspace →";
    card.append(tag,title,description,link);grid.append(card);
   }
