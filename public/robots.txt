@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin-
+Disallow: /workspace.html
+Disallow: /employee-dashboard.html
+Disallow: /hr-workspace.html
+Disallow: /finance-dashboard.html
+Disallow: /candidate-workspace.html
+Disallow: /merchant-workspace.html
+Disallow: /merchant-finance-operations.html
+Sitemap: https://barkalmo.co.ke/sitemap.xml
