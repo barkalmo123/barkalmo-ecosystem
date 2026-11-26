@@ -31,6 +31,10 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       if(Number(item.amount_minor)!==Number(item.total_minor)||!["unpaid","pending"].includes(item.payment_status))fail("PAYMENT_RECONCILIATION_FAILED","The receipt amount does not match the outstanding order amount.",409);
       await client.query("insert into commerce.ledger_entries(entry_id,tenant_id,entry_type,direction,amount_minor,currency,status,source_reference,description,occurred_at) values($1,$2,'sale','credit',$3,$4,'posted',$5,$6,now()) on conflict(tenant_id,source_reference,entry_type) do nothing",[idFactory(),item.tenant_id,Number(item.amount_minor),item.currency,"manual-payment:"+item.payment_submission_id,"Verified M-Pesa receipt "+item.provider_reference+" for order "+item.order_id]);
       await client.query("update commerce.orders set payment_status='paid' where order_id=$1 and tenant_id=$2",[item.order_id,item.tenant_id]);
+      await client.query(`insert into commerce.notification_outbox(notification_id,event_key,tenant_id,order_id,customer_id,event_type)
+       select $1,$2,o.tenant_id,o.order_id,o.customer_id,'payment_confirmed' from commerce.orders o
+       where o.order_id=$3 and o.tenant_id=$4 and o.customer_id is not null
+       on conflict(event_key) do nothing`,[idFactory(),"commerce:payment-confirmed:"+item.order_id,item.order_id,item.tenant_id]);
      }
      if(status==="rejected")await client.query("update commerce.orders set payment_status='unpaid' where order_id=$1 and tenant_id=$2 and payment_status='pending' and not exists(select 1 from commerce.manual_payment_submissions ms where ms.order_id=$1 and ms.status='pending' and ms.payment_submission_id<>$3) and not exists(select 1 from commerce.merchant_payment_attempts pa where pa.order_id=$1 and pa.status in ('initiating','pending'))",[item.order_id,item.tenant_id,item.payment_submission_id]);
      const updated=await client.query("update commerce.manual_payment_submissions set status=$2,review_note=$3,reviewed_by_account_id=$4,reviewed_at=now() where payment_submission_id=$1 returning payment_submission_id as \"submissionId\",status,reviewed_at as \"reviewedAt\"",[item.payment_submission_id,status,reason,accountId]);
@@ -55,6 +59,10 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      if(!(allowed[order.fulfilment_status]||[]).includes(next))fail("INVALID_FULFILMENT_TRANSITION","This fulfilment status transition is not allowed.",409);
      if(["processing","ready","dispatched","completed"].includes(next)&&order.payment_status!=="paid")fail("PAYMENT_NOT_CONFIRMED","Orders cannot be fulfilled until payment is verified.",409);
      const updated=await client.query("update commerce.orders set fulfilment_status=$2 where order_id=$1 returning order_id as \"orderId\",payment_status as \"paymentStatus\",fulfilment_status as \"fulfilmentStatus\"",[order.order_id,next]);
+     await client.query(`insert into commerce.notification_outbox(notification_id,event_key,tenant_id,order_id,customer_id,event_type,variables)
+      select $1,$2,o.tenant_id,o.order_id,o.customer_id,'fulfilment_updated',jsonb_build_object('status',$3)
+      from commerce.orders o where o.order_id=$4 and o.tenant_id=$5 and o.customer_id is not null
+      on conflict(event_key) do nothing`,[idFactory(),"commerce:fulfilment:"+order.order_id+":"+next,next,order.order_id,order.tenant_id]);
      await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'order-fulfilment-updated',$4,$5::jsonb)",[idFactory(),order.tenant_id,accountId,reason,JSON.stringify({orderId:order.order_id,from:order.fulfilment_status,to:next})]);
      await client.query("commit");began=false;return reply(200,{data:{order:updated.rows[0]}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
