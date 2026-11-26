@@ -20,11 +20,11 @@ function shopCard(s){
  const card=el("article","card"),cover=el("div","cover","▦"),body=el("div","body"),meta=el("div","meta");
  meta.append(el("span","",s.categoryName||"Business"),el("span","","Published"));
  const name=el("h3","",s.name),desc=el("p","",s.description||"Approved merchant storefront."),foot=el("div","meta"),loc=el("span","",s.countryCode||""),btn=el("button","textbtn","Visit shop →");
- btn.type="button";btn.addEventListener("click",()=>openShop(s.slug));foot.append(loc,btn);body.append(meta,name,desc,foot);card.append(cover,body);return card;
+ btn.type="button";btn.addEventListener("click",()=>{if(s.subdomain)location.assign("https://"+s.subdomain+".barkalmo.co.ke");else openShop(s.slug);});foot.append(loc,btn);body.append(meta,name,desc,foot);card.append(cover,body);return card;
 }
 function productCard(p){
  const card=el("article","product"),pic=el("div","pic",""),name=el("h4","",p.name),store=el("small","",p.storefrontName||p.storefrontSlug||""),price=el("div","price",money(p.priceMinor,p.currency||"KES")),btn=el("button","addcart","Add to cart");if(p.imageUrl){const img=el("img","");img.src=p.imageUrl;img.alt=p.name;img.loading="lazy";pic.append(img)}else pic.textContent="📦";
- btn.type="button";btn.addEventListener("click",()=>{const key=p.productId;const item=cart.get(key)||{...p,quantity:0};item.quantity++;cart.set(key,item);renderCart();});card.append(pic,name,store,price,btn);return card;
+ btn.type="button";btn.disabled=Boolean(p.trackInventory&&Number(p.stockOnHand)<=0);btn.textContent=btn.disabled?"Out of stock":"Add to cart";btn.addEventListener("click",()=>{const key=p.productId;const item=cart.get(key)||{...p,quantity:0};item.quantity++;cart.set(key,item);renderCart();});card.append(pic,name,store,price,btn);return card;
 }
 async function load(){
  shopsNode.replaceChildren(el("div","empty","Loading approved shops…"));productsNode.replaceChildren(el("div","empty","Loading published products…"));
@@ -54,7 +54,7 @@ async function openShop(slug){
 }
 function close(){document.querySelector("#modal").classList.remove("open");}
 function renderCart(){let count=0;for(const p of cart.values())count+=p.quantity;const toggle=document.querySelector("#cartToggle");if(toggle)toggle.textContent="Cart ("+count+")";}
-document.querySelector("#cartToggle")?.addEventListener("click",()=>{if(!cart.size){alert("Your shopping cart is empty.");return;}const lines=[...cart.values()].map(p=>p.name+" × "+p.quantity+" — "+money(p.priceMinor*p.quantity,p.currency));alert("Your basket\n\n"+lines.join("\n")+"\n\nCheckout will activate after merchant shipping/tax policy and payment verification are complete.");});
+document.querySelector("#cartToggle")?.addEventListener("click",()=>{if(!cart.size){alert("Your shopping cart is empty.");return;}const entries=[...cart.values()],slug=entries[0].storefrontSlug,items=entries.filter(p=>p.storefrontSlug===slug).map(p=>({productId:p.productId,variantId:p.variantId||null,quantity:p.quantity}));if(!slug){alert("This product has no published shop checkout route yet.");return;}localStorage.setItem("barkalmo.checkout.cart",JSON.stringify({storefrontSlug:slug,items}));location.assign("/customer-checkout.html?store="+encodeURIComponent(slug));});
 document.querySelector("#close").addEventListener("click",close);
 document.querySelector("#modal").addEventListener("click",e=>{if(e.target.id==="modal")close();});
 [q,cat,loc,sort].forEach(node=>node.addEventListener("input",load));
