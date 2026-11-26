@@ -97,7 +97,20 @@ async function loadOrders(){
    if(next&&order.paymentStatus==="paid"){const reason=el("input","reason");reason.placeholder="Reason for status change";const button=el("button","btn","Mark "+next);button.addEventListener("click",async()=>{if(reason.value.trim().length<12){notice("Enter a reason of at least 12 characters.");return;}button.disabled=true;try{await api.request("/v1/merchant/orders/"+encodeURIComponent(order.orderId)+"/fulfilment",{method:"PATCH",body:{fulfilmentStatus:next,reason:reason.value.trim()}});notice("Order fulfilment updated.");await loadOrders();}catch(e){notice(e.message||"Order update failed.");button.disabled=false;}});cell.append(reason,button);}
    else cell.textContent=order.paymentStatus==="paid"?"No further fulfilment action":"Awaiting verified payment";row.append(cell);tbody.append(row);
   }
+
   table.append(tbody);rows.append(table);
+  const reviewCard=el("div","card");reviewCard.style.marginTop="18px";reviewCard.append(el("h2","","M-Pesa receipt verification"),el("p","muted","Confirm the receipt in your M-Pesa business statement before accepting. Only accepted receipts mark an order as paid."));
+  const receiptHost=el("div","tablewrap");reviewCard.append(receiptHost);section.append(reviewCard);
+  try{
+   const receipts=await api.request("/v1/merchant/payment-submissions"),pending=receipts.data?.items||[];receiptHost.replaceChildren();
+   if(!pending.length)receiptHost.append(el("p","muted","No M-Pesa receipts have been submitted."));
+   else{
+    const rt=el("table",""),rh=el("thead",""),rr=el("tr","");["Order","Receipt","Method","Amount","Status","Review"].forEach(x=>rr.append(el("th","",x)));rh.append(rr);rt.append(rh);const rb=el("tbody","");
+    for(const receipt of pending){const row=el("tr","");row.append(el("td","",receipt.orderId),el("td","",receipt.providerReference),el("td","",receipt.method.toUpperCase()),el("td","",new Intl.NumberFormat("en-KE",{style:"currency",currency:receipt.currency||"KES"}).format(receipt.amountMinor/100)),el("td","",receipt.status));const action=el("td","");if(receipt.status==="pending"){const reason=el("input","reason");reason.placeholder="Verification reason (12+ chars)";for(const [status,label] of [["accepted","Confirm paid"],["rejected","Reject receipt"]]){const button=el("button","btn",label);button.style.margin="3px";button.addEventListener("click",async()=>{if(reason.value.trim().length<12){notice("Enter a review reason of at least 12 characters.");return;}button.disabled=true;try{await api.request("/v1/merchant/payment-submissions/"+encodeURIComponent(receipt.submissionId),{method:"PATCH",body:{status,reason:reason.value.trim()}});notice(status==="accepted"?"Receipt verified. Order is now marked paid.":"Receipt rejected.");await loadOrders();}catch(e){notice(e.message||"Receipt review failed.");button.disabled=false;}});action.append(button);}action.prepend(reason);}else action.textContent=receipt.reviewNote||"Reviewed";row.append(action);rb.append(row);}
+    rt.append(rb);receiptHost.append(rt);
+   }
+  }catch(e){receiptHost.append(el("p","muted",e.message||"Payment receipt queue unavailable."));}
+
  }catch(e){rows.replaceChildren(el("p","muted",e.message||"Orders could not be loaded."));}
 }
 
