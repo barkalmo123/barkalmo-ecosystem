@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createMerchantCommerceDispatch} from "../src/commerce/merchant-commerce-http.js";
+
+const route={id:"merchant-commerce-api",productId:"business-eshops"};
+const request=(method,pathname,body,identity={subject:"merchant-account"})=>({method,pathname,body:body===undefined?null:new TextEncoder().encode(JSON.stringify(body)),identity,requestId:"request-123456"});
+
+test("merchant storefront list is scoped to the verified account",async()=>{
+ let sql,values;const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("GET","/v1/merchant/stores"));
+ assert.equal(response.status,200);assert.equal(values[0],"merchant-account");
+ assert.match(sql,/owner_account_id=\$1/);assert.match(sql,/merchant_memberships/);
+});
+
+test("merchant can create a draft storefront only under an active owned or managed tenant",async()=>{
+ let sql,values;const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{storefrontId:"store-123",tenantId:"tenant-123",slug:"my-shop",name:"My Shop",status:"draft"}]};}};
+ const dispatch=createMerchantCommerceDispatch({pool,idFactory:()=>"store-123"});
+ const response=await dispatch(route,request("POST","/v1/merchant/stores",{tenantId:"tenant-123",name:"My Shop",slug:"My-Shop"}));
+ assert.equal(response.status,201);assert.equal(values[1],"tenant-123");assert.equal(values[5],"merchant-account");
+ assert.match(sql,/t.status='active'/);assert.match(sql,/merchant_memberships/);
+});
+
+test("merchant cannot create a storefront outside their approved tenant scope",async()=>{
+ const pool={query:async()=>({rows:[]})};const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("POST","/v1/merchant/stores",{tenantId:"other-tenant",name:"Other Shop",slug:"other-shop"}));
+ assert.equal(response.status,403);assert.equal((await response.json()).error.code,"MERCHANT_ACCESS_DENIED");
+});
