@@ -50,7 +50,7 @@ const routeDispatcherIds = Object.freeze({
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
   "hr-onboarding-tasks":"hrEmployeeOnboarding","hr-onboarding-documents":"hrEmployeeOnboarding","hr-onboarding-equipment":"hrEmployeeOnboarding","hr-onboarding-account-activation":"hrEmployeeOnboarding","hr-onboarding-directory":"hrEmployeeOnboarding",
   "hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit","hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit","hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit",
-  "marketplace-storefront-list":"commerce","marketplace-storefront-detail":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce"
+  "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
