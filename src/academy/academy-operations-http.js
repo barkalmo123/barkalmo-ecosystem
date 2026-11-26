@@ -29,6 +29,8 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
     const sets=[],values=[m[1]];
     for(const key of Object.keys(b)){const [col,validate]=fields[key],v=validate(b[key]);if(v===undefined)return fail(400,"INVALID_FIELD","Invalid value for "+key+".");values.push(v);sets.push(col+"=$"+values.length);}
     if(!sets.length)return fail(400,"EMPTY_UPDATE","No course fields were supplied.");
+    if(b.pricingStatus==="fixed"&&b.priceAmount===undefined){const current=await pool.query("select price_amount from academy_private.courses where course_key=$1",[m[1]]);if(!current.rowCount)return fail(404,"COURSE_NOT_FOUND","The course was not found.");if(current.rows[0].price_amount===null)return fail(400,"PRICE_REQUIRED","Set a fixed fee before selecting fixed pricing.");}
+    if(b.pricingStatus==="quote_required"&&b.priceAmount===undefined)sets.push("price_amount=null");
     if(b.priceAmount!==undefined&&b.pricingStatus===undefined){if(b.priceAmount===null)return fail(400,"PRICING_STATUS_REQUIRED","Set pricing status when removing a fee.");}
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus==="quote_required")return fail(400,"PRICING_CONFLICT","A quote-required course cannot have a fixed fee.");
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus===undefined)sets.push("pricing_status='fixed'");
