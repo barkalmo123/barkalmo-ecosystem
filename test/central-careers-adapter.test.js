@@ -9,3 +9,18 @@ test("central Careers profile endpoint returns an empty private profile for a ne
 test("central Careers adapter rejects unsupported profile fields",async()=>{const pool={query:async()=>({rows:[{profile:{},version:0}]}),connect:async()=>({})};const dispatch=createCentralCareersDispatcher({pool});const response=await dispatch({id:"careers-candidate-api"},request({method:"PATCH",pathname:"/api/careers/me/profile",body:new TextEncoder().encode(JSON.stringify({expectedVersion:0,patch:{admin:true}}))}));assert.equal(response.status,400);});
 
 test("public Careers vacancy route does not require a user session",async()=>{const pool={query:async()=>({rows:[{id:"vacancy-1",title:"Analyst"}]}),connect:async()=>({})};const dispatch=createCentralCareersDispatcher({pool});const response=await dispatch({id:"careers-public-vacancies"},{method:"GET",pathname:"/api/public/careers/vacancies",body:new Uint8Array()});assert.equal(response.status,200);assert.deepEqual(await response.json(),{data:[{id:"vacancy-1",title:"Analyst"}]});});
+
+test("interview lifecycle rejects unsupported actions before opening a transaction",async()=>{
+ let connected=false;
+ const pool={query:async()=>({rows:[]}),connect:async()=>{connected=true;return {query:async()=>({rows:[]}),release(){}}}};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"PATCH",pathname:"/api/admin/careers/interviews/"+id,body:new TextEncoder().encode(JSON.stringify({action:"delete",expectedUpdatedAt:new Date().toISOString()}))}));
+ assert.equal(response.status,400);assert.equal(connected,false);
+});
+test("candidate feedback requires an explicit publish decision",async()=>{
+ let queried=false;
+ const pool={query:async()=>{queried=true;return {rows:[]}},connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+id+"/feedback",body:new TextEncoder().encode(JSON.stringify({feedback:"Useful feedback"}))}));
+ assert.equal(response.status,400);assert.equal(queried,false);
+});
