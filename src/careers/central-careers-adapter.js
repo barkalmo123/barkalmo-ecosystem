@@ -50,6 +50,26 @@ export function createCentralCareersDispatcher({pool}={}){
      const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
      if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
     }
+    const stageChange=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/stage$/.exec(req.pathname);
+    if(req.method==="PATCH"&&stageChange){
+     const allowed=["submitted","screening","shortlisted","interview","assessment","reference_check","offer_pending","offered","hired","rejected"];
+     const transitions={submitted:["screening","rejected"],screening:["shortlisted","rejected"],shortlisted:["interview","assessment","rejected"],interview:["assessment","reference_check","offer_pending","rejected"],assessment:["interview","reference_check","offer_pending","rejected"],reference_check:["offer_pending","rejected"],offer_pending:["offered","rejected"],offered:["hired","rejected"],hired:[],rejected:[],withdrawn:[]};
+     const b=adminBody;
+     if(!Number.isSafeInteger(b.expectedVersion)||!allowed.includes(b.stage)||!(b.note===undefined||typeof b.note==="string")||(b.note||"").length>2000)return fail(400,"INVALID_STAGE_CHANGE","A valid next stage, expectedVersion and optional note (maximum 2,000 characters) are required.");
+     const client=await pool.connect();
+     try{
+      await client.query("begin");
+      const current=await client.query("select id,stage,version from careers_private.applications where id=$1 for update",[stageChange[1]]);
+      if(!current.rowCount){await client.query("rollback");return fail(404,"APPLICATION_NOT_FOUND","Application was not found.");}
+      const row=current.rows[0];
+      if(row.version!==b.expectedVersion){await client.query("rollback");return fail(409,"STALE_APPLICATION","This application changed. Reload before updating its stage.");}
+      if(!transitions[row.stage]?.includes(b.stage)){await client.query("rollback");return fail(409,"INVALID_STAGE_TRANSITION","This application cannot move from "+row.stage+" to "+b.stage+".");}
+      const updated=await client.query("update careers_private.applications set stage=$2,version=version+1,updated_at=now() where id=$1 and version=$3 returning id,stage,version,updated_at",[stageChange[1],b.stage,b.expectedVersion]);
+      await client.query("insert into careers_private.application_stage_history(application_id,previous_stage,next_stage,actor_id,internal_note) values($1,$2,$3,$4,$5)",[stageChange[1],row.stage,b.stage,adminId,str(b.note)?b.note.trim().slice(0,2000):null]);
+      await client.query("commit");
+      return reply(200,{data:updated.rows[0]});
+     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
+    }
     return fail(404,"NOT_FOUND","Careers administration endpoint was not found.");
    }catch{return fail(500,"CAREERS_UNAVAILABLE","Careers administration could not complete this request.");}
   }
