@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCommerceDispatcher} from "../src/commerce/commerce-dispatch.js";
+import {createCommercePaymentAdminDispatch} from "../src/commerce/commerce-payment-admin-http.js";
+import {ecosystemRoutes,ecosystemDispatcherMap,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
+
+test("commerce routes are registered with fixed dispatcher ownership",()=>{
+ assert.deepEqual(validateEcosystemRoutes(),[]);
+ for(const id of ["marketplace-storefront-list","marketplace-product-list","checkout-order-create","checkout-order-read","commerce-payment-module-settings"])assert.ok(ecosystemDispatcherMap[id]);
+ const publicRoute=ecosystemRoutes.find(x=>x.id==="marketplace-storefront-list");
+ assert.equal(publicRoute.authenticationRequired,false);
+});
+
+test("marketplace storefront list reads only published storefront data",async()=>{
+ let captured;
+ const pool={query:async(sql,values)=>{captured={sql,values};return {rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop",productCount:2}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"marketplace-storefront-list",productId:"business-eshops"},{method:"GET",pathname:"/v1/marketplace/storefronts",search:"?q=sample",requestId:"request-123456"});
+ assert.equal(response.status,200);
+ assert.match(captured.sql,/s.status='published'/);
+ assert.match(captured.sql,/t.status='active'/);
+ assert.equal(captured.values[0],"sample");
+ assert.equal((await response.json()).data.items[0].slug,"sample-shop");
+});
+
+test("storefront detail uses the same published marketplace endpoint",async()=>{
+ let count=0;
+ const pool={query:async()=>{count++;return count===1?{rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop"}]}:{rows:[{productId:"product-123",name:"Sample Product",priceMinor:120000}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"marketplace-storefront-list",productId:"business-eshops"},{method:"GET",pathname:"/v1/marketplace/storefronts/sample-shop",search:"",requestId:"request-123456"});
+ assert.equal(response.status,200);const body=await response.json();
+ assert.equal(body.data.storefront.slug,"sample-shop");assert.equal(body.data.products.length,1);
+});
+
+test("payment administration reads the three persisted modules without exposing provider secrets",async()=>{
+ const rows=["payment_collection","automatic_payouts","business_profiles"].map(module_id=>({module_id,display_name:module_id,enabled:false,currency:"KES",service_amount_minor:null,minimum_amount_minor:null,maximum_amount_minor:null,platform_fee_bps:0,provider_methods:[],provider_status:"not-configured",provider_reference:null,provider_verified_at:null,admin_approval_required:true,automatic_release_enabled:false,version:1,updated_at:"2026-11-26T00:00:00Z"}));
+ const pool={query:async()=>({rows}),connect:()=>({})};
+ const dispatch=createCommercePaymentAdminDispatch({pool});
+ const response=await dispatch({id:"commerce-payment-module-settings",productId:"admin"},{method:"GET",pathname:"/v1/admin/payments/modules",identity:{subject:"admin-1"},requestId:"request-123456"});
+ assert.equal(response.status,200);const body=await response.json();
+ assert.deepEqual(body.data.items.map(x=>x.moduleId),["payment_collection","automatic_payouts","business_profiles"]);
+ assert.equal("providerSecret" in body.data.items[0],false);
+});
