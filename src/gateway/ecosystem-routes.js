@@ -60,3 +60,20 @@ export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   };
 }
 export const ecosystemDispatcherMap = routeDispatcherIds;
+
+/** Reports route-level adapter readiness without exposing adapter internals. */
+export function getEcosystemDispatcherCoverage(dispatchers = {}, routes = ecosystemRoutes) {
+  const knownRouteIds = new Set(routes.map(route => route.id));
+  const missing = routes.filter(route => {
+    const key = routeDispatcherIds[route.id];
+    return !key || typeof dispatchers[key] !== "function";
+  }).map(route => route.id);
+  const staleMappings = Object.keys(routeDispatcherIds).filter(routeId => !knownRouteIds.has(routeId));
+  return Object.freeze({
+    complete: missing.length === 0 && staleMappings.length === 0,
+    totalRoutes: routes.length,
+    configuredRoutes: routes.length - missing.length,
+    missingRouteIds: Object.freeze(missing),
+    staleMappingIds: Object.freeze(staleMappings)
+  });
+}
