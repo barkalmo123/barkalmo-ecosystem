@@ -41,6 +41,7 @@ export default defineConfig({
         "academy.html",
         "academy-operations.html",
         "academy-enrolments.html",
+        "academy-learning.html",
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
