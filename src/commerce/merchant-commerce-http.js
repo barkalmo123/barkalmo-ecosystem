@@ -14,14 +14,14 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
   try{
    if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
     const {rows}=await pool.query(`
-      select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.theme_id as "themeId",s.seo,
+      select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,
              t.tenant_id as "tenantId",t.trading_name as "merchantName",t.default_currency as currency,
              count(distinct p.product_id)::int as "productCount"
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
         left join commerce.products p on p.tenant_id=s.tenant_id and p.storefront_id=s.storefront_id
        where t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active')
        group by s.storefront_id,t.tenant_id order by s.created_at desc limit 100`,[accountId]);
-    return reply(200,{data:{items:rows}});
+    return reply(200,{data:{items:rows.map(row=>({...row,publicUrl:row.subdomain?"https://"+row.subdomain+".barkalmo.co.ke":null}))}});
    }
    if(request.method==="POST"&&request.pathname==="/v1/merchant/stores"){
     const input=body(request.body),tenantId=text(input.tenantId,"Merchant business"),name=text(input.name,"Store name"),storeSlug=slug(input.slug);
