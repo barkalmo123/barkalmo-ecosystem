@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: barkalmo-careers
+    runtime: node
+    plan: free
+    autoDeployTrigger: off
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_CV_BUCKET
+        value: career-cvs
+      - key: COURSES_URL
+        value: https://barkalmo.co.ke
+      - key: EMAIL_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: SMS_USERNAME
+        sync: false
+      - key: SMS_API_KEY
+        sync: false
+      - key: SMS_SENDER_ID
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GOOGLE_SITE_VERIFICATION
+        sync: false
+      - key: GA_ID
+        sync: false
+      - key: EMAIL_REPLY_TO
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: KEEP_ALIVE
+        value: "true"
