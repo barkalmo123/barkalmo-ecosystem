@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const send=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
 const fail=(status,code,message)=>send(status,{error:{code,message}});
@@ -21,7 +22,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     if(!admin&&course.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only manage assessments for your assigned courses.");
     if(req.method==="GET"){const q=await pool.query("select id,assessment_key as \"assessmentKey\",title,instructions,pass_mark as \"passMark\",attempts_allowed as \"attemptsAllowed\",published,created_at as \"createdAt\" from academy_private.assessments where course_id=$1 order by created_at desc",[course.rows[0].id]);return send(200,{data:q.rows})}
     const b=parse(req);if(!b||!isText(b.title)||b.title.trim().length>180||!(b.instructions===undefined||typeof b.instructions==="string"&&b.instructions.length<=4000)||!validQuestions(b.questions)||!(b.passMark===undefined||Number.isFinite(Number(b.passMark))&&Number(b.passMark)>=0&&Number(b.passMark)<=100)||!(b.attemptsAllowed===undefined||Number.isInteger(b.attemptsAllowed)&&b.attemptsAllowed>=1&&b.attemptsAllowed<=20))return fail(400,"INVALID_ASSESSMENT","Provide a title, instructions, 1–100 valid multiple-choice questions, pass mark and attempt limit.");
-    const key=m[1]+"-"+crypto.randomUUID();
+    const key=m[1]+"-"+randomUUID();
     const q=await pool.query("insert into academy_private.assessments(course_id,assessment_key,title,instructions,questions,pass_mark,attempts_allowed,created_by_account_id) values($1,$2,$3,$4,$5::jsonb,$6,$7,$8) returning id,assessment_key as \"assessmentKey\",title,pass_mark as \"passMark\",attempts_allowed as \"attemptsAllowed\",published",[course.rows[0].id,key,b.title.trim(),b.instructions?.trim()||"",JSON.stringify(b.questions),Number(b.passMark??50),b.attemptsAllowed??2,actor]);
     return send(201,{data:q.rows[0],message:"Assessment saved as a draft. Publish it when reviewed."});
    }
