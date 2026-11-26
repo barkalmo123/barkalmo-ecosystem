@@ -489,3 +489,12 @@ For remaining work, group related modules into coherent implementation batches a
 - This verifies API deployment and worker startup only. No invitation email has yet been sent, no test recipient journey has completed, and the validity of the Resend sender/key has not been proven by a live delivery.
 - The API's readiness calculation requires every registered gateway route to have a configured dispatcher. Product adapters are deliberately disabled unless supplied; do not equate API liveness with gateway readiness. Product-specific databases and adapter modules remain separate from the central identity database.
 - Supabase Security Advisor still flags leaked-password protection as disabled. Enable this in Supabase Auth password security settings. Public signup/confirmation settings, redirect allowlist, frontend-to-API configuration and end-to-end account journeys remain explicit release gates.
+
+
+## Phase 83A — Independent product adapter module composition (2026-11-26)
+
+- Updated `src/platform/product-adapter-contract.js` to support a JSON array of independently deployed absolute module paths through `BARKALMO_PRODUCT_ADAPTER_MODULES`. Each module exports `createProductAdapters({env,platform})` and connects only to its own approved product data store.
+- Preserved backwards compatibility with the single `BARKALMO_PRODUCT_ADAPTER_MODULE` setting. The two configuration styles cannot be mixed.
+- The loader validates every module's dispatcher allowlist, rejects duplicate dispatcher ownership, rejects relative paths and malformed/empty module lists, and freezes the merged dispatcher registry.
+- Added tests for independent HR/Careers module composition, duplicate ownership, malformed configuration and legacy configuration compatibility.
+- This is a code-level integration improvement; no product database URL, adapter module, payroll persistence or Careers service has been fabricated or activated. Configure only product modules whose separate database and authorization contracts have been verified.
