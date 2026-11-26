@@ -51,6 +51,6 @@ test("admin payment account review verifies and enables only after a recorded re
 test("admin cannot verify Daraja without stored credentials",async()=>{
  const client={query:async(sql)=>sql.includes("select payment_account_id,tenant_id,method")?{rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:null}]}:{rows:[]},release(){}};
  const dispatch=createMerchantPaymentReviewDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
- const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Provider test",reason:"Tested",enable:true},{subject:"admin-1"})));
+ const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Provider test",reason:"Provider credential verification review",enable:true},{subject:"admin-1"})));
  assert.equal(out.status,400);assert.equal(out.body.error.code,"DARAJA_CREDENTIALS_MISSING");
 });
