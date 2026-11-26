@@ -5,7 +5,7 @@ const safeError=()=>Object.assign(new Error("Barkalmo AI is temporarily unavaila
 
 /** Server-only client for the shared Barkalmo AI Engine. Provider keys never belong here. */
 export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>Date.now()}={}){
- const base=String(env.BARKALMO_AI_ENGINE_URL||"").replace(/\\/+$/,"");
+ const base=String(env.BARKALMO_AI_ENGINE_URL||"").replace(/\/+$/,"");
  const appId=env.BARKALMO_AI_APP_ID,key=env.BARKALMO_AI_APP_KEY,secret=env.BARKALMO_AI_CONTEXT_SECRET;
  let endpoint=null;
  if(base){
@@ -32,7 +32,7 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    });
    let response;
    try{
-    response=await fetchImpl(endpoint.toString().replace(/\\/$/,"")+"/v1/chat",{
+    response=await fetchImpl(endpoint.toString().replace(/\/$/,"")+"/v1/chat",{
      method:"POST",
      headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
      body:JSON.stringify({messages:[...prior,{role:"user",content:message.trim()}],max_tokens:1200,temperature:0.2}),
