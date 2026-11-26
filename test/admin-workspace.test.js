@@ -5,10 +5,11 @@ import {createAdminWorkspaceDispatch} from "../src/admin/admin-workspace-http.js
 import {adminWorkspaceRoutes} from "../src/gateway/admin-workspace-routes.js";
 
 test("workspace navigation is derived from authoritative capabilities",async()=>{
- const service=createAdminWorkspaceService({resolveAccess:async({accountId})=>{assert.equal(accountId,"acct-verified");return {version:"v7",capabilities:["admin:dashboard:read","finance:company:read","hr:payroll:payment-status:read","hr:payroll:amounts:read","made-up:root","admin:dashboard:read"]};}});
+ const service=createAdminWorkspaceService({resolveAccess:async({accountId})=>{assert.equal(accountId,"acct-verified");return {version:"v7",capabilities:["admin:dashboard:read","admin:accounts:read","admin:accounts:manage","finance:company:read","hr:payroll:payment-status:read","hr:payroll:amounts:read","made-up:root","admin:dashboard:read"]};}});
  const result=await service.getBootstrap({actor:{accountId:"acct-verified"}});
  const ids=result.navigation.flatMap(group=>group.items.map(item=>item.id));
- assert.deepEqual(ids,["overview","payroll","compensation","company-finance"]);
+ assert.deepEqual(ids,["overview","payroll","compensation","company-finance","accounts"]);
+ const accountItem=result.navigation.flatMap(group=>group.items).find(item=>item.id==="accounts");assert.deepEqual(accountItem.requiredCapabilities,["admin:accounts:read","admin:accounts:manage"]);
  assert.equal(result.accessVersion,"v7");
 });
 test("missing actor and unavailable grants fail closed",async()=>{
