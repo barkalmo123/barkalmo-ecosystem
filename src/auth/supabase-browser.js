@@ -5,6 +5,7 @@ export function createBarkalmoAuthBridge(client,{redirectTo}={}){
   isConfigured:true,
   async getAccessToken(){const {data,error}=await client.auth.getSession();if(error)return null;return data.session?.access_token||null;},
   signInWithPassword:({email,password})=>client.auth.signInWithPassword({email,password}),
+  signUp:({email,password,displayName,accountType="customer"})=>client.auth.signUp({email,password,options:{emailRedirectTo:redirectTo,data:{display_name:displayName,account_type:accountType}}}),
   sendMagicLink:({email})=>client.auth.signInWithOtp({email,options:{emailRedirectTo:redirectTo,shouldCreateUser:false}}),
   signOut:()=>client.auth.signOut(),
   getUser:()=>client.auth.getUser(),
@@ -22,6 +23,6 @@ if(typeof window!=="undefined"&&!window.barkalmoAuth){
   if(returnTo&&returnTo.startsWith("/")&&!returnTo.startsWith("//")&&!returnTo.includes("\\"))callback.searchParams.set("returnTo",returnTo);
   window.barkalmoAuth=createBarkalmoAuthBridge(client,{redirectTo:callback.href});
  }else{
-  window.barkalmoAuth=Object.freeze({isConfigured:false,getAccessToken:async()=>null,signInWithPassword:async()=>({error:new Error("Supabase browser authentication is not configured.")}),sendMagicLink:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signOut:async()=>({error:new Error("Supabase browser authentication is not configured.")})});
+  window.barkalmoAuth=Object.freeze({isConfigured:false,getAccessToken:async()=>null,signInWithPassword:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signUp:async()=>({error:new Error("Supabase browser authentication is not configured.")}),sendMagicLink:async()=>({error:new Error("Supabase browser authentication is not configured.")}),signOut:async()=>({error:new Error("Supabase browser authentication is not configured.")})});
  }
 }
