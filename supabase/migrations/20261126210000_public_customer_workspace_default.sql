@@ -37,5 +37,5 @@ select a.id,r.id,null,'system:public-registration',
  encode(sha256(convert_to('public-registration:'||a.id,'UTF8')),'hex'),now()
 from identity_private.accounts a
 join access_private.roles r on r.role_key='customer' and r.system_managed=false
-where not exists(select 1 from access_private.role_assignments current_role where current_role.account_id=a.id and current_role.revoked_at is null)
+where not exists(select 1 from access_private.role_assignments existing_assignment where existing_assignment.account_id=a.id and existing_assignment.revoked_at is null)
 on conflict do nothing;
