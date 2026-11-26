@@ -564,3 +564,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Created a dedicated non-superuser runtime login inheriting the HR app role, verified its database privileges and stored its generated password as a Render secret.
 - Updated the HR PostgreSQL pool to accept exact Supabase session-pooler host/user/password configuration with TLS, a 3-connection maximum and host validation.
 - Remaining configuration dependency: exact session-pooler hostname from the Barkalmo HR project's Connect panel. The HR adapter module list is intentionally not enabled until this host is supplied and a connection can be tested.
+
+
+## Phase 87 — Website Builder account cloud projects
+
+- Mounted authenticated project create/list/read/save/version-history endpoints through the central Ecosystem gateway.
+- Connected the Website Builder editor to the shared Barkalmo account session and cloud project API, with a project selector, new-project action, account-scoped loading and versioned saves.
+- Added immutable project snapshots and atomic optimistic concurrency in the PostgreSQL store; owner predicates are applied inside every repository query.
+- Applied Supabase migration `20261127150000_website_builder_cloud_projects.sql`; verified both tables have RLS enabled and forced, with backend-only policies.
+- Platform integration tests and Vite production build passed. The complete test workflow still reports existing unrelated failures.
+- Render deployment for commit `e54a7be994cf20707ecd1757307acfa8ab06b87e` is live.
+- This phase does not implement publish/hosting, isolated build workers, free subdomain allocation, custom-domain/DNS/SSL, billing or usage enforcement. Those remain pending.
