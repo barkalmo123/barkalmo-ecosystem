@@ -31,10 +31,15 @@
 - The current workflow is a manual payment-reference review process, not an automated M-Pesa, Paystack or bank gateway integration. Secure receipt uploads and automated provider callbacks remain future work.
 - Creating a module or lesson does not publish it. Draft lesson content is not available to learners.
 
+- Course session scheduling with tutor-to-course authorization and learner active-enrolment visibility.
+- Per-session attendance registers with present/absent/late/excused states; learners can view only their own attendance.
+- Completion checks across all published lessons and published assessments; audited administrator override.
+- Certificate issuance with unique certificate number and public minimal-data verification page.
+
 ## Still pending
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
 - Secure payment proof uploads.
 - Module publication workflow and richer lesson editor / secure attachments.
-- Rich assessment types beyond multiple-choice, manual grading, tutor feedback, learner schedules and attendance.
+- Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
 - Certificate issuance and public verification.
 - Browser-level acceptance testing against the custom domain.
