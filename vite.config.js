@@ -19,6 +19,8 @@ export default defineConfig({
         "accept-invitation.html",
         "account-security.html",
         "admin-dashboard.html",
+        "admin-ai.html",
+        "ai-assistant/index.html",
         "admin-accounts.html",
         "admin-audit.html",
         "admin-permissions.html",
