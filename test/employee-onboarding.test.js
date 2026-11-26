@@ -9,7 +9,7 @@ function setup({allowed=true,verified=true,scope={allDepartments:true}}={}){cons
  async listCases(){return [...cases.values()];},async createTask(){},async updateTask(){return {};},async listTasks({onboardingId}){return tasks.get(onboardingId)||[];},
  async createDocumentRecord(){return {id:"doc1"};},async listDocuments(){return [];},async createEquipmentAllocation(){return {id:"asset1"};},async listEquipment(){return [];},async updateEquipment(){return {id:"asset1"};}
  };const employeeRepo={async get({employeeId}){return employees.get(employeeId)||null;},async getByHireHandoff({handoffId}){return [...employees.values()].find(x=>x.hireHandoffId===handoffId)||null;},async create({employee}){const x={id:"e1",...employee};employees.set(x.id,x);return x;}};
- const svc=createEmployeeOnboardingService({repository:repo,employeeRepository:employeeRepo,departmentRepository:{async get(){return {status:"active"};}},careersAdapter:{async getVerifiedAcceptedHireHandoff(){return {status:"pending_hr_onboarding",applicationId:"a1",offerId:"of1",applicantId:"c1",positionId:"p1",departmentId:"d1",acceptedOffer:{status:"accepted"}};}},careersServiceActor:{accountId:"careers-hr-service"},identityAdapter:{async isVerifiedCandidate(){return verified;},async createActivationInvitation(){return {invitationId:"invite1"};}},documentAdapter:{async getPrivateFile(){return {status:"scanned_clean",visibility:"private"};}},authorization:async()=>allowed,audit:async()=>{},departmentScopeResolver:async()=>scope,clock:()=>new Date("2026-01-01T00:00:00Z")});return {svc,repo,employees};}
+ const received=[];const careersAdapter={async getVerifiedAcceptedHireHandoff(){return {status:"pending_hr_onboarding",applicationId:"a1",offerId:"of1",applicantId:"c1",positionId:"p1",departmentId:"d1",acceptedOffer:{status:"accepted"}};},async listPendingHireHandoffs(){return [{handoffId:"h1",departmentId:"d1"}];},async markHireHandoffReceived({handoffId}){received.push(handoffId);}};const svc=createEmployeeOnboardingService({repository:repo,employeeRepository:employeeRepo,departmentRepository:{async get(){return {status:"active"};}},careersAdapter,careersServiceActor:{accountId:"careers-hr-service"},identityAdapter:{async isVerifiedCandidate(){return verified;},async createActivationInvitation(){return {invitationId:"invite1"};}},documentAdapter:{async getPrivateFile(){return {status:"scanned_clean",visibility:"private"};}},authorization:async()=>allowed,audit:async()=>{},departmentScopeResolver:async()=>scope,clock:()=>new Date("2026-01-01T00:00:00Z")});return {svc,repo,employees,received};}
 test("only verified accepted Careers handoff creates pending onboarding",async()=>{const {svc}=setup();const c=await svc.receiveAcceptedHire({actor:{accountId:"hr"},handoffId:"h1",reason:"Accepted offer"});assert.equal(c.status,"awaiting_hr_approval");assert.equal(c.employeeId,null);});
 test("HR approval creates employee in onboarding state only",async()=>{const {svc,employees}=setup();const c=await svc.receiveAcceptedHire({actor:{accountId:"hr"},handoffId:"h1",reason:"Accepted offer"});const r=await svc.approveAndCreateEmployee({actor:{accountId:"hr"},onboardingId:c.id,employment:{displayName:"Candidate",employeeNumber:"BK-001",jobTitle:"Analyst",employmentType:"full_time",startDate:"2026-02-01"},reason:"Approved hire",expectedVersion:1});assert.equal(r.employee.status,"onboarding");assert.equal(employees.size,1);});
 test("account activation is blocked until all tasks are done",async()=>{const {svc}=setup();const c=await svc.receiveAcceptedHire({actor:{accountId:"hr"},handoffId:"h1",reason:"Accepted offer"});await svc.approveAndCreateEmployee({actor:{accountId:"hr"},onboardingId:c.id,employment:{displayName:"Candidate",employeeNumber:"BK-001",jobTitle:"Analyst",employmentType:"full_time",startDate:"2026-02-01"},reason:"Approved hire",expectedVersion:1});await assert.rejects(()=>svc.requestAccountActivation({actor:{accountId:"it"},onboardingId:c.id,reason:"Activate"}),{code:"ONBOARDING_INCOMPLETE"});});
@@ -33,4 +33,17 @@ test("department-scoped HR users cannot read onboarding outside their assigned d
 test("onboarding list fails closed when trusted department scope is missing",async()=>{
  const {svc}=setup({scope:null});
  await assert.rejects(()=>svc.listOnboarding({actor:{accountId:"hr"}}),{code:"FORBIDDEN"});
+});
+
+test("HR receives only department-scoped accepted hire handoffs",async()=>{
+ const {svc}=setup();
+ const items=await svc.listAcceptedHireHandoffs({actor:{accountId:"hr"}});
+ assert.deepEqual(items.map(x=>x.handoffId),["h1"]);
+});
+test("HR receipt acknowledgement is idempotently retried when onboarding case already exists",async()=>{
+ const {svc,received}=setup();
+ const first=await svc.receiveAcceptedHire({actor:{accountId:"hr"},handoffId:"h1",reason:"Offer accepted"});
+ const second=await svc.receiveAcceptedHire({actor:{accountId:"hr"},handoffId:"h1",reason:"Retry receipt"});
+ assert.equal(first.id,second.id);
+ assert.deepEqual(received,["h1","h1"]);
 });
