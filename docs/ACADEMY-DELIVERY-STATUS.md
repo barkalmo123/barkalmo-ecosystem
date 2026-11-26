@@ -5,7 +5,7 @@
 - Active-enrolment-gated course content and lesson progress.
 - Academy administrator course directory and controlled course configuration: title, level, description, fee, currency, pricing state, duration, delivery modes, publication, enrolment window, facilitator display name and tutor account assignment.
 - Tutor workspace limited to courses assigned to the signed-in tutor account.
-- Tutor module creation and lesson draft authoring with structured JSON content and estimated lesson time.\n- Assessment authoring for assigned tutors and Academy administrators, with multiple-choice questions, server-only answer keys, configurable pass marks and attempt limits.\n- Learner assessment access for active enrolments, server-side scoring, result feedback and transaction-locked attempt-limit enforcement.\n- Learner learning workspace at `/academy-learning.html?course=<course-key>` with published lessons, lesson completion tracking and assessments.
+- Tutor module creation, lesson draft authoring, and staff publication controls for modules and individual lessons. Learners receive only published modules and lessons.\n- Assessment authoring for assigned tutors and Academy administrators, with multiple-choice questions, server-only answer keys, configurable pass marks and attempt limits.\n- Learner assessment access for active enrolments, server-side scoring, result feedback and transaction-locked attempt-limit enforcement.\n- Learner learning workspace at `/academy-learning.html?course=<course-key>` with published lessons, lesson completion tracking and assessments.
 - Learner payment-reference submission API and portal form. Submissions remain pending review and do not unlock learning access.
 - Academy quotation workflow for courses without a published fixed fee.
 - Academy staff enrolment queue, payment-reference review, rejection and verified-payment activation.
@@ -39,7 +39,7 @@
 ## Still pending
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
 - Secure payment proof uploads.
-- Module publication workflow and richer lesson editor / secure attachments.
+- Rich lesson editor and secure learning-material attachments.
 - Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
 - Certificate issuance and public verification.
 - Browser-level acceptance testing against the custom domain.
