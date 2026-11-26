@@ -1,5 +1,7 @@
 export function createHrPostgresPool({Pool,env=process.env}={}){
  if(typeof Pool!=="function")throw new TypeError("node-postgres Pool is required.");
+ const ca=env.BARKALMO_HR_DATABASE_SSL_CA;
+ if(typeof ca!=="string"||!ca.includes("-----BEGIN CERTIFICATE-----")||!ca.includes("-----END CERTIFICATE-----"))throw Object.assign(new Error("BARKALMO_HR_DATABASE_SSL_CA must contain the Supabase root CA PEM certificate."),{code:"HR_DATABASE_CA_REQUIRED"});
  const hasUrl=typeof env.BARKALMO_HR_DATABASE_URL==="string"&&env.BARKALMO_HR_DATABASE_URL.trim().length>0;
  const hasParts=[env.BARKALMO_HR_DATABASE_HOST,env.BARKALMO_HR_DATABASE_USER,env.BARKALMO_HR_DATABASE_PASSWORD].some(v=>typeof v==="string"&&v.length>0);
  let value=hasUrl?env.BARKALMO_HR_DATABASE_URL:undefined;
