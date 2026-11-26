@@ -11,7 +11,8 @@ export function createAccountAdministrationDispatch({service}={}){if(!service)th
   try{const b=await read(req.body);if(Object.keys(b).some(k=>k!=="token"))return reply(400,{error:{code:"INVALID_BODY",requestId:req.requestId}});return reply(200,{data:await service.acceptInvitation({actor,token:b.token})});}
   catch(e){return failure(e,req.requestId);}
  }
- if(route.id!=="admin-account-administration"||route.productId!=="admin")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
+ if(!["admin-account-directory","admin-account-administration"].includes(route.id)||route.productId!=="admin")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
+ if(route.id==="admin-account-directory"&&method!=="GET"||route.id==="admin-account-administration"&&!["POST","PATCH","DELETE"].includes(method))return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
  try{
  if(method==="GET"&&path==="/v1/admin/accounts"){const q=new URLSearchParams(req.search??"");for(const k of q.keys())if(!["q","status","limit","cursor"].includes(k)||q.getAll(k).length!==1)return reply(400,{error:{code:"INVALID_QUERY",requestId:req.requestId}});const limit=q.has("limit")?Number(q.get("limit")):50;if(!Number.isInteger(limit))return reply(400,{error:{code:"INVALID_QUERY",requestId:req.requestId}});return reply(200,{data:await service.listAccounts({actor,query:q.get("q")??"",status:q.get("status"),limit,cursor:q.get("cursor")})});}
  if(method==="POST"&&path==="/v1/admin/accounts/invitations"){const b=await read(req.body);if(Object.keys(b).some(k=>!["email","displayName","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:req.requestId}});return reply(201,{data:await service.inviteAccount({actor,...b})});}
