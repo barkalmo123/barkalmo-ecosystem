@@ -73,7 +73,7 @@ export function createPostgresEmployeeOnboardingRepository({pool,idFactory=rando
   async createTask({onboardingId,task}){
    const q=await pool.query(`update hr_private.onboarding_cases set tasks=tasks||jsonb_build_array($2::jsonb),version=version+1
     where id=$1::uuid returning *`,[onboardingId,JSON.stringify(task)]);
-   return caseRow(q.rows?.[0]);
+   const saved=caseRow(q.rows?.[0]);return saved?.tasks.find(item=>item.key===task?.key)??null;
   },
   async updateTask({onboardingId,taskKey,patch,expectedVersion}){
    const q=await pool.query(`update hr_private.onboarding_cases c set
@@ -83,7 +83,7 @@ export function createPostgresEmployeeOnboardingRepository({pool,idFactory=rando
     where c.id=$1::uuid and c.version=$2
       and exists(select 1 from jsonb_array_elements(c.tasks) t where t->>'key'=$3)
     returning c.*`,[onboardingId,expectedVersion,taskKey,JSON.stringify(patch)]);
-   return caseRow(q.rows?.[0]);
+   const saved=caseRow(q.rows?.[0]);return saved?.tasks.find(item=>item.key===taskKey)??null;
   },
   async listTasks({onboardingId}){
    const record=await getCase({onboardingId});
