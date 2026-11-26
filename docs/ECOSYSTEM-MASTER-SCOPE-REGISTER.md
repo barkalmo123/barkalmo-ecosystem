@@ -616,3 +616,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Platform integration tests and production Vite build passed. The full test workflow still fails on existing unrelated tests (including finance repository fixture, service registry, team-operations sanitization, usage metering and website asset ownership); no Academy test was among the reported failures.
 - Supabase verification confirmed 13 published Academy entries and forced RLS on the course table (and migration had applied forced RLS to all seven Academy tables).
 - Live custom-domain/browser end-to-end acceptance remains unverified; current accessible preview is the Render preview domain.
+
+
+## Phase 92 — Academy administrator and tutor workspaces
+- PR #19 merged as `815ea598d660f9e943fb3f483324d8d5d956837c`; follow-up startup import correction committed as `a1ea36c7dbb4187c655f43c04b766bb081761449`.
+- Academy admin APIs support course catalogue management, fee/pricing state, delivery modes, course publication/enrolment windows, facilitator display name and tutor account assignment.
+- Tutor APIs and `/academy-operations.html` support assigned-course views, module creation, lesson draft authoring and publication state; tutor assignment is checked server-side.
+- Migration `academy_admin_tutor_workspaces` applied to Ecosystem Supabase project. Verified the new tutor assignment, module publication and lesson updated-at columns.
+- Platform integration tests and Vite production build passed. Full test suite remains red on existing unrelated failures (including legacy website-builder tests); Academy operations tests pass in the platform suite.
+- Render static and API services deployed the follow-up commit and API startup logs show the platform adapters initialized successfully. Browser-level acceptance remains unverified because the preview host could not be opened by the web viewer.
+- Verified preview route: `https://barkalmo-ecosystem-preview.onrender.com/academy-operations.html`.
+- Still pending: payment reconciliation/activation, richer lesson content and attachments, module publication workflow, assessments/grading, schedules/attendance, certificates and tutor capability assignment to the appropriate staff role.
