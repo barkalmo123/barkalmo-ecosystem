@@ -75,8 +75,7 @@ The central identity, access-control and invitation schema migrations have been 
 - Corrected the invitation sender's destination to `/accept-invitation.html`, the actual Vite multi-page entry. The previous `/accept-invitation` path did not match a built page and could leave recipients at a missing route.
 - Added a regression test that runs a delivery batch, checks the generated HTTPS link path, confirms the one-time token remains in the URL fragment, and verifies the outbox row is settled as sent.
 - The acceptance page retains the token in browser session storage while the invited user signs in, requires the same verified email, consumes the token through the authenticated API, and then links to the shared workspace resolver. The workspace resolver performs a fresh server-side access lookup after acceptance.
-- GitHub Actions and Render deployment for the new correction are running; this phase is not considered live until the latest CI and deployments complete and the outbox worker is provisioned with the API's database URL, invitation encryption key, Resend API key, verified sender, and public app URL.
-- No worker service or cron job has been created yet. Do not create one with missing/guessed secrets; configure it using the existing secret values in the Render dashboard or a secure shared environment group.
+- The acceptance-page correction is included in the deployed `main` build. The API-side acceptance path is implemented, but a real recipient journey has not yet been exercised.
 
 
 ## Phase 81 — Cost-conscious invitation delivery runtime
@@ -86,3 +85,12 @@ The central identity, access-control and invitation schema migrations have been 
 - The loop does not overlap batches, catches failures, and stops before the database pool closes during graceful shutdown.
 - This avoids creating a separate Render worker or introducing a new paid service. It is active only when the required settings exist; otherwise the API logs the names of missing settings and keeps serving requests.
 - CI tests cover the sender, encrypted delivery link, polling loop and graceful stop. Live email delivery still requires the Render environment to contain valid existing secrets and a verified Resend sender. A successful deploy alone does not prove that an email was sent.
+
+
+## Phase 82 — Deployed invitation worker verification and release gates (2026-11-26)
+
+- Confirmed the latest API deployment is `live` on Render. The API application log confirms that the invitation delivery polling loop is enabled at 30-second intervals. The earlier malformed encryption-key startup issue is no longer present in the latest running instance.
+- Verified Supabase migration history includes the public identity projection, least-privilege customer workspace default and immutable Supabase Auth identity projection migrations. Read-only counts show 2 Auth users, 2 central accounts, 2 Auth identity links, 0 pending invitations and 0 invitation outbox rows.
+- No real invitation email has been sent or end-to-end acceptance completed because there is no pending invitation/test recipient. Resend credential validity and sender verification remain to be tested with an authorized mailbox.
+- Supabase Security Advisor still warns that leaked-password protection is disabled. Enable it in Supabase Auth password security settings before public production onboarding.
+- The API deployment being live does not mean gateway readiness or the entire ecosystem is production-ready. Product-specific dispatchers remain optional and must be configured against their own data stores; the health readiness endpoint must report complete gateway coverage before the API is called ready. Supabase Auth signup/confirmation and redirect settings, frontend API configuration, and real user-journey verification remain release gates.
