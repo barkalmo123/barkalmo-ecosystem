@@ -15,6 +15,7 @@ const MODULES = [
  {id:"compensation",label:"Compensation administration",group:"Restricted finance & HR",permission:"hr:payroll:amounts:read",href:"/hr-workspace.html",routeIds:["payroll-compensation-amounts"],apiBasePath:"/v1/hr/payroll/compensation",sensitive:true},
  {id:"company-finance",label:"Company finance",group:"Finance",permission:"finance:company:read",href:"/finance-dashboard.html",routeIds:["finance-dashboard"],apiBasePath:"/v1/finance/dashboard"},
  {id:"roles",label:"Roles & permissions",group:"Access control",permission:"admin:permissions:manage",href:"/admin-permissions.html",routeIds:["admin-role-permissions"],apiBasePath:"/v1/admin/access"},
+ {id:"accounts",label:"Account administration",group:"Access control",permission:"admin:accounts:read",additionalPermissions:["admin:accounts:manage"],href:"/admin-accounts.html",routeIds:["admin-account-directory","admin-account-administration"],apiBasePath:"/v1/admin/accounts"},
  {id:"audit",label:"Audit trail",group:"Governance",permission:"admin:audit:read",href:"/admin-audit.html",routeIds:["admin-audit-events"],apiBasePath:"/v1/admin/audit/events"},
  {id:"security-operations",label:"Security operations",group:"Governance",permission:"admin:security:read",href:"/admin-audit.html",routeIds:["admin-security-overview"],apiBasePath:"/v1/admin/security/overview"}
 ];
@@ -32,7 +33,7 @@ export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES){
   const routes=module.routeIds.map(id=>routeById.get(id)).filter(Boolean);
   if(routes.length!==module.routeIds.length)continue;
   const group=groups.find(item=>item.label===module.group)??(()=>{const item={label:module.group,items:[]};groups.push(item);return item;})();
-  group.items.push(Object.freeze({id:module.id,label:module.label,href:module.href,apiBasePath:module.apiBasePath,routeIds:module.routeIds,sensitive:Boolean(module.sensitive)}));
+  group.items.push(Object.freeze({id:module.id,label:module.label,href:module.href,apiBasePath:module.apiBasePath,routeIds:module.routeIds,requiredCapabilities:Object.freeze([module.permission,...(module.additionalPermissions??[])]),sensitive:Boolean(module.sensitive)}));
  }
  return Object.freeze(groups.map(group=>Object.freeze({label:group.label,items:Object.freeze(group.items)})));
 }
