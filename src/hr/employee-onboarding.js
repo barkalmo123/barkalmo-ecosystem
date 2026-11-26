@@ -24,7 +24,25 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    if(typeof careersAdapter.listPendingHireHandoffs!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers handoff queue is not configured.");
    const scope=await departmentScope(actor);
    const items=await careersAdapter.listPendingHireHandoffs();
-   return Object.freeze((items||[]).filter(item=>scope.allDepartments||scope.departmentIds.includes(item.departmentId)));
+   return Object.freeze((items||[]).filter(item=>item.status==="awaiting_hr_routing"?scope.allDepartments===true:(scope.allDepartments||scope.departmentIds.includes(item.departmentId))));
+  },
+  async listActiveDepartments({actor}){
+   await permit(actor,RIGHTS.receive);
+   const scope=await departmentScope(actor);
+   const items=await departmentRepository.list({includeArchived:false});
+   return Object.freeze((items||[]).filter(item=>item.status==="active"&&(scope.allDepartments||scope.departmentIds.includes(item.id))));
+  },
+  async routeAcceptedHireHandoff({actor,handoffId,departmentId,positionId=null,reason}){
+   await permit(actor,RIGHTS.receive);
+   if(!text(handoffId)||!text(reason)||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(departmentId||"")||(positionId!==null&&(!text(positionId)||positionId.length>120)))fail("INVALID_HANDOFF_ROUTING","A handoff, active HR department UUID and reason are required.");
+   const department=await departmentRepository.get({departmentId});
+   if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Choose an active HR department.");
+   await permitDepartment(actor,departmentId);
+   if(typeof careersAdapter.routeHireHandoff!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers routing endpoint is not configured.");
+   const routed=await careersAdapter.routeHireHandoff({handoffId,departmentId,positionId,routedBy:actor.accountId});
+   if(!routed)fail("HANDOFF_NOT_ROUTABLE","Only an accepted offer awaiting HR routing can be routed.");
+   await log(actor,"hr.careers_handoff_routed",handoffId,reason);
+   return routed;
   },
   async receiveAcceptedHire({actor,handoffId,reason}){
    await permit(actor,RIGHTS.receive);if(!text(handoffId)||!text(reason))fail("INVALID_HANDOFF","Hire handoff and reason are required.");
