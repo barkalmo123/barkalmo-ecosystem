@@ -34,3 +34,12 @@ test("Careers is moved to hired only after HR receipt and an accepted offer",asy
  assert.equal(statements[0].sql,"begin");
  assert.equal(statements.at(-1).sql,"commit");
 });
+
+test("HR candidate verification uses the central verified account registry",async()=>{
+ let sql="";
+ const centralPool={async query(query){sql=query;return {rowCount:1,rows:[{ok:1}]};}};
+ const integrations=createHrOnboardingIntegrations({centralPool,platform:{access:{resolveAccess:async()=>({})}}});
+ assert.equal(await integrations.identityAdapter.isVerifiedCandidate({accountId:"20000000-0000-4000-8000-000000000002"}),true);
+ assert.match(sql,/identity_private\.accounts/);
+ assert.match(sql,/verified_at is not null/);
+});
