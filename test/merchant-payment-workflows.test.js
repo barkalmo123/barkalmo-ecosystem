@@ -61,7 +61,7 @@ function paymentSettingsRequest(body){return req("PATCH","/v1/admin/payments/mod
 test("payment module cannot be enabled before provider verification",async()=>{
  const statements=[];const client={query:async sql=>{statements.push(sql);if(sql.includes("where module_id=$1 for update"))return {rows:[{...paymentSettingsRow}]};return {rows:[]};},release(){}};
  const dispatch=createCommercePaymentAdminDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
- const out=await json(await dispatch({id:"commerce-payment-module-settings",productId:"admin"},paymentSettingsRequest({expectedVersion:1,reason:"Enable service payment collection",enabled:true})));
+ const out=await json(await dispatch({id:"commerce-payment-module-settings",productId:"admin"},paymentSettingsRequest({expectedVersion:1,reason:"Enable service payment collection",enabled:true,providerMethods:["mpesa"],providerReference:"merchant-account-123"})));
  assert.equal(out.status,409);assert.equal(out.body.error.code,"PROVIDER_NOT_VERIFIED");assert.ok(statements.includes("rollback"));
 });
 test("payment module amount limits must remain internally consistent",async()=>{
