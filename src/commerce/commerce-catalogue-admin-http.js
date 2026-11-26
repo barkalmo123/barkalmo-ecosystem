@@ -22,7 +22,7 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
    const [kind,id]=match.slice(1),client=await pool.connect();let began=false;
    try{
     await client.query("begin");began=true;let before,updated;
-    if(kind==="storefront"){
+    if(kind==="storefronts"){
      const prior=await client.query(`select s.storefront_id as id,s.status,s.name,s.slug,s.tenant_id as "tenantId" from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id where s.storefront_id=$1 and t.status='active' for update of s`,[id]);
      before=prior.rows[0];if(!before||before.status!=="review")fail("STOREFRONT_NOT_IN_REVIEW","Only an active merchant storefront in review can be published.",409);
      updated=await client.query("update commerce.storefronts set status='published',updated_at=now() where storefront_id=$1 and status='review' returning storefront_id as id,status,name,slug,tenant_id as \"tenantId\"",[id]);
@@ -32,7 +32,7 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
      updated=await client.query("update commerce.products set status='published',updated_at=now() where product_id=$1 and status='review' returning product_id as id,status,name,slug,tenant_id as \"tenantId\"",[id]);
     }
     const after=updated.rows[0];if(!after)fail("PUBLICATION_CONFLICT","The catalogue item changed during review.",409);
-    await client.query("insert into commerce.catalogue_moderation_audit(audit_id,actor_account_id,target_type,target_id,action,reason,before_state,after_state) values($1,$2,$3,$4,'published',$5,$6::jsonb,$7::jsonb)",[idFactory(),actor,kind,id,input.reason.trim(),JSON.stringify(before),JSON.stringify(after)]);
+    await client.query("insert into commerce.catalogue_moderation_audit(audit_id,actor_account_id,target_type,target_id,action,reason,before_state,after_state) values($1,$2,$3,$4,'published',$5,$6::jsonb,$7::jsonb)",[idFactory(),actor,kind==="storefronts"?"storefront":"product",id,input.reason.trim(),JSON.stringify(before),JSON.stringify(after)]);
     await client.query("commit");began=false;return reply(200,{data:{item:after}});
    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
   }catch(error){const status=error.status||(error.code==="23505"?409:500);return reply(status,{error:{code:error.code||"CATALOGUE_MODERATION_FAILED",message:status===500?"Catalogue moderation failed.":error.message,requestId:request.requestId}});}
