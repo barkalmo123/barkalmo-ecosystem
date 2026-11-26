@@ -12,6 +12,27 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
   if(route.id!=="merchant-commerce-api"||route.productId!=="business-eshops")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const accountId=request.identity?.subject;if(!accountId)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/orders"){
+    const {rows}=await pool.query("select o.order_id as \"orderId\",o.customer_reference as \"customerReference\",o.currency,o.subtotal_minor as \"subtotalMinor\",o.tax_minor as \"taxMinor\",o.shipping_minor as \"shippingMinor\",o.total_minor as \"totalMinor\",o.payment_status as \"paymentStatus\",o.fulfilment_status as \"fulfilmentStatus\",o.created_at as \"createdAt\",coalesce(jsonb_agg(jsonb_build_object('productName',i.product_name_snapshot,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)) filter(where i.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.order_items i on i.order_id=o.order_id and i.tenant_id=o.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) group by o.order_id order by o.created_at desc limit 100",[accountId]);
+    return reply(200,{data:{items:rows}});
+   }
+   const fulfilment=/^\/v1\/merchant\/orders\/([a-zA-Z0-9._:-]{3,128})\/fulfilment$/.exec(request.pathname);
+   if(fulfilment&&request.method==="PATCH"){
+    const input=body(request.body),next=input.fulfilmentStatus,reason=text(input.reason,"Change reason",500);
+    const allowed={new:["processing","cancelled"],processing:["ready","cancelled"],ready:["dispatched","completed"],dispatched:["completed"]};
+    if(typeof next!=="string"||!Object.values(allowed).some(v=>v.includes(next)))fail("INVALID_FULFILMENT_STATUS","Choose a valid next fulfilment status.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const prior=await client.query("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status from commerce.orders o where o.order_id=$1 and exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) for update",[fulfilment[1],accountId]);
+     const order=prior.rows[0];if(!order)fail("ORDER_NOT_FOUND","Order not found in your merchant business.",404);
+     if(!(allowed[order.fulfilment_status]||[]).includes(next))fail("INVALID_FULFILMENT_TRANSITION","This fulfilment status transition is not allowed.",409);
+     if(["processing","ready","dispatched","completed"].includes(next)&&order.payment_status!=="paid")fail("PAYMENT_NOT_CONFIRMED","Orders cannot be fulfilled until payment is verified.",409);
+     const updated=await client.query("update commerce.orders set fulfilment_status=$2 where order_id=$1 returning order_id as \"orderId\",payment_status as \"paymentStatus\",fulfilment_status as \"fulfilmentStatus\"",[order.order_id,next]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'order-fulfilment-updated',$4,$5::jsonb)",[idFactory(),order.tenant_id,accountId,reason,JSON.stringify({orderId:order.order_id,from:order.fulfilment_status,to:next})]);
+     await client.query("commit");began=false;return reply(200,{data:{order:updated.rows[0]}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
     const {rows}=await pool.query(`
       select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,
