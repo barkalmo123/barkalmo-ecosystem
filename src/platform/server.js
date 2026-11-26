@@ -16,6 +16,9 @@ import { createCorsPolicy } from "./cors.js";
 import { createInvitationDeliveryWorker, createWorkerSealer } from "../identity/invitation-delivery-worker.js";
 import { createResendInvitationSender } from "../identity/resend-invitation-sender.js";
 import { startInvitationDeliveryLoop } from "../identity/invitation-delivery-loop.js";
+import { createResendCareersNotificationSender } from "../careers/resend-careers-notification-sender.js";
+import { createCareersNotificationWorker } from "../careers/careers-notification-worker.js";
+import { startCareersNotificationLoop } from "../careers/careers-notification-loop.js";
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
 const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
 const imported=await import(adapterUrl);
@@ -25,6 +28,17 @@ const cors=createCorsPolicy({publicAppUrl:process.env.BARKALMO_PUBLIC_APP_URL,al
 try {
  const adapters=await imported.createPlatformAdapters({pool,env:process.env});
  validatePlatformAdapters(adapters);
+ let careersNotificationLoop=null;
+ const careersNotificationEnv=["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
+ const missingCareersNotificationEnv=careersNotificationEnv.filter(key=>!process.env[key]);
+ if(missingCareersNotificationEnv.length===0){
+  try{
+   const careersWorker=createCareersNotificationWorker({pool,sender:createResendCareersNotificationSender()});
+   const configuredInterval=Number(process.env.BARKALMO_CAREERS_NOTIFICATION_INTERVAL_MS||30000);
+   careersNotificationLoop=startCareersNotificationLoop({worker:careersWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   console.info("Careers notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+  }catch(error){console.error("Careers notification polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});}
+ }else console.warn("Careers notification polling disabled; missing configuration keys",{missing:missingCareersNotificationEnv});
  const invitationWorkerEnv=["BARKALMO_INVITATION_ENCRYPTION_KEY","RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
  const missingInvitationWorkerEnv=invitationWorkerEnv.filter(key=>!process.env[key]);
  let invitationDeliveryLoop=null;
@@ -64,6 +78,6 @@ try {
  });
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
- let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
+ let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
  process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
 } catch(error) { await pool.end().catch(()=>{}); throw error; }
