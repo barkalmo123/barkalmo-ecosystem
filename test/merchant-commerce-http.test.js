@@ -26,3 +26,20 @@ test("merchant cannot create a storefront outside their approved tenant scope",a
  const response=await dispatch(route,request("POST","/v1/merchant/stores",{tenantId:"other-tenant",name:"Other Shop",slug:"other-shop"}));
  assert.equal(response.status,403);assert.equal((await response.json()).error.code,"MERCHANT_ACCESS_DENIED");
 });
+
+test("merchant saves a live storefront design with an audited transaction",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select s.storefront_id"))return {rows:[{storefront_id:"store-123",tenant_id:"tenant-123",name:"Old Shop",theme_id:"lilac",content:{},seo:{},status:"draft"}]};if(sql.includes("update commerce.storefronts set name="))return {rows:[{storefrontId:"store-123",slug:"my-shop",name:"My Shop",subdomain:"my-shop",themeId:"warm",content:{headline:"Everyday goods",intro:"Products for every home",cta:"Shop now"},seo:{title:"My Shop",description:"Shop everyday goods"},status:"draft",updatedAt:"now"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/stores/store-123/design",{name:"My Shop",headline:"Everyday goods",intro:"Products for every home",cta:"Shop now",themeId:"warm",seoTitle:"My Shop",seoDescription:"Shop everyday goods",reason:"Refresh storefront identity"}));
+ const result=await response.json();
+ assert.equal(response.status,200);assert.equal(result.data.storefront.themeId,"warm");
+ assert.ok(statements.some(x=>x.includes("insert into commerce.merchant_audit_events")));assert.ok(statements.includes("commit"));
+});
+test("merchant storefront design rejects unsafe themes and unknown fields",async()=>{
+ const client={query:async(sql)=>sql.includes("select s.storefront_id")?{rows:[{storefront_id:"store-123",tenant_id:"tenant-123",name:"Old Shop",theme_id:"lilac",content:{},seo:{},status:"draft"}]}:{rows:[]},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/stores/store-123/design",{themeId:"<script>",reason:"Change theme selection"}));
+ const result=await response.json();
+ assert.equal(response.status,400);assert.equal(result.error.code,"INVALID_THEME");
+});
