@@ -1,0 +1,56 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const send=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
+const fail=(status,code,message)=>send(status,{error:{code,message}});
+const isText=v=>typeof v==="string"&&v.trim().length>0;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function parse(req){if(!(req.body instanceof Uint8Array)||req.body.length>65536)return null;try{const v=JSON.parse(new TextDecoder().decode(req.body));return v&&typeof v==="object"&&!Array.isArray(v)?v:null}catch{return null}}
+function validQuestions(q){return Array.isArray(q)&&q.length>0&&q.length<=100&&q.every(x=>x&&typeof x==="object"&&isText(x.id)&&x.id.length<=80&&isText(x.prompt)&&x.prompt.length<=1200&&Array.isArray(x.options)&&x.options.length>=2&&x.options.length<=8&&x.options.every(o=>o&&isText(o.id)&&isText(o.text))&&new Set(x.options.map(o=>o.id)).size===x.options.length&&x.options.some(o=>o.id===x.correctOptionId)&&Number.isFinite(Number(x.points??1))&&Number(x.points??1)>0&&Number(x.points??1)<=100)}
+function learnerQuestions(q){return q.map(({id,prompt,options,points})=>({id,prompt,options,points}))}
+export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
+ if(!pool||typeof pool.query!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy assessment service requires database and trusted access.");
+ return async function dispatch(route,req){
+  const actor=req.identity?.subject;if(!isText(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to use Academy assessments.");
+  try{
+   const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
+   const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace");
+   if(route.id==="academy-tutor-assessments"&&(req.method==="GET"||req.method==="POST")){
+    if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
+    const m=/^\/api\/tutor\/academy\/courses\/([a-z0-9][a-z0-9-]{2,79})\/assessments$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    const course=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
+    if(!course.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    if(!admin&&course.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only manage assessments for your assigned courses.");
+    if(req.method==="GET"){const q=await pool.query("select id,assessment_key as \"assessmentKey\",title,instructions,pass_mark as \"passMark\",attempts_allowed as \"attemptsAllowed\",published,created_at as \"createdAt\" from academy_private.assessments where course_id=$1 order by created_at desc",[course.rows[0].id]);return send(200,{data:q.rows})}
+    const b=parse(req);if(!b||!isText(b.title)||b.title.trim().length>180||!(b.instructions===undefined||typeof b.instructions==="string"&&b.instructions.length<=4000)||!validQuestions(b.questions)||!(b.passMark===undefined||Number.isFinite(Number(b.passMark))&&Number(b.passMark)>=0&&Number(b.passMark)<=100)||!(b.attemptsAllowed===undefined||Number.isInteger(b.attemptsAllowed)&&b.attemptsAllowed>=1&&b.attemptsAllowed<=20))return fail(400,"INVALID_ASSESSMENT","Provide a title, instructions, 1–100 valid multiple-choice questions, pass mark and attempt limit.");
+    const key=m[1]+"-"+crypto.randomUUID();
+    const q=await pool.query("insert into academy_private.assessments(course_id,assessment_key,title,instructions,questions,pass_mark,attempts_allowed,created_by_account_id) values($1,$2,$3,$4,$5::jsonb,$6,$7,$8) returning id,assessment_key as \"assessmentKey\",title,pass_mark as \"passMark\",attempts_allowed as \"attemptsAllowed\",published",[course.rows[0].id,key,b.title.trim(),b.instructions?.trim()||"",JSON.stringify(b.questions),Number(b.passMark??50),b.attemptsAllowed??2,actor]);
+    return send(201,{data:q.rows[0],message:"Assessment saved as a draft. Publish it when reviewed."});
+   }
+   if(route.id==="academy-tutor-assessment-publish"&&req.method==="PATCH"){
+    const m=/^\/api\/tutor\/academy\/assessments\/([0-9a-f-]{36})$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_ASSESSMENT_UPDATE","Provide an assessment and publication state.");
+    const q=await pool.query("update academy_private.assessments a set published=$2,updated_at=now() from academy_private.courses c where a.course_id=c.id and a.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning a.id,a.title,a.published",[m[1],b.published,admin,actor]);
+    return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"ASSESSMENT_NOT_FOUND","Assessment not found or not assigned to your account.");
+   }
+   if(route.id==="academy-learner-assessments"&&req.method==="GET"){
+    const m=/^\/api\/academy\/courses\/([a-z0-9][a-z0-9-]{2,79})\/assessments$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    const e=await pool.query("select e.id,c.id as course_id from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 and c.course_key=$2 and e.status in ('active','completed') and c.published=true",[actor,m[1]]);
+    if(!e.rowCount)return fail(403,"LEARNING_ACCESS_PENDING","An active enrolment is required.");
+    const q=await pool.query("select a.id,a.title,a.instructions,a.pass_mark as \"passMark\",a.attempts_allowed as \"attemptsAllowed\",jsonb_agg(jsonb_build_object('id',q.value->>'id','prompt',q.value->>'prompt','options',q.value->'options','points',coalesce((q.value->>'points')::numeric,1)) order by q.ordinality) as questions,(select count(*) from academy_private.assessment_attempts x where x.assessment_id=a.id and x.enrollment_id=$2) as \"attemptsUsed\" from academy_private.assessments a cross join lateral jsonb_array_elements(a.questions) with ordinality q(value,ordinality) where a.course_id=$1 and a.published=true group by a.id order by a.created_at",[e.rows[0].course_id,e.rows[0].id]);
+    return send(200,{data:q.rows});
+   }
+   if(route.id==="academy-learner-assessment-attempt"&&req.method==="POST"){
+    const m=/^\/api\/academy\/assessments\/([0-9a-f-]{36})\/attempts$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||!b.answers||typeof b.answers!=="object"||Array.isArray(b.answers))return fail(400,"INVALID_ATTEMPT","Submit an answer map for the assessment.");
+    const assessment=await pool.query("select a.id,a.questions,a.pass_mark,a.attempts_allowed,e.id as enrollment_id from academy_private.assessments a join academy_private.courses c on c.id=a.course_id join academy_private.enrollments e on e.course_id=c.id where a.id=$1 and a.published=true and e.learner_account_id=$2 and e.status in ('active','completed') and c.published=true order by e.enrolled_at desc limit 1",[m[1],actor]);
+    if(!assessment.rowCount)return fail(403,"ASSESSMENT_ACCESS_DENIED","An active enrolment and published assessment are required.");
+    const a=assessment.rows[0],used=await pool.query("select count(*)::int as count from academy_private.assessment_attempts where assessment_id=$1 and enrollment_id=$2",[a.id,a.enrollment_id]);
+    if(used.rows[0].count>=a.attempts_allowed)return fail(409,"ATTEMPTS_EXHAUSTED","You have used all attempts for this assessment.");
+    const questions=a.questions;if(!validQuestions(questions))return fail(503,"ASSESSMENT_INVALID","This assessment is not configured correctly.");
+    const allowed=new Set(questions.map(q=>q.id));if(Object.keys(b.answers).some(k=>!allowed.has(k)))return fail(400,"INVALID_ANSWER","Answers contain an unknown question.");
+    let earned=0,total=0;for(const q of questions){const points=Number(q.points??1);total+=points;if(b.answers[q.id]===q.correctOptionId)earned+=points}
+    const score=Math.round(earned/total*10000)/100,passed=score>=Number(a.pass_mark);
+    const saved=await pool.query("insert into academy_private.assessment_attempts(assessment_id,enrollment_id,learner_account_id,answers,score,passed) values($1,$2,$3,$4::jsonb,$5,$6) returning id,score,passed,submitted_at as \"submittedAt\"",[a.id,a.enrollment_id,actor,JSON.stringify(b.answers),score,passed]);
+    return send(201,{data:saved.rows[0],message:passed?"Assessment passed.":"Assessment submitted. Review your result and remaining attempts."});
+   }
+   return fail(404,"ROUTE_NOT_FOUND","Academy assessment route not found.");
+  }catch{return fail(503,"ACADEMY_ASSESSMENT_UNAVAILABLE","Academy assessments are temporarily unavailable.");}
+ };
+}
