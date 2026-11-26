@@ -444,3 +444,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Added tests for incomplete/complete dispatcher coverage and readiness fail-closed behavior. Added `docs/GATEWAY-ADAPTER-READINESS.md`.
 - This deliberately makes the distinction visible: Render may show the API service as live while the platform is not ready for all API traffic. Missing product adapters are not replaced with success stubs. Product data stores remain independent.
 - Tests have been authored but not executed. The readiness check validates adapter presence, not the correctness of product database connections, policies or end-to-end workflows.
+
+
+## Phase 76 — Open public registration and shared account continuity
+
+- Updated the single /account.html portal to offer public customer and business-client registration alongside password and existing-account magic-link sign-in.
+- Added a Supabase browser signUp bridge using PKCE/session storage and the configured /login.html confirmation redirect. The signup form validates password confirmation and minimum length, captures a display name and a descriptive customer/business-client category, and handles both immediate-session and email-confirmation outcomes.
+- Public registration cannot choose or receive staff, HR, finance, management, authority or administrator permissions. account_type is user metadata only and must never be used as an authorization source.
+- Defined the required continuity behavior: staff/authority invitations target an existing account and add an approved role to that identity; they do not require a second account. The current pending-account invitation repository still needs a database/service extension for existing active self-registered accounts and audited role assignment. This remains a release gate, not a completed live workflow.
+- Added browser-auth bridge tests. Supabase email signups, sender configuration and redirect allowlisting still require provider configuration. Render deployment and live signup verification are separate from code commit/CI.
