@@ -515,3 +515,11 @@ For remaining work, group related modules into coherent implementation batches a
 - HR verifies any reporting manager is already an active employee before creating the new hire record.
 - Added onboarding safeguards to the platform CI suite. The handoff remains verified by re-reading the authoritative accepted offer from Careers.
 - No HR product database was provisioned or migrated and no HR dispatcher was activated in Render.
+
+
+## Phase 84A — HR onboarding persistence foundation (2026-11-26)
+
+- Added separate-HR-database migration `012_hr_onboarding_persistence.sql` for onboarding cases, task state, private document references and equipment allocation/return custody.
+- Added a PostgreSQL onboarding repository implementing the service contract, including unique handoff references and optimistic version checks on case/task updates.
+- Added repository tests to the platform verification suite.
+- This migration is not applied. HR onboarding is not mounted as a live gateway product until the separate HR database, migration, Careers verification, identity invitation, private document storage and asset adapters are configured and tested.
