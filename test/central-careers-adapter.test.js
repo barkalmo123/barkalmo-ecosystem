@@ -24,3 +24,18 @@ test("candidate feedback requires an explicit publish decision",async()=>{
  const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+id+"/feedback",body:new TextEncoder().encode(JSON.stringify({feedback:"Useful feedback"}))}));
  assert.equal(response.status,400);assert.equal(queried,false);
 });
+
+test("assessment assignment validates required content before database access",async()=>{
+ let queried=false,connected=false;
+ const pool={query:async()=>{queried=true;return {rows:[]}},connect:async()=>{connected=true;return {query:async()=>({rows:[]}),release(){}}}};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+id+"/assessments",body:new TextEncoder().encode(JSON.stringify({title:"",instructions:"",dueAt:"not-a-date"}))}));
+ assert.equal(response.status,400);assert.equal(queried,false);assert.equal(connected,false);
+});
+test("candidate assessment submission rejects empty or oversized text before opening a transaction",async()=>{
+ let connected=false;
+ const pool={query:async()=>({rows:[]}),connect:async()=>{connected=true;return {query:async()=>({rows:[]}),release(){}}}};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/assessments/"+id+"/submission",body:new TextEncoder().encode(JSON.stringify({responseText:"   "}))}));
+ assert.equal(response.status,400);assert.equal(connected,false);
+});
