@@ -8,11 +8,13 @@ const summaryFor=action=>({"access.role.created":"Access role created","access.r
 export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOString()}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("A transaction-capable PostgreSQL pool is required.");
  async function resolveAccess({accountId}={}){
-  const q=await pool.query(`select coalesce(array_agg(distinct rc.capability_key),array[]::text[]) as capabilities
-   from access_private.role_assignments a join access_private.role_capabilities rc on rc.role_id=a.role_id
+  const q=await pool.query(`select coalesce(array_agg(distinct rc.capability_key) filter(where rc.capability_key is not null),array[]::text[]) as capabilities,
+   coalesce(jsonb_agg(distinct jsonb_build_object('key',r.role_key,'name',r.name)) filter(where r.role_key is not null),'[]'::jsonb) as roles
+   from access_private.role_assignments a join access_private.roles r on r.id=a.role_id
+   left join access_private.role_capabilities rc on rc.role_id=r.id
    where a.account_id=$1 and a.revoked_at is null
    and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and (ei.active=false or ia.status<>'active'))`,[accountId]);
-  return {capabilities:q.rows?.[0]?.capabilities||[]};
+  const row=q.rows?.[0]||{};return {capabilities:row.capabilities||[],roles:row.roles||[]};
  }
  async function resolveDepartmentScope({accountId}={}){
   const q=await pool.query(`select coalesce(bool_or(r.scope='global'),false) as all_departments,
