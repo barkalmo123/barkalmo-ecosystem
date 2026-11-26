@@ -38,7 +38,7 @@ export function createCommercePaymentAdminDispatch({pool,idFactory=randomUUID}={
     const currentResult=await client.query(SELECT+" where module_id=$1 for update",[moduleId]);
     const current=currentResult.rows[0];if(!current)fail("MODULE_NOT_FOUND","Payment module settings were not found.",404);
     if(current.version!==body.expectedVersion)fail("VERSION_CONFLICT","Payment settings changed. Reload before saving.",409);
-    if(patch.providerReference!==undefined&&patch.providerReference!==current.provider_reference){
+    if((patch.providerReference!==undefined&&patch.providerReference!==current.provider_reference)||(patch.providerMethods!==undefined&&JSON.stringify(patch.providerMethods)!==JSON.stringify(current.provider_methods))){
      patch.enabled=false;patch.automaticReleaseEnabled=false;
      await client.query("update commerce.payment_module_settings set provider_status='pending-verification',provider_verified_at=null where module_id=$1",[moduleId]);
     }
