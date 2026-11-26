@@ -1,9 +1,4 @@
--- HR product schema inside the single central Barkalmo Ecosystem database.
--- This role is non-login and is granted only to the server-side backend role.
-do $ begin if not exists (select 1 from pg_roles where rolname='barkalmo_hr_app') then
- create role barkalmo_hr_app nologin inherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
-end if; end $;
-grant barkalmo_hr_app to barkalmo_backend;
+-- HR product foundation. Apply only to the dedicated Barkalmo HR database.
 create schema if not exists hr_private;
 revoke all on schema hr_private from public;
 
