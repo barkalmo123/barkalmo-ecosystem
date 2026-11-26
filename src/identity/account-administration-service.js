@@ -50,6 +50,28 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
     return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt,roleKey:role.roleKey,deliveryStatus:"queued"}};
    });
   },
+  async inviteEmployeeRoleFromHr({actor,email,reason:why}={}){
+   const actorId=await actorContext(actor,"hr:onboarding:account:activate");
+   if(!text(email)||!EMAIL.test(email.trim())||email.length>254)fail("INVALID_INVITATION","A valid existing-account email is required.");
+   why=reason(why);
+   return repository.transaction(async tx=>{
+    if(typeof tx.findAccountByEmail!=="function"||typeof tx.getAssignableRole!=="function"||typeof tx.createInvitation!=="function"||typeof tx.enqueueInvitationDelivery!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","HR employee role invitation adapter is unavailable.");
+    const found=await tx.findAccountByEmail(email.trim().toLowerCase());if(!found)fail("ACCOUNT_NOT_FOUND","No existing Barkalmo account matches this candidate.");
+    const account=await tx.getAccount(found.id);if(!account||account.status!=="active"||!account.verifiedAt)fail("ACCOUNT_NOT_ACTIVE","The candidate account must be active and verified.");
+    const role=await tx.getAssignableRole({roleKey:"employee",departmentId:null});if(!role)fail("ROLE_NOT_ASSIGNABLE","The Employee role is not available for assignment.");
+    const existing=typeof tx.findActiveRoleInvitation==="function"?await tx.findActiveRoleInvitation({accountId:account.id,roleId:role.id}):null;
+    if(existing)return {account:safeAccount(account),invitation:{id:existing.id,expiresAt:existing.expiresAt,roleKey:"employee",deliveryStatus:"already_queued"}};
+    const invitationId=idFactory(),createdAt=clock(),expiresAt=new Date(Date.parse(createdAt)+invitationTtlHours*3600000).toISOString(),token=tokenFactory();
+    if(!text(token)||token.length<32||token.length>256)fail("INVITATION_TOKEN_UNAVAILABLE","A cryptographically strong invitation token could not be generated.");
+    const tokenHash=createHash("sha256").update(token,"utf8").digest("hex");
+    const invitation=await tx.createInvitation({id:invitationId,accountId:account.id,tokenHash,expiresAt,createdBy:actorId,createdAt,roleId:role.id,departmentId:null});
+    const deliveryEnvelope=await sealInvitationToken({token,accountId:account.id,invitationId:invitation.id,expiresAt});
+    if(!deliveryEnvelope||typeof deliveryEnvelope!=="object"||Array.isArray(deliveryEnvelope))fail("INVITATION_DELIVERY_UNAVAILABLE","Encrypted invitation delivery is not configured.");
+    await tx.enqueueInvitationDelivery({accountId:account.id,invitationId:invitation.id,deliveryEnvelope,expiresAt});
+    await audit(tx,{actorId,action:"identity.hr_employee_role_invited",targetId:account.id,reason:why,metadata:{invitationId:invitation.id,roleKey:"employee"}});
+    return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt,roleKey:"employee",deliveryStatus:"queued"}};
+   });
+  },
   async inviteAccount({actor,email,displayName,reason:why}={}){
    const actorId=await actorContext(actor,"admin:accounts:manage");if(!text(email)||!EMAIL.test(email.trim())||email.length>254||!text(displayName)||displayName.trim().length>100)fail("INVALID_INVITATION","A valid email and display name are required.");why=reason(why);
    return repository.transaction(async tx=>{
