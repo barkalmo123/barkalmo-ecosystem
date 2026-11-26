@@ -2,6 +2,26 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
  <url><loc>https://barkalmo.co.ke/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
  <url><loc>https://barkalmo.co.ke/portal.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
- <url><loc>https://barkalmo.co.ke/#services</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
- <url><loc>https://barkalmo.co.ke/#academy</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/hybrid-cyber/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/cybersecurity/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/academy/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/lms-school/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/data-analysis-classroom/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/code-studio/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/barkalmo-ai/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/community-hub/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/careers/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/ordering/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/investor-platform/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/website-builder/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/ecommerce-builder/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/portfolio-builder/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/creative-studio/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/business-eshops/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/merchant-portal/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/digital-marketing/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/data-analytics/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/web-development/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/software-development/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+ <url><loc>https://barkalmo.co.ke/services/professional-services/</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
 </urlset>
