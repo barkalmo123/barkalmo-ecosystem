@@ -1,0 +1,12 @@
+{
+  "appId": "ke.co.barkalmo.community",
+  "appName": "Barkalmo Community",
+  "webDir": "public",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
