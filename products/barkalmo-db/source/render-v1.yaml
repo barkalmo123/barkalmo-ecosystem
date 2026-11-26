@@ -1,0 +1,40 @@
+# Free Render service for disposable v1.0 preview/testing only.
+# Free instances have ephemeral filesystems; do not store production data here.
+# No persistent disk, custom domain, or DNS changes.
+services:
+  - type: web
+    name: barkalmo-db-v1-staging
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /tmp/barkalmo-db-v1-demo
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: PUBLIC_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: REQUIRE_EMAIL_CONFIRMATION
+        value: "true"
+      - key: MAIL_TRANSPORT
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: REGISTRATION_MODE
+        value: approval
+      - key: MIN_FREE_BYTES
+        value: "134217728"
+      - key: AUTO_PRUNE
+        value: "false"
