@@ -19,7 +19,8 @@ test("routes a public customer account to the customer workspace",async()=>{
  assert.equal(result.state,"ready");
  assert.equal(result.workspaces.length,1);
  assert.equal(result.workspaces[0].id,"customer");
- assert.equal(result.landingHref,null);
+ assert.equal(result.workspaces[0].href,"/customer-dashboard.html");
+ assert.equal(result.landingHref,"/customer-dashboard.html");
 });
 test("public account metadata cannot grant staff or administrator workspaces",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[],capabilities:[]})});
