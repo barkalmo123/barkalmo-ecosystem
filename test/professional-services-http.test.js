@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createProfessionalServicesDispatch} from "../src/services/professional-services-http.js";
+import {validateEcosystemRoutes,ecosystemRoutes,createEcosystemDispatch} from "../src/gateway/ecosystem-routes.js";
+const id="7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1";
+function fixture(){
+ const calls=[];
+ const pool={calls,
+  async query(sql){calls.push(sql);if(sql.includes("from professional_services_private.service_catalogue where service_key"))return {rowCount:1,rows:[{service_key:"data-analytics",delivery_modes:["remote","onsite"]}]};if(sql.includes("from professional_services_private.service_catalogue where active"))return {rowCount:1,rows:[{id:"data-analytics",name:"Data Analytics"}]};return {rowCount:0,rows:[]};},
+  async connect(){return {async query(sql){calls.push(sql);if(sql.startsWith("insert into professional_services_private.service_requests"))return {rowCount:1,rows:[{id,reference:"PS-261127-ABCDEF12",serviceId:"data-analytics",status:"received",version:1}]};if(sql.startsWith("select status,version"))return {rowCount:1,rows:[{status:"reviewing",version:2}]};if(sql.startsWith("update professional_services_private.service_requests"))return {rowCount:1,rows:[{id,reference:"PS-261127-ABCDEF12",status:"proposal_sent",version:3,quotedAmount:12000}]};return {rowCount:1,rows:[]};},release(){}};}
+ };
+ return pool;
+}
+const req=(subject,method,pathname,body)=>({identity:subject?{subject}:null,method,pathname,body:body===undefined?null:new TextEncoder().encode(JSON.stringify(body))});
+const access=async()=>({capabilities:["admin:products:manage"]});
+test("Professional Services routes are registered without conflicts",()=>{assert.deepEqual(validateEcosystemRoutes(),[]);assert.ok(ecosystemRoutes.some(r=>r.id==="professional-services-customer-create"));});
+test("public catalogue is available without a customer session",async()=>{const d=createProfessionalServicesDispatch({pool:fixture(),resolveAccess:access});const r=await d({id:"professional-services-public-catalogue"},req(null,"GET","/api/public/professional-services/catalogue"));assert.equal(r.status,200);});
+test("customer request requires identity and a scoped brief",async()=>{const d=createProfessionalServicesDispatch({pool:fixture(),resolveAccess:access});let r=await d({id:"professional-services-customer-create"},req(null,"POST","/api/professional-services/requests",{}));assert.equal(r.status,401);r=await d({id:"professional-services-customer-create"},req("account-1","POST","/api/professional-services/requests",{serviceId:"data-analytics",title:"Analyse sales",brief:"short",deliveryMode:"remote"}));assert.equal(r.status,400);});
+test("customer request and event are committed atomically",async()=>{const pool=fixture(),d=createProfessionalServicesDispatch({pool,resolveAccess:access});const r=await d({id:"professional-services-customer-create"},req("account-1","POST","/api/professional-services/requests",{serviceId:"data-analytics",title:"Analyse quarterly sales",brief:"Please clean and analyse the sales data and prepare a dashboard.",deliveryMode:"remote",budgetBand:"5k-15k"}));assert.equal(r.status,201);assert.ok(pool.calls.includes("begin"));assert.ok(pool.calls.some(x=>x.includes("request_created")));assert.ok(pool.calls.includes("commit"));});
+test("operations queue rejects accounts without service management permission",async()=>{const d=createProfessionalServicesDispatch({pool:fixture(),resolveAccess:async()=>({capabilities:[]})});const r=await d({id:"professional-services-operations-queue"},req("operator-1","GET","/api/admin/professional-services/requests"));assert.equal(r.status,403);});
+test("proposal status requires a valid quote and appends an event",async()=>{const pool=fixture(),d=createProfessionalServicesDispatch({pool,resolveAccess:access});const r=await d({id:"professional-services-operations-update"},req("admin-1","PATCH","/api/admin/professional-services/requests/"+id,{expectedVersion:2,status:"proposal_sent",quotedAmount:12000,note:"Scope and estimate reviewed"}));assert.equal(r.status,200);assert.ok(pool.calls.some(x=>x.includes("status_changed")));assert.ok(pool.calls.includes("commit"));});
+test("central dispatcher maps Professional Services to its own service adapter",async()=>{let called=0;const dispatch=createEcosystemDispatch({dispatchers:{professionalServices:async()=>{called++;return new Response("ok");}}});await dispatch({id:"professional-services-customer-create"},{});assert.equal(called,1);});
