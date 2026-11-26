@@ -32,7 +32,7 @@ export function createCentralCareersDispatcher({pool}={}){
      const q=await pool.query("insert into careers_private.vacancies(title,department,employment_type,location,description,requirements,created_by) values($1,$2,$3,$4,$5,$6::jsonb,$7) returning id,title,status,version,created_at",[b.title.trim().slice(0,160),b.department.trim().slice(0,120),str(b.employmentType)?b.employmentType.trim().slice(0,60):null,str(b.location)?b.location.trim().slice(0,120):null,b.description.trim().slice(0,12000),JSON.stringify(b.requirements||{}),adminId]);
      return reply(201,{data:q.rows[0]});
     }
-    const draft=/^\\/api\\/admin\\/careers\\/vacancies\\/([0-9a-f-]{36})$/.exec(req.pathname);
+    const draft=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})$/.exec(req.pathname);
     if(req.method==="PATCH"&&draft){
      const b=adminBody,allowed=new Set(["title","department","employmentType","location","description","requirements"]);
      if(!Number.isSafeInteger(b.expectedVersion)||!obj(b.patch)||Object.keys(b.patch).some(k=>!allowed.has(k)))return fail(400,"INVALID_VACANCY","A supported patch and expectedVersion are required.");
@@ -44,7 +44,7 @@ export function createCentralCareersDispatcher({pool}={}){
      const q=await pool.query("update careers_private.vacancies set "+sets.join(",")+" where id=$1 and version=$2 and status='draft' returning id,title,status,version,updated_at",values);
      if(!q.rowCount)return fail(409,"STALE_VACANCY","The vacancy changed. Reload before saving.");return reply(200,{data:q.rows[0]});
     }
-    const publish=/^\\/api\\/admin\\/careers\\/vacancies\\/([0-9a-f-]{36})\\/publish$/.exec(req.pathname);
+    const publish=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/publish$/.exec(req.pathname);
     if(req.method==="POST"&&publish){
      const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
      const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
