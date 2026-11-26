@@ -9,6 +9,7 @@ import { websiteBuilderRoutes } from "./website-builder-routes.js";
 import { professionalServicesRoutes } from "./professional-services-routes.js";
 import { academyRoutes } from "./academy-routes.js";
 import { academyOperationsRoutes } from "./academy-operations-routes.js";
+import { academyEnrollmentOperationsRoutes } from "./academy-enrollment-operations-routes.js";
 import { adminDashboardRoutes } from "./admin-dashboard-routes.js";
 import { adminWorkspaceRoutes } from "./admin-workspace-routes.js";
 import { adminRolePermissionRoutes } from "./admin-role-permissions-routes.js";
@@ -35,7 +36,7 @@ import { publicProductReviewsRoutes } from "./public-product-reviews-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyOperationsRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -71,7 +72,7 @@ const routeDispatcherIds = Object.freeze({
   "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce","checkout-stk-push":"merchantDarajaPayments","daraja-stk-callback":"merchantDarajaPayments","commerce-payment-module-settings":"commercePayments","merchant-commerce-api":"merchantCommerce","merchant-payment-settings":"merchantPaymentSettings","merchant-onboarding-api":"merchantOnboarding","merchant-fulfilment-settings":"merchantFulfilment","commerce-admin-catalogue":"commerceCatalogueAdmin","commerce-merchant-payment-account-review":"commerceMerchantPaymentReview","customer-commerce-api":"commerce","merchant-product-reviews-api":"commerce","public-product-reviews-api":"commerce",
   "website-builder-projects":"websiteBuilder",
   "academy-public-catalogue":"academy","academy-enrollments":"academy","academy-course-content":"academy","academy-progress":"academy",
-  "academy-payment-submissions":"academy","academy-admin-courses":"academyOperations","academy-admin-course-update":"academyOperations","academy-tutor-courses":"academyOperations","academy-tutor-modules":"academyOperations","academy-tutor-lesson-create":"academyOperations","academy-tutor-lesson-publish":"academyOperations",
+  "academy-payment-submissions":"academy","academy-admin-enrollment-queue":"academyEnrollmentOperations","academy-admin-enrollment-quote":"academyEnrollmentOperations","academy-admin-payment-review":"academyEnrollmentOperations","academy-admin-courses":"academyOperations","academy-admin-course-update":"academyOperations","academy-tutor-courses":"academyOperations","academy-tutor-modules":"academyOperations","academy-tutor-lesson-create":"academyOperations","academy-tutor-lesson-publish":"academyOperations",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
   "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber"
 });
