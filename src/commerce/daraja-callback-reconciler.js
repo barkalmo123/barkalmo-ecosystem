@@ -36,6 +36,7 @@ export async function reconcileDarajaCallback({pool,request,payload,idFactory}){
    }
   }else if(current.status!=="succeeded"){
    await client.query("update commerce.merchant_payment_attempts set status='failed',failure_code=$2,provider_response_code=$2,updated_at=now() where payment_attempt_id=$1",[current.payment_attempt_id,String(callback.ResultCode??"DARAJA_FAILED").slice(0,80)]);
+   await client.query("update commerce.orders set payment_status='unpaid' where order_id=$1 and tenant_id=$2 and payment_status='pending' and not exists(select 1 from commerce.merchant_payment_attempts pa where pa.order_id=$1 and pa.status in ('initiating','pending')) and not exists(select 1 from commerce.manual_payment_submissions ms where ms.order_id=$1 and ms.status='pending')",[current.order_id,current.tenant_id]);
    await client.query("update commerce.payment_provider_events set processing_status='processed',processed_at=now() where provider='mpesa' and provider_event_id=$1",[checkoutId]);
   }
   await client.query("commit");began=false;
