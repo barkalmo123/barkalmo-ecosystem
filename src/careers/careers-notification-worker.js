@@ -11,7 +11,7 @@ export function createCareersNotificationWorker({pool,sender,clock=()=>new Date(
     where ((status in ('queued','failed') and available_at<=now()) or (status='processing' and locked_at<now()-interval '5 minutes'))
       and attempts<$1
     order by created_at asc
-    for update skip locked limit $2`,[maxAttempts,batchSize]);
+    limit $2 for update skip locked`,[maxAttempts,batchSize]);
    const rows=q.rows||[];
    for(const row of rows)await client.query("update careers_private.notification_outbox set status='processing',attempts=attempts+1,locked_at=now(),last_error_code=null where id=$1",[row.id]);
    await client.query("commit");return rows.map(row=>({...row,attempts:Number(row.attempts)+1}));
