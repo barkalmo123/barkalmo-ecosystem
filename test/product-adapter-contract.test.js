@@ -25,3 +25,34 @@ test("product adapters remain disabled unless a server-side module is explicitly
 test("configured product adapter path must be absolute",async()=>{
  await assert.rejects(loadProductDispatchers({env:{BARKALMO_PRODUCT_ADAPTER_MODULE:"./unsafe.js"}}),/must be absolute/);
 });
+
+test("multiple independent product modules merge their approved dispatchers",async()=>{
+ const fnA=async()=>new Response("a"),fnB=async()=>new Response("b");
+ const modules=new Map([
+  ["file:///srv/barkalmo/hr.js",{createProductAdapters:async({env,platform})=>{assert.equal(env.NODE_ENV,"test");assert.equal(platform.access,true);return {dispatchers:{hrEmployeeOperations:fnA}};}}],
+  ["file:///srv/barkalmo/careers.js",{createProductAdapters:async()=>({dispatchers:{careers:fnB}})}]
+ ]);
+ const loaded=await loadProductDispatchers({
+  env:{NODE_ENV:"test",BARKALMO_PRODUCT_ADAPTER_MODULES:'["/srv/barkalmo/hr.js","/srv/barkalmo/careers.js"]'},
+  platform:{access:true},
+  importModule:async url=>modules.get(url)
+ });
+ assert.deepEqual(Object.keys(loaded).sort(),["careers","hrEmployeeOperations"]);
+ assert.equal(loaded.hrEmployeeOperations,fnA);
+ assert.equal(loaded.careers,fnB);
+});
+
+test("independent product modules cannot claim the same dispatcher",async()=>{
+ const factory=async()=>({createProductAdapters:async()=>({dispatchers:{careers:async()=>new Response()}})});
+ await assert.rejects(()=>loadProductDispatchers({
+  env:{BARKALMO_PRODUCT_ADAPTER_MODULES:'["/srv/one.js","/srv/two.js"]'},
+  importModule:factory
+ }),/Duplicate product dispatcher ownership/);
+});
+
+test("module list configuration rejects malformed, empty and relative paths",async()=>{
+ await assert.rejects(()=>loadProductDispatchers({env:{BARKALMO_PRODUCT_ADAPTER_MODULES:"not-json"}}),/JSON array/);
+ await assert.rejects(()=>loadProductDispatchers({env:{BARKALMO_PRODUCT_ADAPTER_MODULES:"[]"}}),/non-empty/);
+ await assert.rejects(()=>loadProductDispatchers({env:{BARKALMO_PRODUCT_ADAPTER_MODULES:'["./hr.js"]'}}),/absolute/);
+ await assert.rejects(()=>loadProductDispatchers({env:{BARKALMO_PRODUCT_ADAPTER_MODULE:"/a.js",BARKALMO_PRODUCT_ADAPTER_MODULES:'["/b.js"]'}}),/either/);
+});
