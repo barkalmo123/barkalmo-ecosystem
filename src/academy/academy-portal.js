@@ -2,8 +2,8 @@ import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 const root=document.getElementById("academy-app");
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
-const state={courses:[],enrolments:[],busy:"",message:"Loading Academy courses…",error:false};
-const css=`*{box-sizing:border-box}body{background:radial-gradient(circle at 80% 0,#17385a 0,transparent 36%),#091423;color:#edf3fc}.shell{max-width:1180px;margin:auto;padding:28px 20px 72px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263b55;padding-bottom:18px}.brand{font-weight:900;font-size:23px;color:#fff;text-decoration:none}.brand span{color:#8fb4ff}.muted{color:#9fb2cc;text-decoration:none}.hero{padding:50px 0 30px}.eyebrow{color:#9bbaff;letter-spacing:2px;font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,6vw,58px);letter-spacing:-2px;line-height:1.02;margin:12px 0}.hero p{max-width:760px;color:#b7c5d9;line-height:1.7}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:24px 0}.toolbar h2{margin:0;font-size:22px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.course,.panel{background:linear-gradient(145deg,#142a43,#0e1e31);border:1px solid #2b4260;border-radius:16px;padding:20px}.course{display:flex;flex-direction:column;min-height:230px}.tag{font-size:10px;letter-spacing:1px;color:#a9c4ff;font-weight:800;text-transform:uppercase}.course h3{font-size:19px;margin:10px 0}.course p{color:#aebfd4;font-size:13px;line-height:1.6;flex:1}.price{font-size:19px;font-weight:900;margin:10px 0}.meta{font-size:11px;color:#9db2ce;line-height:1.6}.btn{border:0;border-radius:9px;background:#a9c4ff;color:#091423;padding:11px 15px;font-weight:800;cursor:pointer;margin-top:14px}.btn:disabled{opacity:.55;cursor:not-allowed}.status{margin:18px 0;color:#b8c7da;font-size:13px;line-height:1.5}.status.error{color:#ffb5b5}.panel{margin-top:26px}.panel h2{margin:0 0 14px;font-size:19px}.list{display:grid;gap:10px}.row{display:flex;justify-content:space-between;gap:16px;align-items:center;border:1px solid #304765;border-radius:10px;padding:13px}.row strong{display:block;margin-bottom:5px}.pill{display:inline-block;border:1px solid #506b8b;border-radius:20px;padding:4px 8px;font-size:10px;color:#c8d8ed}.empty{color:#9db2ce;font-size:13px;line-height:1.6}.notice{font-size:12px;color:#9db2ce;line-height:1.6;margin-top:12px}@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.row{align-items:flex-start;flex-direction:column}}`;
+const state={courses:[],enrolments:[],paymentSubmissions:[],busy:"",message:"Loading Academy courses…",error:false};
+const css=`*{box-sizing:border-box}body{background:radial-gradient(circle at 80% 0,#17385a 0,transparent 36%),#091423;color:#edf3fc}.shell{max-width:1180px;margin:auto;padding:28px 20px 72px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263b55;padding-bottom:18px}.brand{font-weight:900;font-size:23px;color:#fff;text-decoration:none}.brand span{color:#8fb4ff}.muted{color:#9fb2cc;text-decoration:none}.hero{padding:50px 0 30px}.eyebrow{color:#9bbaff;letter-spacing:2px;font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,6vw,58px);letter-spacing:-2px;line-height:1.02;margin:12px 0}.hero p{max-width:760px;color:#b7c5d9;line-height:1.7}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:24px 0}.toolbar h2{margin:0;font-size:22px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.course,.panel{background:linear-gradient(145deg,#142a43,#0e1e31);border:1px solid #2b4260;border-radius:16px;padding:20px}.course{display:flex;flex-direction:column;min-height:230px}.tag{font-size:10px;letter-spacing:1px;color:#a9c4ff;font-weight:800;text-transform:uppercase}.course h3{font-size:19px;margin:10px 0}.course p{color:#aebfd4;font-size:13px;line-height:1.6;flex:1}.price{font-size:19px;font-weight:900;margin:10px 0}.meta{font-size:11px;color:#9db2ce;line-height:1.6}.btn{border:0;border-radius:9px;background:#a9c4ff;color:#091423;padding:11px 15px;font-weight:800;cursor:pointer;margin-top:14px}.btn:disabled{opacity:.55;cursor:not-allowed}.status{margin:18px 0;color:#b8c7da;font-size:13px;line-height:1.5}.status.error{color:#ffb5b5}.panel{margin-top:26px}.panel h2{margin:0 0 14px;font-size:19px}.list{display:grid;gap:10px}.row{display:flex;justify-content:space-between;gap:16px;align-items:center;border:1px solid #304765;border-radius:10px;padding:13px}.row strong{display:block;margin-bottom:5px}.pill{display:inline-block;border:1px solid #506b8b;border-radius:20px;padding:4px 8px;font-size:10px;color:#c8d8ed}.empty{color:#9db2ce;font-size:13px;line-height:1.6}.notice{font-size:12px;color:#9db2ce;line-height:1.6;margin-top:12px}.payform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin-top:12px}.payform input{min-width:0;background:#091827;border:1px solid #39516f;border-radius:8px;padding:9px;color:#edf3fc}.payform .btn{grid-column:1/-1}@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.row{align-items:flex-start;flex-direction:column}}`;
 function el(tag,attrs={},children=[]){const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")n.className=v;else if(k==="text")n.textContent=v;else n.setAttribute(k,v);}for(const child of children)n.append(child);return n;}
 function setMessage(value,error=false){state.message=value;state.error=error;const n=root.querySelector("#academy-message");if(n){n.textContent=value;n.className="status"+(error?" error":"");}}
 function money(c){return c.priceAmount===null?"Fee to be confirmed":new Intl.NumberFormat("en-KE",{style:"currency",currency:c.currency||"KES",maximumFractionDigits:0}).format(Number(c.priceAmount));}
@@ -27,7 +27,25 @@ function render(){
  const panel=el("section",{class:"panel"},[el("h2",{text:"My Academy enrolments"}),el("p",{class:"notice",text:"A request is not a course-access grant. Fixed-fee courses await verified payment; courses without an approved fee await a quotation. Lessons remain locked until activation."})]);
  const list=el("div",{class:"list"});
  if(!state.enrolments.length)list.append(el("p",{class:"empty",text:"Sign in and request a course to see your enrolment status here."}));
- for(const e of state.enrolments){list.append(el("div",{class:"row"},[el("div",{},[el("strong",{text:e.title}),el("span",{class:"meta",text:e.courseKey})]),el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]));}
+ for(const e of state.enrolments){
+  const details=el("div",{},[el("strong",{text:e.title}),el("span",{class:"meta",text:e.courseKey})]);
+  if(e.quotedAmount!==null&&e.quotedAmount!==undefined)details.append(el("div",{class:"meta",text:"Quotation: "+new Intl.NumberFormat("en-KE",{style:"currency",currency:e.quotedCurrency||"KES"}).format(Number(e.quotedAmount))+(e.quoteNotes?" · "+e.quoteNotes:"")}));
+  const row=el("div",{class:"row"},[details,el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]);
+  if(e.status==="awaiting_payment"){
+   const amount=el("input",{type:"number",min:"0.01",step:"0.01",placeholder:"Amount",value:e.quotedAmount??e.priceAmount??""});
+   const currency=el("input",{value:e.quotedCurrency||e.currency||"KES",maxLength:"3",placeholder:"KES"});
+   const method=el("input",{placeholder:"Payment method"});
+   const reference=el("input",{placeholder:"Receipt / transaction reference"});
+   const phone=el("input",{placeholder:"Payer phone (optional)"});
+   const submit=el("button",{class:"btn",type:"button",text:state.busy==="payment:"+e.id?"Submitting…":"Submit payment reference"});
+   submit.disabled=state.busy==="payment:"+e.id;
+   submit.addEventListener("click",()=>submitPayment(e,{amount,currency,method,reference,phone}));
+   const form=el("div",{class:"payform"},[el("div",{class:"meta",text:"Submit your payment details for staff verification. This does not unlock lessons automatically."}),amount,currency,method,reference,phone,submit]);row.append(form);
+  }
+  const payments=state.paymentSubmissions.filter(p=>p.enrollmentId===e.id);
+  for(const payment of payments)row.append(el("div",{class:"meta",text:"Payment "+payment.status.replaceAll("_"," ")+": "+payment.paymentReference}));
+  list.append(row);
+ }
  panel.append(list);shell.append(panel);root.append(shell);
 }
 async function requestEnrolment(course){
@@ -38,9 +56,16 @@ async function requestEnrolment(course){
  catch(e){setMessage(e.message||"Could not submit your enrolment request.",true);}
  finally{state.busy="";render();}
 }
+async function submitPayment(enrolment,fields){
+ const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy.html");return;}
+ state.busy="payment:"+enrolment.id;render();
+ try{const result=await api.request("/api/academy/payment-submissions",{method:"POST",body:{enrollmentId:enrolment.id,amount:Number(fields.amount.value),currency:fields.currency.value.trim().toUpperCase(),paymentMethod:fields.method.value.trim(),paymentReference:fields.reference.value.trim(),payerPhone:fields.phone.value.trim()||null}});setMessage(result.message||"Payment reference submitted for review.");await loadEnrolments();}
+ catch(e){setMessage(e.message||"Could not submit the payment reference.",true);}
+ finally{state.busy="";render();}
+}
 async function loadEnrolments(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){state.enrolments=[];return;}
- try{const r=await api.request("/api/academy/enrollments");state.enrolments=r.data||[];}catch{state.enrolments=[];}
+ try{const [r,p]=await Promise.all([api.request("/api/academy/enrollments"),api.request("/api/academy/payment-submissions")]);state.enrolments=r.data||[];state.paymentSubmissions=p.data||[];}catch{state.enrolments=[];state.paymentSubmissions=[];}
 }
 async function load(){
  try{const [catalogue]=await Promise.all([api.request("/api/public/academy/courses")]);state.courses=catalogue.data||[];await loadEnrolments();state.message="Academy catalogue loaded.";render();}
