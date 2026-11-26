@@ -93,7 +93,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    try{
     if(!identityRevocationAdapter||typeof identityRevocationAdapter.revokeAllSessions!=="function")throw new Error("Identity revocation adapter unavailable.");
     await identityRevocationAdapter.revokeAllSessions({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id,reason:"employment_exit"});
-    if(productAccessAdapter&&typeof productAccessAdapter.revokeEmployeeMemberships==="function")await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
+    if(!productAccessAdapter||typeof productAccessAdapter.revokeEmployeeMemberships!=="function")throw Object.assign(new Error("Product membership revocation adapter unavailable."),{code:"PRODUCT_ACCESS_REVOCATION_UNAVAILABLE"});await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
     revocation={status:"completed",completedAt:isoNow(clock)};
    }catch(error){revocation={status:"retry_required",lastErrorCode:text(error?.code)?error.code:"INTEGRATION_UNAVAILABLE",attemptedAt:isoNow(clock)};}
    let careers={status:"not_requested"};
@@ -113,7 +113,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    if(current.status!=="effective"||!["retry_required","pending"].includes(current.revocation?.status))fail("REVOCATION_NOT_RETRYABLE","Only an effective exit with pending revocation can be retried.");
    if(!identityRevocationAdapter||typeof identityRevocationAdapter.revokeAllSessions!=="function")fail("IDENTITY_REVOCATION_UNAVAILABLE","Identity revocation adapter is unavailable.");
    await identityRevocationAdapter.revokeAllSessions({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id,reason:"employment_exit"});
-   if(productAccessAdapter&&typeof productAccessAdapter.revokeEmployeeMemberships==="function")await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
+   if(!productAccessAdapter||typeof productAccessAdapter.revokeEmployeeMemberships!=="function")fail("PRODUCT_ACCESS_REVOCATION_UNAVAILABLE","Product membership revocation adapter is unavailable.");await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
    const updated=await exitRepository.update({exitCaseId,expectedVersion,patch:{revocation:{status:"completed",completedAt:isoNow(clock)}}});
    if(!updated)fail("STALE_EXIT_VERSION","Exit case changed during access-revocation retry.");await record(actor,"employee.exit_access_revocation_retried",exitCaseId,"Access revocation retry completed.");return safeCase(updated);
   },
