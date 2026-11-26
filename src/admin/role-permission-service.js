@@ -1,5 +1,5 @@
 import { ADMIN_MODULES } from "./navigation.js";
-const KNOWN_CAPABILITIES=new Set(ADMIN_MODULES.map(item=>item.permission));
+const KNOWN_CAPABILITIES=new Set(ADMIN_MODULES.flatMap(item=>[item.permission,...(item.additionalPermissions??[])]));
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const object=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const text=value=>typeof value==="string"&&value.trim().length>0;
