@@ -462,3 +462,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Invitation acceptance now executes in a database function: verifies the pending token and matching verified email, attaches the role assignment to the existing account, marks the invitation accepted and retains the same identity ID.
 - System-managed roles cannot be assigned through this workflow. Public account metadata remains non-authoritative.
 - Added tests for successful existing-account invitation and refusal of missing/inactive accounts or non-assignable roles. The migration must be applied to the Supabase project before live activation; this commit does not apply it remotely.
+
+
+## Phase 78 — Least-privilege public registration and workspace handover
+
+- Applied Supabase migrations `20261126200000_public_identity_projection_and_role_invitations.sql` and `20261126210000_public_customer_workspace_default.sql` to the Barkalmo ecosystem Supabase project **Barkalmo123** (`vlmcfymcwzgzwwoedeoo`, `eu-west-1`). Both appear in the remote migration history.
+- Installed the Auth-user projection trigger and existing-account role-invitation database function. Verified the invitation role columns, role foreign key, role assignment schema and trigger definition.
+- New public Auth identities receive the baseline `customer` role only if no active role exists. Public `account_type` metadata is never used to grant permissions; the two existing super-admin assignments remain unchanged.
+- The workspace home API is capability-derived: a single workspace is opened directly, multiple workspaces are shown as a selector, and an account with no approved grant receives a safe unassigned state. Added tests for customer routing and forged metadata not granting privileged workspaces.
+- Supabase security advisor currently reports leaked-password protection disabled (recommended to enable). The workspace-home service still labels several product dashboards preview/verification-pending/setup-pending; these are not production-ready merely because role routing exists.
+- Remaining release gates: Supabase Auth email signups/confirmation sender and redirect allowlist, production API adapter composition/private DB credentials, invitation outbox delivery, Render deploy verification, and end-to-end tests for signup, role invitation acceptance and post-invitation workspace routing.
