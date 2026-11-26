@@ -33,7 +33,7 @@ export function createEmployeeOnboardingDispatch({onboardingService}={}){
     const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>!["handoffId","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(201,{data:{onboarding:await onboardingService.receiveAcceptedHire({actor,...b})}});
    }
-   if(route.id==="hr-onboarding-approve-create-employee"&&method==="POST"&&path==="/v1/hr/onboarding/cases/approve"){
+   if(route.id==="hr-onboarding-approve-create-employee"&&method==="POST"&&path==="/v1/hr/onboarding/approvals"){
     const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>!["onboardingId","employment","reason","expectedVersion"].includes(k))||!object(b.employment))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(201,{data:await onboardingService.approveAndCreateEmployee({actor,...b})});
    }
