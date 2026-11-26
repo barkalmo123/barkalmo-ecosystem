@@ -33,7 +33,7 @@ async function load(){
  try{
   const [sr,pr]=await Promise.all([fetch(API_BASE+"/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch(API_BASE+"/v1/marketplace/products?"+params.toString(),{headers:{accept:"application/json"}})]);
   if(!sr.ok||!pr.ok)throw new Error("Marketplace API unavailable");
-  const [sj,pj]=await Promise.all([sr.json(),pr.json()]);shops=Array.isArray(sj.data?.items)?sj.data.items:[];let products=Array.isArray(pj.data?.items)?pj.data.items:[];
+  const [sj,pj]=await Promise.all([sr.json(),pr.json()]);shops=Array.isArray(sj.data?.items)?sj.data.items:[];let products=Array.isArray(pj.data?.items)?pj.data.items:[];const selectedCategory=cat.value;cat.replaceChildren(el("option","","All categories"));cat.options[0].value="";for(const value of (sj.data?.categories||[])){const option=el("option","",value);option.value=value;cat.append(option);}if([...cat.options].some(x=>x.value===selectedCategory))cat.value=selectedCategory;
   if(sort.value==="name")shops.sort((a,b)=>a.name.localeCompare(b.name));
   if(sort.value==="price-low")products.sort((a,b)=>Number(a.priceMinor)-Number(b.priceMinor));
   if(sort.value==="price-high")products.sort((a,b)=>Number(b.priceMinor)-Number(a.priceMinor));
