@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barkalmo – Food & Rides</title>
+<style>
+:root{--ac:#e8590c;--ac2:#f59f00;--bg:#fff8f0;--card:#fff;--tx:#2a1d12;--mu:#7a6a5c;--bd:#f0dfcf;--ok:#2b8a3e;--bad:#c92a2a;--sh:0 6px 20px rgba(120,60,0,.08);--fs:15px}
+[data-theme=dark]{--bg:#17110d;--card:#241b15;--tx:#f5ebe0;--mu:#b5a495;--bd:#3a2e24;--sh:0 6px 20px rgba(0,0,0,.45)}
+*{box-sizing:border-box}html{font-size:var(--fs)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.5}
+h1,h2,h3{margin:.3em 0}h2{font-size:1.35rem}small{color:var(--mu)}a{color:var(--ac)}
+button{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;font:inherit;font-weight:600;transition:transform .15s,opacity .15s}
+button:hover{transform:translateY(-1px)}button:disabled{opacity:.5}
+button.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.ok{background:var(--ok)}button.w{color:#fff;border-color:rgba(255,255,255,.6)}
+input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px;width:100%;margin:4px 0}
+input[type=checkbox],input[type=radio]{width:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px;background:linear-gradient(90deg,var(--ac),var(--ac2));color:#fff;position:sticky;top:0;z-index:20;box-shadow:var(--sh)}
+.brand{font-size:1.3rem;cursor:pointer}.top button{background:rgba(255,255,255,.22)}
+.me{display:flex;align-items:center;gap:8px}.av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.3);display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+.shell{max-width:1150px;margin:0 auto;padding:16px;min-height:62vh}main{min-width:0}body{overflow-x:hidden}img,video{max-width:100%}
+.top .l{display:flex;align-items:center;gap:8px}#burger{display:none;background:rgba(255,255,255,.22);font-size:1.2rem;padding:6px 12px}
+#side{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:56px;z-index:15;max-width:1150px;margin:0 auto;padding:10px 16px;background:var(--bg)}
+#side button{background:var(--card);color:var(--tx);border:1px solid var(--bd);box-shadow:var(--sh)}#side button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+#ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:35}#ov.show{display:block}
+@media(max-width:760px){.shell{padding:10px}#burger{display:inline-block}.nm{display:none}.heroX{grid-template-columns:1fr!important;padding:16px}.heroX h1{font-size:1.5rem}
+#side{position:fixed;top:0;left:0;bottom:0;width:78%;max-width:300px;flex-direction:column;flex-wrap:nowrap;transform:translateX(-105%);transition:transform .25s;z-index:40;background:var(--card);padding:70px 14px 14px;overflow-y:auto;box-shadow:var(--sh)}#side.open{transform:none}#side button{text-align:left}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:10px 0;box-shadow:var(--sh)}
+body.compact .card{padding:8px;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}.grid .card{margin:0}
+.heroX{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;border-radius:22px;padding:24px;box-shadow:var(--sh)}
+.heroX h1{font-size:1.9rem;line-height:1.2}.heroX p{opacity:.95}.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.heroX small{color:#fff;opacity:.85}
+.heroX button:not(.g){background:#fff;color:var(--ac)}
+.hero{min-height:180px;border-radius:18px;background:rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;font-weight:700;overflow:hidden}
+.hero img,.hero video{max-height:140px;max-width:100%;border-radius:12px}
+.stage{height:80px;width:100%;position:relative;overflow:hidden;font-size:42px;display:flex;justify-content:center;gap:16px;align-items:center}
+.mv{position:absolute;animation:mv 4s linear infinite}.mv.d2{animation-delay:-2s}@keyframes mv{from{left:-70px}to{left:100%}}
+.bob{animation:bob 1s ease-in-out infinite}.bob.d2{animation-delay:.3s}.bob.d3{animation-delay:.6s}@keyframes bob{50%{transform:translateY(-12px)}}
+.sw{display:inline-block;animation:sw 1.6s ease-in-out infinite;font-size:1.8rem}@keyframes sw{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(14deg)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 var(--ac)}50%{box-shadow:0 0 0 8px transparent}}
+.hl{animation:pulse 1s ease-in-out 3;border-color:var(--ac)!important}
+body.noanim *{animation:none!important;transition:none!important}
+.trust{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}.trust div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px;text-align:center;font-size:.9rem}
+.scroll{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:4px 0 10px}
+.offer{border-radius:16px;padding:16px;color:#fff;cursor:pointer;box-shadow:var(--sh);transition:transform .2s}.offer:hover{transform:scale(1.03)}.offer p{margin:.3em 0}
+.fcard{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;cursor:pointer;box-shadow:var(--sh);transition:transform .2s}.fcard:hover{transform:translateY(-4px)}
+.em{font-size:2.6rem;line-height:1.1}.pimg{width:100%;height:120px;object-fit:cover;border-radius:12px;margin-bottom:6px;display:block}.thumb{width:36px;height:36px;border-radius:10px;object-fit:cover;vertical-align:middle}.pr{font-weight:700;color:var(--ac)}.chip,.tag{font-size:.75rem;padding:2px 9px;border-radius:20px;background:var(--bd);color:var(--tx)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}.steps .card{text-align:center;margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.un{opacity:.5}.qty{display:flex;gap:10px;align-items:center;margin-top:6px}
+.sg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.sc{background:linear-gradient(135deg,var(--card),var(--bg));border:1px solid var(--bd);border-radius:16px;padding:12px;box-shadow:var(--sh)}.sc span{font-size:1.5rem}.sc b{display:block;font-size:1.4rem}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:6px}.ph .ic{font-size:2rem;background:var(--card);border-radius:14px;padding:6px 10px;box-shadow:var(--sh)}
+.bdg{font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--bd)}.bdg.ok{background:#d3f9d8;color:#1b5e20}.bdg.bad{background:#ffe3e3;color:#b71c1c}.bdg.warn{background:#fff3bf;color:#7a5b00}.bdg.info{background:#d0ebff;color:#0b4f8a}
+table{width:100%;border-collapse:collapse;font-size:.88rem}td,th{padding:8px 6px;border-bottom:1px solid var(--bd);text-align:left}th{color:var(--mu)}.tbl{overflow-x:auto}
+.msg{padding:6px 10px;border-radius:12px;margin:4px 0;background:var(--bd);max-width:80%}.mine{margin-left:auto;background:var(--ac);color:#fff}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.sw2{width:34px;height:34px;border-radius:50%;border:3px solid transparent;padding:0}.sw2.on{border-color:var(--tx)}
+.tg{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+.toast{position:fixed;right:12px;bottom:20px;background:#2a1d12;color:#fff;padding:11px 15px;border-radius:12px;z-index:50;max-width:85vw;box-shadow:var(--sh)}
+.auth{max-width:420px;margin:20px auto}.empty{text-align:center;color:var(--mu);padding:16px}
+footer{margin-top:24px;padding:22px 14px;background:var(--card);border-top:1px solid var(--bd);text-align:center;color:var(--mu);font-size:.85rem}footer b{color:var(--tx)}
+body.guest #side,body.guest #burger{display:none}td select,td input{width:auto;max-width:170px}.fl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}.fl label{font-size:.8rem;color:var(--mu)}
+</style></head><body>
+<header class="top"><div class="l"><button id="burger" onclick="menu()" aria-label="Menu">☰</button><div class="brand" onclick="go('home')">🍽️🚗 <b>Barkalmo</b></div></div><div id="who"></div></header>
+<nav id="side"></nav><div id="ov" onclick="menu()"></div>
+<div class="shell"><main id="app"></main></div>
+<footer><b>Barkalmo Digital Platform</b><br>Food ordering and ride booking, delivered with care.<br>📧 info@barkalmo.co.ke · 📞 0746 621 003<br>🏢 Office: Kitale, Bungoma, Kenya (Mon–Sun, 6:30am–8:30pm)<br>© 2026 Barkalmo. All rights reserved.</footer>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---------- settings (saved on the device and, when signed in, on the account)
+const ACC={orange:['#e8590c','#f59f00'],green:['#2b8a3e','#82c91e'],blue:['#1c7ed6','#22b8cf'],purple:['#7048e8','#be4bdb'],red:['#e03131','#ff922b']};
+let SET={theme:'auto',accent:'orange',anim:true,sound:true,toasts:true,compact:false,size:'m'};
+try{SET={...SET,...JSON.parse(localStorage.s||'{}')}}catch{}
+function applySet(){const r=document.documentElement;r.dataset.theme=SET.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):SET.theme;const a=ACC[SET.accent]||ACC.orange;r.style.setProperty('--ac',a[0]);r.style.setProperty('--ac2',a[1]);r.style.setProperty('--fs',{s:'13.5px',m:'15px',l:'17px'}[SET.size]||'15px');document.body.classList.toggle('noanim',!SET.anim);document.body.classList.toggle('compact',!!SET.compact)}
+function setSet(k,v){SET[k]=v;localStorage.s=JSON.stringify(SET);if(T)api('/me/settings',{method:'PUT',body:{settings:SET}}).catch(()=>{});render()}
+// ---------- state
+let RATE=50,rideDest=null,editId=null,qt=null,prefill='',trackOpen=null,ACTIVE=[],wid=null,lastSent={},UR={},SH={from:'',to:'',type:'all',status:'all',pay:'all',driver:'all',q:'',n:100},SHX=new Set();
+const RL={items:'Manage menu (add, edit, photos, availability)',assign:'Assign and reassign drivers',kitchen:'Update kitchen status',sheet:'View the orders sheet',contacts:'See customer contact details',status:'Change payment status',deliver:'Confirm delivery manually',track:'Track drivers and notify customers',payments:'Send M-Pesa payment requests'};
+const RIGHTS_LIST=Object.keys(RL),PS=['pending','completed','cancelled','refund_requested','refunded'];
+const can=r=>!!U&&(U.role==='super'||(U.rights||'').split(',').includes(r));
+let T=localStorage.t||'',U=null,tab='home',cart={},prices={},loc=null,dmode=0,other=null,chatOpen=null,focusItem=null,after=null,ofilter='all',fin='all',authMode='in',slides=[],si=0,seen={},first=true,fresh=sessionStorage.fresh==='1';
+const api=async(p,o={})=>{const h={};if(T)h.Authorization='Bearer '+T;let b=o.body;if(b&&!(b instanceof FormData)){h['Content-Type']='application/json';b=JSON.stringify(b)}
+ const r=await fetch('/api'+p,{method:o.method||(b?'POST':'GET'),headers:h,body:b});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);return j};
+window.onunhandledrejection=e=>toast(e.reason&&e.reason.message||'Something went wrong','⚠️');
+function toast(t,ic='🔔'){const d=document.createElement('div');d.className='toast';d.textContent=ic+' '+t;document.body.append(d);setTimeout(()=>d.remove(),4200)}
+function beep(){if(!SET.sound)return;try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();o.stop(c.currentTime+.3)}catch(e){}}
+const notify=m=>{beep();if(SET.toasts)toast(m)};
+const here=()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude}),()=>no(new Error('Location access denied. Please allow location in your browser.')),{enableHighAccuracy:true}):no(new Error('Location is not supported on this device')));
+const geo=async q=>(await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ke&q='+encodeURIComponent(q))).json();
+// ---------- helpers
+const EM=n=>{n=String(n).toLowerCase();const m=[['chicken','🍗'],['chip','🍟'],['fries','🍟'],['nyama','🥩'],['beef','🥩'],['meat','🥩'],['goat','🥩'],['pilau','🍛'],['biryani','🍛'],['curry','🍛'],['rice','🍚'],['chapati','🥞'],['chapo','🥞'],['mandazi','🍩'],['tea','☕'],['coffee','☕'],['juice','🥤'],['soda','🥤'],['fish','🐟'],['tilapia','🐟'],['ugali','🍲'],['bean','🍲'],['githeri','🍲'],['salad','🥗'],['burger','🍔'],['pizza','🍕'],['egg','🍳'],['sausage','🌭'],['samosa','🥟'],['cake','🍰'],['soup','🍜']].find(x=>n.includes(x[0]));return m?m[1]:'🍽️'};
+const pic=i=>i.image?`<img class="pimg" src="/uploads/${esc(i.image)}" alt="${esc(i.name)}">`:`<div class="em">${EM(i.name)}</div>`;
+const GR=['linear-gradient(135deg,#e8590c,#f59f00)','linear-gradient(135deg,#2b8a3e,#82c91e)','linear-gradient(135deg,#1c7ed6,#22b8cf)','linear-gradient(135deg,#7048e8,#be4bdb)','linear-gradient(135deg,#e03131,#ff922b)'];
+const period=()=>{const h=new Date().getHours();return h<11?'morning':h<16?'lunch':'evening'};
+const greet=()=>{const h=new Date().getHours(),g=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+ if(!U)return{t:'Welcome to Barkalmo 👋',s:'Hot food and reliable rides, delivered with care. Sign up in seconds and get started.'};
+ const n=esc(U.name.split(' ')[0]);
+ return fresh?{t:`Welcome to Barkalmo, ${n}! 🎉`,s:"We're so glad you joined us. Browse the favourites below, order your first meal or book a ride in a few taps."}:{t:`${g}, ${n} 👋`,s:'Great to see you again. What are we having today?'}};
+const LAB={awaiting_payment:'Awaiting payment',paid:'Paid',assigned:'Driver assigned',delivered:'Delivered',cancelled:'Cancelled'};
+const lab=x=>{let t=LAB[x.status]||x.status;if(x.type==='food'&&['paid','assigned'].includes(x.status)&&x.prep&&x.prep!=='received')t+=x.prep==='ready'?' · Ready 🍱':' · Preparing 👨‍🍳';return t};
+const badge=x=>`<span class="bdg ${x.status==='delivered'?'ok':x.status==='cancelled'?'bad':x.status==='awaiting_payment'?'warn':'info'}">${lab(x)}</span>`;
+const pbadge=s=>`<span class="bdg ${s==='completed'?'ok':s==='pending'?'warn':s==='cancelled'?'bad':'info'}">${s.replace('_',' ')}</span>`;
+const sc=(i,n,l)=>`<div class="sc"><span>${i}</span><b>${n}</b><small>${l}</small></div>`;
+const head=(i,t,s)=>`<div class="ph"><span class="ic">${i}</span><div><h2>${t}</h2><small>${s}</small></div></div>`;
+const empty=t=>`<div class="empty">${t}</div>`;
+const det=x=>{if(!x.customer_name)return '';const L=x.lines?JSON.parse(x.lines).map(l=>l.qty+'× '+esc(l.name)).join(', '):'';return `<br><small>${x.customer_name==='(hidden)'?'Customer details hidden':`Customer: ${esc(x.customer_name)} ${esc(x.customer_phone)}`}${L?'<br>Items: '+L:''}${x.dist_km!=null?`<br>Distance: ${x.dist_km} km`:''}${x.place?'<br>To: '+esc(x.place):''}${x.recipient_name?`<br>Recipient: ${esc(x.recipient_name)} ${esc(x.recipient_phone)}`:''}${x.landmark?`<br>📍 ${esc(x.landmark)}`:''}<br><a href="https://www.google.com/maps/dir/?api=1${x.type==='ride'&&x.pickup_lat?`&origin=${x.pickup_lat},${x.pickup_lng}`:''}&destination=${x.dest_lat},${x.dest_lng}" target="_blank" rel="noopener">Open in Maps</a></small>`};
+// ---------- navigation
+const PT=['driver','admin','finance','care','super','sheet'];
+const menu=()=>{$('#side').classList.toggle('open');$('#ov').classList.toggle('show')};
+const go=t=>{tab=t;$('#side').classList.remove('open');$('#ov').classList.remove('show');render()};
+const goItem=id=>{focusItem=id;ofilter='all';go('order')};
+function navList(){const n=[['home','Home','🏠'],['order','Order food','🍽️'],['ride','Book a ride','🚗']];if(!U){n.push(['login','Sign in / Sign up','🔑']);return n}
+ n.push(['orders','My orders','🧾']);const P={driver:['🛵','Driver portal'],admin:['🧑‍🍳','Admin portal'],finance:['💰','Finance'],care:['💬','Support'],super:['👑','Super admin'],sheet:['📋','Orders sheet']};
+ (U.role==='super'?['super','admin','sheet','finance','driver','care']:U.role==='admin'?['admin',...(can('sheet')?['sheet']:[])]:PT.includes(U.role)?[U.role]:[]).forEach(r=>n.push([r,P[r][1],P[r][0]]));n.push(['settings','Settings','⚙️']);return n}
+async function render(){applySet();let t=tab;if(!U&&!['home','login'].includes(t)){after={tab:t,item:focusItem};t='login'}document.body.classList.remove('guest');
+ $('#side').innerHTML=navList().map(x=>`<button class="${x[0]===t?'on':''}" onclick="go('${x[0]}')">${x[2]} ${x[1]}</button>`).join('');
+ $('#who').innerHTML=U?`<div class="me"><span class="av">${U.avatar?`<img class="av" src="/uploads/${U.avatar}" alt="">`:esc(U.name[0]||'?').toUpperCase()}</span><span class="nm">${esc(U.name.split(' ')[0])} <small style="color:#fff;opacity:.8">${U.role}</small></span><button onclick="logout()">Log out</button></div>`:`<button onclick="go('login')">Sign in</button>`;
+ let h;if(PT.includes(t)&&!(U&&(U.role==='super'||U.role===t||(t==='sheet'&&U.role==='admin'))))h='<div class="card">This portal is only for assigned staff. You can still order food or book a ride from the menu on the left.</div>';
+ else try{h=await V[t]()}catch(e){h=`<div class="card">${esc(e.message)}</div>`}
+ $('#app').innerHTML=h;if(t==='order')refreshQuote();
+ if(t==='order'&&focusItem){const e=$('#it'+focusItem);if(e){e.scrollIntoView({behavior:SET.anim?'smooth':'auto',block:'center'});setTimeout(()=>e.classList.remove('hl'),3200)}focusItem=null}}
+function logout(){ACTIVE=[];trackSync();T='';localStorage.t='';U=null;seen={};fresh=false;sessionStorage.removeItem('fresh');tab='home';render()}
+async function authGo(path){const reg=path==='/register';const b={name:$('#n')?.value,email:$('#e').value,phone:$('#p')?.value,password:$('#w').value};
+ if(reg&&$('#cw').value!==b.password)throw new Error('The two passwords do not match');
+ const r=await api(path,{body:b});
+ if(reg){fresh=true;sessionStorage.fresh='1';authMode='in';prefill=b.email;toast('Account created. Please sign in to continue.','🎉');render();return}
+ T=r.token;localStorage.t=T;U=await api('/me');loadSet();first=true;const a=after;after=null;if(a){tab=a.tab;focusItem=a.item}else tab='home';render()}
+function loadSet(){try{if(U.settings){SET={...SET,...JSON.parse(U.settings)};localStorage.s=JSON.stringify(SET)}}catch{}}
+async function boot(){applySet();api('/config').then(c=>RATE=c.rate_per_km).catch(()=>{});if(T)try{U=await api('/me');loadSet()}catch{T='';localStorage.t=''}
+ const ref=new URLSearchParams(location.search).get('reference');
+ if(ref&&U){history.replaceState({},'','/');try{const r=await api('/payments/verify/'+encodeURIComponent(ref));toast(r.status==='completed'?'Payment received. Your receipt was emailed.':'Payment status: '+r.status,r.status==='completed'?'✅':'ℹ️');tab='orders'}catch(e){toast(e.message,'⚠️')}}
+ render()}
+// ---------- home page
+const DEF=[{t:'Rides that get you there',s:'<span class="mv">🚗</span><span class="mv d2">🏍️</span>'},{t:'Fresh food, prepared with care',s:'<span class="bob">👨‍🍳</span><span class="bob d2">🍳</span><span class="bob d3">🔥</span>'},{t:'Packed and ready to go',s:'<span class="bob">📦</span><span class="bob d2">🥡</span><span class="bob d3">🛍️</span>'},{t:'On its way to you',s:'<span class="mv">🛵</span><span class="mv d2">🍔</span>'},{t:'Our team keeps everything moving',s:'<span class="bob">👩‍💻</span><span class="bob d2">🖥️</span><span class="bob d3">🧑‍💻</span>'}];
+const hero=()=>{const s=slides[si%slides.length];return `<div class="hero" id="hero"><div class="stage">${s.s}</div>${s.t?esc(s.t):''}</div>`};
+setInterval(()=>{if(tab==='home'&&slides.length){si=(si+1)%slides.length;const h=$('#hero');if(h)h.outerHTML=hero()}},4000);
+const V={
+async home(){const [b,m,of]=await Promise.all([api('/banners').catch(()=>[]),api('/menu').catch(()=>[]),api('/offers').catch(()=>[])]);
+ slides=b.length?b.map(x=>({t:x.caption,s:x.kind==='video'?`<video src="/uploads/${x.file}" autoplay muted loop playsinline></video>`:`<img src="/uploads/${x.file}" alt="">`})):DEF;si=0;
+ const g=greet(),cur=period(),av=m.filter(i=>i.available),feat=[...av.filter(i=>i.meal===cur),...av.filter(i=>i.meal!==cur)].slice(0,12);
+ return `<section class="heroX"><div><h1>${g.t}</h1><p>${g.s}</p><div class="row"><button onclick="go('order')">🍽️ Order food</button><button class="g w" onclick="go('ride')">🚗 Book a ride</button>${U?'':`<button class="g w" onclick="authMode='up';go('login')">✨ Create account</button>`}</div><small>🕒 Open Monday to Sunday, 6:30am to 8:30pm</small></div><div>${hero()}</div></section>
+<div class="trust"><div>🔒<br><b>Secure payments</b><br><small>Card, M-Pesa and more via Paystack</small></div><div>📍<br><b>Live location</b><br><small>Fair delivery fee by distance</small></div><div>🧾<br><b>Email receipts</b><br><small>For every payment</small></div><div>💬<br><b>Chat with your driver</b><br><small>Plus friendly support</small></div></div>
+${of.length?`<h2>🔥 Special offers</h2><div class="scroll">${of.map((o,i)=>`<div class="offer" style="background:${GR[i%5]}" onclick="${o.item_id?`goItem(${o.item_id})`:`go('order')`}"><b>${esc(o.title)}</b><p>${esc(o.text)}</p><span>Order now →</span></div>`).join('')}</div>`:''}
+<h2>${cur==='morning'?'🌅':cur==='lunch'?'☀️':'🌙'} Popular right now</h2><small>Tap any dish to open it on the order page</small>
+${feat.length?`<div class="scroll">${feat.map(i=>`<div class="fcard" onclick="goItem(${i.id})">${pic(i)}<b>${esc(i.name)}</b><br><small>${esc(i.description)}</small><div class="pr">KES ${i.price}</div><span class="chip">${i.meal}</span></div>`).join('')}</div>`:empty('Our menu is being prepared. Please check back soon.')}
+<h2>How it works</h2><div class="steps"><div class="card"><span class="sw">🍛</span><h3>1. Choose</h3><small>Pick your meal or enter your destination.</small></div><div class="card"><span class="sw">💳</span><h3>2. Pay securely</h3><small>See the full cost first, then pay with Paystack.</small></div><div class="card"><span class="sw">🛵</span><h3>3. Relax</h3><small>Track updates and chat with your driver.</small></div></div>
+<div class="card" style="background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff"><h3>🚗 Need a ride?</h3><p>Just tell us where you're going. We pick you up from where you are.</p><button style="background:#fff;color:var(--ac)" onclick="go('ride')">Book a ride</button></div>`},
+login(){const reg=authMode==='up';return `<div class="card auth"><div style="font-size:2rem">🍽️🚗</div><h2>${reg?'Create your account':'Welcome to Barkalmo'}</h2><small>${reg?'Join Barkalmo in a few seconds.':'Sign in to order, ride and track.'}</small>
+<div class="chips"><button class="${reg?'g':''}" onclick="authMode='in';render()">Sign in</button><button class="${reg?'':'g'}" onclick="authMode='up';render()">Create account</button></div>
+${reg?'<input id="n" placeholder="Full name"><input id="p" placeholder="Phone (M-Pesa)">':''}<input id="e" type="email" placeholder="Email" value="${esc(prefill)}"><input id="w" type="password" placeholder="Password (8+ characters)">${reg?'<input id="cw" type="password" placeholder="Confirm password">':''}
+<button onclick="authGo('${reg?'/register':'/login'}')">${reg?'Create account':'Sign in'}</button><p><small>Staff access is assigned by the super admin and appears automatically after sign-in.</small></p></div>`},
+async order(){autoLoc();const m=await api('/menu');m.forEach(i=>prices[i.id]=i.price);
+ return `${head('🍽️','Order food','Pick your favourites, then review the full cost before paying.')}
+<div class="chips">${['all','morning','lunch','evening'].map(k=>`<button class="${ofilter===k?'':'g'}" onclick="ofilter='${k}';render()">${k==='all'?'All':k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>
+<div class="grid">${m.filter(i=>ofilter==='all'||i.meal===ofilter).map(i=>`<div class="card ${i.available?'':'un'} ${focusItem===i.id?'hl':''}" id="it${i.id}">${pic(i)}<b>${esc(i.name)}</b><br><small>${esc(i.description)}</small><div class="pr">KES ${i.price}</div>${i.available?`<div class="qty"><button class="g" onclick="add(${i.id},-1)">−</button><b id="q${i.id}">${cart[i.id]||0}</b><button onclick="add(${i.id},1)">+</button></div>`:'<span class="tag">Unavailable</span>'}</div>`).join('')||empty('No items yet.')}</div>
+<div class="card"><h3>Delivery</h3><label><input type="radio" name="dt" ${dmode?'':'checked'} onchange="dto(0)"> My current location <small id="ls">${loc?'📍 detected':'detecting…'}</small></label><br><label><input type="radio" name="dt" ${dmode?'checked':''} onchange="dto(1)"> Someone else / another address</label>
+<div id="other" style="display:${dmode?'block':'none'}"><input id="rn" placeholder="Recipient name"><input id="rp" placeholder="Recipient phone"><input id="oaddr" placeholder="Search their address or area" oninput="clearTimeout(window.ot);if(this.value.trim().length>2)window.ot=setTimeout(()=>osearch().catch(()=>{}),900)"><div id="ores"></div></div>
+<input id="lm" placeholder="Place name, house number or nearest landmark (required)"><label>Driver tip (KES, optional)<input id="tip" type="number" min="0" value="0" oninput="refreshQuote()"></label>
+<p id="cb"><b>${cartText()}</b></p><div id="bill"><small>Add items to see your total.</small></div></div>`},
+async ride(){autoLoc();rideDest=null;return `${head('🚗','Book a ride','Pickup is your current location. Just search where you are going.')}<div class="card"><small>Pickup: <span id="ls">${loc?'📍 your current location':'detecting your location…'}</span></small>
+<input id="dest" placeholder="Destination (e.g. Kitale Town)" oninput="clearTimeout(window.dt);if(this.value.trim().length>2)window.dt=setTimeout(()=>ride().catch(()=>{}),900)">
+<input id="lm" placeholder="Place name, house number or nearest landmark (required)"><label>Driver tip (KES, optional)<input id="tip" type="number" min="0" value="0" oninput="refreshRide()"></label><label><input type="checkbox" onchange="$('#pb').style.display=this.checked?'block':'none'"> Booking for someone else</label>
+<div id="pb" style="display:none"><input id="rn" placeholder="Passenger name"><input id="rp" placeholder="Passenger phone"></div><button onclick="ride()">Search destination</button><div id="res"></div><div id="bill"></div></div>`},
+async orders(){const o=await api('/orders?mine=1');let h=head('🧾','My orders and rides','Track status, chat with your driver and manage payments.');
+ for(const x of o.slice().reverse()){let d='';if(x.driver_id&&x.status!=='delivered')try{const dr=await api(`/orders/${x.id}/driver`);d=`<br>🛵 Driver: <b>${esc(dr.name)}</b> ${esc(dr.phone)} <button class="g" onclick="chat(${x.id})">💬 Chat</button>`}catch{}
+  h+=`<div class="card"><b>#${x.id} ${x.type==='ride'?'🚗 Ride':'🍽️ Food order'}</b> ${badge(x)} <span class="pr">KES ${x.total}</span><br><small>${x.type==='food'?`Food ${x.food} + delivery ${x.delivery}`:`Driver fee ${x.delivery} + site fee ${x.site_fee||0}`}${x.tip?` + tip ${x.tip}`:''}${x.dist_km!=null?` · ${x.dist_km} km`:''}</small>${d}${x.status==='delivered'?`<br>💛 Thank you for trusting Barkalmo!${x.type==='ride'?' We hope you enjoyed your ride.':' Enjoy your meal.'}`:''}
+<div class="row">${x.status==='awaiting_payment'?`<button class="ok" onclick="payNow(${x.id})">Pay now</button><button class="g" onclick="cancelOrder(${x.id})">Cancel</button>`:''}${['paid','assigned','delivered'].includes(x.status)?`<button class="g" onclick="refund(${x.id})">Request refund</button>`:''}${x.departed_at&&x.status==='assigned'?`<button class="g" onclick="trk(${x.id})">📍 Track driver</button>`:''}</div>${trackOpen===x.id?await trackPanel(x.id):''}${chatOpen===x.id?await chatBox(x.id):''}</div>`}
+ return h+(o.length?'':empty('No orders yet. Your first one is a tap away!'))},
+async settings(){return `${head('⚙️','Settings','Make Barkalmo yours. Settings follow your account.')}
+<div class="card"><h3>Appearance</h3><b>Theme</b><div class="seg">${[['auto','Automatic'],['light','Light'],['dark','Dark']].map(x=>`<button class="${SET.theme===x[0]?'':'g'}" onclick="setSet('theme','${x[0]}')">${x[1]}</button>`).join('')}</div>
+<p><b>Accent colour</b></p><div class="seg">${Object.keys(ACC).map(k=>`<button class="sw2 ${SET.accent===k?'on':''}" style="background:${ACC[k][0]}" title="${k}" onclick="setSet('accent','${k}')"></button>`).join('')}</div>
+<p><b>Text size</b></p><div class="seg">${[['s','Small'],['m','Medium'],['l','Large']].map(x=>`<button class="${SET.size===x[0]?'':'g'}" onclick="setSet('size','${x[0]}')">${x[1]}</button>`).join('')}</div></div>
+<div class="card"><h3>Comfort</h3><label class="tg">Animations <input type="checkbox" ${SET.anim?'checked':''} onchange="setSet('anim',this.checked)"></label><label class="tg">Compact layout <input type="checkbox" ${SET.compact?'checked':''} onchange="setSet('compact',this.checked)"></label>
+<label class="tg">Notification sound <input type="checkbox" ${SET.sound?'checked':''} onchange="setSet('sound',this.checked)"></label><label class="tg">Pop-up notifications <input type="checkbox" ${SET.toasts?'checked':''} onchange="setSet('toasts',this.checked)"></label></div>
+<div class="card"><h3>Profile</h3><small>${esc(U.name)} · ${esc(U.email)} · role: ${U.role}</small><br><input type="file" id="pf" accept="image/*"><button onclick="avatar()">Upload picture (max 50KB)</button></div>`},
+async driver(){const [o,b]=await Promise.all([api('/orders'),api('/me/balance')]);const mine=o.filter(x=>x.driver_id===U.id),act=mine.filter(x=>x.status==='assigned'),done=mine.filter(x=>x.status==='delivered'),open=o.filter(x=>!x.driver_id&&x.status==='paid');
+ ACTIVE=act.map(x=>x.id);trackSync();
+ const job=async x=>`<div class="card"><b>#${x.id} ${x.type==='ride'?'🚗 Ride':'🍽️ Delivery'}</b> ${badge(x)} <span class="pr">KES ${x.delivery+x.tip} for you</span>${det(x)}<p><small>Swipe all the way at the destination to confirm delivery</small></p><input type="range" min="0" max="100" value="0" onchange="swipe(${x.id},this)"><button class="g" onclick="chat(${x.id})">💬 Chat</button>${chatOpen===x.id?await chatBox(x.id):''}</div>`;
+ return `${head('🛵','Driver portal','Your deliveries and earnings')}<div class="sg">${sc('📦',open.length,'Waiting for a driver')}${sc('🛵',act.length,'My active jobs')}${sc('✅',done.length,'Delivered by me')}${sc('💰','KES '+b.balance,'My balance')}</div>
+<h3>My active jobs</h3><small>📡 Keep this page open. Your location is shared with the admin and the customer while you deliver.</small>${(await Promise.all(act.map(job))).join('')||empty('No active jobs. The admin will assign you.')}<h3>Open orders</h3>${open.map(x=>`<div class="card"><b>#${x.id} ${x.type}</b> ${badge(x)}${det(x)}</div>`).join('')||empty('Nothing waiting.')}
+<div class="card"><b>Withdraw earnings</b><input id="wa" type="number" placeholder="Amount (KES)"><button onclick="withdraw()">Request withdrawal</button></div>`},
+async admin(){const [o,m]=await Promise.all([api('/orders'),api('/menu')]);const dr=can('assign')?await api('/drivers').catch(()=>[]):[];
+ const wait=o.filter(x=>x.status==='paid'),kit=o.filter(x=>x.type==='food'&&['paid','assigned'].includes(x.status)&&x.prep!=='ready'),act=o.filter(x=>x.status==='assigned'),dn=o.filter(x=>x.status==='delivered');const cards=[];
+ if(can('kitchen')||can('assign'))cards.push(`<div class="card"><h3>Kitchen</h3>${kit.map(x=>`<div><b>#${x.id}</b> KES ${x.food} · ${x.prep}${det(x)}<br><button class="g" onclick="prep(${x.id},'preparing')">Preparing</button> <button class="ok" onclick="prep(${x.id},'ready')">Ready</button><hr></div>`).join('')||empty('No orders in the kitchen.')}</div>`);
+ if(can('assign'))cards.push(`<div class="card"><h3>Assign drivers</h3>${wait.map(x=>`<div><b>#${x.id} ${x.type}</b> KES ${x.total}${det(x)}<br><select id="d${x.id}">${dr.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('')}</select><button onclick="assign(${x.id})">Assign</button><hr></div>`).join('')||empty('No paid orders waiting.')}</div>`);
+ if(can('track')||can('deliver')){let prog='';for(const x of act){prog+=`<div><b>#${x.id} ${x.type}</b> 🛵 ${esc(x.driver_name||'')} · ${x.departed_at?'on the way':'not departed yet'}<br>${can('track')?`<button class="g" onclick="trk(${x.id})">📍 Track</button> `:''}${can('deliver')?`<button class="ok" onclick="forceDeliver(${x.id})">✅ Mark delivered</button>`:''}</div>${trackOpen===x.id?await trackPanel(x.id):''}<hr>`}
+  cards.push(`<div class="card"><h3>Deliveries in progress</h3>${prog||empty('No active deliveries.')}</div>`)}
+ if(can('items'))cards.push(`<div class="card"><h3>Menu</h3><small>Changes by admins wait for super admin approval. Photos: max 50KB.</small><div class="tbl"><table>${m.map(i=>`<tr><td>${i.image?`<img class="thumb" src="/uploads/${esc(i.image)}" alt="">`:EM(i.name)} ${esc(i.name)}</td><td>KES ${i.price}</td><td><input type="file" accept="image/*" id="im${i.id}" style="display:none" onchange="itemPic(${i.id},this)"><button class="g" onclick="editId=${i.id};render()">✏️ Edit</button> <button class="g" onclick="$('#im${i.id}').click()">📷 Photo</button> <button class="g" onclick="avail(${i.id},${i.available?0:1})">${i.available?'Mark unavailable':'Mark available'}</button></td></tr>`).join('')}</table></div>${editForm(m.find(i=>i.id===editId))}
+<input id="in" placeholder="New item name"><input id="id" placeholder="Description"><input id="ip" type="number" placeholder="Price KES"><select id="im"><option>morning</option><option>lunch</option><option>evening</option></select><button onclick="addItem()">Add item</button></div>`);
+ if(can('payments'))cards.push(`<div class="card"><h3>Payment request (M-Pesa prompt)</h3><input id="qe" placeholder="Customer email"><input id="qp" placeholder="M-Pesa number e.g. +2547..."><input id="qa" type="number" placeholder="Amount"><button onclick="prompt2()">Send prompt</button></div>`);
+ return `${head('🧑‍🍳','Admin portal','Your tools depend on the rights the super admin gave you')}<div class="sg">${sc('⏳',wait.length,'Waiting for a driver')}${sc('👨‍🍳',kit.length,'In the kitchen')}${sc('🛵',act.length,'With drivers')}${sc('✅',dn.length,'Delivered')}</div>${cards.join('')||'<div class="card">No permissions assigned yet. Ask the super admin to give you rights.</div>'}${can('sheet')?`<div class="card"><button onclick="go('sheet')">📋 Open the orders sheet</button></div>`:''}`},
+async sheet(){if(!can('sheet'))return '<div class="card">You do not have the orders sheet right. Ask the super admin.</div>';
+ const rows=await api('/sheet?'+(SH.from?'from='+SH.from+'&':'')+(SH.to?'to='+SH.to:'')),dr=can('assign')?await api('/drivers').catch(()=>[]):[];
+ const drv=[...new Map(rows.filter(x=>x.driver_id).map(x=>[String(x.driver_id),x.driver_name])).entries()];
+ const f=rows.filter(x=>(SH.type==='all'||x.type===SH.type)&&(SH.status==='all'||x.status===SH.status)&&(SH.pay==='all'||(x.pay_status||'none')===SH.pay)&&(SH.driver==='all'||(SH.driver==='none'?!x.driver_id:String(x.driver_id)===SH.driver))&&(!SH.q||String(x.id)===SH.q.replace('#','').trim()));
+ const tot=f.filter(x=>x.pay_status==='completed').reduce((a,x)=>a+x.total,0);
+ const sel=(k,o)=>`<select onchange="SH.${k}=this.value;SH.n=100;render()">${o.map(v=>`<option value="${v[0]}" ${SH[k]===v[0]?'selected':''}>${v[1]}</option>`).join('')}</select>`;
+ let body='';
+ for(const x of f.slice(0,SH.n)){const op=SHX.has(x.id);
+  body+=`<tr><td><b>#${x.id}</b></td><td>${esc((x.created||'').slice(0,16))}</td><td>${x.type==='ride'?'🚗':'🍽️'}</td><td>KES ${x.total}</td><td>${badge(x)}</td><td>${pbadge(x.pay_status||'none')}${can('status')?`<br><select onchange="setPay(${x.id},this)"><option value="">Set status…</option>${PS.map(s=>`<option>${s}</option>`).join('')}</select>`:''}</td><td>${x.driver_name?`🛵 ${esc(x.driver_name)}`:'—'}${can('assign')&&['paid','assigned'].includes(x.status)?`<br><select id="d${x.id}">${dr.map(d=>`<option value="${d.id}" ${x.driver_id===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select> <button onclick="assign(${x.id})">${x.driver_id?'Reassign':'Assign'}</button>`:''}</td><td><button class="g" onclick="shx(${x.id})">${op?'Hide':'Details'}</button></td></tr>`;
+  if(op)body+=`<tr><td colspan="8"><small>Food ${x.food||0} · ${x.type==='ride'?'driver fee':'delivery'} ${x.delivery} · site fee ${x.site_fee||0} · tip ${x.tip} · ${x.dist_km??'—'} km${x.type==='food'?' · kitchen: '+x.prep:''}${x.driver_phone?' · driver '+esc(x.driver_phone):''}${x.pay_ref?'<br>Payment ref: '+esc(x.pay_ref):''}${x.pay_note?' · '+esc(x.pay_note):''}</small><br>${can('contacts')?`<button class="g" onclick="reveal(${x.id})">👤 Show customer details</button><span id="cu${x.id}"></span> `:''}${can('track')&&x.driver_id&&x.status==='assigned'?`<button class="g" onclick="trk(${x.id})">📍 Track</button> `:''}${can('deliver')&&x.status==='assigned'?`<button class="ok" onclick="forceDeliver(${x.id})">✅ Mark delivered</button> `:''}${(can('kitchen')||can('assign'))&&x.type==='food'&&['paid','assigned'].includes(x.status)?`<button class="g" onclick="prep(${x.id},'preparing')">Preparing</button> <button class="g" onclick="prep(${x.id},'ready')">Ready</button>`:''}${trackOpen===x.id?await trackPanel(x.id):''}</td></tr>`}
+ return `${head('📋','Orders sheet','Every order and ride, all days, with filters')}
+<div class="card"><div class="fl"><label>From<input type="date" value="${SH.from}" onchange="SH.from=this.value;render()"></label><label>To<input type="date" value="${SH.to}" onchange="SH.to=this.value;render()"></label><label>Order #<input value="${esc(SH.q)}" placeholder="e.g. 42" onchange="SH.q=this.value;render()"></label>
+<label>Type${sel('type',[['all','All'],['food','Food'],['ride','Rides']])}</label><label>Order status${sel('status',[['all','All'],['awaiting_payment','Awaiting payment'],['paid','Paid'],['assigned','Assigned'],['delivered','Delivered'],['cancelled','Cancelled']])}</label>
+<label>Payment${sel('pay',[['all','All'],['none','None'],...PS.map(s=>[s,s.replace('_',' ')])])}</label><label>Driver${sel('driver',[['all','All'],['none','Unassigned'],...drv])}</label><button class="g" onclick="SH={from:'',to:'',type:'all',status:'all',pay:'all',driver:'all',q:'',n:100};render()">Reset</button></div>
+<p><small>${f.length} orders · completed payments KES ${tot}</small></p></div>
+<div class="card tbl"><table><tr><th>#</th><th>Date</th><th></th><th>Total</th><th>Order</th><th>Payment</th><th>Driver</th><th></th></tr>${body||`<tr><td colspan="8">${empty('Nothing matches.')}</td></tr>`}</table>${f.length>SH.n?`<p><button class="g" onclick="SH.n+=100;render()">Show more</button></p>`:''}</div>`},
+async finance(){const [p,w]=await Promise.all([api('/finance/payments'),api('/withdrawals')]);const n=k=>p.filter(x=>x.status===k).length,tot=p.filter(x=>x.status==='completed').reduce((a,x)=>a+x.amount,0);
+ const FS=[['pending','Pending'],['cancelled','Cancelled'],['refund_requested','Refund requests'],['completed','Completed'],['refunded','Refunded'],['all','All']];
+ return `${head('💰','Finance','Payments, refunds and payouts')}<div class="sg">${sc('⏳',n('pending'),'Pending')}${sc('✅','KES '+tot,'Completed total')}${sc('↩️',n('refund_requested'),'Refund requests')}${sc('✖️',n('cancelled'),'Cancelled')}</div>
+<div class="chips">${FS.map(x=>`<button class="${fin===x[0]?'':'g'}" onclick="fin='${x[0]}';render()">${x[1]} (${x[0]==='all'?p.length:n(x[0])})</button>`).join('')}</div>
+<div class="card tbl"><table><tr><th>User</th><th>Date</th><th>Contact</th><th>KES</th><th>Status</th><th></th></tr>${p.filter(x=>fin==='all'||x.status===fin).map(x=>`<tr><td>${esc(x.name)}<br><small>order #${x.order_id}</small></td><td>${esc(x.order_date)}</td><td>${esc(x.email)}<br>${esc(x.phone)}</td><td>${x.amount}</td><td>${pbadge(x.status)}</td><td>${x.status==='refund_requested'?`<button class="g" onclick="pstat(${x.id},'refunded')">Mark refunded</button>`:x.status==='pending'?`<button class="g" onclick="pstat(${x.id},'cancelled')">Cancel</button>`:''}</td></tr>`).join('')||`<tr><td colspan="6">${empty('Nothing here.')}</td></tr>`}</table></div>
+<div class="card"><h3>Approved withdrawals</h3>${w.filter(x=>x.status==='approved').map(x=>`<div>User #${x.user_id} · KES ${x.amount} <button class="ok" onclick="wpaid(${x.id})">Mark paid</button></div>`).join('')||empty('None to pay.')}</div>`},
+async care(){const o=await api('/orders');const cards=await Promise.all(o.slice().reverse().map(async x=>`<div class="card"><b>#${x.id} ${x.type}</b> ${badge(x)}${det(x)}<br><button class="g" onclick="chat(${x.id})">💬 Open chat</button>${chatOpen===x.id?await chatBox(x.id):''}</div>`));
+ return `${head('💬','Support','Customer conversations and order details')}<div class="sg">${sc('📞','0746 621 003','Company line')}${sc('📧','info@barkalmo.co.ke','Company email')}${sc('🧾',o.length,'Orders')}</div>${cards.join('')||empty('No orders yet.')}`},
+async super(){const [u,a,w,b,of,m,p,cf]=await Promise.all([api('/users'),api('/approvals'),api('/withdrawals'),api('/banners'),api('/offers'),api('/menu'),api('/finance/payments'),api('/config')]);const rev=p.filter(x=>x.status==='completed').reduce((s,x)=>s+x.amount,0);u.forEach(x=>UR[x.id]=(x.rights||'').split(',').filter(Boolean));
+ return `${head('👑','Super admin','Full control of Barkalmo')}<div class="sg">${sc('👥',u.length,'Users')}${sc('📝',a.length+w.filter(x=>x.status==='pending').length,'Pending approvals')}${sc('💰','KES '+rev,'Revenue (completed)')}${sc('🍽️',m.length,'Menu items')}</div>
+<div class="card"><h3>Pending approvals</h3>${a.map(x=>`<div>${apDesc(x)} <button class="ok" onclick="decide(${x.id},1)">Approve</button> <button class="g" onclick="decide(${x.id},0)">Reject</button></div>`).join('')}${w.filter(x=>x.status==='pending').map(x=>`<div>Withdrawal: user #${x.user_id} KES ${x.amount} <button class="ok" onclick="wdec(${x.id},1)">Approve</button> <button class="g" onclick="wdec(${x.id},0)">Reject</button></div>`).join('')||(a.length?'':empty('Nothing pending.'))}</div>
+<div class="card tbl"><h3>Users, roles and admin rights</h3><table>${u.map(x=>`<tr><td>${esc(x.name)}<br><small>${esc(x.email)}</small></td><td><select onchange="setUser(${x.id},{role:this.value})">${['customer','driver','admin','finance','care','super'].map(r=>`<option ${x.role===r?'selected':''}>${r}</option>`).join('')}</select></td><td>${x.role==='admin'?RIGHTS_LIST.map(r=>`<label style="display:block;font-size:.8rem"><input type="checkbox" ${(x.rights||'').split(',').includes(r)?'checked':''} onchange="toggleRight(${x.id},'${r}',this.checked)"> ${RL[r]}</label>`).join(''):'<small>Rights apply to admins</small>'}</td></tr>`).join('')}</table></div>
+<div class="card"><h3>💲 Pricing</h3><small>Delivery fee and ride driver fee = distance × rate. Rides add a flat site maintenance fee.</small><label>Rate per km (KES)<input id="cr" type="number" min="0" value="${cf.rate_per_km}"></label><label>Ride site maintenance fee (KES)<input id="cs" type="number" min="0" value="${cf.ride_site_fee}"></label><button onclick="saveCfg()">Save pricing</button></div>
+<div class="card"><h3>Menu</h3>${m.length?'':`<button onclick="sample()">Add a sample menu</button> `}<small>${m.length?m.length+' items. Admins manage them in the Admin portal.':'Your menu is empty.'}</small></div>
+<div class="card"><h3>Homepage offers</h3>${of.map(o=>`<div>🔥 <b>${esc(o.title)}</b> ${esc(o.text)} <button class="g" onclick="delOffer(${o.id})">Remove</button></div>`).join('')}<input id="ot" placeholder="Offer title (e.g. Lunch special)"><input id="ox" placeholder="Short text (e.g. Pilau at a great price)"><select id="oi"><option value="">Link to: order page</option>${m.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select><button onclick="addOffer()">Add offer</button></div>
+<div class="card"><h3>Homepage banners</h3><small>Image max 50KB, video max 10MB</small>${b.map(x=>`<div>${x.kind} · ${esc(x.caption)} <button class="g" onclick="delBanner(${x.id})">Remove</button></div>`).join('')}<input type="file" id="bf" accept="image/*,video/mp4,video/webm"><input id="bc" placeholder="Caption"><button onclick="upBanner()">Upload banner</button></div>`}};
+// ---------- actions
+function cartText(){let n=0,t=0;for(const k in cart){n+=cart[k];t+=(prices[k]||0)*cart[k]}return n?`🛒 ${n} item${n>1?'s':''} · KES ${t}`:'🛒 Your cart is empty'}
+function add(id,d){cart[id]=Math.max(0,(cart[id]||0)+d);const e=$('#q'+id);if(e)e.textContent=cart[id];const c=$('#cb');if(c)c.innerHTML='<b>'+cartText()+'</b>';refreshQuote()}
+function autoLoc(){if(loc)return;here().then(p=>{loc=p;const e=$('#ls');if(e)e.textContent='📍 detected';refreshQuote();refreshRide()}).catch(e=>{const x=$('#ls');if(x)x.textContent='blocked: please allow location access'})}
+function dto(m){dmode=m;other=null;$('#other').style.display=m?'block':'none';refreshQuote()}
+async function osearch(){const g=await geo($('#oaddr').value.trim());window.OS=g;$('#ores').innerHTML=g.length?'<small>Choose the matching place. If it is not listed, describe it in the landmark box below.</small>'+g.map((x,i)=>`<div class="card"><small>${esc(x.display_name)}</small><br><button onclick="opick(${i})">Choose</button></div>`).join(''):'<small>No match found. Describe the place in the landmark box below. The fee is then estimated from your location.</small>'}
+function opick(i){const x=OS[i];other={lat:+x.lat,lng:+x.lon,place:x.display_name};$('#ores').innerHTML='<small>✅ '+esc(x.display_name)+'</small>';refreshQuote()}
+const quoteHtml=(q,fn)=>`<div class="card"><table>${q.food!==undefined?`<tr><td>🍽️ Food</td><td>KES ${q.food}</td></tr>`:''}<tr><td>📍 Distance</td><td>${q.distance_km} km</td></tr><tr><td>🛵 ${q.food!==undefined?'Delivery fee':'Driver fee'} (${q.distance_km} km × KES ${RATE})</td><td>KES ${q.delivery}</td></tr>${q.site_fee?`<tr><td>🛠️ Site maintenance fee</td><td>KES ${q.site_fee}</td></tr>`:''}<tr><td>💛 Driver tip</td><td>KES ${q.tip}</td></tr><tr><th>Total</th><th>KES ${q.total}</th></tr></table><button class="ok" onclick="${fn}">Pay KES ${q.total} with Paystack</button></div>`;
+const foodLines=()=>Object.entries(cart).filter(e=>e[1]>0).map(e=>({id:+e[0],qty:e[1]}));
+function refreshQuote(){clearTimeout(qt);qt=setTimeout(async()=>{const b=$('#bill');if(!b||tab!=='order')return;const lines=foodLines();
+ if(!lines.length){b.innerHTML='<small>Add items to see your total.</small>';return}
+ const d=dmode&&other?other:loc;if(!d){b.innerHTML='<small>Detecting your location…</small>';return}
+ try{b.innerHTML=quoteHtml(await api('/quote',{body:{type:'food',lines,lat:d.lat,lng:d.lng,tip:+$('#tip').value||0}}),'payFood()')}catch(e){b.innerHTML='<small>'+esc(e.message)+'</small>'}},350)}
+async function payFood(){const lm=$('#lm').value.trim();if(lm.length<3)throw new Error('Add the place name, house number or nearest landmark');
+ let rn='',rp='';if(dmode){rn=$('#rn').value.trim();rp=$('#rp').value.trim();if(!rn||!rp)throw new Error("Enter the recipient's name and phone number")}
+ const d=dmode&&other?other:loc;if(!d)throw new Error('Allow location access or choose the address');const lines=foodLines();if(!lines.length)throw new Error('Select at least one item');
+ const o=await api('/orders',{body:{lines,lat:d.lat,lng:d.lng,tip:+$('#tip').value||0,landmark:lm,place:dmode&&other?other.place:'',recipient_name:rn,recipient_phone:rp,manual:dmode?1:0}});await payNow(o.id)}
+async function refreshRide(){const b=$('#bill');if(!b||tab!=='ride'||!rideDest)return;try{const a=loc||(loc=await here());const q=await api('/quote',{body:{type:'ride',pickup:a,dest:{lat:rideDest.lat,lng:rideDest.lng},tip:+$('#tip').value||0}});b.innerHTML=`<small>To: ${esc(rideDest.place)}</small>`+quoteHtml(q,'payRide()')}catch(e){b.innerHTML='<small>'+esc(e.message)+'</small>'}}
+function pick(i){const x=RS[i];rideDest={lat:+x.lat,lng:+x.lon,place:x.display_name};$('#res').innerHTML='';refreshRide()}
+async function payRide(){const lm=$('#lm').value.trim();if(lm.length<3)throw new Error('Add the place name, house number or nearest landmark');const a=loc||(loc=await here());
+ const o=await api('/rides',{body:{pickup:a,tip:+$('#tip').value||0,place:rideDest.place,landmark:lm,recipient_name:$('#rn').value.trim(),recipient_phone:$('#rp').value.trim(),dest:{lat:rideDest.lat,lng:rideDest.lng}}});await payNow(o.id)}
+const saveCfg=async()=>{await api('/config',{method:'PUT',body:{rate_per_km:+$('#cr').value,ride_site_fee:+$('#cs').value}});RATE=+$('#cr').value;toast('Pricing saved','✅')};
+const editForm=i=>i?`<div class="card"><h3>Edit ${esc(i.name)}</h3><input id="en" value="${esc(i.name)}"><input id="ed" value="${esc(i.description)}"><input id="ep" type="number" min="0" value="${i.price}"><select id="em">${['morning','lunch','evening'].map(k=>`<option ${i.meal===k?'selected':''}>${k}</option>`).join('')}</select><button onclick="saveItem(${i.id})">Save changes</button> <button class="g" onclick="editId=null;render()">Cancel</button></div>`:'';
+async function saveItem(id){const r=await api('/items',{body:{kind:'update_item',id,name:$('#en').value,description:$('#ed').value,price:+$('#ep').value,meal:$('#em').value}});toast(r.pendingApproval?'Sent to super admin for approval':'Item updated','✅');editId=null;render()}
+const apDesc=x=>{const p=JSON.parse(x.payload);return x.kind==='set_image'?`<img class="thumb" src="/uploads/${esc(p.file)}" alt=""> Photo for item #${p.id}`:x.kind==='update_item'?`✏️ Edit item #${p.id}: ${esc(p.name)} · KES ${p.price} · ${esc(p.meal)}<br><small>${esc(p.description)}</small>`:x.kind==='add_item'?`➕ New item: ${esc(p.name)} · KES ${p.price} · ${esc(p.meal)}`:x.kind==='set_availability'?`Item #${p.id}: mark ${p.available?'available':'unavailable'}`:esc(x.kind)};
+async function payNow(id){const r=await api(`/orders/${id}/pay`,{body:{}});location.href=r.payUrl}
+async function ride(){const q=$('#dest').value.trim();if(!q)throw new Error('Enter a destination');const g=await geo(q);if(!g.length)throw new Error('No match. Try adding the town name');window.RS=g;
+ $('#res').innerHTML='<small>Choose the right place:</small>'+g.map((x,i)=>`<div class="card"><small>${esc(x.display_name)}</small><br><button onclick="pick(${i})">Choose</button></div>`).join('')}
+const ago=s=>s==null?'—':s<60?s+'s ago':Math.round(s/60)+' min ago';
+function trackSvg(t){const P=t.points||[],D=[t.dest.lat,t.dest.lng],L=t.last?[t.last.lat,t.last.lng]:null,all=[...P,D];if(L)all.push(L);
+ const la=all.map(p=>p[0]),ln=all.map(p=>p[1]),a0=Math.min(...la),a1=Math.max(...la),n0=Math.min(...ln),n1=Math.max(...ln),k=Math.cos((a0+a1)/2*Math.PI/180);
+ const w=320,hh=190,pd=26,sx=(n1-n0)*k||1e-6,sy=(a1-a0)||1e-6,s=Math.min((w-2*pd)/sx,(hh-2*pd)/sy),ox=(w-sx*s)/2,oy=(hh-sy*s)/2;
+ const X=p=>(ox+(p[1]-n0)*k*s).toFixed(1),Y=p=>(hh-oy-(p[0]-a0)*s).toFixed(1);
+ return `<svg viewBox="0 0 ${w} ${hh}" style="width:100%;max-width:420px;background:var(--bg);border:1px solid var(--bd);border-radius:12px">${P.length>1?`<polyline fill="none" stroke="#1c7ed6" stroke-width="3" stroke-linecap="round" points="${P.map(p=>X(p)+','+Y(p)).join(' ')}"/>`:''}${L?`<line x1="${X(L)}" y1="${Y(L)}" x2="${X(D)}" y2="${Y(D)}" stroke="var(--ac)" stroke-width="2.5" stroke-dasharray="6 5"/>`:''}<text x="${X(D)}" y="${Y(D)}" font-size="22" text-anchor="middle" dominant-baseline="middle">🏁</text>${L?`<text x="${X(L)}" y="${Y(L)}" font-size="22" text-anchor="middle" dominant-baseline="middle">🛵</text>`:''}</svg>`}
+function trackHtml(t,id){const adm=U.role==='super'||U.role==='admin';
+ return `<b>📍 Live tracking · order #${t.order_id}</b><br>${trackSvg(t)}<br><small>🏁 destination · 🛵 driver · dashed line = straight line to the destination</small>
+<div class="sg">${sc('🛣️',t.covered_km+' km','Distance covered')}${sc('📏',t.left_km!=null?t.left_km+' km':'—','Straight-line distance left')}${sc('⏱️',t.eta_min!=null?(t.eta_min<=1?'Arriving now':'~'+t.eta_min+' min'):'—','Estimated time left')}${sc('🕒',ago(t.age),'Last location update')}</div>
+${t.driver?`<small>Driver: <b>${esc(t.driver.name)}</b> ${esc(t.driver.phone)}</small><br>`:''}${t.last?`<a href="https://www.google.com/maps?q=${t.last.lat},${t.last.lng}" target="_blank" rel="noopener">Open the driver's location in Maps</a>`:'<small>Waiting for the driver’s location. Their phone must be online with Barkalmo open.</small>'}
+${adm?(t.departed_at?`<p><small>✅ Customer notified that the driver is on the way.${t.near?' They were also told the driver is almost there.':''}</small></p>`:can('track')?`<p><button class="ok" onclick="depart(${id})">🔔 Notify customer: driver is on the way</button></p>`:''):(t.near?'<p><b>🎉 Your driver is almost there!</b></p>':'')}`}
+async function trackPanel(id){try{return `<div class="card" id="trk${id}">${trackHtml(await api(`/orders/${id}/track`),id)}</div>`}catch(e){return `<div class="card" id="trk${id}"><small>${esc(e.message)}</small></div>`}}
+const trk=id=>{trackOpen=trackOpen===id?null:id;render()};
+async function refreshTrack(){if(trackOpen===null||!U)return;const e=$('#trk'+trackOpen);if(e)e.outerHTML=await trackPanel(trackOpen)}
+setInterval(()=>refreshTrack().catch(()=>{}),10000);
+const depart=async id=>{await api(`/orders/${id}/depart`,{body:{}});toast('Customer notified','🔔');render()};
+function trackSync(){if(!ACTIVE.length){if(wid!==null){navigator.geolocation.clearWatch(wid);wid=null}return}
+ if(wid!==null||!navigator.geolocation)return;
+ wid=navigator.geolocation.watchPosition(p=>{const now=Date.now();for(const id of ACTIVE){if(now-(lastSent[id]||0)<15000)continue;lastSent[id]=now;api(`/orders/${id}/location`,{body:{lat:p.coords.latitude,lng:p.coords.longitude}}).catch(()=>{})}},()=>{},{enableHighAccuracy:true,maximumAge:5000})}
+const shx=id=>{SHX.has(id)?SHX.delete(id):SHX.add(id);render()};
+async function reveal(id){const c=await api(`/orders/${id}/customer`);$('#cu'+id).innerHTML=`<br><small>👤 ${esc(c.name)} · ${esc(c.phone)} · ${esc(c.email)}${c.recipient_name?`<br>Recipient: ${esc(c.recipient_name)} ${esc(c.recipient_phone)}`:''}${c.place?`<br>To: ${esc(c.place)}`:''}${c.landmark?`<br>📍 ${esc(c.landmark)}`:''}</small>`}
+async function setPay(id,el){if(!el.value)return;if(!confirm(`Change the payment status of order #${id} to "${el.value}"?`)){render();return}await api(`/orders/${id}/payment-status`,{method:'PATCH',body:{status:el.value}});toast('Payment status updated','✅');render()}
+async function forceDeliver(id){if(!confirm(`Mark order #${id} as delivered without the driver's swipe?`))return;await api(`/orders/${id}/force-deliver`,{body:{}});toast('Marked delivered','✅');render()}
+async function toggleRight(id,r,on){const s=new Set(UR[id]||[]);on?s.add(r):s.delete(r);UR[id]=[...s];await api('/users/'+id,{method:'PATCH',body:{rights:UR[id]}});toast('Rights saved','✅')}
+const cancelOrder=async id=>{await api(`/orders/${id}/cancel`,{body:{}});toast('Order cancelled','✖️');render()};
+const refund=async id=>{await api(`/orders/${id}/refund-request`,{body:{}});toast('Refund requested','↩️')};
+async function chatBox(id){const m=await api(`/orders/${id}/messages`).catch(e=>[{from_id:0,text:e.message}]);return `<div>${m.map(x=>`<div class="msg ${x.from_id===U.id?'mine':''}">${esc(x.text)}</div>`).join('')}<input id="cm" placeholder="Message"><button onclick="send(${id})">Send</button></div>`}
+const chat=id=>{chatOpen=chatOpen===id?null:id;render()};
+const send=async id=>{await api(`/orders/${id}/messages`,{body:{text:$('#cm').value}});render()};
+async function swipe(id,el){if(+el.value<95){el.value=0;return}const p=await here();try{await api(`/orders/${id}/deliver`,{body:p});toast('Delivered. Payment updated.','✅')}finally{render()}}
+async function withdraw(){await api('/withdrawals',{body:{amount:+$('#wa').value}});toast('Withdrawal requested','💸');render()}
+async function assign(id){await api(`/orders/${id}/assign`,{body:{driver_id:+$('#d'+id).value}});render()}
+const prep=async(id,stage)=>{await api(`/orders/${id}/prep`,{body:{stage}});render()};
+async function addItem(){const r=await api('/items',{body:{name:$('#in').value,description:$('#id').value,price:+$('#ip').value,meal:$('#im').value}});toast(r.pendingApproval?'Sent to super admin for approval':'Item added');render()}
+async function itemPic(id,el){const f=el.files[0];if(!f)return;if(f.size>51200)throw new Error('Photo must be 50KB or less');const fd=new FormData();fd.append('file',f);const r=await api('/items/'+id+'/image',{body:fd});toast(r.pendingApproval?'Photo sent to super admin for approval':'Photo updated','📷');render()}
+async function avail(id,v){const r=await api('/items',{body:{kind:'set_availability',id,available:v}});toast(r.pendingApproval?'Sent to super admin for approval':'Updated');render()}
+async function prompt2(){const r=await api('/payment-requests',{body:{email:$('#qe').value,phone:$('#qp').value,amount:+$('#qa').value}});toast(r.message||'Prompt sent')}
+const pstat=async(id,status)=>{await api('/finance/payments/'+id,{method:'PATCH',body:{status}});render()};
+const wpaid=async id=>{await api(`/withdrawals/${id}/paid`,{body:{}});render()};
+const decide=async(id,approve)=>{await api(`/approvals/${id}/decide`,{body:{approve}});render()};
+const wdec=async(id,approve)=>{await api(`/withdrawals/${id}/decide`,{body:{approve}});render()};
+const setUser=async(id,b)=>{await api('/users/'+id,{method:'PATCH',body:b});toast('Saved','✅');if(b.role)render()};
+async function sample(){for(const [name,description,price,meal] of [['Chapati & Beans','Soft chapati with seasoned beans',250,'morning'],['Nyama Choma Plate','Grilled beef with kachumbari',650,'lunch'],['Pilau Special','Spiced rice with tender beef',450,'lunch'],['Chicken Curry','Creamy chicken curry with rice',550,'evening'],['Masala Chips','Crispy chips in tangy masala',300,'evening']])await api('/items',{body:{name,description,price,meal}});toast('Sample menu added','✅');render()}
+async function addOffer(){await api('/offers',{body:{title:$('#ot').value,text:$('#ox').value,item_id:$('#oi').value||null}});toast('Offer added','🔥');render()}
+const delOffer=async id=>{await api('/offers/'+id,{method:'DELETE'});render()};
+async function upBanner(){const f=$('#bf').files[0];if(!f)throw new Error('Choose a file');if(f.type.startsWith('image')&&f.size>51200)throw new Error('Image must be 50KB or less');if(f.size>10485760)throw new Error('Video must be 10MB or less');
+ const fd=new FormData();fd.append('file',f);fd.append('caption',$('#bc').value);await api('/banners',{body:fd});toast('Banner added');render()}
+const delBanner=async id=>{await api('/banners/'+id,{method:'DELETE'});render()};
+async function avatar(){const f=$('#pf').files[0];if(!f)throw new Error('Choose a picture');if(f.size>51200)throw new Error('Picture must be 50KB or less');const fd=new FormData();fd.append('file',f);await api('/me/avatar',{body:fd});U=await api('/me');toast('Profile picture updated','✅');render()}
+// ---------- notifications: poll, sound for staff on newly paid orders, alerts on status changes, thank-you on completion
+setInterval(async()=>{if(!U)return;try{const m=await api('/me');if(m.role!==U.role||m.rights!==U.rights){U={...U,...m};render()}}catch{}try{const o=await api('/orders');const staff=U.role!=='customer';let chg=false;
+ for(const x of o){const k=x.status+x.prep+(x.departed_at?'d':'')+(x.near_notified?'n':'');if(!first){if(staff&&!(x.id in seen))notify(`New paid ${x.type} #${x.id}`);else if(seen[x.id]&&seen[x.id]!==k)notify(x.status==='delivered'&&x.user_id===U.id?'💛 Thank you for trusting Barkalmo! '+(x.type==='ride'?'We hope you enjoyed your ride.':'Enjoy your meal.'):x.user_id===U.id&&x.near_notified&&x.status==='assigned'?'📍 Your driver is almost there!':x.user_id===U.id&&x.departed_at&&x.status==='assigned'?'🛵 Your driver is on the way! Tap Track driver in My orders.':`${x.type} #${x.id}: ${lab(x)}`)}
+  if(seen[x.id]!==k)chg=true;seen[x.id]=k}
+ first=false;if(chg&&!document.activeElement.matches('input,select,textarea'))render()}catch{}},8000);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(SET.theme==='auto')applySet()});
+boot();
+</script></body></html>
