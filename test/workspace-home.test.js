@@ -13,6 +13,20 @@ test("returns only workspaces backed by trusted capability grants",async()=>{
  assert.equal(result.workspaces[0].status,"preview");
  assert.ok(result.workspaces[1].description.includes("still require verification"));
 });
+test("routes a single-role candidate account to its candidate workspace",async()=>{
+ const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"candidate",name:"Candidate"}],capabilities:["careers:candidate:workspace"]})});
+ const result=await service.getHome({actor:{accountId}});
+ assert.equal(result.state,"ready");
+ assert.equal(result.workspaces.length,1);
+ assert.equal(result.landingHref,"/candidate-workspace.html");
+ assert.equal(result.workspaces[0].id,"candidate");
+});
+test("does not expose a workspace when the role is present but its capability is absent",async()=>{
+ const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"candidate",name:"Candidate"}],capabilities:[]})});
+ const result=await service.getHome({actor:{accountId}});
+ assert.equal(result.state,"no_workspace_assigned");
+ assert.equal(result.workspaces.length,0);
+});
 test("returns an explicit unassigned state without inventing a role",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[],capabilities:[]})});
  const result=await service.getHome({actor:{accountId}});
