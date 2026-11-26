@@ -1,0 +1,60 @@
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+const root=document.getElementById("academy-ops");
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const state={admin:false,courses:[],assigned:[],selected:null,modules:[],busy:false,message:"Loading Academy workspace…"};
+const css=`*{box-sizing:border-box}body{margin:0;background:#081321;color:#eaf1fb;font:15px Inter,system-ui,sans-serif}.shell{max-width:1200px;margin:auto;padding:28px 20px 70px}.head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #29405d;padding-bottom:18px}.brand{font-size:23px;font-weight:900;color:white;text-decoration:none}.brand b{color:#9dbbff}.muted{color:#9eb1ca}.hero{padding:36px 0 22px}.hero h1{font-size:clamp(32px,5vw,48px);margin:8px 0}.hero p{color:#aabbd0;line-height:1.6}.layout{display:grid;grid-template-columns:300px 1fr;gap:18px}.panel,.course{background:#11243a;border:1px solid #2b4361;border-radius:15px;padding:18px}.panel h2{font-size:18px;margin:0 0 15px}.items{display:grid;gap:8px}.item{width:100%;text-align:left;background:#0b1a2b;border:1px solid #2a405d;color:#eaf1fb;border-radius:10px;padding:12px;cursor:pointer}.item.active{border-color:#9dbbff}.muted.small{font-size:12px}.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:grid;gap:6px;font-size:12px;color:#afc0d5}.field input,.field select,.field textarea{width:100%;background:#081727;border:1px solid #344d6c;border-radius:8px;padding:10px;color:#eef4ff;font:inherit}.field textarea{min-height:90px;resize:vertical}.wide{grid-column:1/-1}.btn{border:0;background:#a9c4ff;color:#091423;border-radius:9px;padding:11px 15px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.5}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.status{color:#b8c8dc;margin:14px 0;line-height:1.5}.module{border:1px solid #2c4564;border-radius:10px;padding:13px;margin:9px 0}.module strong{display:block;margin-bottom:6px}.section{margin-top:22px}.hidden{display:none}@media(max-width:760px){.layout{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}}`;
+function el(tag,attrs={},children=[]){const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")n.className=v;else if(k==="text")n.textContent=v;else n.setAttribute(k,v)}for(const c of children)n.append(c);return n}
+function msg(t){state.message=t;const n=root.querySelector("#msg");if(n)n.textContent=t}
+function field(label,name,value="",type="text"){const input=el(type==="textarea"?"textarea":"input",{name,value:value??"",type:type==="textarea"?undefined:type});const wrap=el("label",{class:"field"},[el("span",{text:label}),input]);return {wrap,input}}
+function render(){
+ root.replaceChildren(el("style"));root.firstChild.textContent=css;
+ const shell=el("main",{class:"shell"});shell.append(el("header",{class:"head"},[el("a",{class:"brand",href:"/"},[el("b",{text:"barkalmo."})]),el("a",{class:"muted",href:"/academy.html",text:"Academy catalogue →"})]));
+ shell.append(el("section",{class:"hero"},[el("div",{class:"muted small",text:"BARKALMO ACADEMY · STAFF WORKSPACE"}),el("h1",{text:state.admin?"Academy administration":"Tutor workspace"}),el("p",{text:state.admin?"Manage course fees, course details, tutor assignment and enrolment availability.":"Manage only the courses assigned to your tutor account. Draft modules and lessons for review before publishing."})]));
+ const layout=el("div",{class:"layout"}),left=el("section",{class:"panel"},[el("h2",{text:state.admin?"Course catalogue":"Assigned courses"})]),items=el("div",{class:"items"});
+ const list=state.admin?state.courses:state.assigned;
+ if(!list.length)items.append(el("p",{class:"muted small",text:"No courses are currently assigned or available."}));
+ for(const c of list){const b=el("button",{class:"item"+(state.selected?.courseKey===c.courseKey?" active":""),type:"button"},[el("strong",{text:c.title}),el("div",{class:"muted small",text:c.courseKey})]);b.addEventListener("click",()=>select(c));items.append(b)}
+ left.append(items);layout.append(left);
+ const right=el("section",{class:"panel"});
+ if(!state.selected)right.append(el("p",{class:"muted",text:"Select a course to manage its settings and learning structure."}));
+ else if(state.admin)renderAdmin(right,state.selected);else renderTutor(right,state.selected);
+ layout.append(right);shell.append(layout);shell.append(el("p",{id:"msg",class:"status",text:state.message}));root.append(shell);
+}
+function renderAdmin(host,c){
+ host.append(el("h2",{text:"Course settings"}));
+ const fields=[field("Course title","title",c.title),field("Level (leave blank if unconfirmed)","level",c.level||""),field("Facilitator display name","facilitator",c.facilitator||""),field("Assigned tutor account UUID","tutorAccountId",c.tutorAccountId||""),field("Fee amount (blank = no fixed fee)","priceAmount",c.priceAmount??"","number"),field("Currency","currency",c.currency||"KES"),field("Duration in weeks (leave blank if unconfirmed)","durationWeeks",c.durationWeeks??"","number"),field("Description","description",c.description||"","textarea")];
+ const grid=el("div",{class:"formgrid"});fields.forEach((f,i)=>{if(i===7)f.wrap.classList.add("wide");grid.append(f.wrap)});
+ const pricing=el("select",{});pricing.append(...["fixed","quote_required"].map(v=>el("option",{value:v,text:v==="fixed"?"Fixed fee":"Quote required"})));pricing.value=c.pricingStatus||"quote_required";
+ const modes=el("input",{value:(c.deliveryModes||[]).join(","),placeholder:"online,hybrid"});
+ const published=el("input",{type:"checkbox"});published.checked=!!c.published;
+ const open=el("input",{type:"checkbox"});open.checked=!!c.enrollmentOpen;
+ const extra=el("div",{class:"formgrid"},[el("label",{class:"field"},[el("span",{text:"Pricing state"}),pricing]),el("label",{class:"field"},[el("span",{text:"Delivery modes (comma-separated)"}),modes]),el("label",{class:"field"},[el("span",{text:"Published"}),published]),el("label",{class:"field"},[el("span",{text:"Enrolment open"}),open])]);
+ const save=el("button",{class:"btn",type:"button",text:"Save course settings"});save.addEventListener("click",async()=>{const n=Object.fromEntries(fields.map(f=>[f.input.name,f.input.value]));const amount=n.priceAmount.trim()===""?null:Number(n.priceAmount);const duration=n.durationWeeks.trim()===""?null:Number(n.durationWeeks);const tutor=n.tutorAccountId.trim()||null;if(tutor&&!/^[0-9a-f-]{36}$/i.test(tutor)){msg("Tutor account must be a valid account UUID.");return}const payload={title:n.title,level:n.level||null,facilitator:n.facilitator||null,tutorAccountId:tutor,priceAmount:amount,currency:n.currency,pricingStatus:pricing.value,durationWeeks:duration,description:n.description,deliveryModes:modes.value.split(",").map(x=>x.trim()).filter(Boolean),published:published.checked,enrollmentOpen:open.checked};await run(async()=>{const r=await api.request("/api/admin/academy/courses/"+encodeURIComponent(c.courseKey),{method:"PATCH",body:payload});Object.assign(c,r.data);msg("Course settings saved.");render()})});
+ host.append(grid,extra,el("div",{class:"actions"},[save]));
+ host.append(el("p",{class:"muted small",text:"Course key is immutable. Do not enter unconfirmed course fees, duration or levels. A tutor is assigned by their existing Ecosystem account UUID."}));
+ renderAuthoring(host,c);
+}
+function renderTutor(host,c){
+ host.append(el("h2",{text:c.title}),el("p",{class:"muted small",text:"Assigned tutor course · Draft content is not visible to learners until published."}));
+ renderAuthoring(host,c);
+}
+function renderAuthoring(host,c){
+ const section=el("section",{class:"section"});section.append(el("h2",{text:"Modules and lessons"}));
+ const mods=el("div",{class:"items"});
+ for(const m of state.modules){const box=el("div",{class:"module"},[el("strong",{text:"Module "+m.moduleNumber+": "+m.title}),el("div",{class:"muted small",text:m.summary||"No summary"}),el("div",{class:"muted small",text:(m.lessonCount??0)+" lessons · "+(m.published?"Published":"Draft")})]);mods.append(box)}
+ section.append(mods);
+ const title=field("New module title","title"),summary=field("Module summary","summary"),add=el("button",{class:"btn",text:"Create module",type:"button"});add.addEventListener("click",()=>run(async()=>{await api.request("/api/tutor/academy/courses/"+encodeURIComponent(c.courseKey)+"/modules",{method:"POST",body:{title:title.input.value,summary:summary.input.value}});await loadModules(c);msg("Module saved as a draft.");render()}));
+ const form=el("div",{class:"formgrid"},[title.wrap,summary.wrap]);section.append(form,el("div",{class:"actions"},[add]));
+ if(state.modules.length){const moduleSelect=el("select",{});for(const m of state.modules)moduleSelect.append(el("option",{value:m.id,text:"Module "+m.moduleNumber+" · "+m.title}));const lt=field("Lesson title","lessonTitle"),minutes=field("Estimated minutes","estimatedMinutes","","number"),content=field("Lesson content JSON","content",'{"blocks":[]}',"textarea");const lesson=el("button",{class:"btn",text:"Save lesson draft",type:"button"});lesson.addEventListener("click",()=>run(async()=>{let parsed;try{parsed=JSON.parse(content.input.value)}catch{msg("Lesson content must be valid JSON.");return}await api.request("/api/tutor/academy/modules/"+moduleSelect.value+"/lessons",{method:"POST",body:{title:lt.input.value,estimatedMinutes:minutes.input.value?Number(minutes.input.value):null,content:parsed}});msg("Lesson saved as a draft.");await loadModules(c);render()}));section.append(el("h3",{text:"Add lesson"}),el("div",{class:"formgrid"},[el("label",{class:"field"},[el("span",{text:"Module"}),moduleSelect]),lt.wrap,minutes.wrap,el("div",{class:"wide"},[content.wrap])]),el("div",{class:"actions"},[lesson]))}
+ host.append(section);
+}
+async function run(fn){if(state.busy)return;state.busy=true;try{await fn()}catch(e){msg(e.message||"The operation failed.")}finally{state.busy=false}}
+async function select(c){state.selected=c;await loadModules(c);render()}
+async function loadModules(c){const r=await api.request("/api/tutor/academy/courses/"+encodeURIComponent(c.courseKey)+"/modules");state.modules=r.data||[]}
+async function load(){
+ const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy-operations.html");return}
+ try{const r=await api.request("/api/admin/academy/courses");state.admin=true;state.courses=r.data||[]}catch{try{const r=await api.request("/api/tutor/academy/assigned-courses");state.assigned=r.data||[]}catch(e){msg(e.message||"Your account does not have Academy staff permissions.");render();return}}
+ render();
+}
+load();
