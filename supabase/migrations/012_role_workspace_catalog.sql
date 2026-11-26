@@ -55,17 +55,3 @@ from (values
 ) as v(role_key,capability_key)
 join access_private.roles r on r.role_key=v.role_key
 on conflict(role_id,capability_key) do nothing;
-
--- Only the existing root role receives authority to delegate these new capabilities.
-insert into access_private.role_capabilities(role_id,capability_key)
-select r.id,c.capability_key
-from access_private.roles r
-cross join access_private.capability_catalog c
-where r.role_key='super-admin'
-and c.capability_key in (
- 'hr:employee:self-service','careers:candidate:workspace','careers:recruitment:manage',
- 'academy:learner:workspace','academy:tutor:workspace','lms:school:manage',
- 'commerce:merchant:workspace','commerce:customer:workspace','cyber:operations:use',
- 'code-studio:workspace:use','community:workspace:use','partner:portal:read'
-)
-on conflict(role_id,capability_key) do nothing;
