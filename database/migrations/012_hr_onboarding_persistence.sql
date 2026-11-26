@@ -1,4 +1,4 @@
--- HR onboarding persistence in the central database's isolated HR schema.
+-- HR onboarding persistence. Apply only to the dedicated Barkalmo HR database.
 -- Careers candidate data remains in Careers; this store retains only verified handoff references.
 create table if not exists hr_private.onboarding_cases (
   id uuid primary key,
