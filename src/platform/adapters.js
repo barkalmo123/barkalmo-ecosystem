@@ -17,6 +17,7 @@ import {createWorkspaceHomeDispatch} from "../admin/workspace-home-http.js";
 import {loadProductDispatchers} from "./product-adapter-contract.js";
 import {createSharedAiClient} from "../ai/shared-ai-client.js";
 import {createAiChatDispatch} from "../ai/ai-chat-http.js";
+import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
@@ -48,6 +49,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
  const aiChat=createAiChatDispatch({client:sharedAiClient});
+ const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const careers=createCentralCareersDispatcher({pool});
  return Object.freeze({
   authenticate:auth,
@@ -56,6 +58,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveAccess:access.resolveAccess,
   resolveDepartmentScope:access.resolveDepartmentScope,
   resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,...productDispatchers,careers,adminAccountAdministration:identityAdministration,identityAdministration})
+  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,...productDispatchers,careers,adminAccountAdministration:identityAdministration,identityAdministration})
  });
 }
