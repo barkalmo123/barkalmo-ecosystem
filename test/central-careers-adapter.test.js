@@ -55,12 +55,11 @@ test("candidate offer response accepts only an explicit accept or decline choice
  assert.equal(response.status,400);assert.equal(connected,false);
 });
 
-test("HR handoff routing rejects an invalid department UUID before database access",async()=>{
- let queried=false;
- const pool={query:async()=>{queried=true;return {rows:[]}},connect:async()=>({query:async()=>({rows:[]}),release(){}})};
+test("HR handoff routing is not exposed through the Careers recruiter API",async()=>{
+ const pool={query:async()=>({rows:[]}),connect:async()=>({})};
  const dispatch=createCentralCareersDispatcher({pool});
- const response=await dispatch({id:"careers-admin-api"},request({method:"PATCH",pathname:"/api/admin/careers/hire-handoffs/"+id+"/route",identity:{subject:id},body:new TextEncoder().encode(JSON.stringify({departmentId:"not-a-uuid"}))}));
- assert.equal(response.status,400);assert.equal(queried,false);
+ const response=await dispatch({id:"careers-admin-api"},request({method:"PATCH",pathname:"/api/admin/careers/hire-handoffs/"+id+"/route",identity:{subject:id},body:new TextEncoder().encode(JSON.stringify({departmentId:id}))}));
+ assert.equal(response.status,404);
 });
 test("HR handoff queue is exposed only through the recruiter administration route",async()=>{
  let sql="";
