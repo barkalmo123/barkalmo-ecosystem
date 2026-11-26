@@ -127,6 +127,20 @@ export function createCentralCareersDispatcher({pool}={}){
      if(!q.rowCount)return fail(409,"ASSESSMENT_NOT_REVIEWABLE","Assessment must have a candidate submission before it can be reviewed.");return reply(200,{data:q.rows[0]});
     }
 
+
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/hire-handoffs"){
+     const q=await pool.query("select h.id,h.application_id,h.offer_id,h.applicant_id,h.department_id,h.position_id,h.status,h.created_at,h.routed_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name from careers_private.hire_handoffs h join careers_private.applications a on a.id=h.application_id join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=h.applicant_id order by h.created_at desc limit 200");
+     return reply(200,{data:q.rows});
+    }
+    const routeHire=/^\/api\/admin\/careers\/hire-handoffs\/([0-9a-f-]{36})\/route$/.exec(req.pathname);
+    if(req.method==="PATCH"&&routeHire){
+     const b=adminBody;
+     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(b.departmentId||"")||!(b.positionId===undefined||b.positionId===null||typeof b.positionId==="string"&&b.positionId.length<=120))return fail(400,"INVALID_HR_ROUTING","Provide a valid HR department UUID and optional position reference.");
+     const positionId=str(b.positionId)?b.positionId.trim():"unassigned";
+     const q=await pool.query("update careers_private.hire_handoffs set department_id=$2::uuid,position_id=$3,status='pending_hr_onboarding',routed_by=$4,routed_at=now(),updated_at=now() where id=$1::uuid and status='awaiting_hr_routing' returning id,application_id,offer_id,department_id,position_id,status,routed_at",[routeHire[1],b.departmentId,positionId,adminId]);
+     if(!q.rowCount)return fail(409,"HIRE_HANDOFF_NOT_ROUTABLE","Only an accepted offer awaiting HR routing can be routed.");
+     return reply(200,{data:q.rows[0]});
+    }
     const offerCreate=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/offer$/.exec(req.pathname);
     if(req.method==="POST"&&offerCreate){
      const b=adminBody,expires=Date.parse(b.expiresAt),amount=b.salaryAmount===undefined||b.salaryAmount===null||b.salaryAmount===""?null:Number(b.salaryAmount),currency=b.currency||"KES";
@@ -200,12 +214,17 @@ export function createCentralCareersDispatcher({pool}={}){
     const client=await pool.connect();
     try{
      await client.query("begin");
-     const current=await client.query("select o.id,o.status,o.expires_at,a.applicant_id from careers_private.offers o join careers_private.applications a on a.id=o.application_id where o.id=$1 for update of o",[offerResponse[1]]);
+     const current=await client.query("select o.id,o.status,o.expires_at,o.application_id,a.applicant_id from careers_private.offers o join careers_private.applications a on a.id=o.application_id where o.id=$1 for update of o",[offerResponse[1]]);
      if(!current.rowCount||current.rows[0].applicant_id!==accountId){await client.query("rollback");return fail(404,"OFFER_NOT_FOUND","Offer was not found for this account.");}
      const row=current.rows[0];
      if(row.status!=="sent"||new Date(row.expires_at).getTime()<=Date.now()){await client.query("rollback");return fail(409,"OFFER_CLOSED","This offer is no longer open for a response.");}
      const saved=await client.query("update careers_private.offers set status=$2,responded_at=now(),updated_at=now() where id=$1 returning id,status,responded_at",[row.id,body.response]);
-     await client.query("commit");return reply(200,{data:saved.rows[0]});
+     let handoff=null;
+     if(body.response==="accepted"){
+      const created=await client.query("insert into careers_private.hire_handoffs(application_id,offer_id,applicant_id,status) values($1,$2,$3,'awaiting_hr_routing') on conflict(offer_id) do update set updated_at=now() returning id,status",[current.rows[0].application_id,row.id,accountId]);
+      handoff=created.rows[0]||null;
+     }
+     await client.query("commit");return reply(200,{data:{...saved.rows[0],hireHandoff:handoff}});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
    }
    if(method==="GET"&&path==="/api/careers/me/profile"){
