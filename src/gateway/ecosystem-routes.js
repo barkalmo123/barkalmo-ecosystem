@@ -34,7 +34,9 @@ export function validateEcosystemRoutes(routes = ecosystemRoutes) {
   for (let i = 0; i < routes.length; i++) for (let j = i + 1; j < routes.length; j++) {
     const a = routes[i], b = routes[j];
     const overlaps = a.pathPrefix === b.pathPrefix || a.pathPrefix.startsWith(b.pathPrefix + "/") || b.pathPrefix.startsWith(a.pathPrefix + "/");
-    if (overlaps && a.methods.some(method => b.methods.includes(method)) && a.id !== "marketplace-storefront-list" && b.id !== "marketplace-storefront-detail") errors.push("Ambiguous route match: " + a.id + " and " + b.id);
+    const pair=[a.id,b.id].sort().join("|");
+    const explicitlyNested=["marketplace-storefront-detail|marketplace-storefront-list","merchant-commerce-api|merchant-onboarding-api","merchant-commerce-api|merchant-payment-settings"].includes(pair);
+    if (overlaps && a.methods.some(method => b.methods.includes(method)) && !explicitlyNested) errors.push("Ambiguous route match: " + a.id + " and " + b.id);
   }
   return errors;
 }
