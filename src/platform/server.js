@@ -29,9 +29,14 @@ try {
  const missingInvitationWorkerEnv=invitationWorkerEnv.filter(key=>!process.env[key]);
  let invitationDeliveryLoop=null;
  if(missingInvitationWorkerEnv.length===0){
-  const invitationWorker=createInvitationDeliveryWorker({pool,sealer:createWorkerSealer({env:process.env}),sender:createResendInvitationSender({appUrl:process.env.BARKALMO_PUBLIC_APP_URL})});
-  invitationDeliveryLoop=startInvitationDeliveryLoop({worker:invitationWorker,intervalMs:Number(process.env.BARKALMO_INVITATION_WORKER_INTERVAL_MS||30000)});
-  console.info("Invitation delivery polling enabled",{intervalMs:Number(process.env.BARKALMO_INVITATION_WORKER_INTERVAL_MS||30000)});
+  try{
+   const invitationWorker=createInvitationDeliveryWorker({pool,sealer:createWorkerSealer({env:process.env}),sender:createResendInvitationSender({appUrl:process.env.BARKALMO_PUBLIC_APP_URL})});
+   const configuredInterval=Number(process.env.BARKALMO_INVITATION_WORKER_INTERVAL_MS||30000);
+   invitationDeliveryLoop=startInvitationDeliveryLoop({worker:invitationWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   console.info("Invitation delivery polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+  }catch(error){
+   console.error("Invitation delivery polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});
+  }
  }else{
   console.warn("Invitation delivery polling disabled; missing configuration keys",{missing:missingInvitationWorkerEnv});
  }
