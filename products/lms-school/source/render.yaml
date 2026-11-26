@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: school-lms
+    runtime: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - {key: SUPABASE_URL, sync: false}
+      - {key: SUPABASE_SERVICE_KEY, sync: false}
+      - {key: JWT_SECRET, generateValue: true}
+      - {key: PAYSTACK_SECRET, sync: false}
+      - {key: RESEND_API_KEY, sync: false}
+      - {key: GMAIL_USER, sync: false}
+      - {key: GMAIL_APP_PASSWORD, sync: false}
+      - {key: MAIL_MODE, value: both}
+      - {key: MAIL_NAME, value: School}
+      - {key: MAIL_FROM, sync: false}
+      - {key: APP_URL, sync: false}
+      - {key: ANTHROPIC_API_KEY, sync: false}
+      - {key: ANTHROPIC_MODEL, value: claude-sonnet-4-6}
+      - {key: SCAN_DAILY_LIMIT, value: 20}
+      - {key: PROCTOR_RETENTION_DAYS, value: 30}
