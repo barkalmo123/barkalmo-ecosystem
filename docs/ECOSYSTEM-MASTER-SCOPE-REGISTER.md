@@ -453,3 +453,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Public registration cannot choose or receive staff, HR, finance, management, authority or administrator permissions. account_type is user metadata only and must never be used as an authorization source.
 - Defined the required continuity behavior: staff/authority invitations target an existing account and add an approved role to that identity; they do not require a second account. The current pending-account invitation repository still needs a database/service extension for existing active self-registered accounts and audited role assignment. This remains a release gate, not a completed live workflow.
 - Added browser-auth bridge tests. Supabase email signups, sender configuration and redirect allowlisting still require provider configuration. Render deployment and live signup verification are separate from code commit/CI.
+
+
+## Phase 77 — Existing-account staff and authority invitations
+
+- Added a Supabase Auth-to-central-identity projection trigger and backfill for existing accounts. Unverified users remain pending; verified users become active.
+- Added a privileged role-invitation operation for existing active accounts. It validates the account, target role and department scope, queues an encrypted one-time invitation, and records an audit event.
+- Invitation acceptance now executes in a database function: verifies the pending token and matching verified email, attaches the role assignment to the existing account, marks the invitation accepted and retains the same identity ID.
+- System-managed roles cannot be assigned through this workflow. Public account metadata remains non-authoritative.
+- Added tests for successful existing-account invitation and refusal of missing/inactive accounts or non-assignable roles. The migration must be applied to the Supabase project before live activation; this commit does not apply it remotely.
