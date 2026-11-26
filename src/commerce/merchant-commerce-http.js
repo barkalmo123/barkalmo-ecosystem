@@ -104,7 +104,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       select $1,t.tenant_id,$3,$4,'draft',$5::jsonb from commerce.merchant_tenants t
        where t.tenant_id=$2 and t.status='active' and
         (t.owner_account_id=$6 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$6 and m.status='active' and m.role in ('owner','administrator','store-manager')))
-      returning storefront_id as "storefrontId",tenant_id as "tenantId",slug,name,status`,[idFactory(),tenantId,storeSlug,name,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
+      returning storefront_id as "storefrontId",tenant_id as "tenantId",slug,name,status`,[idFactory(),tenantId,storeSlug,name,JSON.stringify(seo),accountId]);
     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active approved merchant business and storefront permission are required.",403);
     return reply(201,{data:{storefront:rows[0]}});
    }
@@ -144,6 +144,11 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     if(!Number.isSafeInteger(price)||price<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor currency units.");
     const stockQuantity=input.stockQuantity===undefined?0:input.stockQuantity;
     if(!Number.isSafeInteger(stockQuantity)||stockQuantity<0||stockQuantity>1000000)fail("INVALID_STOCK","Opening stock must be a whole number between 0 and 1,000,000.");
+    const seoInput=input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{};
+    if(Object.keys(seoInput).some(k=>!["title","description"].includes(k)))fail("INVALID_PRODUCT_SEO","Only SEO title and description are supported.");
+    const seo={};
+    if(seoInput.title)seo.title=text(seoInput.title,"Product SEO title",70);
+    if(seoInput.description)seo.description=text(seoInput.description,"Product SEO description",160);
     const client=await pool.connect();let began=false;
     try{
      await client.query("begin");began=true;const productId=idFactory(),variantId=idFactory(),sku=typeof input.sku==="string"&&input.sku.trim()?input.sku.trim().slice(0,100):"SKU-"+productId.slice(-8);
