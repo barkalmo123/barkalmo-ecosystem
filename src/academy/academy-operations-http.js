@@ -61,6 +61,12 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
     const saved=await pool.query("insert into academy_private.lessons(module_id,lesson_number,title,content,estimated_minutes,published) values($1,coalesce($2,(select coalesce(max(lesson_number),0)+1 from academy_private.lessons where module_id=$1)),$3,$4::jsonb,$5,false) returning id,lesson_number as \"lessonNumber\",title,content,estimated_minutes as \"estimatedMinutes\",published",[m[1],b.lessonNumber??null,b.title.trim(),JSON.stringify(b.content||{}),b.estimatedMinutes??null]);
     return send(201,{data:saved.rows[0],message:"Lesson saved as a draft. Publish it only after content review."});
    }
+   if(route.id==="academy-tutor-module-publish"&&req.method==="PATCH"){
+    const m=/^\\/api\\/(?:admin|tutor)\\/academy\\/modules\\/([0-9a-f-]{36})$/.exec(req.pathname||"");
+    const b=body(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_MODULE_UPDATE","Provide a valid module publication state.");
+    const q=await pool.query("update academy_private.course_modules cm set published=$2,updated_at=now() from academy_private.courses c where cm.course_id=c.id and cm.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning cm.id,cm.title,cm.published",[m[1],b.published,admin,actor]);
+    return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"MODULE_NOT_FOUND","The module was not found or is not assigned to your account.");
+   }
    if(route.id==="academy-tutor-lesson-publish"&&req.method==="PATCH"){
     const m=/^\/api\/(?:admin|tutor)\/academy\/lessons\/([0-9a-f-]{36})$/.exec(req.pathname||"");
     const b=body(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_LESSON_UPDATE","Provide a valid lesson and publication state.");
