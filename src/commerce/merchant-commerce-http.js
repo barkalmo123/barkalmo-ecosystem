@@ -73,8 +73,8 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,$9,'draft',$10::jsonb
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
        where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and t.default_currency is not null and
-        (t.owner_account_id=$10 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$10 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
-      returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",status`,
+        (t.owner_account_id=$11 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$11 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
+      returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",image_url as "imageUrl",status`,
       [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
     return reply(201,{data:{product:rows[0]}});
