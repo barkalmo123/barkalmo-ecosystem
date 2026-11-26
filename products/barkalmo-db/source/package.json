@@ -1,0 +1,19 @@
+{
+  "name": "barkalmo-db",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Barkalmo DB - experimental document database engine and DBaaS (zero npm dependencies)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "check": "node scripts/check.js",
+    "test": "node --test test/*.test.js",
+    "migrate": "node scripts/migrate-v0.2-to-v0.3.js",
+    "verify:recovery": "node scripts/verify-recovery.js",
+    "doctor": "node scripts/doctor.js"
+  }
+}
