@@ -66,5 +66,22 @@ async function renderProductRows(storefrontId){
  }catch(e){host.replaceChildren(el("p","muted",e.message||"Products could not be loaded."));}
 }
 
-async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
+
+async function loadOrders(){
+ const section=$("orders");if(!section)return;
+ section.replaceChildren();const head=el("div","heading"),title=el("div","");title.append(el("div","eyebrow","MERCHANT SALES"),el("h1","","Customer orders"),el("p","","Orders are loaded from the commerce database. Fulfilment actions are blocked until payment is confirmed."));head.append(title);section.append(head);
+ const host=el("div","card");host.append(el("h2","","Recent orders"));const rows=el("div","tablewrap");rows.id="merchantOrderRows";host.append(rows);section.append(host);
+ try{const result=await api.request("/v1/merchant/orders"),items=result.data?.items||[];rows.replaceChildren();
+  if(!items.length){rows.append(el("p","muted","No customer orders have been placed yet."));return;}
+  const table=el("table",""),thead=el("thead",""),tr=el("tr","");["Order","Items","Total","Payment","Fulfilment","Action"].forEach(x=>tr.append(el("th","",x)));thead.append(tr);table.append(thead);const tbody=el("tbody","");
+  for(const order of items){const row=el("tr",""),itemsText=(order.items||[]).map(x=>x.productName+" × "+x.quantity).join(", ");row.append(el("td","",order.orderId),el("td","",itemsText),el("td","",new Intl.NumberFormat("en-KE",{style:"currency",currency:order.currency||"KES"}).format(order.totalMinor/100)),el("td","",order.paymentStatus),el("td","",order.fulfilmentStatus));
+   const cell=el("td","");const next={new:"processing",processing:"ready",ready:"dispatched",dispatched:"completed"}[order.fulfilmentStatus];
+   if(next&&order.paymentStatus==="paid"){const reason=el("input","reason");reason.placeholder="Reason for status change";const button=el("button","btn","Mark "+next);button.addEventListener("click",async()=>{if(reason.value.trim().length<12){notice("Enter a reason of at least 12 characters.");return;}button.disabled=true;try{await api.request("/v1/merchant/orders/"+encodeURIComponent(order.orderId)+"/fulfilment",{method:"PATCH",body:{fulfilmentStatus:next,reason:reason.value.trim()}});notice("Order fulfilment updated.");await loadOrders();}catch(e){notice(e.message||"Order update failed.");button.disabled=false;}});cell.append(reason,button);}
+   else cell.textContent=order.paymentStatus==="paid"?"No further fulfilment action":"Awaiting verified payment";row.append(cell);tbody.append(row);
+  }
+  table.append(tbody);rows.append(table);
+ }catch(e){rows.replaceChildren(el("p","muted",e.message||"Orders could not be loaded."));}
+}
+
+async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();await loadOrders();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
