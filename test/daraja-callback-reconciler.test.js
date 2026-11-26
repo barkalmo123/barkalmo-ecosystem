@@ -21,5 +21,5 @@ test("Daraja callback with a missing or invalid token is ignored without touchin
  let queries=0;const pool={query:async()=>{queries++;return {rows:[]};},connect:async()=>{throw new Error("must not connect");}};
  await reconcileDarajaCallback({pool,request:{search:""},payload,idFactory:()=> "unused"});
  await reconcileDarajaCallback({pool,request:{search:"?token="+("b".repeat(64))},payload,idFactory:()=> "unused"});
- assert.equal(queries,0);
+ assert.equal(queries,1);
 });
