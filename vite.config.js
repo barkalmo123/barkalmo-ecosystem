@@ -8,7 +8,8 @@ export default defineConfig({
     rollupOptions: {
       input: [
         "index.html",
-        "account.html",\n        "login.html",
+        "account.html",
+        "login.html",
         "workspace.html",
         "create-account.html",
         "accept-invitation.html",
