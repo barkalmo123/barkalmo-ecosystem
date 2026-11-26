@@ -55,3 +55,33 @@ test("merchant moderation is constrained to tenants owned by the authenticated a
  assert.equal(captured.values[0],"account-123");
  assert.match(captured.sql,/t\.owner_account_id=\$1/);
 });
+
+test("customer notification inbox returns only the authenticated account's items and unread count",async()=>{
+ const calls=[];
+ const pool={query:async(sql,values)=>{calls.push({sql,values});return sql.includes("count(*)")?{rows:[{count:2}]}:{rows:[{notificationId:"00000000-0000-4000-8000-000000000001",title:"Payment confirmed",orderId:"order-1"}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},request("GET","/v1/customer/notifications"));
+ assert.equal(response.status,200);const body=await response.json();
+ assert.equal(body.data.unreadCount,2);assert.equal(body.data.items[0].title,"Payment confirmed");
+ assert.equal(calls.length,2);assert.ok(calls.every(x=>x.values[0]==="account-123"));
+ assert.match(calls[0].sql,/n\.account_id=\$1/);
+});
+
+test("customer can mark only their own notification as read",async()=>{
+ let captured;
+ const pool={query:async(sql,values)=>{captured={sql,values};return{rows:[{notificationId:values[0],readAt:"2026-11-27T00:00:00Z"}],rowCount:1};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const id="00000000-0000-4000-8000-000000000001";
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},request("POST",`/v1/customer/notifications/${id}/read`));
+ assert.equal(response.status,200);assert.equal(captured.values[0],id);assert.equal(captured.values[1],"account-123");
+ assert.match(captured.sql,/notification_id=\$1 and account_id=\$2/);
+});
+
+test("customer can mark all their own notifications as read",async()=>{
+ let captured;
+ const pool={query:async(sql,values)=>{captured={sql,values};return{rows:[{notification_id:"n1"}],rowCount:1};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},request("POST","/v1/customer/notifications/read-all"));
+ assert.equal(response.status,200);assert.equal(captured.values[0],"account-123");
+ assert.match(captured.sql,/account_id=\$1 and read_at is null/);
+});

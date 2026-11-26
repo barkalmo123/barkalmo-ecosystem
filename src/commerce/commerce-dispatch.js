@@ -112,6 +112,25 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
   if(route.id==="customer-commerce-api"){
    const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
    try{
+    if(request.pathname==="/v1/customer/notifications"&&request.method==="GET"){
+     const q=await pool.query(`select n.notification_id as "notificationId",n.event_type as "eventType",n.title,n.body,n.order_id as "orderId",n.read_at as "readAt",n.created_at as "createdAt",s.name as "storefrontName"
+      from commerce.customer_notifications n
+      left join commerce.orders o on o.order_id=n.order_id
+      left join commerce.storefronts s on s.tenant_id=o.tenant_id and s.storefront_id=o.storefront_id
+      where n.account_id=$1 order by n.created_at desc limit 100`,[actor]);
+     const count=await pool.query("select count(*)::int as count from commerce.customer_notifications where account_id=$1 and read_at is null",[actor]);
+     return reply(200,{data:{items:q.rows,unreadCount:Number(count.rows[0]?.count||0)}});
+    }
+    if(request.pathname==="/v1/customer/notifications/read-all"&&request.method==="POST"){
+     const q=await pool.query("update commerce.customer_notifications set read_at=now() where account_id=$1 and read_at is null returning notification_id",[actor]);
+     return reply(200,{data:{markedRead:q.rowCount||0}});
+    }
+    const readNotification=/^\/v1\/customer\/notifications\/([0-9a-f-]{36})\/read$/.exec(request.pathname);
+    if(readNotification&&request.method==="POST"){
+     const q=await pool.query(`update commerce.customer_notifications set read_at=coalesce(read_at,now()) where notification_id=$1 and account_id=$2 returning notification_id as "notificationId",read_at as "readAt"`,[readNotification[1],actor]);
+     if(!q.rows[0])return reply(404,{error:{code:"NOTIFICATION_NOT_FOUND",requestId:request.requestId}});
+     return reply(200,{data:{notification:q.rows[0]}});
+    }
     if(request.pathname==="/v1/customer/wishlist"&&request.method==="GET"){
      const q=await pool.query(`select w.wishlist_item_id as "wishlistItemId",w.tenant_id as "tenantId",w.product_id as "productId",p.name,p.slug,p.image_url as "imageUrl",p.currency,p.base_price_minor as "priceMinor",s.slug as "storefrontSlug",s.name as "storefrontName",w.created_at as "createdAt" from commerce.customer_wishlist_items w join commerce.products p on p.tenant_id=w.tenant_id and p.product_id=w.product_id join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id where w.account_id=$1 order by w.created_at desc limit 200`,[actor]);
      return reply(200,{data:{items:q.rows}});

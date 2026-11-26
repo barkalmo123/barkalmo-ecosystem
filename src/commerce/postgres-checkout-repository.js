@@ -186,6 +186,15 @@ function createTransactionAdapter({ client, quoteShipping, calculateTax, idFacto
          on conflict (event_key) do nothing`,
         [idFactory(),"commerce:order-received:"+order.orderId,order.tenantId,order.orderId,order.customerId]
       );
+      await client.query(
+        `insert into commerce.customer_notifications
+          (notification_id,event_key,account_id,tenant_id,order_id,event_type,title,body)
+         select $1,$2,o.customer_account_id,o.tenant_id,o.order_id,'order_received','Order received',
+                'Your order '+o.order_id+' has been received. You can follow payment and delivery updates here.'
+         from commerce.orders o where o.order_id=$3 and o.customer_account_id is not null
+         on conflict(event_key) do nothing`,
+        [idFactory(),"commerce:order-received:"+order.orderId,order.orderId]
+      );
       return { orderId: order.orderId };
     },
 
