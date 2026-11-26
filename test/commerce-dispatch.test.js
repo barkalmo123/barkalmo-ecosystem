@@ -13,7 +13,7 @@ test("commerce routes are registered with fixed dispatcher ownership",()=>{
 
 test("marketplace storefront list reads only published storefront data",async()=>{
  let captured;
- const pool={query:async(sql,values)=>{captured={sql,values};return {rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop",productCount:2}]};},connect:()=>({})};
+ const pool={query:async(sql,values)=>{if(sql.includes("select s.storefront_id")){captured={sql,values};return {rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop",productCount:2}]};}return {rows:[{name:"Electronics"}]};},connect:()=>({})};
  const dispatch=createCommerceDispatcher({pool});
  const response=await dispatch({id:"marketplace-storefront-list",productId:"business-eshops"},{method:"GET",pathname:"/v1/marketplace/storefronts",search:"?q=sample",requestId:"request-123456"});
  assert.equal(response.status,200);
