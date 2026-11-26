@@ -22,7 +22,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "merchantOnboarding",
   "merchantDarajaPayments",
   "merchantFulfilment",
-  "commerceCatalogueAdmin"
+  "commerceCatalogueAdmin",
+  "commerceMerchantPaymentReview"
 ]);
 
 export function validateProductAdapters(adapters) {
