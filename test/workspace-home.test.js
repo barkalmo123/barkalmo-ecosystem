@@ -13,6 +13,21 @@ test("returns only workspaces backed by trusted capability grants",async()=>{
  assert.equal(result.workspaces[0].status,"preview");
  assert.ok(result.workspaces[1].description.includes("still require verification"));
 });
+test("routes a public customer account to the customer workspace",async()=>{
+ const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"customer",name:"Customer"}],capabilities:["commerce:customer:workspace"]})});
+ const result=await service.getHome({actor:{accountId}});
+ assert.equal(result.state,"ready");
+ assert.equal(result.workspaces.length,1);
+ assert.equal(result.workspaces[0].id,"customer");
+ assert.equal(result.landingHref,null);
+});
+test("public account metadata cannot grant staff or administrator workspaces",async()=>{
+ const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[],capabilities:[]})});
+ const result=await service.getHome({actor:{accountId,accountType:"business-client",userMetadata:{account_type:"super-admin"}}});
+ assert.equal(result.state,"no_workspace_assigned");
+ assert.deepEqual(result.roles,[]);
+ assert.deepEqual(result.workspaces,[]);
+});
 test("routes a single-role candidate account to its candidate workspace",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"candidate",name:"Candidate"}],capabilities:["careers:candidate:workspace"]})});
  const result=await service.getHome({actor:{accountId}});
