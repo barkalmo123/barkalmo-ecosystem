@@ -30,7 +30,8 @@ function render(){
  for(const e of state.enrolments){
   const details=el("div",{},[el("strong",{text:e.title}),el("span",{class:"meta",text:e.courseKey})]);
   if(e.quotedAmount!==null&&e.quotedAmount!==undefined)details.append(el("div",{class:"meta",text:"Quotation: "+new Intl.NumberFormat("en-KE",{style:"currency",currency:e.quotedCurrency||"KES"}).format(Number(e.quotedAmount))+(e.quoteNotes?" · "+e.quoteNotes:"")}));
-  if(e.status==="active"||e.status==="completed")details.append(el("a",{class:"meta",href:"/academy-learning.html?course="+encodeURIComponent(e.courseKey),text:"Open learning space →"}));\n  const row=el("div",{class:"row"},[details,el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]);
+  if(e.status==="active"||e.status==="completed")details.append(el("a",{class:"meta",href:"/academy-learning.html?course="+encodeURIComponent(e.courseKey),text:"Open learning space →"}));
+  const row=el("div",{class:"row"},[details,el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]);
   if(e.status==="awaiting_payment"){
    const amount=el("input",{type:"number",min:"0.01",step:"0.01",placeholder:"Amount",value:e.quotedAmount??e.priceAmount??""});
    const currency=el("input",{value:e.quotedCurrency||e.currency||"KES",maxLength:"3",placeholder:"KES"});
