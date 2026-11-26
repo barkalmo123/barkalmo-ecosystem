@@ -62,6 +62,14 @@ export function createAcademyDispatch({pool}={}){
     const lessons=await pool.query(`select l.id,l.module_id as "moduleId",l.lesson_number as "lessonNumber",l.title,l.content,l.estimated_minutes as "estimatedMinutes" from academy_private.lessons l join academy_private.course_modules m on m.id=l.module_id where m.course_id=$1 and l.published=true order by m.module_number,l.lesson_number`,[enrolled.rows[0].course_id]);
     return reply(200,{data:{course:{title:enrolled.rows[0].title},modules:modules.rows,lessons:lessons.rows}});
    }
+   if(route.id==="academy-progress"&&req.method==="GET"){
+    if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view lesson progress.");
+    const url=new URL(req.url||"https://ecosystem.barkalmo.co.ke"+(req.pathname||"/api/academy/progress"));
+    const enrollmentId=url.searchParams.get("enrollmentId");
+    if(!text(enrollmentId)||!/^[0-9a-f-]{36}$/i.test(enrollmentId))return fail(400,"INVALID_ENROLMENT","Provide your enrolment ID.");
+    const q=await pool.query("select lp.lesson_id as \"lessonId\",lp.status,lp.started_at as \"startedAt\",lp.completed_at as \"completedAt\" from academy_private.lesson_progress lp join academy_private.enrollments e on e.id=lp.enrollment_id where e.id=$1 and e.learner_account_id=$2 and e.status in ('active','completed')",[enrollmentId,actor]);
+    return reply(200,{data:q.rows});
+   }
    if(route.id==="academy-progress"&&req.method==="POST"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to save lesson progress.");
     const b=parseBody(req.body),lessonId=b?.lessonId,status=b?.status;
