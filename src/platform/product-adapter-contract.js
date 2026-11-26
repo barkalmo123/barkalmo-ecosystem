@@ -27,7 +27,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "hybridCyber",
   "websiteBuilder",
   "professionalServices",
-  "academy"
+  "academy",
+  "academyOperations"
 ]);
 
 export function validateProductAdapters(adapters) {
