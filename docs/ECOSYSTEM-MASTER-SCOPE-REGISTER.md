@@ -523,3 +523,11 @@ For remaining work, group related modules into coherent implementation batches a
 - Added a PostgreSQL onboarding repository implementing the service contract, including unique handoff references and optimistic version checks on case/task updates.
 - Added repository tests to the platform verification suite.
 - This migration is not applied. HR onboarding is not mounted as a live gateway product until the separate HR database, migration, Careers verification, identity invitation, private document storage and asset adapters are configured and tested.
+
+
+## Phase 84B — Department-scoped HR onboarding (2026-11-26)
+
+- Added trusted department-scope enforcement to HR onboarding case creation/receipt, employee approval, task updates, document/equipment handling, account activation and case reads.
+- Onboarding list queries now apply department scope in PostgreSQL before pagination. Missing scope fails closed.
+- Added tests for scope denial, missing resolver and SQL-level department filtering.
+- Still not activated: separate HR database migration, Careers/identity/private-file/asset adapters and the gateway dispatcher composition remain release gates.
