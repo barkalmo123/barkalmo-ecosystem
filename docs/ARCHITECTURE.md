@@ -1,46 +1,28 @@
 # Barkalmo Ecosystem Architecture
 
-## 1. Purpose
+## One user experience
 
-Barkalmo is delivered through one web origin and one authenticated ecosystem shell. Public service pages, product workspaces and staff consoles use internal paths on the ecosystem domain; users are not redirected to old product hosts for normal workflows.
+Barkalmo has one public entry point, one account portal and one authenticated shell. Product routes are same-origin paths such as `/e-commerce`, `/community`, `/careers`, `/lms-school` and `/code-studio`. Legacy domains and Pory are migration sources, not customer-facing destinations.
 
-## 2. Experience and routing
+## Database boundaries
 
-- One public homepage and module directory.
-- One account registration/sign-in flow.
-- One authenticated workspace shell with server-authorized navigation.
-- Product routes are same-origin paths (for example, `/e-commerce`, `/community`, `/careers`, `/code-studio`).
-- Product components and APIs are mounted behind the shared shell. Temporary legacy route adapters may exist during migration, but must not expose a user-facing external redirect.
-- Static SEO landing pages remain public informational pages and link into the same-origin product routes.
+There are two intentionally separate database boundaries:
 
-## 3. One Supabase project, logically isolated product schemas
+1. **Barkalmo Ecosystem Supabase project** — central authentication/identity, access control and the consolidated persistence for the older non-HR GitHub projects being imported.
+2. **Barkalmo HR Supabase project** — remains the dedicated database for HR departments, employees, onboarding, equipment, employee exits and future payroll records. HR data must not be copied into, queried from, or migrated to the ecosystem database.
 
-The ecosystem uses one Supabase project and one Postgres database for authentication and product persistence. The active central project is the Barkalmo Ecosystem project `vlmcfymcwzgzwwoedeoo`. No product may depend on a separate Supabase project/account as its production database.
+The central identity service may authorize a verified user to access an HR operation through a narrowly scoped server-side integration. This is an identity/API boundary, not a database merge. HR repositories use only the dedicated HR connection. The ecosystem product adapters use only the ecosystem connection. Never fall back from one database URL to the other.
 
-A single physical database does not mean unrestricted shared tables. Each product owns a private schema (for example `identity_private`, `hr_private`, `commerce_private`, `community_private`, `learning_private`, `careers_private`, `finance_private`). The central identity/access layer remains authoritative for accounts, role assignments, permissions, sessions and audit. Product schemas retain their domain models, row-level security, dedicated least-privilege database roles, constraints and migration ownership.
+Each product retains owned schemas, RLS, least-privilege roles, constraints and migrations. Browser code never receives database URLs, service-role keys or server secrets. Product modules may not read another product's tables without an explicit server-side service contract.
 
-All product server adapters receive the shared server-only PostgreSQL pool. They must:
-- use only their approved schema and repositories;
-- re-check central user capabilities and tenant/department scope;
-- never expose database credentials or service-role keys to the browser;
-- never query another product schema unless an explicit service contract authorizes it;
-- use RLS as defence in depth and deny public Data API access by default;
-- maintain independent migrations and tests within this one database.
+Barkalmo Database v1.0 remains a distinct database-engine product, but its user identity and authorized access integrate with the ecosystem. It is not a second Supabase project.
 
-Legacy SQLite stores and other Supabase projects must be inventoried and migrated with verified exports, row counts, constraints, attachments and rollback plans before their old services are retired. Never assume an empty target or discard an existing source dataset.
+## Source and content consolidation
 
-## 4. Product source consolidation
+Legacy GitHub repositories and Pory/Airtable content are imported as source and data, then adapted to internal routes and shared authentication. They are not embedded as external pages or exposed as outbound links for the normal user journey. Preserve source assets and datasets; inventory storage and external dependencies before migration.
 
-Existing source repositories are imported into this repository under `products/<product-id>/` and adapted to shared route, identity, API and database contracts. Source files and product capabilities must be preserved; external deployments are not treated as the final user experience. Large or binary assets must be copied without lossy text conversion. Product code is not considered integrated until it builds and passes its own checks inside the monorepo.
+## Identity and release
 
-Barkalmo Database v1.0 remains a distinct product and engine. It may keep its own engine internals and storage model, but it must use the ecosystem's account identity and authorized product APIs; it is not a second Supabase project.
+Public customer/business registration remains open. Staff and authority roles are invitation-only and attach to existing verified accounts. Authorization comes from server-verified roles and capabilities, never client metadata.
 
-## 5. Identity and permissions
-
-Public customer/business-client registration is open. Staff and authority roles are invitation-only and attach to an existing verified account. Client-side metadata is never an authorization source. All module navigation and operations are derived from server-verified roles and capabilities.
-
-## 6. Deployment
-
-The public frontend is served from the ecosystem origin and all user-facing module routes are same-origin. APIs and execution workers may remain separate internal services during migration, but users must not be sent to their public service URLs. The existing Render free/starter preference is retained; do not add paid services or billing without approval.
-
-DNS cutover and removal of old deployments require content parity, data migration, auth continuity, end-to-end tests, security review, backup and rollback readiness.
+Keep old deployments, the HR database and Pory intact until data parity, route tests, account continuity, backups, security review and rollback are verified. Keep Render on the existing free/starter arrangement unless the user approves otherwise.
