@@ -10,6 +10,7 @@ import { professionalServicesRoutes } from "./professional-services-routes.js";
 import { academyRoutes } from "./academy-routes.js";
 import { academyOperationsRoutes } from "./academy-operations-routes.js";
 import { academyEnrollmentOperationsRoutes } from "./academy-enrollment-operations-routes.js";
+import { academyAssessmentRoutes } from "./academy-assessment-routes.js";
 import { adminDashboardRoutes } from "./admin-dashboard-routes.js";
 import { adminWorkspaceRoutes } from "./admin-workspace-routes.js";
 import { adminRolePermissionRoutes } from "./admin-role-permissions-routes.js";
@@ -36,7 +37,7 @@ import { publicProductReviewsRoutes } from "./public-product-reviews-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -47,7 +48,7 @@ export function validateEcosystemRoutes(routes = ecosystemRoutes) {
     const a = routes[i], b = routes[j];
     const overlaps = a.pathPrefix === b.pathPrefix || a.pathPrefix.startsWith(b.pathPrefix + "/") || b.pathPrefix.startsWith(a.pathPrefix + "/");
     const pair=[a.id,b.id].sort().join("|");
-    const explicitlyNested=["marketplace-storefront-detail|marketplace-storefront-list","merchant-commerce-api|merchant-onboarding-api","merchant-commerce-api|merchant-payment-settings","merchant-commerce-api|merchant-fulfilment-settings","commerce-admin-catalogue|commerce-merchant-payment-account-review","merchant-commerce-api|merchant-product-reviews-api"].includes(pair);
+    const explicitlyNested=["marketplace-storefront-detail|marketplace-storefront-list","merchant-commerce-api|merchant-onboarding-api","merchant-commerce-api|merchant-payment-settings","merchant-commerce-api|merchant-fulfilment-settings","commerce-admin-catalogue|commerce-merchant-payment-account-review","merchant-commerce-api|merchant-product-reviews-api","academy-course-content|academy-learner-assessments","academy-tutor-assessments|academy-tutor-modules"].includes(pair);
     if (overlaps && a.methods.some(method => b.methods.includes(method)) && !explicitlyNested) errors.push("Ambiguous route match: " + a.id + " and " + b.id);
   }
   return errors;
