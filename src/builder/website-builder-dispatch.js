@@ -6,7 +6,7 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const isObject=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 function parseBody(bytes){if(!(bytes instanceof Uint8Array))return null;try{const value=JSON.parse(new TextDecoder().decode(bytes));return isObject(value)?value:null;}catch{return null;}}
-function parseLimit(search){const raw=new URLSearchParams(search||"").get("limit");if(raw===null)return 20;const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=100?n:null;}
+function parseLimit(search){const raw=new URLSearchParams((search||"").replace(/^\\?/,"")).get("limit");if(raw===null)return 20;const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=100?n:null;}
 export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={}){
  const store=createPostgresWebsiteProjectStore({pool});
  const service=createWebsiteProjectService({store,idFactory,now});
@@ -30,6 +30,7 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
    const match=/^\/([^/]+)(\/versions(?:\/([^/]+))?)?$/.exec(suffix);
    if(!match)return fail(404,"NOT_FOUND","The requested builder resource was not found.");
    const projectId=decodeURIComponent(match[1]);
+   if(!/^[A-Za-z0-9_-]{12,160}$/.test(projectId))return fail(400,"INVALID_PROJECT_ID","Project identifier is invalid.");
    if(match[2]){
     if(req.method!=="GET")return fail(405,"METHOD_NOT_ALLOWED","This operation is read-only.");
     if(!match[3]){
