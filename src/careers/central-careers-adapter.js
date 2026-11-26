@@ -20,7 +20,7 @@ export function createCentralCareersDispatcher({pool}={}){
    try{
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/applications"){
      const params=new URLSearchParams(req.search||"");for(const key of params.keys())if(!["vacancyId","stage"].includes(key)||params.getAll(key).length!==1)return fail(400,"INVALID_QUERY","Unsupported query parameter.");
-     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,a.candidate_feedback,a.candidate_feedback_published_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id),'[]'::json) as interviews from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
+     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,a.candidate_feedback,a.candidate_feedback_published_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',o.id,'salaryAmount',o.salary_amount,'currency',o.currency,'employmentType',o.employment_type,'startDate',o.start_date,'expiresAt',o.expires_at,'candidateMessage',o.candidate_message,'status',o.status,'respondedAt',o.responded_at) order by o.created_at desc) from careers_private.offers o where o.application_id=a.id),'[]'::json) as offers from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
      return reply(200,{data:q.rows});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
@@ -126,6 +126,28 @@ export function createCentralCareersDispatcher({pool}={}){
      const q=await pool.query("update careers_private.assessments set status='reviewed',outcome=$2,candidate_feedback=$3,feedback_published_at=case when $4 and $3 is not null then now() else null end,reviewer_note=$5,updated_at=now() where id=$1 and status in ('submitted','reviewed') returning id,status,outcome,candidate_feedback,feedback_published_at,updated_at",[assessmentReview[1],b.outcome,feedback,b.publish,str(b.reviewerNote)?b.reviewerNote.trim():null]);
      if(!q.rowCount)return fail(409,"ASSESSMENT_NOT_REVIEWABLE","Assessment must have a candidate submission before it can be reviewed.");return reply(200,{data:q.rows[0]});
     }
+
+    const offerCreate=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/offer$/.exec(req.pathname);
+    if(req.method==="POST"&&offerCreate){
+     const b=adminBody,expires=Date.parse(b.expiresAt),amount=b.salaryAmount===undefined||b.salaryAmount===null||b.salaryAmount===""?null:Number(b.salaryAmount),currency=b.currency||"KES";
+     if(!Number.isFinite(expires)||expires<=Date.now()||!(amount===null||(Number.isFinite(amount)&&amount>=0&&amount<=1000000000000))||!["KES","USD","EUR","GBP"].includes(currency)||!(b.employmentType===undefined||typeof b.employmentType==="string")||!(b.startDate===undefined||b.startDate===null||/^\d{4}-\d{2}-\d{2}$/.test(b.startDate))||!(b.candidateMessage===undefined||typeof b.candidateMessage==="string")||(b.candidateMessage||"").length>2000)return fail(400,"INVALID_OFFER","Provide a future expiry, valid salary/currency and bounded offer details.");
+     const client=await pool.connect();
+     try{
+      await client.query("begin");
+      const app=await client.query("select id,stage from careers_private.applications where id=$1 for update",[offerCreate[1]]);
+      if(!app.rowCount){await client.query("rollback");return fail(404,"APPLICATION_NOT_FOUND","Application was not found.");}
+      if(app.rows[0].stage!=="offer_pending"){await client.query("rollback");return fail(409,"OFFER_STAGE_REQUIRED","Move the application to offer pending before issuing an offer.");}
+      const saved=await client.query("insert into careers_private.offers(application_id,salary_amount,currency,employment_type,start_date,expires_at,candidate_message,created_by) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,application_id,salary_amount,currency,employment_type,start_date,expires_at,candidate_message,status,created_at,updated_at",[offerCreate[1],amount,currency,str(b.employmentType)?b.employmentType.trim().slice(0,80):null,b.startDate||null,new Date(expires).toISOString(),str(b.candidateMessage)?b.candidateMessage.trim().slice(0,2000):null,adminId]);
+      await client.query("update careers_private.applications set stage='offered',version=version+1,updated_at=now() where id=$1",[offerCreate[1]]);
+      await client.query("insert into careers_private.application_stage_history(application_id,previous_stage,next_stage,actor_id,internal_note) values($1,'offer_pending','offered',$2,'Offer issued')",[offerCreate[1],adminId]);
+      await client.query("commit");return reply(201,{data:saved.rows[0]});
+     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
+    }
+    const offerWithdraw=/^\/api\/admin\/careers\/offers\/([0-9a-f-]{36})\/withdraw$/.exec(req.pathname);
+    if(req.method==="POST"&&offerWithdraw){
+     const q=await pool.query("update careers_private.offers set status='withdrawn',updated_at=now() where id=$1 and status='sent' returning id,status,updated_at",[offerWithdraw[1]]);
+     if(!q.rowCount)return fail(409,"OFFER_NOT_WITHDRAWABLE","Only a pending offer can be withdrawn.");return reply(200,{data:q.rows[0]});
+    }
     const stageChange=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/stage$/.exec(req.pathname);
     if(req.method==="PATCH"&&stageChange){
      const allowed=["submitted","screening","shortlisted","interview","assessment","reference_check","offer_pending","offered","hired","rejected"];
@@ -171,6 +193,21 @@ export function createCentralCareersDispatcher({pool}={}){
      await client.query("commit");return reply(201,{data:saved.rows[0]});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
    }
+
+   const offerResponse=/^\/api\/careers\/offers\/([0-9a-f-]{36})\/respond$/.exec(path);
+   if(method==="POST"&&offerResponse){
+    if(!["accepted","declined"].includes(body.response))return fail(400,"INVALID_OFFER_RESPONSE","Choose accepted or declined.");
+    const client=await pool.connect();
+    try{
+     await client.query("begin");
+     const current=await client.query("select o.id,o.status,o.expires_at,a.applicant_id from careers_private.offers o join careers_private.applications a on a.id=o.application_id where o.id=$1 for update of o",[offerResponse[1]]);
+     if(!current.rowCount||current.rows[0].applicant_id!==accountId){await client.query("rollback");return fail(404,"OFFER_NOT_FOUND","Offer was not found for this account.");}
+     const row=current.rows[0];
+     if(row.status!=="sent"||new Date(row.expires_at).getTime()<=Date.now()){await client.query("rollback");return fail(409,"OFFER_CLOSED","This offer is no longer open for a response.");}
+     const saved=await client.query("update careers_private.offers set status=$2,responded_at=now(),updated_at=now() where id=$1 returning id,status,responded_at",[row.id,body.response]);
+     await client.query("commit");return reply(200,{data:saved.rows[0]});
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
+   }
    if(method==="GET"&&path==="/api/careers/me/profile"){
     const q=await pool.query("select profile,version,updated_at from careers_private.candidate_profiles where account_id=$1",[accountId]);
     const row=q.rows[0];return reply(200,{data:row?{profile:row.profile,version:row.version,updatedAt:row.updated_at}:{profile:{},version:0,updatedAt:null}});
@@ -178,11 +215,11 @@ export function createCentralCareersDispatcher({pool}={}){
    if(method==="GET"&&path==="/api/careers/me/workspace"){
     const [p,a,v]=await Promise.all([
      pool.query("select profile,version,updated_at from careers_private.candidate_profiles where account_id=$1",[accountId]),
-     pool.query("select a.id,a.stage,a.version,a.submitted_at,a.updated_at,v.title as vacancy_title,v.department,v.employment_type,case when a.candidate_feedback_published_at is not null then a.candidate_feedback else null end as candidate_feedback,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id and i.status in ('scheduled','cancelled','completed') and i.starts_at>now()-interval '1 day'),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',x.id,'title',x.title,'instructions',x.instructions,'dueAt',x.due_at,'status',x.status,'outcome',x.outcome,'candidateFeedback',case when x.feedback_published_at is not null then x.candidate_feedback else null end,'submission',case when s.id is not null then json_build_object('responseText',s.response_text,'submittedAt',s.submitted_at) else null end) order by x.created_at) from careers_private.assessments x left join careers_private.assessment_submissions s on s.assessment_id=x.id where x.application_id=a.id),'[]'::json) as assessments from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id where a.applicant_id=$1 order by a.submitted_at desc limit 100",[accountId]),
+     pool.query("select a.id,a.stage,a.version,a.submitted_at,a.updated_at,v.title as vacancy_title,v.department,v.employment_type,case when a.candidate_feedback_published_at is not null then a.candidate_feedback else null end as candidate_feedback,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id and i.status in ('scheduled','cancelled','completed') and i.starts_at>now()-interval '1 day'),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',x.id,'title',x.title,'instructions',x.instructions,'dueAt',x.due_at,'status',x.status,'outcome',x.outcome,'candidateFeedback',case when x.feedback_published_at is not null then x.candidate_feedback else null end,'submission',case when s.id is not null then json_build_object('responseText',s.response_text,'submittedAt',s.submitted_at) else null end) order by x.created_at) from careers_private.assessments x left join careers_private.assessment_submissions s on s.assessment_id=x.id where x.application_id=a.id),'[]'::json) as assessments,coalesce((select json_agg(json_build_object('id',o.id,'salaryAmount',o.salary_amount,'currency',o.currency,'employmentType',o.employment_type,'startDate',o.start_date,'expiresAt',o.expires_at,'candidateMessage',o.candidate_message,'status',o.status,'respondedAt',o.responded_at) order by o.created_at desc) from careers_private.offers o where o.application_id=a.id),'[]'::json) as offers from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id where a.applicant_id=$1 order by a.submitted_at desc limit 100",[accountId]),
      pool.query("select id,title,department,employment_type,location,description,requirements,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100")
     ]);
     const profile=p.rows[0]?.profile||{},r=readiness(profile);
-    return reply(200,{data:{profile,profileVersion:p.rows[0]?.version||0,readiness:{...r,percentage:r.readyForApplications?100:Math.round((6-r.missingRequired.length)/6*100)},applications:a.rows.map(x=>({id:x.id,stage:x.stage,version:x.version,submittedAt:x.submitted_at,updatedAt:x.updated_at,title:x.vacancy_title,vacancyTitle:x.vacancy_title,department:x.department,candidateFeedback:x.candidate_feedback||null,interviews:x.interviews||[],assessments:x.assessments||[]})),openVacancies:v.rows,candidateName:profile.personal?.fullName||profile.personal?.name||null}});
+    return reply(200,{data:{profile,profileVersion:p.rows[0]?.version||0,readiness:{...r,percentage:r.readyForApplications?100:Math.round((6-r.missingRequired.length)/6*100)},applications:a.rows.map(x=>({id:x.id,stage:x.stage,version:x.version,submittedAt:x.submitted_at,updatedAt:x.updated_at,title:x.vacancy_title,vacancyTitle:x.vacancy_title,department:x.department,candidateFeedback:x.candidate_feedback||null,interviews:x.interviews||[],assessments:x.assessments||[],offers:x.offers||[]})),openVacancies:v.rows,candidateName:profile.personal?.fullName||profile.personal?.name||null}});
    }
    if(method==="GET"&&path==="/api/careers/vacancies"){
     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100");
