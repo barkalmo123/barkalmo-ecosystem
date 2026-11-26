@@ -1,28 +1,30 @@
 # Academy delivery status
 
-## Implemented in this phase
-- Public course catalogue API.
-- Signed-in learner enrolment request API and learner request list.
-- Course content endpoint that requires an active/completed enrolment.
-- Lesson progress endpoint scoped to the signed-in learner and active enrolment.
-- Quote-pending status for courses without an approved price; payment-pending status for fixed-fee courses.
-- A standalone Academy portal page at `/academy.html`, included in the Vite production build and linked from the home page's Academy section and product card.
+## Delivered
+- Public catalogue and learner enrolment request/list APIs.
+- Active-enrolment-gated course content and lesson progress.
+- Academy administrator course directory and controlled course configuration: title, level, description, fee, currency, pricing state, duration, delivery modes, publication, enrolment window, facilitator display name and tutor account assignment.
+- Tutor workspace limited to courses assigned to the signed-in tutor account.
+- Tutor module creation and lesson draft authoring with structured JSON content and estimated lesson time.
+- Lesson publication controls; lessons are created unpublished and only published after staff review.
+- Standalone learner portal at `/academy.html` and staff/tutor workspace at `/academy-operations.html`.
 
-## Access and payment controls
-- A course request is not a grant of access.
-- Courses without a fee enter `awaiting_quote`; fixed-fee courses enter `awaiting_payment`.
-- No API in this phase can mark an enrolment paid or active. That requires a later verified payment/entitlement integration.
-- Lesson content is denied until a trusted activation changes the enrolment to active.
-- Lesson progress cannot be changed unless the learner owns an active enrolment; completed lessons cannot be reverted to in-progress.
+## Authorization and data boundaries
+- Academy administrator operations require the existing trusted `admin:products:manage` capability.
+- Tutor operations require `academy:tutor:manage` and verify the signed-in account is assigned to the course. A tutor cannot manage another tutor's course.
+- All records remain in `academy_private`, separate from HR and the independent Family System, LMS School and Barkalmo DB.
+- The operations API uses the shared Ecosystem database pool and trusted access resolver; no client-side role claims grant privileges.
+- Academy tables retain forced RLS; the backend uses the trusted server-side pool.
 
-## Database
-- Academy records live in `academy_private`, separate from HR.
-- RLS is enabled and forced for all seven Academy tables. Direct access by public, anon and authenticated database roles is revoked; server-side API uses the trusted service role pool.
+## Commercial and course-data safeguards
+- The three confirmed Digital Marketing prices remain KSh 3,000 / 6,000 / 7,000, with Agnes Adongo as facilitator and four weekly modules per tier.
+- Other catalogue course fees, levels, duration and facilitator details remain unconfirmed until an authorized administrator supplies them. The UI explicitly allows these to remain blank.
+- Course keys are immutable. Fixed-price courses must use a configured fee; quote-required courses remain without a fixed fee.
+- Creating a module or lesson does not publish it. Draft lesson content is not available to learners.
 
-## Not yet delivered
-- Payment reconciliation and activation.
-- Tutor and Academy administrator workspaces.
-- Course authoring and content upload.
-- Approved syllabi, course-level breakdowns, schedules, prerequisites and facilitator assignment for the ten catalogue entries without confirmed details.
-- Assessments, grading, certificate issuance and verification.
-- Live end-to-end browser testing against the deployed custom domain.
+## Still pending
+- Verified payment reconciliation and enrolment activation.
+- Module publication workflow and richer lesson editor / secure attachments.
+- Assessment authoring, grading, tutor feedback, learner schedules and attendance.
+- Certificate issuance and public verification.
+- Browser-level acceptance testing against the custom domain.
