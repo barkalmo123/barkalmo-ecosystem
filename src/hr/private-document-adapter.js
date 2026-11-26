@@ -10,10 +10,10 @@ const MAX_BYTES=10*1024*1024;
  * downloaded server-side and scanned before it can be attached to an HR case.
  */
 export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}={}){
- const base=String(env.BARKALMO_HR_STORAGE_URL||"").replace(/\\/+$/,"");
+ const base=String(env.BARKALMO_HR_STORAGE_URL||"").replace(/\/+$/,"");
  const serviceKey=env.BARKALMO_HR_STORAGE_SERVICE_ROLE_KEY;
  const bucket=env.BARKALMO_HR_STORAGE_BUCKET||"hr-private-documents";
- const scanner=String(env.BARKALMO_HR_MALWARE_SCAN_URL||"").replace(/\\/+$/,"");
+ const scanner=String(env.BARKALMO_HR_MALWARE_SCAN_URL||"").replace(/\/+$/,"");
  const scannerKey=env.BARKALMO_HR_MALWARE_SCAN_KEY;
  let storageUrl=null,scannerUrl=null;
  if(base){try{storageUrl=new URL(base);}catch{throw fail("HR_DOCUMENT_CONFIG_INVALID","HR private storage URL is invalid.");}}
