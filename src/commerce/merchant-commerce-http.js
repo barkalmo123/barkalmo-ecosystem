@@ -75,7 +75,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      if(Object.hasOwn(input,"intro"))content.intro=text(input.intro,"Store introduction",500);
      if(Object.hasOwn(input,"cta"))content.cta=text(input.cta,"Call-to-action",32);
      const themeId=Object.hasOwn(input,"themeId")?input.themeId:(current.theme_id||"lilac");
-     if(!["orange","lilac","dark","warm"].includes(themeId)fail("INVALID_THEME","Choose one of the approved storefront themes.");
+     if(!["orange","lilac","dark","warm"].includes(themeId))fail("INVALID_THEME","Choose one of the approved storefront themes.");
      if(Object.hasOwn(input,"seoTitle"))seo.title=text(input.seoTitle,"SEO title",70);
      if(Object.hasOwn(input,"seoDescription"))seo.description=text(input.seoDescription,"SEO description",160);
      if(!Object.keys(input).some(k=>["name","headline","intro","cta","themeId","seoTitle","seoDescription"].includes(k)))fail("EMPTY_DESIGN_UPDATE","Change at least one storefront design field.");
