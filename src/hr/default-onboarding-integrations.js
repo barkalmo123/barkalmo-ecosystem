@@ -33,6 +33,24 @@ export function createHrOnboardingIntegrations({centralPool,platform}={}){
   async markHireHandoffReceived({handoffId}){
    const q=await centralPool.query("update careers_private.hire_handoffs set status='received_by_hr',received_at=coalesce(received_at,now()),updated_at=now() where id=$1::uuid and status='pending_hr_onboarding' returning id,status",[handoffId]);
    return q.rows?.[0]||null;
+  },
+  async markHireHandoffCompleted({handoffId,actorId}){
+   if(typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw new TypeError("A verified HR actor UUID is required.");
+   const client=await centralPool.connect();
+   try{
+    await client.query("begin");
+    const current=await client.query("select h.id,h.application_id,h.status,o.status as offer_status,a.stage,a.version from careers_private.hire_handoffs h join careers_private.offers o on o.id=h.offer_id join careers_private.applications a on a.id=h.application_id where h.id=$1::uuid for update of h,a",[handoffId]);
+    if(!current.rowCount)throw Object.assign(new Error("Accepted hire handoff was not found."),{code:"HIRE_HANDOFF_NOT_FOUND"});
+    const row=current.rows[0];
+    if(row.status==="completed"&&row.stage==="hired"){await client.query("commit");return {id:row.id,status:"completed",applicationStage:"hired"};}
+    if(row.status!=="received_by_hr"||row.offer_status!=="accepted"||row.stage!=="offered")throw Object.assign(new Error("HR receipt and accepted offer are required before completing the hire."),{code:"HIRE_HANDOFF_NOT_READY"});
+    const done=await client.query("update careers_private.hire_handoffs set status='completed',completed_at=now(),updated_at=now() where id=$1::uuid and status='received_by_hr' returning id",[handoffId]);
+    if(!done.rowCount)throw Object.assign(new Error("Hire handoff changed before completion."),{code:"HIRE_HANDOFF_CONFLICT"});
+    const app=await client.query("update careers_private.applications set stage='hired',version=version+1,updated_at=now() where id=$1::uuid and stage='offered' and version=$2 returning id,stage,version",[row.application_id,row.version]);
+    if(!app.rowCount)throw Object.assign(new Error("Application stage changed before hire completion."),{code:"HIRE_APPLICATION_CONFLICT"});
+    await client.query("insert into careers_private.application_stage_history(application_id,previous_stage,next_stage,actor_id,internal_note) values($1,'offered','hired',$2,'HR onboarding approved; employee record created')",[row.application_id,actorId]);
+    await client.query("commit");return {id:row.id,status:"completed",applicationStage:"hired"};
+   }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
   }
  });
  const identityAdapter=Object.freeze({
