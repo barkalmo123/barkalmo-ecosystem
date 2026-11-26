@@ -93,7 +93,8 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
          and ($2='' or exists(select 1 from commerce.products cp join commerce.product_categories c on c.tenant_id=cp.tenant_id and c.category_id=cp.category_id where cp.tenant_id=s.tenant_id and cp.storefront_id=s.storefront_id and cp.status='published' and c.status='active' and c.name ilike $2))
        group by s.storefront_id,t.tenant_id
        order by s.name asc limit $3`,[query,category,limit]);
-    return reply(200,{data:{items:rows}});
+    const categories=await pool.query("select distinct c.name from commerce.product_categories c join commerce.products p on p.tenant_id=c.tenant_id and p.category_id=c.category_id join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where c.status='active' and p.status='published' and s.status='published' and t.status='active' order by c.name asc limit 100");
+    return reply(200,{data:{items:rows,categories:categories.rows.map(x=>x.name)}});
    }
    if(route.id==="marketplace-storefront-list"&&request.pathname!=="/v1/marketplace/storefronts"){
     const match=/^\/v1\/marketplace\/storefronts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(request.pathname);
