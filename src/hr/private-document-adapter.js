@@ -50,7 +50,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   }catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an invalid upload URL.");}
   if(uploadUrl.origin!==storageUrl.origin)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an untrusted upload URL.");
   if(!uploadUrl.searchParams.has("token"))uploadUrl.searchParams.set("token",result.token);
-  return Object.freeze({fileId,uploadUrl:uploadUrl.toString(),method:"PUT",headers:Object.freeze({"content-type":contentType,"x-upsert":"false"}),expiresIn:120});
+  return Object.freeze({fileId,uploadUrl:uploadUrl.toString(),method:"PUT",headers:Object.freeze({"content-type":contentType,"x-upsert":"false"}),expiresIn:7200});
  }
  async function getPrivateFile({fileId,ownerId,onboardingId}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
