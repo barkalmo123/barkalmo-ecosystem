@@ -1,0 +1,26 @@
+{
+  "name": "barkalmo-careers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Barkalmo Careers and Recruitment Portal",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "netlify": "netlify dev"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.4",
+    "compression": "^1.8.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "mammoth": "^1.10.0",
+    "multer": "^2.0.2",
+    "pdf-parse": "^1.1.1",
+    "serverless-http": "^3.2.0"
+  }
+}
