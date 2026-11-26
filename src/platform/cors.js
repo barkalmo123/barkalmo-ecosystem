@@ -7,7 +7,7 @@ function normalizeOrigin(value) {
   try {
     const parsed = new URL(value.trim());
     if (parsed.protocol !== "https:" && parsed.hostname !== "localhost" && parsed.hostname !== "127.0.0.1") return null;
-    return parsed.origin === value.trim().replace(/\/$/, "") ? parsed.origin : null;
+    return parsed.origin.toLowerCase() === value.trim().replace(/\/$/, "").toLowerCase() ? parsed.origin : null;
   } catch { return null; }
 }
 export function createCorsPolicy({ publicAppUrl, allowedOrigins = "" } = {}) {
