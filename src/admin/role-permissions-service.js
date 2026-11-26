@@ -19,7 +19,7 @@ function roleInput(value,actorCaps,scope){
  if(!Array.isArray(caps)||caps.length===0||caps.length>100||caps.some(x=>typeof x!=="string")||new Set(caps).size!==caps.length)fail("INVALID_CAPABILITIES","Select one or more unique capabilities.");
  if(caps.includes("admin:permissions:supermanage")||caps.includes("admin:permissions:global"))fail("FORBIDDEN","Root and global access-control capabilities cannot be delegated.");
  if(caps.includes("admin:permissions:manage")&&!actorCaps.includes("admin:permissions:supermanage"))fail("FORBIDDEN","Only the root administrator can delegate role-management authority.");
- if(caps.some(x=>!actorCaps.includes(x)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
+ if(!actorCaps.includes("admin:permissions:supermanage")&&caps.some(x=>!actorCaps.includes(x)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
  return {key,name:name.trim(),description:description.trim(),scope:roleScope,departmentId:roleScope==="department"?departmentId:null,capabilities:caps};
 }
 export function createRolePermissionsService({repository,resolveAccess,resolveDepartmentScope,verifyTargetAccount}={}){
@@ -39,7 +39,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
   if(role.scope==="global"&&!ctx.capabilities.includes("admin:permissions:global"))fail("FORBIDDEN","Global role access is outside your authority.");
   if(role.scope==="department"&&!ctx.scope.allDepartments&&!ctx.scope.departmentIds.includes(role.departmentId))fail("FORBIDDEN","This role is outside your department scope.");
   if(role.capabilities?.includes("admin:permissions:manage")&&!ctx.capabilities.includes("admin:permissions:supermanage"))fail("FORBIDDEN","Only the root administrator can assign role-management authority.");
-  if(role.capabilities?.some(c=>!ctx.capabilities.includes(c)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
+  if(!ctx.capabilities.includes("admin:permissions:supermanage")&&role.capabilities?.some(c=>!ctx.capabilities.includes(c)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
  }
  return Object.freeze({
   async listRoles({actor}={}){
