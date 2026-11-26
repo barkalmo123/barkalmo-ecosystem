@@ -39,3 +39,18 @@ test("candidate assessment submission rejects empty or oversized text before ope
  const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/assessments/"+id+"/submission",body:new TextEncoder().encode(JSON.stringify({responseText:"   "}))}));
  assert.equal(response.status,400);assert.equal(connected,false);
 });
+
+test("employment offer validation rejects invalid currency and expiry before opening a transaction",async()=>{
+ let connected=false;
+ const pool={query:async()=>({rows:[]}),connect:async()=>{connected=true;return {query:async()=>({rows:[]}),release(){}}}};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+id+"/offer",body:new TextEncoder().encode(JSON.stringify({expiresAt:"yesterday",currency:"XXX"}))}));
+ assert.equal(response.status,400);assert.equal(connected,false);
+});
+test("candidate offer response accepts only an explicit accept or decline choice",async()=>{
+ let connected=false;
+ const pool={query:async()=>({rows:[]}),connect:async()=>{connected=true;return {query:async()=>({rows:[]}),release(){}}}};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/offers/"+id+"/respond",body:new TextEncoder().encode(JSON.stringify({response:"maybe"}))}));
+ assert.equal(response.status,400);assert.equal(connected,false);
+});
