@@ -51,7 +51,7 @@ The integration strategy is:
 
 ## Module inventory
 
-The module catalogue currently covers Hybrid Cyber Services, Cybersecurity, Barkalmo Academy, LMS School, Data Analysis Classroom, Code Studio, Barkalmo AI, Community Hub, Careers, Ordering, Investor Platform, Website Builder, E-commerce Store Builder, Portfolio Builder, Creative Studio, Business E-shops, Merchant Portal, Digital Marketing, Data & Analytics, Web Development, Software Development, Professional & ICT Services, HR, Payroll, Company Finance, Administration and Team Operations.
+The module catalogue currently covers 39 modules: 22 public service/product areas and 17 restricted/internal workspaces. Public areas include Hybrid Cyber Services, Cybersecurity, Barkalmo Academy, LMS School, Data Analysis Classroom, Code Studio, Barkalmo AI, Community Hub, Careers, Ordering, Investor Platform, Website Builder, E-commerce Store Builder, Portfolio Builder, Creative Studio, Business E-shops, Merchant Portal, Digital Marketing, Data & Analytics, Web Development, Software Development and Professional & ICT Services. Restricted/internal areas include HR, payroll, finance, account and role administration, audit/security, organization, employee directory, departments, lifecycle, workforce, employee self-service, Barkalmo Database v1.0, the Offline Company System and the Barkalmo Family System.
 
 Academy and LMS School remain distinct. Barkalmo DB remains a separate product. HR remains on its dedicated HR database. Staff and authority access remains invitation-only; public customer/business-client registration remains open.
 
