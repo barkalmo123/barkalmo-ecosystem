@@ -38,15 +38,15 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");
   return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;
  };
- const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize});
- const productDispatchers=await loadProductDispatchers({env,pool,platform});
- const aiChat=createAiChatDispatch({client:createSharedAiClient({env,fetchImpl})});
- const careers=createCentralCareersDispatcher({pool});
  const identityRepository=createPostgresAccountAdministrationRepository({pool});
  let invitationSealer=null;
  const sealInvitationToken=async context=>{invitationSealer??=createInvitationTokenSealer({key:env.BARKALMO_INVITATION_ENCRYPTION_KEY});return invitationSealer.seal(context);};
  const identityService=createAccountAdministrationService({repository:identityRepository,resolveAccess:access.resolveAccess,verifyProviderAssertion:async()=>null,idFactory:randomUUID,sealInvitationToken});
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
+ const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService});
+ const productDispatchers=await loadProductDispatchers({env,pool,platform});
+ const aiChat=createAiChatDispatch({client:createSharedAiClient({env,fetchImpl})});
+ const careers=createCentralCareersDispatcher({pool});
  return Object.freeze({
   authenticate:auth,
   authorize:access.authorize,
