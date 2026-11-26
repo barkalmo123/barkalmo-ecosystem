@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import { CheckoutError, createCheckoutService } from "./checkout.js";
 import { createCheckoutDispatch } from "./checkout-http.js";
 import { createPostgresCheckoutRepository } from "./postgres-checkout-repository.js";
@@ -74,6 +75,82 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    }
   }
   if(route.id==="checkout-order-create"||route.id==="checkout-order-read")return checkoutDispatch(route,request);
+  if(route.id==="public-product-reviews-api"&&request.method==="GET"){
+   const params=new URLSearchParams(request.search||"");
+   const tenantId=(params.get("tenantId")||"").trim(),productId=(params.get("productId")||"").trim();
+   if(!tenantId||!productId)return reply(400,{error:{code:"PRODUCT_REQUIRED",message:"Provide tenantId and productId.",requestId:request.requestId}});
+   try{
+    const product=await pool.query(`select p.product_id as "productId",p.tenant_id as "tenantId",p.name as "productName",p.slug,s.slug as "storefrontSlug" from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$1 and p.product_id=$2 and p.status='published' and s.status='published' and t.status='active' limit 1`,[tenantId,productId]);
+    if(!product.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
+    const [summary,reviews]=await Promise.all([
+     pool.query(`select count(*)::int as "reviewCount",coalesce(round(avg(rating)::numeric,2),0)::numeric as "averageRating",count(*) filter(where rating=5)::int as "fiveStar",count(*) filter(where rating=4)::int as "fourStar",count(*) filter(where rating=3)::int as "threeStar",count(*) filter(where rating=2)::int as "twoStar",count(*) filter(where rating=1)::int as "oneStar" from commerce.product_reviews where tenant_id=$1 and product_id=$2 and status='published'`,[tenantId,productId]),
+     pool.query(`select review_id as "reviewId",rating,title,body,merchant_response as "merchantResponse",merchant_responded_at as "merchantRespondedAt",created_at as "createdAt" from commerce.product_reviews where tenant_id=$1 and product_id=$2 and status='published' order by created_at desc limit 50`,[tenantId,productId])
+    ]);
+    return reply(200,{data:{product:product.rows[0],summary:summary.rows[0],reviews:reviews.rows}});
+   }catch(error){return reply(500,{error:{code:error.code||"PUBLIC_REVIEWS_FAILED",message:"Product reviews could not be loaded.",requestId:request.requestId}});}
+  }
+  if(route.id==="merchant-product-reviews-api"){
+   const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+   try{
+    if(request.pathname==="/v1/merchant/reviews"&&request.method==="GET"){
+     const status=(new URLSearchParams(request.search||"").get("status")||"pending").trim();
+     if(!["pending","published","rejected","hidden","all"].includes(status))return reply(400,{error:{code:"INVALID_REVIEW_STATUS",requestId:request.requestId}});
+     const q=await pool.query(`select r.review_id as "reviewId",r.tenant_id as "tenantId",r.product_id as "productId",p.name as "productName",r.customer_account_id as "customerAccountId",r.order_id as "orderId",r.rating,r.title,r.body,r.status,r.merchant_response as "merchantResponse",r.created_at as "createdAt" from commerce.product_reviews r join commerce.products p on p.tenant_id=r.tenant_id and p.product_id=r.product_id join commerce.merchant_tenants t on t.tenant_id=r.tenant_id where t.owner_account_id=$1 and ($2='all' or r.status=$2) order by r.created_at desc limit 200`,[actor,status]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    if(request.pathname==="/v1/merchant/reviews"&&request.method==="PATCH"){
+     let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+     const reviewId=String(input?.reviewId||"").trim(),status=String(input?.status||"").trim(),responseText=input?.merchantResponse==null?null:String(input.merchantResponse).trim().slice(0,2000);
+     if(!reviewId||!["published","rejected","hidden"].includes(status))return reply(400,{error:{code:"INVALID_MODERATION",message:"Choose published, rejected or hidden and provide a review ID.",requestId:request.requestId}});
+     const q=await pool.query(`update commerce.product_reviews r set status=$3,merchant_response=$4,merchant_responded_at=case when $4 is null or $4='' then r.merchant_responded_at else now() end,moderated_by=$1,moderated_at=now(),updated_at=now() from commerce.merchant_tenants t where t.tenant_id=r.tenant_id and t.owner_account_id=$1 and r.review_id=$2 returning r.review_id as "reviewId",r.tenant_id as "tenantId",r.product_id as "productId",r.status,r.merchant_response as "merchantResponse",r.moderated_at as "moderatedAt"`,[actor,reviewId,status,responseText]);
+     if(!q.rows[0])return reply(404,{error:{code:"REVIEW_NOT_FOUND",requestId:request.requestId}});
+     return reply(200,{data:{review:q.rows[0]}});
+    }
+    return reply(404,{error:{code:"MERCHANT_REVIEW_ROUTE_NOT_FOUND",requestId:request.requestId}});
+   }catch(error){return reply(500,{error:{code:error.code||"MERCHANT_REVIEW_FAILED",message:"Merchant review moderation could not be completed.",requestId:request.requestId}});}
+  }
+  if(route.id==="customer-commerce-api"){
+   const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+   try{
+    if(request.pathname==="/v1/customer/wishlist"&&request.method==="GET"){
+     const q=await pool.query(`select w.wishlist_item_id as "wishlistItemId",w.tenant_id as "tenantId",w.product_id as "productId",p.name,p.slug,p.image_url as "imageUrl",p.currency,p.base_price_minor as "priceMinor",s.slug as "storefrontSlug",s.name as "storefrontName",w.created_at as "createdAt" from commerce.customer_wishlist_items w join commerce.products p on p.tenant_id=w.tenant_id and p.product_id=w.product_id join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id where w.account_id=$1 order by w.created_at desc limit 200`,[actor]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    if(request.pathname==="/v1/customer/wishlist"&&request.method==="POST"){
+     let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+     const tenantId=typeof input.tenantId==="string"?input.tenantId.trim():"",productId=typeof input.productId==="string"?input.productId.trim():"";
+     if(!tenantId||!productId)return reply(400,{error:{code:"PRODUCT_REQUIRED",requestId:request.requestId}});
+     const q=await pool.query(`insert into commerce.customer_wishlist_items(wishlist_item_id,account_id,tenant_id,product_id) select $1,$2,p.tenant_id,p.product_id from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$3 and p.product_id=$4 and p.status='published' and s.status='published' and t.status='active' on conflict(account_id,tenant_id,product_id) do update set product_id=excluded.product_id returning wishlist_item_id as "wishlistItemId",tenant_id as "tenantId",product_id as "productId",created_at as "createdAt"`,[randomUUID(),actor,tenantId,productId]);
+     if(!q.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
+     return reply(201,{data:{item:q.rows[0]}});
+    }
+    const prefix="/v1/customer/wishlist/";const parts=request.pathname.startsWith(prefix)?request.pathname.slice(prefix.length).split("/") : [];const remove=parts.length===2&&parts.every(value=>/^[A-Za-z0-9._:-]{3,128}$/.test(value))?[null,...parts]:null;
+    if(remove&&request.method==="DELETE"){
+     const q=await pool.query("delete from commerce.customer_wishlist_items where account_id=$1 and tenant_id=$2 and product_id=$3 returning wishlist_item_id",[actor,remove[1],remove[2]]);
+     return reply(200,{data:{removed:q.rowCount===1}});
+    }
+    if(request.pathname==="/v1/customer/orders"&&request.method==="GET"){
+     const q=await pool.query(`select o.order_id as "orderId",o.tenant_id as "tenantId",o.customer_reference as "customerReference",o.currency,o.subtotal_minor as "subtotalMinor",o.tax_minor as "taxMinor",o.shipping_minor as "shippingMinor",o.discount_minor as "discountMinor",o.total_minor as "totalMinor",o.payment_status as "paymentStatus",o.fulfilment_status as "fulfilmentStatus",o.delivery_method as "deliveryMethod",o.created_at as "createdAt",s.name as "storefrontName",coalesce(jsonb_agg(jsonb_build_object('productId',oi.product_id,'name',oi.product_name_snapshot,'quantity',oi.quantity,'unitPriceMinor',oi.unit_price_minor,'lineTotalMinor',oi.line_total_minor)) filter(where oi.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.order_items oi on oi.tenant_id=o.tenant_id and oi.order_id=o.order_id left join commerce.storefronts s on s.tenant_id=o.tenant_id and s.storefront_id=o.storefront_id where o.customer_account_id=$1 group by o.order_id,s.name order by o.created_at desc limit 100`,[actor]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    if(request.pathname==="/v1/customer/reviews"&&request.method==="GET"){
+     const q=await pool.query(`select r.review_id as "reviewId",r.tenant_id as "tenantId",r.product_id as "productId",p.name as "productName",r.order_id as "orderId",r.rating,r.title,r.body,r.status,r.merchant_response as "merchantResponse",r.created_at as "createdAt",r.updated_at as "updatedAt" from commerce.product_reviews r join commerce.products p on p.tenant_id=r.tenant_id and p.product_id=r.product_id where r.customer_account_id=$1 order by r.created_at desc limit 100`,[actor]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    if(request.pathname==="/v1/customer/reviews"&&request.method==="POST"){
+     let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+     const tenantId=String(input.tenantId||"").trim(),productId=String(input.productId||"").trim(),orderId=String(input.orderId||"").trim(),title=String(input.title||"").trim(),body=String(input.body||"").trim(),rating=Number(input.rating);
+     if(!tenantId||!productId||!orderId||!Number.isInteger(rating)||rating<1||rating>5||title.length<2||title.length>120||body.length<10||body.length>3000)return reply(400,{error:{code:"INVALID_REVIEW",message:"Provide a rating from 1–5, a short title and a review of at least 10 characters.",requestId:request.requestId}});
+     const q=await pool.query(`insert into commerce.product_reviews(review_id,tenant_id,product_id,customer_account_id,order_id,rating,title,body) values($1,$2,$3,$4,$5,$6,$7,$8) returning review_id as "reviewId",tenant_id as "tenantId",product_id as "productId",order_id as "orderId",rating,title,body,status,created_at as "createdAt"`,[randomUUID(),tenantId,productId,actor,orderId,rating,title,body]);
+     return reply(201,{data:{review:q.rows[0],message:"Review submitted for moderation."}});
+    }
+    return reply(404,{error:{code:"CUSTOMER_COMMERCE_ROUTE_NOT_FOUND",requestId:request.requestId}});
+   }catch(error){
+    if(error.code==="23505")return reply(409,{error:{code:"REVIEW_ALREADY_EXISTS",message:"You have already reviewed this product.",requestId:request.requestId}});
+    if(error.code==="23514"&&String(error.message).includes("VERIFIED_PURCHASE_REQUIRED"))return reply(403,{error:{code:"VERIFIED_PURCHASE_REQUIRED",message:"Only customers with a paid order containing this product can review it.",requestId:request.requestId}});
+    return reply(error.code==="23514"?400:500,{error:{code:error.code||"CUSTOMER_COMMERCE_FAILED",message:"The customer commerce request could not be completed.",requestId:request.requestId}});
+   }
+  }
   if(request.method!=="GET")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
   try{
    if(route.id==="marketplace-storefront-list"&&request.pathname==="/v1/marketplace/storefronts"){
@@ -120,7 +197,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const category=(params.get("category")||"").trim().slice(0,100);
     const limit=Math.min(100,Math.max(1,Number.parseInt(params.get("limit")||"40",10)||40));
     const {rows}=await pool.query(`
-      select p.product_id as "productId",p.slug,p.name,p.description,p.currency,
+      select p.product_id as "productId",p.tenant_id as "tenantId",p.slug,p.name,p.description,p.currency,
              p.base_price_minor as "priceMinor",p.image_url as "imageUrl",c.name as "categoryName",coalesce((select array_agg(tag.name order by tag.name) from commerce.product_tag_assignments a join commerce.product_tags tag on tag.tenant_id=a.tenant_id and tag.tag_id=a.tag_id where a.tenant_id=p.tenant_id and a.product_id=p.product_id),'{}'::text[]) as tags,s.slug as "storefrontSlug",s.name as "storefrontName",v.variant_id as "variantId",coalesce(v.track_inventory,false) as "trackInventory",coalesce(v.quantity_on_hand,0)::bigint as "stockOnHand"
         from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id left join commerce.product_categories c on c.tenant_id=p.tenant_id and c.category_id=p.category_id left join lateral (select pv.variant_id,pv.track_inventory,b.quantity_on_hand from commerce.product_variants pv left join commerce.variant_stock_balances b on b.tenant_id=pv.tenant_id and b.variant_id=pv.variant_id where pv.tenant_id=p.tenant_id and pv.product_id=p.product_id and pv.status='active' order by pv.created_at asc limit 1) v on true
         join commerce.merchant_tenants t on t.tenant_id=p.tenant_id

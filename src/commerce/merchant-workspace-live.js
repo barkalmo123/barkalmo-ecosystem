@@ -121,6 +121,26 @@ async function loadOrders(){
  }catch(e){rows.replaceChildren(el("p","muted",e.message||"Orders could not be loaded."));}
 }
 
+
+async function loadReviews(){
+ const section=$("reviews");if(!section)return;section.replaceChildren();
+ const head=el("div","heading"),title=el("div","");title.append(el("div","eyebrow","CUSTOMER FEEDBACK"),el("h1","","Product reviews"),el("p","","Review verified customer feedback, publish appropriate reviews and respond as the merchant."));head.append(title);section.append(head);
+ const toolbar=el("div","toolbar"),filter=el("select","search");[["pending","Pending moderation"],["published","Published"],["rejected","Rejected"],["hidden","Hidden"],["all","All reviews"]].forEach(([v,l])=>{const o=el("option","",l);o.value=v;filter.append(o);});toolbar.append(filter);section.append(toolbar);
+ const host=el("div","list");section.append(host);
+ async function refresh(){
+  host.replaceChildren(el("p","muted","Loading customer reviews…"));
+  try{const result=await api.request("/v1/merchant/reviews?status="+encodeURIComponent(filter.value));const items=result.data?.items||[];host.replaceChildren();
+   if(!items.length){host.append(el("div","card empty","No reviews in this moderation view."));return;}
+   for(const review of items){const card=el("article","card");card.append(el("div","eyebrow",review.productName||"Product review"),el("h3","",review.title),el("div","pill", "★".repeat(review.rating)+" · "+review.status),el("p","",review.body),el("p","muted","Order "+review.orderId+" · "+new Date(review.createdAt).toLocaleString()));
+    const response=el("textarea","search");response.style.width="100%";response.style.minHeight="70px";response.maxLength=2000;response.placeholder="Optional public response to the customer";response.value=review.merchantResponse||"";
+    const actions=el("div","actions");
+    for(const [status,label] of [["published","Publish"],["rejected","Reject"],["hidden","Hide"]]){const button=el("button","btn light",label);button.type="button";button.addEventListener("click",async()=>{button.disabled=true;try{await api.request("/v1/merchant/reviews",{method:"PATCH",body:{reviewId:review.reviewId,status,merchantResponse:response.value.trim()||null}});notice("Review updated: "+status+".");await refresh();}catch(e){notice(e.message||"Review moderation failed.");button.disabled=false;}});actions.append(button);}
+    card.append(response,actions);host.append(card);
+   }
+  }catch(e){host.replaceChildren(el("p","muted",e.message||"Product reviews could not be loaded."));}
+ }
+ filter.addEventListener("change",refresh);await refresh();
+}
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".section").forEach(section=>section.classList.toggle("active",section.id===button.dataset.tab));const crumb=$("crumbName");if(crumb)crumb.textContent=button.textContent.trim();}));
-async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();await loadOrders();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
+async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();await loadOrders();await loadReviews();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
