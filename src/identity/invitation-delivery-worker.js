@@ -31,7 +31,8 @@ export function createInvitationDeliveryWorker({pool,sealer,sender,appUrl=proces
   for(const row of rows){
    try{
     const token=sealer.open({envelope:row.delivery_envelope,accountId:row.account_id,invitationId:row.invitation_id,expiresAt:new Date(row.expires_at).toISOString()});
-    const url=new URL("/accept-invitation",publicBase);url.hash=new URLSearchParams({token}).toString();
+    // This path must match the Vite multi-page entry in accept-invitation.html.
+    const url=new URL("/accept-invitation.html",publicBase);url.hash=new URLSearchParams({token}).toString();
     await sender({to:row.email,displayName:row.display_name,invitationUrl:url.toString(),expiresAt:new Date(row.expires_at).toISOString()});
     await settle(row,{sent:true});sent++;
    }catch(error){await settle(row,{sent:false,errorCode:codeOf(error)});failed++;}
