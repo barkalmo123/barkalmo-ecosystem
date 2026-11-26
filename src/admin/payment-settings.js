@@ -54,4 +54,35 @@ async function load(){
   $("notice").textContent="Payment settings loaded. All three modules remain disabled until provider verification.";
  }catch(error){$("notice").textContent=error.message||"Payment settings are unavailable.";if(error?.status===403)$("notice").textContent="Your account does not have the admin:billing:manage permission.";if(error?.status===401)location.replace("/account.html?mode=signin&returnTo=%2Fadmin-payments.html");}
 }
-$("refresh").addEventListener("click",load);load();
+$("refresh").addEventListener("click",()=>{load();loadMerchantAccounts();});load();loadMerchantAccounts();
+
+function merchantAccountCard(account){
+ const root=document.createElement("article");root.className="panel";
+ const title=document.createElement("h2");title.textContent=(account.merchantName||"Merchant")+" · "+account.displayName;
+ const meta=document.createElement("p");meta.className="muted";meta.textContent=account.method.toUpperCase()+" · "+account.shortcode+" · "+account.environment;
+ const status=document.createElement("span");status.className="status";status.textContent=account.status+" · "+(account.enabled?"Enabled":"Disabled");
+ const details=document.createElement("p");details.className="muted";details.textContent=account.method==="daraja_stk"?(account.credentialsReady?"Daraja credentials stored securely":"Daraja credentials missing"):"Manual M-Pesa settlement details";
+ root.append(title,meta,status,details);
+ if(account.status!=="verified"){
+  const ref=document.createElement("input");ref.className="field";ref.placeholder="Verification reference (provider test / business proof)";
+  const notes=document.createElement("input");notes.className="field";notes.placeholder="Verification notes";
+  const reason=document.createElement("input");reason.className="field";reason.placeholder="Reason for approval (minimum 12 characters)";
+  const enable=document.createElement("label");enable.className="check";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=true;enable.append(checkbox,document.createTextNode("Enable this method after verification"));
+  const approve=document.createElement("button");approve.className="btn";approve.textContent="Verify account";
+  approve.addEventListener("click",async()=>{approve.disabled=true;try{const r=await api.request("/v1/admin/commerce/merchant-payment-accounts/"+encodeURIComponent(account.paymentAccountId),{method:"PATCH",body:{action:"verify",verificationReference:ref.value.trim(),verificationNotes:notes.value.trim(),reason:reason.value.trim(),enable:checkbox.checked}});$("merchantPaymentNotice").textContent="Merchant account verified. "+(r.data.paymentAccount.enabled?"It is now enabled.":"It remains disabled.");await loadMerchantAccounts();}catch(e){$("merchantPaymentNotice").textContent=e.message||"Verification failed.";}finally{approve.disabled=false;}});
+  const reject=document.createElement("button");reject.className="btn";reject.textContent="Reject";reject.style.background="#8a3140";reject.addEventListener("click",async()=>{if(reason.value.trim().length<12){$("merchantPaymentNotice").textContent="Enter a review reason of at least 12 characters.";return;}reject.disabled=true;try{await api.request("/v1/admin/commerce/merchant-payment-accounts/"+encodeURIComponent(account.paymentAccountId),{method:"PATCH",body:{action:"reject",reason:reason.value.trim()}});$("merchantPaymentNotice").textContent="Merchant payment account rejected.";await loadMerchantAccounts();}catch(e){$("merchantPaymentNotice").textContent=e.message||"Rejection failed.";}finally{reject.disabled=false;}});
+  root.append(ref,notes,reason,enable,approve,reject);
+ }else if(account.enabled){
+  const reason=document.createElement("input");reason.className="field";reason.placeholder="Reason for disabling (minimum 12 characters)";
+  const disable=document.createElement("button");disable.className="btn";disable.textContent="Disable payment method";disable.addEventListener("click",async()=>{disable.disabled=true;try{await api.request("/v1/admin/commerce/merchant-payment-accounts/"+encodeURIComponent(account.paymentAccountId),{method:"PATCH",body:{action:"disable",reason:reason.value.trim()}});await loadMerchantAccounts();}catch(e){$("merchantPaymentNotice").textContent=e.message||"Could not disable payment method.";}finally{disable.disabled=false;}});root.append(reason,disable);
+ }else{
+  const reason=document.createElement("input");reason.className="field";reason.placeholder="Reason for re-enabling (minimum 12 characters)";
+  const enable=document.createElement("button");enable.className="btn";enable.textContent="Enable verified method";enable.addEventListener("click",async()=>{enable.disabled=true;try{await api.request("/v1/admin/commerce/merchant-payment-accounts/"+encodeURIComponent(account.paymentAccountId),{method:"PATCH",body:{action:"verify",verificationReference:account.verificationReference||"previously-verified",verificationNotes:account.verificationNotes||reason.value.trim(),reason:reason.value.trim(),enable:true}});await loadMerchantAccounts();}catch(e){$("merchantPaymentNotice").textContent=e.message||"Could not enable payment method.";}finally{enable.disabled=false;}});root.append(reason,enable);
+ }
+ return root;
+}
+async function loadMerchantAccounts(){
+ const notice=$("merchantPaymentNotice"),root=$("merchantPaymentAccounts");if(!notice||!root)return;
+ try{const result=await api.request("/v1/admin/commerce/merchant-payment-accounts");root.replaceChildren();const items=result.data?.items||[];for(const account of items)root.append(merchantAccountCard(account));notice.textContent=items.length?items.length+" merchant payment account(s) loaded. Review each account before enabling.":"No merchant payment accounts have been submitted yet.";}
+ catch(error){notice.textContent=error.message||"Merchant payment accounts are unavailable.";if(error?.status===403)notice.textContent="Your account needs admin:billing:manage to review merchant payment accounts.";}
+}
