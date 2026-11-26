@@ -547,3 +547,11 @@ For remaining work, group related modules into coherent implementation batches a
 - The integration module contract requires trusted Careers offer verification, identity verification/activation invitations and private-file verification. Invalid integration contracts fail closed.
 - Central capability and department-scope resolution remains authoritative; HR persistence remains separate.
 - Configuration names are documented in `.env.example`. No HR database URL or integration module is configured in Render, so the dispatcher is not mounted.
+
+
+## Phase 85 — Employee exit foundation (2026-11-26)
+
+- Added dedicated HR employee exit persistence migration 013 and PostgreSQL repository for approval, clearance, final-payroll review, access revocation and replacement requisition state.
+- Employee lifecycle updates persist their exit-case reference with optimistic concurrency, supporting idempotent recovery.
+- Added authenticated, capability-gated exit endpoints with distinct prefixes and tests for route registration, caller identity and strict payloads.
+- Exit dispatcher remains unavailable until the HR database and trusted identity-revocation integration are configured. No payroll transfer or Careers vacancy publication is performed by this workflow.
