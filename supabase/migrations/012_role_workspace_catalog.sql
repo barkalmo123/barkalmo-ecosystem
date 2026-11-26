@@ -18,20 +18,20 @@ on conflict(capability_key) do update set label=excluded.label,category=excluded
 insert into access_private.roles(role_key,name,description,scope,department_id,system_managed,created_by)
 select v.role_key,v.name,v.description,v.scope,v.department_id,v.system_managed,v.created_by
 from (values
- ('hr-manager','HR Manager','Manage approved employee records, workforce and HR operations.','global',null,true,'system:workspace-catalog-v1'),
- ('finance-manager','Finance Manager','Access finance operations within assigned finance permissions.','global',null,true,'system:workspace-catalog-v1'),
- ('employee','Employee','Access personal employee self-service and approved team collaboration.','global',null,true,'system:workspace-catalog-v1'),
- ('candidate','Candidate','Access personal Careers profile, applications and recruitment updates.','global',null,true,'system:workspace-catalog-v1'),
- ('recruiter','Recruiter','Manage authorized recruitment and candidate workflows.','global',null,true,'system:workspace-catalog-v1'),
- ('learner','Learner','Access enrolled Academy learning services.','global',null,true,'system:workspace-catalog-v1'),
- ('tutor','Tutor','Access assigned Academy teaching services.','global',null,true,'system:workspace-catalog-v1'),
- ('school-admin','School Administrator','Manage an authorized LMS School workspace.','global',null,true,'system:workspace-catalog-v1'),
- ('merchant','Merchant','Manage an approved business storefront and commerce operations.','global',null,true,'system:workspace-catalog-v1'),
- ('customer','Customer','Access customer profile, orders and purchases.','global',null,true,'system:workspace-catalog-v1'),
- ('cyber-operator','Cyber Operations','Access assigned Hybrid Cyber service operations.','global',null,true,'system:workspace-catalog-v1'),
- ('code-studio-user','Code Studio User','Access Code Studio projects and execution services.','global',null,true,'system:workspace-catalog-v1'),
- ('community-member','Community Member','Access approved Community Hub spaces.','global',null,true,'system:workspace-catalog-v1'),
- ('partner','Partner','Access approved Barkalmo partner services.','global',null,true,'system:workspace-catalog-v1')
+ ('hr-manager','HR Manager','Manage approved employee records, workforce and HR operations.','global',null,false,'system:workspace-catalog-v1'),
+ ('finance-manager','Finance Manager','Access finance operations within assigned finance permissions.','global',null,false,'system:workspace-catalog-v1'),
+ ('employee','Employee','Access personal employee self-service and approved team collaboration.','global',null,false,'system:workspace-catalog-v1'),
+ ('candidate','Candidate','Access personal Careers profile, applications and recruitment updates.','global',null,false,'system:workspace-catalog-v1'),
+ ('recruiter','Recruiter','Manage authorized recruitment and candidate workflows.','global',null,false,'system:workspace-catalog-v1'),
+ ('learner','Learner','Access enrolled Academy learning services.','global',null,false,'system:workspace-catalog-v1'),
+ ('tutor','Tutor','Access assigned Academy teaching services.','global',null,false,'system:workspace-catalog-v1'),
+ ('school-admin','School Administrator','Manage an authorized LMS School workspace.','global',null,false,'system:workspace-catalog-v1'),
+ ('merchant','Merchant','Manage an approved business storefront and commerce operations.','global',null,false,'system:workspace-catalog-v1'),
+ ('customer','Customer','Access customer profile, orders and purchases.','global',null,false,'system:workspace-catalog-v1'),
+ ('cyber-operator','Cyber Operations','Access assigned Hybrid Cyber service operations.','global',null,false,'system:workspace-catalog-v1'),
+ ('code-studio-user','Code Studio User','Access Code Studio projects and execution services.','global',null,false,'system:workspace-catalog-v1'),
+ ('community-member','Community Member','Access approved Community Hub spaces.','global',null,false,'system:workspace-catalog-v1'),
+ ('partner','Partner','Access approved Barkalmo partner services.','global',null,false,'system:workspace-catalog-v1')
 ) as v(role_key,name,description,scope,department_id,system_managed,created_by)
 where not exists (select 1 from access_private.roles existing where existing.role_key=v.role_key);
 
