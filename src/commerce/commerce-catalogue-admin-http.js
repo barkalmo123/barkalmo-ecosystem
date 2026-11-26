@@ -9,6 +9,24 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
   if(route.id!=="commerce-admin-catalogue"||route.productId!=="admin")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
+   if(request.method==="GET"&&request.pathname==="/v1/admin/commerce/payment-accounts"){
+    const q=await pool.query("select a.payment_account_id as \"paymentAccountId\",a.tenant_id as \"tenantId\",a.method,a.display_name as \"displayName\",a.shortcode,a.account_reference as \"accountReference\",a.environment,a.transaction_type as \"transactionType\",a.status,a.enabled,t.trading_name as \"merchantName\",t.country_code as \"countryCode\" from commerce.merchant_payment_accounts a join commerce.merchant_tenants t on t.tenant_id=a.tenant_id where a.status in ('configured','verification_pending') order by a.created_at asc limit 100");
+    return reply(200,{data:{paymentAccounts:q.rows}});
+   }
+   const verifyPayment=/^\/v1\/admin\/commerce\/payment-accounts\/([a-zA-Z0-9._:-]{3,128})\/verify$/.exec(request.pathname);
+   if(request.method==="POST"&&verifyPayment){
+    const input=parse(request.body),reason=typeof input.reason==="string"?input.reason.trim():"",evidence=typeof input.evidenceReference==="string"?input.evidenceReference.trim():"";
+    if(reason.length<12||reason.length>500)fail("CHANGE_REASON_REQUIRED","A verification reason of 12 to 500 characters is required.");
+    if(evidence.length<5||evidence.length>180)fail("PROVIDER_EVIDENCE_REQUIRED","Record a provider evidence reference or verification case number.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const updated=await client.query("update commerce.merchant_payment_accounts set status='verified',enabled=true,verified_at=now(),updated_by_account_id=$2,updated_at=now() where payment_account_id=$1 and status in ('configured','verification_pending') returning payment_account_id as \"paymentAccountId\",tenant_id as \"tenantId\",method,shortcode,status,enabled,verified_at as \"verifiedAt\"",[verifyPayment[1],actor]);
+     if(!updated.rows[0])fail("PAYMENT_ACCOUNT_NOT_VERIFIABLE","Payment account is not awaiting verification.",409);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'payment-account-verified',$4,$5::jsonb)",[idFactory(),updated.rows[0].tenantId,actor,reason,JSON.stringify({paymentAccountId:updated.rows[0].paymentAccountId,evidenceReference:evidence,method:updated.rows[0].method,shortcode:updated.rows[0].shortcode})]);
+     await client.query("commit");began=false;return reply(200,{data:{paymentAccount:updated.rows[0]}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    if(request.method==="GET"&&request.pathname==="/v1/admin/commerce/merchant-applications"){
     const q=await pool.query("select application_id as \"applicationId\",business_name as \"businessName\",business_type as \"businessType\",country_code as \"countryCode\",contact_email as \"contactEmail\",contact_phone as \"contactPhone\",business_description as description,status,submitted_at as \"submittedAt\" from commerce.merchant_applications where status in ('submitted','under-review') order by submitted_at asc limit 100");
     return reply(200,{data:{applications:q.rows}});
