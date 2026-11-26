@@ -38,7 +38,7 @@ export function createHybridCyberDispatch({pool}={}){
     return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-operations-update"&&req.method==="PATCH"){
-    const match=/^\\/api\\/admin\\/hybrid-cyber\\/requests\\/([0-9a-f-]{36})$/.exec(req.pathname);
+    const match=new RegExp("^/api/admin/hybrid-cyber/requests/([0-9a-f-]{36})$").exec(req.pathname);
     if(!match||!UUID.test(match[1]))return fail(404,"REQUEST_NOT_FOUND","The service request was not found.");
     const b=bodyOf(req.body),allowed=new Set(["received","triaged","awaiting_customer","quoted","in_progress","ready_for_review","completed","cancelled"]);
     if(!b||!Number.isSafeInteger(b.expectedVersion)||!allowed.has(b.status)||!(b.note===undefined||typeof b.note==="string")||(b.note||"").length>2000)return fail(400,"INVALID_UPDATE","Provide the next status, current version and an optional note.");
