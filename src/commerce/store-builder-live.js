@@ -9,11 +9,11 @@ function notice(message){const node=$("notice");if(node)node.textContent=message
 function text(node,value){if(node)node.textContent=value??"";}
 function money(minor,currency="KES"){return new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);}
 function theme(value){
- const selected=["lilac","dark","warm"].includes(value)?value:"lilac";
+ const selected=["orange","lilac","dark","warm"].includes(value)?value:"orange";
  const preview=$("store"),hero=$("heroSection"),section=$("productSection");
  preview.style.background=selected==="dark"?"#161321":selected==="warm"?"#faf4e9":"#fff";
  preview.style.color=selected==="dark"?"#f6f0ff":"#211b32";
- hero.style.background=selected==="dark"?"linear-gradient(120deg,#302442,#1d192b)":selected==="warm"?"linear-gradient(120deg,#eee1cb,#faf4e9)":"linear-gradient(120deg,#eee8fa,#f8f6fc)";
+ hero.style.background=selected==="dark"?"linear-gradient(120deg,#302442,#1d192b)":selected==="warm"?"linear-gradient(120deg,#eee1cb,#faf4e9)":selected==="orange"?"linear-gradient(120deg,#fff0df,#fffaf4)":"linear-gradient(120deg,#eee8fa,#f8f6fc)";
  hero.style.color=selected==="dark"?"#fff":"#211b32";
  section.style.background=selected==="dark"?"#201a2c":selected==="warm"?"#fffaf1":"#fff";
  section.style.color=selected==="dark"?"#fff":"#211b32";
@@ -48,7 +48,7 @@ function populate(storefront){
  $("headline").value=content.headline||store.name||"";
  $("intro").value=content.intro||"";
  $("cta").value=content.cta||"Shop now";
- $("theme").value=store.themeId||"lilac";
+ $("theme").value=store.themeId||"orange";
  $("seoTitle").value=seo.title||store.name||"";
  $("seoDescription").value=seo.description||content.intro||"";
  $("storeUrl").value=store.publicUrl||"Assigned after approval";
