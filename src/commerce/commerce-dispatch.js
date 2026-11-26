@@ -65,8 +65,8 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const limit=Math.min(100,Math.max(1,Number.parseInt(params.get("limit")||"40",10)||40));
     const {rows}=await pool.query(`
       select p.product_id as "productId",p.slug,p.name,p.description,p.currency,
-             p.base_price_minor as "priceMinor",p.image_url as "imageUrl",s.slug as "storefrontSlug",s.name as "storefrontName"
-        from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id
+             p.base_price_minor as "priceMinor",p.image_url as "imageUrl",s.slug as "storefrontSlug",s.name as "storefrontName",v.variant_id as "variantId",coalesce(v.track_inventory,false) as "trackInventory",coalesce(v.quantity_on_hand,0)::bigint as "stockOnHand"
+        from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id left join lateral (select pv.variant_id,pv.track_inventory,b.quantity_on_hand from commerce.product_variants pv left join commerce.variant_stock_balances b on b.tenant_id=pv.tenant_id and b.variant_id=pv.variant_id where pv.tenant_id=p.tenant_id and pv.product_id=p.product_id and pv.status='active' order by pv.created_at asc limit 1) v on true
         join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
        where p.status='published' and s.status='published' and t.status='active'
          and ($1='' or p.name ilike '%'||$1||'%' or p.description ilike '%'||$1||'%')
