@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/logo.png"><link rel="manifest" href="/site.webmanifest">
+<!--SEO_HEAD-->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip" href="#openings">Skip to open roles</a>
+<header class="top">
+  <a class="brand" href="/"><span class="mark">B</span>Barkalmo <span class="sub">Careers</span></a>
+  <nav aria-label="Main"><a href="#openings">Open roles</a><a href="#updates">Updates</a><a href="#alerts">Job alerts</a><a href="#faq">FAQ</a><a href="https://barkalmo.co.ke">Main site</a></nav>
+  <div id="acct"></div>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>Learn. Innovate.<br>Grow with Barkalmo.</h1>
+      <p>Join a team building practical digital skills, technology services and data solutions. Create an account, upload your CV and see which roles fit your qualifications.</p>
+      <div class="actions"><a class="btn gold" href="#openings">See open roles</a><button class="btn line" id="heroLogin">Log in or register</button></div>
+      <p class="meta light" id="count" aria-live="polite"></p>
+    </div>
+    <ol class="steps" aria-label="How hiring works">
+      <li><b>Screening</b><span>We check your CV and qualifications against the role.</span></li>
+      <li><b>Selection</b><span>Shortlisted applicants are invited to an online or physical interview.</span></li>
+      <li><b>Final decision</b><span>The panel approves or declines, and you see the result in your account.</span></li>
+    </ol>
+  </section>
+  <section id="openings" class="block">
+    <div class="head"><h2>Open roles</h2>
+      <div class="filters"><input id="q" type="search" placeholder="Search roles" aria-label="Search roles"><select id="fd" aria-label="Department"><option value="">All departments</option></select><select id="ft" aria-label="Employment type"><option value="">All types</option></select></div></div>
+    <div id="jobs" class="grid"></div>
+  </section>
+  <section id="updates" class="block alt"><h2>Recruitment updates</h2><div id="ups" class="grid"></div></section>
+  <section id="alerts" class="block"><div class="alertbox"><div><h2>Get job alerts</h2><p>Leave your email and we will tell you when a new role opens. Stop any time with one click.</p></div>
+    <form id="sub" class="subform"><input type="email" id="se" placeholder="you@example.com" aria-label="Email address" required><select id="sd" aria-label="Department"><option value="">Any department</option></select><button class="btn">Notify me</button></form></div></section>
+  <section id="faq" class="block alt"><h2>Frequently asked questions</h2><div class="faq">
+    <details><summary>How do I apply?</summary><p>Choose a role, select Apply now, and upload your CV in PDF or Word format. If you have an account your saved profile is used. Applying takes about two minutes.</p></details>
+    <details><summary>How does CV matching work?</summary><p>Your CV is read automatically and compared with each role's listed requirements. You see which requirements you meet and which you do not. A recruiter reviews every application, and the match never rejects anyone on its own.</p></details>
+    <details><summary>What if I do not meet every requirement?</summary><p>You can still apply. If you are below 100%, we point you to a Barkalmo course where you can build the missing skills and earn a certificate.</p></details>
+    <details><summary>What is the advantage of a Barkalmo certificate?</summary><p>Applicants with a verified Barkalmo certificate qualify directly for an interview. They still go through the interview, panel vote and final decision like everyone else.</p></details>
+    <details><summary>How will I hear about my application?</summary><p>Every update appears in your portal, and we also send email or SMS when you have provided your details. Interview invitations include the link or location and what to bring.</p></details>
+    <details><summary>Who can see my CV?</summary><p>Your CV is stored privately. Only Barkalmo recruitment staff can open it.</p></details>
+  </div></section>
+</main>
+<!--SEO_BODY-->
+<footer><span>© <span id="yr"></span> Barkalmo. All rights reserved.</span><a href="https://barkalmo.co.ke">barkalmo.co.ke</a></footer>
+
+<div id="modal" class="overlay"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="portal" class="overlay full"><aside><div class="brand"><span class="mark">B</span><span id="who"></span></div><nav id="nav" aria-label="Portal"></nav><button class="btn line sm" id="out">Log out</button><button class="btn line sm" id="close">Back to site</button></aside><section id="view"></section></div>
+<div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
