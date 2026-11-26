@@ -78,6 +78,7 @@ begin
  update identity_private.accounts set status='active',verified_at=coalesce(verified_at,p_accepted_at),updated_at=p_accepted_at
  where identity_private.accounts.id=acct.id and identity_private.accounts.status='invited'
  returning * into acct;
+ if not found then select * into acct from identity_private.accounts where identity_private.accounts.id=inv.account_id; end if;
  insert into identity_private.external_identities(id,account_id,provider,provider_subject,linked_by,linked_at)
  values(p_identity_id,acct.id,'supabase-auth',p_subject,p_subject,p_accepted_at)
  on conflict(provider,provider_subject) do nothing;
