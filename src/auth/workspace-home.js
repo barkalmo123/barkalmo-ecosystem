@@ -8,7 +8,7 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
  try{
   const token=await window.barkalmoAuth.getAccessToken();
   if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fworkspace.html");return;}
-  const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/workspace/home",{headers:{authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
+  const response=await fetch("/v1/workspace/home",{headers:{authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
   const payload=await response.json().catch(()=>null);
   if(!response.ok)throw new Error(response.status===401?"Your session is not valid. Please sign in again.":response.status===403?"Your account does not have access to this workspace.":"Workspace access could not be checked right now.");
   const data=payload?.data;
