@@ -5,11 +5,18 @@ const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function bodyOf(bytes){if(!(bytes instanceof Uint8Array))return null;try{const v=JSON.parse(new TextDecoder().decode(bytes));return object(v)?v:null;}catch{return null;}}
-export function createHybridCyberDispatch({pool}={}){
+export function createHybridCyberDispatch({pool,resolveAccess}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Hybrid Cyber requires a transaction-capable database pool.");
+ if(typeof resolveAccess!=="function")throw new TypeError("Hybrid Cyber requires the trusted access resolver.");
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
+   if(route.id==="hybrid-cyber-operations-queue"||route.id==="hybrid-cyber-operations-update"){
+    if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified operator account is required.");
+    const access=await resolveAccess({accountId:actor});
+    const capabilities=Array.isArray(access?.capabilities)?access.capabilities:[];
+    if(!capabilities.includes("cyber:operations:use")&&!capabilities.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Cyber operations permission is required.");
+   }
    if(route.id==="hybrid-cyber-public-catalogue"&&req.method==="GET"){
     const q=await pool.query("select service_key as id,name,description,delivery_modes as modes,estimated_turnaround as turnaround,price_from as \"priceFrom\",currency from cyber_private.service_catalogue where active=true order by sort_order,name");
     return reply(200,{data:q.rows});

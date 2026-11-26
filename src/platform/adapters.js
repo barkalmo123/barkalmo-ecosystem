@@ -65,6 +65,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- const hybridCyber=createHybridCyberDispatch({pool});
+ const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
  return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,adminAccountAdministration:identityAdministration,identityAdministration})});
 }

@@ -22,7 +22,7 @@ Document/CV support, online applications and e-government guidance, computer/sof
 Payments, inventory, staff shifts, receipts and reporting are later Hybrid Cyber milestones; this API does not claim those functions are live yet.
 
 ## Security and persistence
-All service records live in the cyber_private schema. RLS is enabled and forced; browser roles have no direct table grants. The trusted Ecosystem backend is the only data path. Customer list queries are account-scoped. Operations routes require cyber:operations:use. Customer request creation requires cyber:request:create.
+All service records live in the cyber_private schema. RLS is enabled and forced; browser roles have no direct table grants. The trusted Ecosystem backend is the only data path. Customer list queries are account-scoped. Customer creation requires a verified Ecosystem account. Operations routes perform a second trusted permission check and accept either cyber:operations:use or admin:cyber:manage; no browser-supplied role or capability is trusted.
 
 ## API
 - GET /api/public/hybrid-cyber/services
