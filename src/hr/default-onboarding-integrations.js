@@ -58,8 +58,9 @@ export function createHrOnboardingIntegrations({centralPool,platform}={}){
   }
  });
  const identityAdapter=Object.freeze({
-  async isVerifiedCandidate({accountId}){
-   const q=await centralPool.query("select 1 from identity_private.accounts where id=$1::text and status='active' and verified_at is not null limit 1",[accountId]);
+  async isVerifiedCandidate({accountId,candidateId}){
+   const subject=accountId||candidateId;
+   const q=await centralPool.query("select 1 from identity_private.accounts where id=$1::text and status='active' and verified_at is not null limit 1",[subject]);
    return q.rowCount===1;
   },
   async createActivationInvitation({actor,employeeId,candidateId,idempotencyKey}={}){
