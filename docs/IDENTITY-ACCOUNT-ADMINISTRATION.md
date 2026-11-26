@@ -41,3 +41,12 @@ The host must configure the identity repository, token verifier, trusted capabil
 - Staff and authority invitations are a separate privileged onboarding flow. The intended behavior is to target an already existing customer/client identity by verified email, then attach the approved role to that same account after one-time invitation acceptance. It must not create a duplicate login or replace the user's existing identity.
 - Current limitation: the existing invitation repository was originally designed around pending invited accounts and does not yet fully implement role invitations for an already-active self-registered account. That backend/database workflow, audit trail, role assignment and invitation email acceptance must be completed and tested before promising that an existing account can activate a staff/authority role end to end.
 - The public registration UI and browser Supabase Auth bridge are implemented; live signup still depends on enabling Supabase email signups, configuring the confirmation-email sender and allowing the /login.html redirect URL in Supabase Auth settings.
+
+
+## Existing-account role invitations (Phase 77)
+
+- Supabase Auth user creation and email-verification updates are projected into `identity_private.accounts` by a server-side trigger; pre-existing Auth users are backfilled. Unverified identities remain `invited`; verified identities become `active`.
+- Administrators can issue a separate role invitation to an already-existing, active, email-verified account using `POST /v1/admin/accounts/role-invitations` with the email, role key, optional department and audit reason. The operation requires `admin:accounts:manage`.
+- The role must exist, must not be system-managed, and its global/department scope must match. Invitation acceptance requires the same verified email and authenticated Supabase identity. The backend consumes the one-time invitation and attaches the approved role to the existing account ID; no second Auth user is created.
+- The role assignment is committed in the central access-control schema, while the user's existing customer/client identity and product data remain intact. Public signup metadata does not grant privileges.
+- Migration `20261126200000_public_identity_projection_and_role_invitations.sql` must be applied to the Barkalmo Ecosystem Supabase project before this flow is live. Configure the Auth confirmation sender and redirect allowlist as a separate provider step.
