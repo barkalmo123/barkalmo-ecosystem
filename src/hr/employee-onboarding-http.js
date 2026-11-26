@@ -14,6 +14,9 @@ export function createEmployeeOnboardingDispatch({onboardingService}={}){
   if(route.productId!=="hr")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const actor={accountId},path=request.pathname,method=request.method;
   try{
+   if(route.id==="hr-onboarding-receive-hire"&&method==="GET"&&path==="/v1/hr/onboarding/handoffs"){
+    return reply(200,{data:{handoffs:await onboardingService.listAcceptedHireHandoffs({actor})}});
+   }
    if(route.id==="hr-onboarding-receive-hire"&&method==="POST"&&path==="/v1/hr/onboarding/handoffs"){
     const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>!["handoffId","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(201,{data:{onboarding:await onboardingService.receiveAcceptedHire({actor,...b})}});
