@@ -30,6 +30,29 @@ async function calculateMerchantTax({client,tenantId,address,subtotalMinor,shipp
  * Checkout uses the transactional commerce repository and fails closed while
  * merchant shipping/tax policies are absent. Payment collection is not started here.
  */
+
+async function submitManualPayment({pool,request,orderId,idFactory=randomUUID}){
+ const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+ let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+ const accountId=typeof input.paymentAccountId==="string"?input.paymentAccountId.trim():"";
+ const reference=typeof input.providerReference==="string"?input.providerReference.trim().toUpperCase():"";
+ const note=typeof input.customerNote==="string"?input.customerNote.trim().slice(0,300):null;
+ if(!accountId||!/^[A-Z0-9-]{6,30}$/.test(reference))return reply(400,{error:{code:"INVALID_PAYMENT_REFERENCE",message:"Enter the M-Pesa receipt code shown in your confirmation SMS.",requestId:request.requestId}});
+ const client=await pool.connect();let began=false;
+ try{
+  await client.query("begin");began=true;
+  const q=await client.query("select o.order_id,o.tenant_id,o.total_minor,o.currency,o.payment_status,a.payment_account_id,a.method from commerce.orders o join commerce.merchant_payment_accounts a on a.tenant_id=o.tenant_id and a.payment_account_id=$3 and a.status='verified' and a.enabled=true and a.method in ('till','paybill') where o.order_id=$1 and o.customer_account_id=$2 for update of o",[orderId,actor,accountId]);
+  const row=q.rows[0];if(!row)throw Object.assign(new Error("This order or verified merchant payment account is unavailable."),{code:"PAYMENT_METHOD_UNAVAILABLE",status:404});
+  if(!["unpaid","pending"].includes(row.payment_status))throw Object.assign(new Error("This order is not awaiting payment."),{code:"ORDER_NOT_PAYABLE",status:409});
+  if(!Number.isSafeInteger(Number(input.amountMinor))||Number(input.amountMinor)!==Number(row.total_minor))throw Object.assign(new Error("Enter the exact order total shown by Barkalmo."),{code:"PAYMENT_AMOUNT_MISMATCH",status:400});
+  const created=await client.query("insert into commerce.manual_payment_submissions(payment_submission_id,tenant_id,order_id,customer_account_id,payment_account_id,provider_reference,amount_minor,currency,customer_note) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning payment_submission_id as \"submissionId\",status,submitted_at as \"submittedAt\"",[idFactory(),row.tenant_id,row.order_id,actor,accountId,reference,Number(row.total_minor),row.currency,note]);
+  await client.query("update commerce.orders set payment_status='pending' where order_id=$1 and payment_status='unpaid'",[row.order_id]);
+  await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'manual-payment-receipt-submitted','Customer submitted a payment reference',$4::jsonb)",[idFactory(),row.tenant_id,actor,JSON.stringify({orderId:row.order_id,submissionId:created.rows[0].submissionId,method:row.method})]);
+  await client.query("commit");began=false;return reply(201,{data:{submission:created.rows[0],message:"Receipt submitted. The merchant must verify the payment before the order is marked paid."}});
+ }catch(error){if(began){try{await client.query("rollback");}catch{}}return reply(error.status||(error.code==="23505"?409:500),{error:{code:error.code||"PAYMENT_SUBMISSION_FAILED",message:error.status?error.message:"The payment reference could not be submitted.",requestId:request.requestId}});}
+ finally{client.release();}
+}
+
 export function createCommerceDispatcher({pool,env=process.env}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("The central Ecosystem PostgreSQL pool is required.");
  const checkoutRepository=createPostgresCheckoutRepository({pool,quoteShipping:quoteMerchantShipping,calculateTax:calculateMerchantTax});
@@ -37,6 +60,19 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
  const checkoutDispatch=createCheckoutDispatch({checkoutService,repository:checkoutRepository});
  return async function dispatch(route,request){
   if(route.productId!=="business-eshops")return reply(404,{error:{code:"PRODUCT_ROUTE_NOT_FOUND",requestId:request.requestId}});
+  if(route.id==="checkout-order-create"&&request.method==="POST"){
+   const manual=/^\/v1\/checkout\/orders\/([a-zA-Z0-9._:-]{3,128})\/manual-payment$/.exec(request.pathname);
+   if(manual)return submitManualPayment({pool,request,orderId:manual[1]});
+  }
+  if(route.id==="checkout-order-read"&&request.method==="GET"){
+   const methods=/^\/v1\/checkout\/orders\/([a-zA-Z0-9._:-]{3,128})\/payment-options$/.exec(request.pathname);
+   if(methods){
+    const q=await pool.query("select o.order_id as \"orderId\",o.tenant_id as \"tenantId\",o.total_minor as \"totalMinor\",o.currency from commerce.orders o where o.order_id=$1 and o.customer_account_id=$2 limit 1",[methods[1],request.identity?.subject]);
+    if(!q.rows[0])return reply(404,{error:{code:"ORDER_NOT_FOUND",requestId:request.requestId}});
+    const p=await pool.query("select payment_account_id as \"paymentAccountId\",method,display_name as \"displayName\",shortcode,account_reference as \"accountReference\",transaction_type as \"transactionType\" from commerce.merchant_payment_accounts where tenant_id=$1 and status='verified' and enabled=true order by method",[q.rows[0].tenantId]);
+    return reply(200,{data:{order:q.rows[0],paymentMethods:p.rows}});
+   }
+  }
   if(route.id==="checkout-order-create"||route.id==="checkout-order-read")return checkoutDispatch(route,request);
   if(request.method!=="GET")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
   try{
