@@ -472,3 +472,11 @@ For remaining work, group related modules into coherent implementation batches a
 - The workspace home API is capability-derived: a single workspace is opened directly, multiple workspaces are shown as a selector, and an account with no approved grant receives a safe unassigned state. Added tests for customer routing and forged metadata not granting privileged workspaces.
 - Supabase security advisor currently reports leaked-password protection disabled (recommended to enable). The workspace-home service still labels several product dashboards preview/verification-pending/setup-pending; these are not production-ready merely because role routing exists.
 - Remaining release gates: Supabase Auth email signups/confirmation sender and redirect allowlist, production API adapter composition/private DB credentials, invitation outbox delivery, Render deploy verification, and end-to-end tests for signup, role invitation acceptance and post-invitation workspace routing.
+
+
+## Phase 79 — Complete Supabase Auth identity binding
+
+- Applied migration `20261126220000_supabase_auth_external_identity_projection.sql` to Barkalmo Ecosystem Supabase project `vlmcfymcwzgzwwoedeoo` (region `eu-west-1`). The Auth trigger now upserts the central account and creates an immutable `supabase-auth` external identity by Auth subject UUID. Existing Auth users are backfilled idempotently.
+- Verified 2 existing Auth users, 2 central accounts and 2 active Supabase Auth identity links. Existing root administrator role assignments remain unchanged. The two current accounts already have super-admin grants, so the public-customer backfill correctly did not downgrade or add customer roles to them.
+- This closes the gateway active-identity gap that would otherwise block public Auth users even after successful Supabase sign-in. New public identities are linked by subject, then receive customer access only if they have no active role.
+- Render API deployment is automatic and was building when this phase began. End-to-end registration still requires Supabase Auth email signup/confirmation settings and frontend environment values. Role invitation email delivery still requires a running outbox worker with Resend credentials.
