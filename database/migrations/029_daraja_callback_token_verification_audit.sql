@@ -1,0 +1,1 @@
+alter table commerce.payment_provider_events add column if not exists callback_token_verified boolean not null default false;
