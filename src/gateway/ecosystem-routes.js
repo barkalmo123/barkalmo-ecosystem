@@ -48,7 +48,7 @@ const routeDispatcherIds = Object.freeze({
   "admin-operational-dashboard":"adminDashboard",
   "admin-workspace-bootstrap":"adminWorkspace",
   "workspace-home":"workspaceHome",
-  "ai-chat":"aiChat", "ai-admin":"aiAdmin",
+  "ai-chat":"aiChat", "ai-admin":"aiAdmin", "ai-conversations":"aiConversations",
   "admin-role-permissions":"adminRolePermissions",
   "admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
   "identity-invitation-accept":"identityAdministration",
