@@ -32,6 +32,24 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
    if(typeof query!=="string"||query.length>120||cursor!==null&&(!text(cursor)||cursor.length>1000)||status!==null&&!["invited","active","suspended","closed"].includes(status)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account search filters are invalid.");
    return repository.transaction(async tx=>{const result=await tx.searchAccounts({query:query.trim(),status,limit,cursor});return {accounts:(result.items||[]).map(safeAccount),nextCursor:result.nextCursor??null};});
   },
+  async inviteExistingAccountRole({actor,email,roleKey,departmentId=null,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:accounts:manage");if(!text(email)||!EMAIL.test(email.trim())||email.length>254||!text(roleKey)||!/^[a-z][a-z0-9-]{2,39}$/.test(roleKey))fail("INVALID_INVITATION","A valid existing-account email and role key are required.");why=reason(why);
+   return repository.transaction(async tx=>{
+    if(typeof tx.findAccountByEmail!=="function"||typeof tx.getAssignableRole!=="function"||typeof tx.createInvitation!=="function"||typeof tx.enqueueInvitationDelivery!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Role invitation adapter is unavailable.");
+    const found=await tx.findAccountByEmail(email.trim().toLowerCase());if(!found)fail("ACCOUNT_NOT_FOUND","No existing Barkalmo account matches this email. Ask the person to register first.");
+    const account=await tx.getAccount(found.id);if(!account||account.status!=="active")fail("ACCOUNT_NOT_ACTIVE","The existing account must be active and email-verified before a role can be invited.");
+    const role=await tx.getAssignableRole({roleKey,departmentId});if(!role)fail("ROLE_NOT_ASSIGNABLE","The requested role does not exist, is system-managed, or has an invalid scope.");
+    const invitationId=idFactory(),createdAt=clock(),expiresAt=new Date(Date.parse(createdAt)+invitationTtlHours*3600000).toISOString(),token=tokenFactory();
+    if(!text(token)||token.length<32||token.length>256)fail("INVITATION_TOKEN_UNAVAILABLE","A cryptographically strong invitation token could not be generated.");
+    const tokenHash=createHash("sha256").update(token,"utf8").digest("hex");
+    const invitation=await tx.createInvitation({id:invitationId,accountId:account.id,tokenHash,expiresAt,createdBy:actorId,createdAt,roleId:role.id,departmentId:role.departmentId});
+    const deliveryEnvelope=await sealInvitationToken({token,accountId:account.id,invitationId:invitation.id,expiresAt});
+    if(!deliveryEnvelope||typeof deliveryEnvelope!=="object"||Array.isArray(deliveryEnvelope))fail("INVITATION_DELIVERY_UNAVAILABLE","Encrypted invitation delivery is not configured.");
+    await tx.enqueueInvitationDelivery({accountId:account.id,invitationId:invitation.id,deliveryEnvelope,expiresAt});
+    await audit(tx,{actorId,action:"identity.account.role_invited",targetId:account.id,reason:why,metadata:{invitationId:invitation.id,roleKey:role.roleKey,departmentId:role.departmentId}});
+    return {account:safeAccount(account),invitation:{id:invitation.id,expiresAt,roleKey:role.roleKey,deliveryStatus:"queued"}};
+   });
+  },
   async inviteAccount({actor,email,displayName,reason:why}={}){
    const actorId=await actorContext(actor,"admin:accounts:manage");if(!text(email)||!EMAIL.test(email.trim())||email.length>254||!text(displayName)||displayName.trim().length>100)fail("INVALID_INVITATION","A valid email and display name are required.");why=reason(why);
    return repository.transaction(async tx=>{
