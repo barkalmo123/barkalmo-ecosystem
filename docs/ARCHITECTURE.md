@@ -17,6 +17,14 @@ Each product retains owned schemas, RLS, least-privilege roles, constraints and 
 
 Barkalmo Database v1.0 remains a distinct database-engine product, but its user identity and authorized access integrate with the ecosystem. It is not a second Supabase project.
 
+## Careers-to-HR accepted-hire handoff
+
+Careers remains the source of vacancies, candidate applications and accepted offers in the central Ecosystem database. Candidate acceptance creates a minimal handoff record in the central Careers private schema. An authorised HR user selects an active department from the dedicated HR database, routes the handoff, and explicitly receives it into HR. The HR receiver independently verifies that the offer is accepted and that the handoff is pending before creating an onboarding case.
+
+HR approval is a separate, explicit action. Only after HR approval creates the employee record does the bridge advance the Careers application to `hired` and record stage history. A candidate accepting an offer never creates an employee automatically. Handoff IDs and minimal references cross the boundary; employee, department, onboarding task, equipment, document and payroll data remain in the HR database. The HR service uses the central pool only for the narrowly scoped Careers handoff contract; every HR repository uses the dedicated HR pool. Neither pool is a fallback for the other.
+
+The HR routing queue is department-scoped. If no active HR departments exist, routing is blocked until an authorised HR administrator creates one. Private CV/document storage and employee account activation remain disabled until their secure storage and identity-invitation integrations are configured.
+
 ## Source and content consolidation
 
 Legacy GitHub repositories and Pory/Airtable content are imported as source and data, then adapted to internal routes and shared authentication. They are not embedded as external pages or exposed as outbound links for the normal user journey. Preserve source assets and datasets; inventory storage and external dependencies before migration.
