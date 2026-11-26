@@ -414,3 +414,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Added adapter tests and malformed-date rejection coverage; updated integration documentation and preview.
 - Careers and HR databases remain separate. No candidate CV, hobbies, match scores or assessment notes are copied into HR.
 - Tests are authored but not executed in this environment. The event gateway/worker, durable idempotency store, production service actor, trusted Careers verification client, HR persistence and retry/dead-letter handling remain to be composed and configured. No Render deployment.
+
+
+## Phase 73 — Administrator dashboard route and permission binding
+
+- Rebuilt `src/admin/navigation.js` so the administrator module catalogue is derived from the central `ecosystemRoutes` registry; modules without registered authenticated route IDs are excluded.
+- Navigation now maps actual administrator/HR/finance HTML pages to API base paths and route IDs, including employee administration, departments, workforce, payroll payment status, restricted compensation, company finance, roles, audit and security.
+- Aligned illustrative role capability presets with the exact registered gateway capabilities. Finance manager does not receive HR compensation; department manager receives scoped employee/workforce/payment-status navigation only.
+- The workspace bootstrap still derives permissions from trusted `resolveAccess` using the verified gateway identity. Browser-provided role/permission claims are not accepted.
+- Dashboard links expose route metadata for traceability; the gateway and product services remain responsible for authorization on every API request.
+- Added route-backed navigation, role separation and compensation visibility tests; updated workspace bootstrap tests, dashboard script, preview and `docs/ADMIN-DASHBOARD-ROUTE-BINDING.md`.
+- Tests are authored but not executed. The gateway remains a composition factory and live access resolver, product adapters, page/API wiring, database persistence and deployment remain outstanding.
