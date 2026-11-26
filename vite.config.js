@@ -46,7 +46,8 @@ export default defineConfig({
         "merchant-finance-operations.html",
         "finance-dashboard.html",
         "customer-checkout.html",
-        "studio.html"
+        "studio.html",
+        "services/hybrid-cyber/index.html"
       ]
     }
   }
