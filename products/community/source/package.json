@@ -1,0 +1,84 @@
+{
+  "name": "barkalmo-community",
+  "version": "2.1.0",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "node server.js",
+    "desktop:dist": "electron-builder --win nsis --x64",
+    "desktop:dir": "electron-builder --dir --win --x64",
+    "check": "node --check server.js && node --check scripts/check-inline-js.cjs && node scripts/check-inline-js.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@aws-sdk/s3-request-presigner": "^3.600.0",
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "electron-updater": "^6.3.9",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.2.0",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.13",
+    "pg": "^8.11.5",
+    "socket.io": "^4.7.5",
+    "@supabase/supabase-js": "2.52.0"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/cli": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "build": {
+    "appId": "ke.co.barkalmo.community",
+    "productName": "Barkalmo Community",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json",
+      "node_modules/electron-updater/**/*",
+      "node_modules/builder-util-runtime/**/*",
+      "node_modules/semver/**/*",
+      "node_modules/lazy-val/**/*",
+      "node_modules/fs-extra/**/*",
+      "node_modules/jsonfile/**/*",
+      "node_modules/universalify/**/*",
+      "node_modules/js-yaml/**/*",
+      "node_modules/lodash/**/*",
+      "node_modules/debug/**/*",
+      "node_modules/ms/**/*",
+      "node_modules/sax/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Barkalmo-Community-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Barkalmo Community"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://qgwwnsofmdzrufhcgcpx.supabase.co/storage/v1/object/public/barkalmo-community-downloads/windows"
+      }
+    ]
+  }
+}
