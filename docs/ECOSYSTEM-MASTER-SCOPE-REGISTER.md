@@ -586,3 +586,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Platform integration tests and production Vite build passed. The complete test workflow continues to report existing unrelated baseline failures.
 - Render deployment for commit `ba8fadf61028185416d010a393f8072b99b36b49` is live.
 - Payments, private file uploads, milestones, invoice automation, deliverable downloads and timesheets remain pending; the intake brief is not a secure file-upload channel.
+
+
+## Phase 89 — Academy learning data foundation (2026-11-27)
+
+- Added isolated `academy_private` schema for course catalogue, ordered modules/lessons, account-linked enrolments, lesson progress, assessment attempts and certificates.
+- Forced RLS on all seven tables and revoked direct client-role access; intended data access is through trusted server-side handlers.
+- Seeded only the previously specified Digital Marketing Beginner/Intermediate/Expert levels (KSh 3,000 / 6,000 / 7,000), facilitator Agnes Adongo and four weekly module placeholders per level. No lesson content or assessment rules have been fabricated.
+- Documented Academy as distinct from LMS School. Enrolment begins in `awaiting_payment`; verified payment activation and lesson access controls are still required.
+- This is a schema foundation only. Migration is not yet applied, and public catalogue, learner/tutor/admin APIs, screens, assessments, certificate rules, payment reconciliation and end-to-end verification remain pending.
