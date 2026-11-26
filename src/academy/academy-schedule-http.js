@@ -13,7 +13,7 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
   try{
    if(route.id==="academy-certificate-verify"&&req.method==="GET"){
     const m=/^\/api\/public\/academy\/certificates\/verify\/([A-Z0-9-]{8,80})$/.exec(req.pathname||"");if(!m)return fail(404,"CERTIFICATE_NOT_FOUND","Certificate not found.");
-    const q=await pool.query(`select x.certificate_number as "certificateNumber",x.issued_at as "issuedAt",x.revoked_at as "revokedAt",c.title as "courseTitle",c.category,c.level from academy_private.certificates x join academy_private.enrollments e on e.id=x.enrollment_id join academy_private.courses c on c.id=e.course_id where x.certificate_number=$1`,[m[1]]);
+    const q=await pool.query(`select x.certificate_number as "certificateNumber",x.issued_at as "issuedAt",x.revoked_at as "revokedAt",c.title as "courseTitle",c.category,c.level,a.display_name as "learnerName" from academy_private.certificates x join academy_private.enrollments e on e.id=x.enrollment_id join academy_private.courses c on c.id=e.course_id left join identity_private.accounts a on a.id=e.learner_account_id::text where x.certificate_number=$1`,[m[1]]);
     if(!q.rowCount)return fail(404,"CERTIFICATE_NOT_FOUND","No certificate matches that number.");
     const x=q.rows[0];return send(200,{data:{...x,valid:!x.revokedAt}});
    }
@@ -46,9 +46,10 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
    if(route.id==="academy-tutor-attendance"&&(req.method==="GET"||req.method==="POST")){
     if(!canManage)return fail(403,"FORBIDDEN","An Academy tutor or administrator account is required.");
     const m=/^\/api\/tutor\/academy\/course-sessions\/attendance\/([0-9a-f-]{36})$/.exec(req.pathname||"");if(!m||!UUID.test(m[1]))return fail(404,"SESSION_NOT_FOUND","Session not found.");
-    const s=await pool.query("select s.id,c.id as course_id,c.tutor_account_id from academy_private.course_sessions s join academy_private.courses c on c.id=s.course_id where s.id=$1",[m[1]]);
+    const s=await pool.query("select s.id,s.status,c.id as course_id,c.tutor_account_id from academy_private.course_sessions s join academy_private.courses c on c.id=s.course_id where s.id=$1",[m[1]]);
     if(!s.rowCount)return fail(404,"SESSION_NOT_FOUND","Session not found.");
     if(!admin&&s.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only manage attendance for your assigned courses.");
+    if(req.method==="POST"&&s.rows[0].status==="cancelled")return fail(409,"SESSION_CANCELLED","Attendance cannot be recorded for a cancelled session.");
     if(req.method==="GET"){
      const q=await pool.query(`select e.id as "enrollmentId",e.learner_account_id as "learnerAccountId",coalesce(a.status,'unmarked') as status,coalesce(a.notes,'') as notes,a.marked_at as "markedAt" from academy_private.enrollments e left join academy_private.session_attendance a on a.enrollment_id=e.id and a.session_id=$2 where e.course_id=$1 and e.status in ('active','completed') order by e.enrolled_at`,[s.rows[0].course_id,s.rows[0].id]);return send(200,{data:q.rows});
     }
