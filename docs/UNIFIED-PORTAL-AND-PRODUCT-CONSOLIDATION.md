@@ -2,65 +2,64 @@
 
 ## Decision
 
-Barkalmo should present one public entry point and one authenticated portal. Customers, learners, businesses, employees and authorized administrators should not need to bookmark a collection of unrelated product websites to find their workspaces.
+Barkalmo is one web application with one public entry point, one sign-in portal and one authenticated workspace. Product modules open at same-origin paths such as `/e-commerce`, `/community`, `/careers`, `/lms-school` and `/code-studio`. A module must not send users to the legacy Pory page or an old product hostname.
 
-The portal is the experience and navigation layer. It does not replace each product's domain model, database, security boundary or independent operational ownership.
+The old repositories are source material to import and adapt—not external pages to link to. Existing deployments remain temporarily available only for controlled migration, testing and rollback.
 
-## One portal, not one giant database
+## Source repositories discovered
 
-- One public homepage and searchable service directory.
-- One public account creation and sign-in entry point.
-- One authenticated workspace shell with navigation derived from server-verified permissions.
-- Product areas open inside the common portal experience where technically supported.
-- Product-specific APIs, data stores, background jobs and provider credentials remain separately owned.
-- Cross-product operations use authenticated API/event contracts and audit trails.
-- No product is activated merely because a card or route appears in the directory.
+The connected legacy GitHub account exposes these repositories (default branch `main`):
 
-The central identity database stores accounts, identity links, role assignments, permissions, sessions and audit/security records. It is not a replacement for HR, payroll, finance, merchant, learning, community or Code Studio databases.
+| Source repository | Product area | Integration destination |
+|---|---|---|
+| `barkalmo/barkalmo_community` | Community Hub | `products/community/`, route `/community` |
+| `barkalmo/barkalmo-order-platform` | Ride and food ordering | `products/ordering/`, route `/ordering` |
+| `barkalmo/lms-school` | LMS School | `products/lms-school/`, route `/lms-school` |
+| `barkalmo/money-market` | Money Market / investor platform | `products/money-market/`, route `/investor-platform` |
+| `barkalmo/Barkalmo-database` | Barkalmo Family System | `products/family-system/`, route `/family` |
+| `barkalmo/barkalmo-careers` | Careers and recruitment | `products/careers/`, route `/careers` |
+| `barkalmo/Barkalmo-database-v1.0` | Barkalmo DB v1.0 engine | `products/barkalmo-db/`, route `/barkalmo-db` |
+| `barkalmo/barkalmo-code-studio` | Code Studio | `products/code-studio/`, route `/code-studio` |
 
-## Current portal implementation
+The current ecosystem repository is `barkalmo123/barkalmo-ecosystem`. Repository access is confirmed for the legacy account, including read and push permissions. Source import is now possible and is being performed as code migration, not external linking.
 
-- `portal.html` is the unified module directory.
-- `config/ecosystem-modules.json` is the module inventory and readiness source.
-- `src/portal/main.js` provides category filtering and text search.
-- `src/portal/portal.css` provides the responsive portal presentation.
-- Existing product pages are linked from module cards only where a page currently exists.
-- Modules without a verified page remain discoverable and are marked as integration pending; they are not given fake dashboard links.
-- The existing `workspace.html` remains the authenticated workspace handoff while the common workspace shell is expanded to host product views.
+## One Supabase project
 
-## Public search and SEO
+Use the active Barkalmo Ecosystem Supabase project (`vlmcfymcwzgzwwoedeoo`) as the sole Supabase project for the platform. Product databases are consolidated into schemas in this project. The HR schema has been created in the central database and is being switched to the shared platform connection. The previous HR Supabase project must not be deleted until the new runtime is verified and a backup/export has been retained.
 
-Each public product/service has a crawlable static landing page under `/services/{module-id}/`. These pages are public information pages, not separate application dashboards. They include distinct titles, descriptions, canonical URLs, social metadata and Schema.org Service structured data.
+Schema ownership remains explicit:
+- `identity_private`, `access_private`, `audit_private`: central identity, authorization and audit.
+- `hr_private`: HR, employee lifecycle, onboarding and exit.
+- `commerce_private`: e-commerce, ordering and merchant operations.
+- `community_private`: community/group/chat domain.
+- `learning_private`: LMS and academy learning records.
+- `careers_private`: vacancies, candidate applications and recruitment.
+- `finance_private`: accounting, payments ledger and payroll finance records.
 
-The public sitemap is `/sitemap.xml`; crawler rules are in `/robots.txt`. Private workspaces are disallowed from indexing. SEO pages describe the service scope and state when integration is still pending; they must not claim unavailable products, payment processing, certifications or live workflows.
+Each product retains RLS, least-privilege schema roles and product-owned migrations. The shared pool is server-only; no browser service-role credentials. SQLite products require explicit data export/import and validation before switching writes.
 
-The sitemap and canonical URLs target `https://barkalmo.co.ke`. They must only be submitted to search engines after the domain points to the replacement Barkalmo public site and the pages are verified over HTTPS. Do not remove the current Pory site or change DNS until content parity, redirects, account continuity and production acceptance have been approved.
+## One-domain application
 
-SEO quality work still required includes unique substantive content, internal linking, Search Console verification, analytics/consent configuration, image alt text, page performance, structured-data validation and ongoing content maintenance. Meta keywords are supplementary only; titles, useful content, crawlability, links and page experience matter more.
+The public frontend and authenticated shell own the route space. Product source is adapted to components, route handlers and internal APIs under the ecosystem origin. Separate worker processes may remain internal where required for execution, scheduled jobs or long-running tasks, but no customer-facing module link should point to a legacy domain.
 
-## Existing products and cloning boundary
+## Pory transition
 
-The current connected GitHub account exposes the `barkalmo-ecosystem` repository only. The existing project repositories and their complete source trees are not available in this connection, so this increment does not pretend to clone source code that could not be inspected.
+Pory/Airtable content is inventoried and migrated into native Barkalmo routes, catalogue records and product data. Existing Pory pages are not used as iframe targets or final destinations. Keep Pory available until content parity, SEO redirects, user account continuity and acceptance checks are complete.
 
-The integration strategy is:
-1. Inventory each existing project repository, deployment, URL, owner, database, API and authentication contract.
-2. Import or link the project source only after the correct repository is made available and its ownership/data boundaries are understood.
-3. Preserve independent project databases and credentials.
-4. Consolidate navigation and common UX in this repository.
-5. Replace separate public URLs with portal routes only after feature parity, data migration, security testing and production acceptance.
+## Migration order
 
-## Module inventory
+1. Inventory repository trees, runtime requirements, secrets, databases, storage and external dependencies.
+2. Import source code into `products/<product-id>/` without losing assets or project history needed for recovery.
+3. Adapt each product to the shared shell and server-side authorization.
+4. Consolidate product persistence into private schemas in the central Supabase database.
+5. Migrate existing records and files with row-count/hash checks and a rollback window.
+6. Run product tests, security checks and same-origin route tests.
+7. Verify Render deployments and DNS only after acceptance; then retire old services individually.
 
-The module catalogue currently covers 39 modules: 22 public service/product areas and 17 restricted/internal workspaces. Public areas include Hybrid Cyber Services, Cybersecurity, Barkalmo Academy, LMS School, Data Analysis Classroom, Code Studio, Barkalmo AI, Community Hub, Careers, Ordering, Investor Platform, Website Builder, E-commerce Store Builder, Portfolio Builder, Creative Studio, Business E-shops, Merchant Portal, Digital Marketing, Data & Analytics, Web Development, Software Development and Professional & ICT Services. Restricted/internal areas include HR, payroll, finance, account and role administration, audit/security, organization, employee directory, departments, lifecycle, workforce, employee self-service, Barkalmo Database v1.0, the Offline Company System and the Barkalmo Family System.
+## Safety and release gates
 
-Academy and LMS School remain distinct. Barkalmo DB remains a separate product. HR remains on its dedicated HR database. Staff and authority access remains invitation-only; public customer/business-client registration remains open.
-
-## Release gates
-
-- The unified portal builds and is served by the static preview service.
-- Every public SEO route returns a real page and is included in the sitemap.
-- Every private module is excluded from public indexing.
-- All workspace links are checked against actual pages and server authorization.
-- Public signup, login, session recovery and role invitation flows are end-to-end tested.
-- Product APIs and databases pass readiness checks before their modules are marked connected.
-- DNS and the old Pory deployment are changed only after explicit acceptance.
+- Do not delete old Render services, repositories, databases or Pory until replacement parity is verified.
+- Do not invent or reuse payment, email, storage or AI secrets; reconfigure provider credentials privately.
+- Do not mark a module connected merely because a route exists.
+- Preserve the two existing superadmin accounts and public signup/invitation rules.
+- No paid Render service or Supabase upgrade is introduced without approval.
