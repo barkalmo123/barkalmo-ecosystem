@@ -64,8 +64,6 @@ export function createCheckoutService({ repository, idFactory = () => globalThis
   if (!repository || typeof repository.transaction !== "function") {
     throw new TypeError("A transactional commerce repository is required.");
   }
-  const methods = ["findOrderByIdempotencyKey","findPublishedStorefront","loadCheckoutProducts","quoteShipping","calculateTax","reserveInventory","upsertCustomer","createOrder","createOrderItems","createTrackingGrant"];
-  for (const method of methods) if (typeof repository[method] !== "function") throw new TypeError(`Repository method ${method} is required.`);
 
   return Object.freeze({
     async createOrder(input, identity) {
