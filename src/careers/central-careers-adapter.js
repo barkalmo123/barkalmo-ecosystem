@@ -65,7 +65,7 @@ export function createCentralCareersDispatcher({pool}={}){
       await client.query("commit");return reply(201,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
-    const interviewLifecycle=/^\\/api\\/admin\\/careers\\/interviews\\/([0-9a-f-]{36})$/.exec(req.pathname);
+    const interviewLifecycle=/^\/api\/admin\/careers\/interviews\/([0-9a-f-]{36})$/.exec(req.pathname);
     if(req.method==="PATCH"&&interviewLifecycle){
      const b=adminBody,action=b.action,expected=Date.parse(b.expectedUpdatedAt);
      if(!["reschedule","cancel","complete"].includes(action)||!Number.isFinite(expected))return fail(400,"INVALID_INTERVIEW_UPDATE","An action and expectedUpdatedAt value are required.");
@@ -90,7 +90,7 @@ export function createCentralCareersDispatcher({pool}={}){
       await client.query("commit");return reply(200,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
-    const feedbackRoute=/^\\/api\\/admin\\/careers\\/applications\\/([0-9a-f-]{36})\\/feedback$/.exec(req.pathname);
+    const feedbackRoute=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/feedback$/.exec(req.pathname);
     if((req.method==="POST"||req.method==="PATCH")&&feedbackRoute){
      const b=adminBody;
      if(typeof b.feedback!=="string"||b.feedback.length>2000||typeof b.publish!=="boolean")return fail(400,"INVALID_FEEDBACK","Feedback (maximum 2,000 characters) and a publish boolean are required.");
