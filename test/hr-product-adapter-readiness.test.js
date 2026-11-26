@@ -10,12 +10,12 @@ function setup(health){
 const ready={department_schema:true,employee_schema:true,audit_schema:true,onboarding_schema:true,documents_schema:true,equipment_schema:true,exit_schema:true,hr_role_membership:true,schema_usage:true,employee_access:true,onboarding_access:true,exit_access:true,rls_enabled:true};
 test("HR adapter mounts against the shared ecosystem pool only after schema, RLS and least-privilege checks pass",async()=>{
  const {pool,platform}=setup(ready);
- const result=await createProductAdapters({platform,pool,env:{}});
+ const result=await createProductAdapters({platform,env:{},hrPoolFactory:()=>pool});
  assert.equal(typeof result.dispatchers.hrEmployeeOperations,"function");
 });
 test("HR adapter fails closed without closing the shared platform pool when schema readiness fails",async()=>{
  const {pool,platform,state}=setup({...ready,onboarding_schema:false});
- const result=await createProductAdapters({platform,pool,env:{}});
+ const result=await createProductAdapters({platform,env:{},hrPoolFactory:()=>pool});
  assert.deepEqual(result.dispatchers,{});
  assert.equal(state.ended,false);
 });
