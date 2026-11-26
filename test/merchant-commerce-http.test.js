@@ -53,3 +53,19 @@ test("merchant product creation assigns a tenant-owned category, search tags and
  assert.equal(response.status,201);assert.equal(result.data.product.categoryName,"Electronics");assert.deepEqual(result.data.product.tags,["bluetooth","audio"]);
  assert.ok(statements.some(x=>x.includes("insert into commerce.product_categories")));assert.ok(statements.some(x=>x.includes("insert into commerce.product_tag_assignments")));assert.ok(statements.some(x=>x.includes("insert into commerce.inventory_movements")));assert.ok(statements.includes("commit"));
 });
+
+
+test("merchant order list is restricted to owned or actively managed tenant orders",async()=>{
+ let sql,values;
+ const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{orderId:"order-1",paymentStatus:"paid",fulfilmentStatus:"new",items:[]}]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("GET","/v1/merchant/orders"));
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.deepEqual(values,["merchant-account"]);
+ assert.equal(result.data.items[0].orderId,"order-1");
+ assert.match(sql,/exists\s*\(select 1 from commerce\.merchant_tenants/);
+ assert.match(sql,/owner_account_id=\$1/);
+ assert.match(sql,/merchant_memberships/);
+ assert.match(sql,/m\.status='active'/);
+});
