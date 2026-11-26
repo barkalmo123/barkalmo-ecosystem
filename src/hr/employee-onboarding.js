@@ -3,6 +3,9 @@ const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const RIGHTS=Object.freeze({receive:"hr:onboarding:receive",manage:"hr:onboarding:manage",documents:"hr:onboarding:documents:manage",equipment:"hr:onboarding:equipment:manage",activate:"hr:onboarding:account:activate",read:"hr:onboarding:read"});
+const EMPLOYMENT_TYPES=new Set(["full_time","part_time","contract","intern","temporary"]);
+const EMPLOYMENT_FIELDS=new Set(["displayName","employeeNumber","jobTitle","employmentType","startDate","managerEmployeeId","departmentId"]);
+const validDateOnly=value=>typeof value==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
 const TASKS=["personal_details","employment_contract","tax_and_payroll_details","equipment_handover","security_and_access_training","role_training","policy_acknowledgements","manager_induction","department_induction"];
 export function createEmployeeOnboardingService({repository,employeeRepository,departmentRepository,careersAdapter,careersServiceActor,identityAdapter,documentAdapter,authorization,audit,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}){
  if(!repository||!employeeRepository||!departmentRepository||!careersAdapter||!careersServiceActor||!text(careersServiceActor.accountId)||!identityAdapter||!documentAdapter||typeof authorization!=="function"||typeof audit!=="function")throw new TypeError("Onboarding, employee, department, Careers, identity, document, authorization and audit adapters are required.");
@@ -26,7 +29,7 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    await log(actor,"hr.onboarding_handoff_received",record.id,reason);return record;
   },
   async approveAndCreateEmployee({actor,onboardingId,employment,reason,expectedVersion}){
-   await permit(actor,RIGHTS.manage);if(!obj(employment)||!text(reason)||!validVersion(expectedVersion)||!text(employment.displayName)||!text(employment.jobTitle)||!text(employment.employmentType)||!text(employment.startDate)||!text(employment.employeeNumber))fail("INVALID_EMPLOYMENT_DETAILS","Employee number, name, title, employment type, start date and reason are required.");
+   await permit(actor,RIGHTS.manage);if(!obj(employment)||Object.keys(employment).some(key=>!EMPLOYMENT_FIELDS.has(key))||!text(reason)||!validVersion(expectedVersion)||!text(employment.displayName)||employment.displayName.trim().length>160||!text(employment.jobTitle)||employment.jobTitle.trim().length>160||!EMPLOYMENT_TYPES.has(employment.employmentType)||!validDateOnly(employment.startDate)||!text(employment.employeeNumber)||employment.employeeNumber.trim().length>64||(employment.managerEmployeeId!==undefined&&!text(employment.managerEmployeeId))||(employment.departmentId!==undefined&&!text(employment.departmentId)))fail("INVALID_EMPLOYMENT_DETAILS","Only approved employment fields, valid employment type/date, employee number and reason are accepted.");
    const current=await caseOf(onboardingId);if(current.status!=="awaiting_hr_approval"||current.version!==expectedVersion)fail("ONBOARDING_NOT_APPROVABLE","Only the current pending HR handoff can be approved.");
    if(current.employeeId)fail("EMPLOYEE_ALREADY_CREATED","An employee record already exists.");
    const department=await departmentRepository.get({departmentId:current.departmentId});if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Assigned department must be active.");
