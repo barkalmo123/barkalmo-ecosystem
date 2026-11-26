@@ -54,6 +54,7 @@ function populate(storefront){
  $("storeUrl").value=store.publicUrl||"Assigned after approval";
  $("storeStatus").textContent=(store.status||"draft").toUpperCase()+" · "+(store.publicUrl||"URL pending");
  const open=$("openPublicStore");open.href=store.publicUrl||"#";open.classList.toggle("disabled",store.status!=="published");open.style.pointerEvents=store.status==="published"?"auto":"none";open.style.opacity=store.status==="published"?"1":".45";
+ const preview=$("previewOnRender");preview.href="https://barkalmo-ecosystem-preview.onrender.com/storefront.html?slug="+encodeURIComponent(store.slug||"");preview.style.pointerEvents=store.status==="published"?"auto":"none";preview.style.opacity=store.status==="published"?"1":".45";
  $("publish").disabled=store.status!=="draft";$("publish").textContent=store.status==="review"?"Awaiting review":store.status==="published"?"Published":"Submit for review";
  syncPreview();
 }
