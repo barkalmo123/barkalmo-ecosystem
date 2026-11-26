@@ -23,7 +23,7 @@ export function createMerchantOnboardingDispatch({pool,idFactory=randomUUID}={})
     const explicitPreferred=typeof v.preferredSubdomain==="string"&&v.preferredSubdomain.trim()?v.preferredSubdomain.trim().toLowerCase():null;
     const reserved=new Set(["www","api","ecosystem","code","admin","mail","cdn","assets","static","docs","support"]);
     if(explicitPreferred&&(!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(explicitPreferred)||reserved.has(explicitPreferred)))fail("INVALID_SUBDOMAIN","Choose a unique shop handle using 1 to 30 lowercase letters, numbers or hyphens; reserved platform names cannot be used.");
-    const active=await pool.query("select application_id as \\"applicationId\\",status,preferred_subdomain as \\"preferredSubdomain\\" from commerce.merchant_applications where applicant_account_id=$1 and status in ('submitted','under-review','approved') order by created_at desc limit 1",[actor]);
+    const active=await pool.query("select application_id as \"applicationId\",status,preferred_subdomain as \"preferredSubdomain\" from commerce.merchant_applications where applicant_account_id=$1 and status in ('submitted','under-review','approved') order by created_at desc limit 1",[actor]);
     if(active.rows[0])return reply(200,{data:{application:active.rows[0],storeUrl:active.rows[0].preferredSubdomain?"https://"+active.rows[0].preferredSubdomain+".barkalmo.co.ke":null,reused:true}});
     const makeHandle=value=>String(value||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,24);
     const emailHandle=makeHandle(contactEmail.split("@")[0]),businessHandle=makeHandle(businessName);
@@ -37,7 +37,7 @@ export function createMerchantOnboardingDispatch({pool,idFactory=randomUUID}={})
      const retry=await pool.query("select 1 from commerce.merchant_applications where lower(preferred_subdomain)=lower($1) and status in ('submitted','under-review','approved') union all select 1 from commerce.storefronts where lower(subdomain)=lower($1) limit 1",[preferred]);
      if(retry.rows.length)fail("SUBDOMAIN_UNAVAILABLE","A unique shop URL could not be reserved. Please retry.",409);
     }
-    const q=await pool.query("insert into commerce.merchant_applications(application_id,applicant_account_id,business_name,business_type,country_code,contact_email,contact_phone,business_description,preferred_subdomain,status,submitted_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',now()) returning application_id as \\"applicationId\\",business_name as \\"businessName\\",preferred_subdomain as \\"preferredSubdomain\\",status,submitted_at as \\"submittedAt\\"",
+    const q=await pool.query("insert into commerce.merchant_applications(application_id,applicant_account_id,business_name,business_type,country_code,contact_email,contact_phone,business_description,preferred_subdomain,status,submitted_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',now()) returning application_id as \"applicationId\",business_name as \"businessName\",preferred_subdomain as \"preferredSubdomain\",status,submitted_at as \"submittedAt\"",
      [applicationId,actor,businessName,businessType,countryCode,contactEmail,contactPhone,description,preferred]);
     return reply(201,{data:{application:q.rows[0],storeUrl:"https://"+preferred+".barkalmo.co.ke",publicAfterApproval:true}});
    }
