@@ -19,6 +19,20 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   const signature=createHmac("sha256",secret).update(payload).digest("base64url");
   return payload+"."+signature;
  }
+
+ async function conversationRequest({userId,path,method="GET",body}={}){
+  if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+  if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
+  let response;
+  try{response=await fetchImpl(endpoint.toString().replace(/\\/$/,"")+"/v1/conversations"+path,{
+   method,headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
+   ...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)
+  });}catch{throw safeError();}
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){const error=Object.assign(new Error("Conversation history request failed."),{code:response.status===404?"AI_CONVERSATION_NOT_FOUND":"AI_UNAVAILABLE"});throw error;}
+  return data?.data;
+ }
+
  return Object.freeze({
   configured,
   async chat({userId,message,history=[]}={}){
@@ -43,6 +57,11 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    const data=await response.json().catch(()=>null);
    if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
    return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",fallback_used:data.fallback_used===true,request_id:text(data.request_id)?data.request_id:null});
-  }
+  },
+  async listConversations({userId}={}){return conversationRequest({userId,path:""});},
+  async createConversation({userId,title}={}){return conversationRequest({userId,path:"",method:"POST",body:{title}});},
+  async getConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id)});},
+  async appendConversationMessages({userId,id,messages}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id)+"/messages",method:"POST",body:{messages}});},
+  async deleteConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id),method:"DELETE"});}
  });
 }
