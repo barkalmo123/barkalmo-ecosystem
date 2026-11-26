@@ -1,0 +1,1 @@
+export const merchantPaymentReviewRoutes=Object.freeze([Object.freeze({id:"commerce-merchant-payment-account-review",productId:"admin",pathPrefix:"/v1/admin/commerce/merchant-payment-accounts",methods:Object.freeze(["GET","PATCH"]),authenticationRequired:true,requiredCapabilities:Object.freeze(["admin:billing:manage"])})]);
