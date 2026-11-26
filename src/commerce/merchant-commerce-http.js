@@ -12,6 +12,30 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
   if(route.id!=="merchant-commerce-api"||route.productId!=="business-eshops")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const accountId=request.identity?.subject;if(!accountId)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/payment-submissions"){
+    const q=await pool.query("select s.payment_submission_id as \"submissionId\",s.order_id as \"orderId\",s.provider_reference as \"providerReference\",s.amount_minor as \"amountMinor\",s.currency,s.status,s.customer_note as \"customerNote\",s.submitted_at as \"submittedAt\",a.method,a.shortcode,a.display_name as \"paymentName\" from commerce.manual_payment_submissions s join commerce.merchant_payment_accounts a on a.payment_account_id=s.payment_account_id and a.tenant_id=s.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=s.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) order by s.submitted_at desc limit 100",[accountId]);
+    return reply(200,{data:{items:q.rows}});
+   }
+   const receiptReview=/^\/v1\/merchant\/payment-submissions\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
+   if(receiptReview&&request.method==="PATCH"){
+    const input=body(request.body),status=input.status,reason=text(input.reason,"Review reason",500);
+    if(!["accepted","rejected"].includes(status))fail("INVALID_PAYMENT_REVIEW","Choose accepted or rejected.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const prior=await client.query("select s.payment_submission_id,s.tenant_id,s.order_id,s.provider_reference,s.amount_minor,s.currency,s.status,o.payment_status,o.total_minor from commerce.manual_payment_submissions s join commerce.orders o on o.order_id=s.order_id and o.tenant_id=s.tenant_id where s.payment_submission_id=$1 and exists(select 1 from commerce.merchant_tenants t where t.tenant_id=s.tenant_id and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) for update of s,o",[receiptReview[1],accountId]);
+     const item=prior.rows[0];if(!item)fail("PAYMENT_SUBMISSION_NOT_FOUND","Payment submission not found for your business.",404);
+     if(item.status!=="pending")fail("PAYMENT_SUBMISSION_ALREADY_REVIEWED","This payment submission has already been reviewed.",409);
+     if(status==="accepted"){
+      if(Number(item.amount_minor)!==Number(item.total_minor)||!["unpaid","pending"].includes(item.payment_status))fail("PAYMENT_RECONCILIATION_FAILED","The receipt amount does not match the outstanding order amount.",409);
+      await client.query("insert into commerce.ledger_entries(entry_id,tenant_id,entry_type,direction,amount_minor,currency,status,source_reference,description,occurred_at) values($1,$2,'sale','credit',$3,$4,'posted',$5,$6,now()) on conflict(tenant_id,source_reference,entry_type) do nothing",[idFactory(),item.tenant_id,Number(item.amount_minor),item.currency,"manual-payment:"+item.payment_submission_id,"Verified M-Pesa receipt "+item.provider_reference+" for order "+item.order_id]);
+      await client.query("update commerce.orders set payment_status='paid' where order_id=$1 and tenant_id=$2",[item.order_id,item.tenant_id]);
+     }
+     const updated=await client.query("update commerce.manual_payment_submissions set status=$2,review_note=$3,reviewed_by_account_id=$4,reviewed_at=now() where payment_submission_id=$1 returning payment_submission_id as \"submissionId\",status,reviewed_at as \"reviewedAt\"",[item.payment_submission_id,status,reason,accountId]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'manual-payment-receipt-reviewed',$4,$5::jsonb)",[idFactory(),item.tenant_id,accountId,reason,JSON.stringify({submissionId:item.payment_submission_id,orderId:item.order_id,status,providerReference:item.provider_reference})]);
+     await client.query("commit");began=false;return reply(200,{data:{submission:updated.rows[0],orderId:item.order_id,paymentStatus:status==="accepted"?"paid":item.payment_status}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    if(request.method==="GET"&&request.pathname==="/v1/merchant/orders"){
     const {rows}=await pool.query("select o.order_id as \"orderId\",o.customer_reference as \"customerReference\",o.currency,o.subtotal_minor as \"subtotalMinor\",o.tax_minor as \"taxMinor\",o.shipping_minor as \"shippingMinor\",o.total_minor as \"totalMinor\",o.payment_status as \"paymentStatus\",o.fulfilment_status as \"fulfilmentStatus\",o.created_at as \"createdAt\",coalesce(jsonb_agg(jsonb_build_object('productName',i.product_name_snapshot,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)) filter(where i.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.order_items i on i.order_id=o.order_id and i.tenant_id=o.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) group by o.order_id order by o.created_at desc limit 100",[accountId]);
     return reply(200,{data:{items:rows}});
