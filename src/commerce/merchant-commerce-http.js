@@ -1,0 +1,82 @@
+import {randomUUID} from "node:crypto";
+const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
+const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
+const text=(v,label,max=180)=>{if(typeof v!=="string"||!v.trim()||v.trim().length>max)fail("INVALID_INPUT",label+" is required.");return v.trim();};
+const slug=v=>{const s=text(v,"Slug",120).toLowerCase();if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))fail("INVALID_SLUG","Use lowercase letters, numbers and single hyphens in slugs.");return s;};
+function body(bytes){if(!(bytes instanceof Uint8Array))fail("INVALID_JSON","A JSON request body is required.");try{const v=JSON.parse(new TextDecoder().decode(bytes));if(!v||typeof v!=="object"||Array.isArray(v))throw 0;return v;}catch{fail("INVALID_JSON","The request body must be a JSON object.");}}
+function isWriter(role){return ["owner","administrator","store-manager","catalog-manager"].includes(role);}
+export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("A central PostgreSQL pool is required.");
+ return async function dispatch(route,request){
+  if(route.id!=="merchant-commerce-api"||route.productId!=="business-eshops")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
+  const accountId=request.identity?.subject;if(!accountId)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+  try{
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
+    const {rows}=await pool.query(`
+      select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.theme_id as "themeId",s.seo,
+             t.tenant_id as "tenantId",t.trading_name as "merchantName",t.default_currency as currency,
+             count(distinct p.product_id)::int as "productCount"
+        from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
+        left join commerce.products p on p.tenant_id=s.tenant_id and p.storefront_id=s.storefront_id
+       where t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active')
+       group by s.storefront_id,t.tenant_id order by s.created_at desc limit 100`,[accountId]);
+    return reply(200,{data:{items:rows}});
+   }
+   if(request.method==="POST"&&request.pathname==="/v1/merchant/stores"){
+    const input=body(request.body),tenantId=text(input.tenantId,"Merchant business"),name=text(input.name,"Store name"),storeSlug=slug(input.slug);
+    const {rows}=await pool.query(`
+      insert into commerce.storefronts(storefront_id,tenant_id,slug,name,status,seo)
+      select $1,t.tenant_id,$3,$4,'draft',$5::jsonb from commerce.merchant_tenants t
+       where t.tenant_id=$2 and t.status='active' and
+        (t.owner_account_id=$6 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$6 and m.status='active' and m.role in ('owner','administrator','store-manager')))
+      returning storefront_id as "storefrontId",tenant_id as "tenantId",slug,name,status`,[idFactory(),tenantId,storeSlug,name,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
+    if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active approved merchant business and storefront permission are required.",403);
+    return reply(201,{data:{storefront:rows[0]}});
+   }
+   const productPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/products$/.exec(request.pathname);
+   if(productPath&&request.method==="GET"){
+    const {rows}=await pool.query(`
+      select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.status,p.seo,p.updated_at as "updatedAt"
+       from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
+      where p.storefront_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
+      order by p.updated_at desc limit 200`,[productPath[1],accountId]);
+    return reply(200,{data:{items:rows}});
+   }
+   if(productPath&&request.method==="POST"){
+    const input=body(request.body),name=text(input.name,"Product name"),productSlug=slug(input.slug),description=typeof input.description==="string"?input.description.trim().slice(0,5000):"",price=input.priceMinor;
+    if(!Number.isSafeInteger(price)||price<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor currency units.");
+    const {rows}=await pool.query(`
+      insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,status,seo)
+      select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,'draft',$9::jsonb
+        from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
+       where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and
+        (t.owner_account_id=$10 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$10 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
+      returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",status`,
+      [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
+    if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
+    return reply(201,{data:{product:rows[0]}});
+   }
+   const productMatch=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
+   if(productMatch&&request.method==="PATCH"){
+    const input=body(request.body),fields={},values=[productMatch[1],accountId];
+    if(Object.hasOwn(input,"name")){fields.name=text(input.name,"Product name");}
+    if(Object.hasOwn(input,"slug")){fields.slug=slug(input.slug);}
+    if(Object.hasOwn(input,"description")){if(typeof input.description!=="string")fail("INVALID_INPUT","Description must be text.");fields.description=input.description.trim().slice(0,5000);}
+    if(Object.hasOwn(input,"priceMinor")){if(!Number.isSafeInteger(input.priceMinor)||input.priceMinor<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor units.");fields.base_price_minor=input.priceMinor;}
+    const allowed=new Set(["name","slug","description","priceMinor"]);if(Object.keys(input).some(k=>!allowed.has(k)))fail("UNKNOWN_FIELD","Only draft product name, slug, description and price can be edited.");
+    const keys=Object.keys(fields);if(!keys.length)fail("NO_CHANGES","Provide at least one product change.");
+    const sets=keys.map((k,i)=>k+"=$"+(i+3));sets.push("updated_at=now()");
+    const {rows}=await pool.query(`
+      update commerce.products p set ${sets.join(",")}
+       from commerce.merchant_tenants t
+      where p.product_id=$1 and t.tenant_id=p.tenant_id and p.status='draft' and t.status='active'
+        and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
+      returning p.product_id as "productId",p.name,p.slug,p.description,p.currency,p.base_price_minor as "priceMinor",p.status`,[...values,...keys.map(k=>fields[k])]);
+    if(!rows[0])fail("PRODUCT_NOT_EDITABLE","Product not found, not editable, or merchant permission is missing.",404);
+    return reply(200,{data:{product:rows[0]}});
+   }
+   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
+  }catch(error){const status=error.status|| (error.code==="23505"?409:error.code==="23503"?400:500);return reply(status,{error:{code:error.code||"MERCHANT_API_FAILED",message:status===500?"Merchant operation could not be completed.":error.message,requestId:request.requestId}});}
+ };
+}
