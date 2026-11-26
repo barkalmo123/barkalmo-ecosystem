@@ -70,3 +70,10 @@ test("directory output never exposes sensitive compensation or identity fields",
  const [result]=await service.directory({actor});
  for(const key of ["salaryMinor","nationalId","bankAccount","taxPin","personalEmail"])assert.equal(key in result,false);
 });
+
+test("employee creation rejects an inactive reporting manager",async()=>{
+ const {service}=setup();
+ await assert.rejects(()=>service.addEmployee({actor,reason:"Approved",employee:{
+  displayName:"Alex",departmentId:"dep-1",jobTitle:"Analyst",employmentType:"full_time",managerEmployeeId:"manager-1"
+ }}),{code:"INVALID_MANAGER"});
+});
