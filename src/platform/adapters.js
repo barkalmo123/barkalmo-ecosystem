@@ -24,7 +24,6 @@ import {createCommerceDispatcher} from "../commerce/commerce-dispatch.js";
 import {createCommercePaymentAdminDispatch} from "../commerce/commerce-payment-admin-http.js";
 import {createMerchantCommerceDispatch} from "../commerce/merchant-commerce-http.js";
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
-import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -54,7 +53,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const commerce=createCommerceDispatcher({pool,env});
  const commercePayments=createCommercePaymentAdminDispatch({pool});
  const merchantCommerce=createMerchantCommerceDispatch({pool});
- const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
  return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,commerceCatalogueAdmin,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
