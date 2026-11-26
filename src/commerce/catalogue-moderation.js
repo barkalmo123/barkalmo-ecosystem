@@ -15,16 +15,27 @@ function card(item,type){
  });
  root.append(title,meta,details,reason,button);return root;
 }
+function applicationCard(item){
+ const root=node("article","card"),title=node("h3","",item.businessName),meta=node("div","meta",(item.businessType||"Business")+" · "+(item.countryCode||"")+" · "+(item.contactEmail||""));
+ const phone=node("p","muted",item.contactPhone||"No phone provided"),description=node("p","muted",item.description||"No description provided");
+ const reason=node("input","reason");reason.placeholder="Approval reason (at least 12 characters)";reason.maxLength=500;
+ const button=node("button","btn","Approve & create shop");button.type="button";button.addEventListener("click",async()=>{if(reason.value.trim().length<12){$("notice").textContent="Enter a clear approval reason of at least 12 characters.";return;}button.disabled=true;
+  try{const result=await api.request("/v1/admin/commerce/merchant-applications/"+encodeURIComponent(item.applicationId)+"/approve",{method:"POST",body:{reason:reason.value.trim()}});$("notice").textContent="Merchant approved. Store URL: "+result.data.publicUrl;await load();}
+  catch(e){$("notice").textContent=e.message||"Merchant approval failed.";button.disabled=false;}
+ });
+ root.append(title,meta,phone,description,reason,button);return root;
+}
 async function load(){
  $("notice").textContent="Loading review queue…";
  try{const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fadmin-commerce.html");return;}
-  const result=await api.request("/v1/admin/commerce/review-queue"),stores=result.data?.storefronts||[],products=result.data?.products||[];
-  $("storefronts").replaceChildren();$("products").replaceChildren();
+  const [result,appResult]=await Promise.all([api.request("/v1/admin/commerce/review-queue"),api.request("/v1/admin/commerce/merchant-applications")]),stores=result.data?.storefronts||[],products=result.data?.products||[],applications=appResult.data?.applications||[];
+  $("applications").replaceChildren();$("storefronts").replaceChildren();$("products").replaceChildren();
+  if(!applications.length)$("applications").append(node("div","empty","No merchant applications are awaiting approval."));else applications.forEach(x=>$("applications").append(applicationCard(x)));
   if(!stores.length)$("storefronts").append(node("div","empty","No merchant storefronts are awaiting review."));
   else stores.forEach(x=>$("storefronts").append(card(x,"storefront")));
   if(!products.length)$("products").append(node("div","empty","No products are awaiting review."));
   else products.forEach(x=>$("products").append(card(x,"product")));
-  $("notice").textContent=stores.length+" storefronts and "+products.length+" products awaiting review.";
+  $("notice").textContent=applications.length+" merchant applications, "+stores.length+" storefronts and "+products.length+" products awaiting review.";
  }catch(e){$("notice").textContent=e.message||"The moderation queue is unavailable.";if(e?.status===401)location.replace("/account.html?mode=signin&returnTo=%2Fadmin-commerce.html");}
 }
 $("refresh").addEventListener("click",load);load();
