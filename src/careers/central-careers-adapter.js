@@ -20,7 +20,7 @@ export function createCentralCareersDispatcher({pool}={}){
    try{
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/applications"){
      const params=new URLSearchParams(req.search||"");for(const key of params.keys())if(!["vacancyId","stage"].includes(key)||params.getAll(key).length!==1)return fail(400,"INVALID_QUERY","Unsupported query parameter.");
-     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
+     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id and i.status='scheduled'),'[]'::json) as interviews from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
      return reply(200,{data:q.rows});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
@@ -49,6 +49,21 @@ export function createCentralCareersDispatcher({pool}={}){
      const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
      const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
      if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
+    }
+    const interviewRoute=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/interviews$/.exec(req.pathname);
+    if(req.method==="POST"&&interviewRoute){
+     const b=adminBody,starts=Date.parse(b.startsAt),duration=Number(b.durationMinutes),type=b.type;
+     if(!Number.isFinite(starts)||starts<=Date.now()||!Number.isSafeInteger(duration)||duration<15||duration>240||!["video","phone","onsite"].includes(type)||!(b.locationOrLink===undefined||typeof b.locationOrLink==="string")||!(b.candidateMessage===undefined||typeof b.candidateMessage==="string")||(b.candidateMessage||"").length>2000||(b.locationOrLink||"").length>1000)return fail(400,"INVALID_INTERVIEW","Provide a future date, duration from 15 to 240 minutes, format and optional meeting details.");
+     const client=await pool.connect();
+     try{
+      await client.query("begin");
+      const app=await client.query("select id,stage from careers_private.applications where id=$1 for update",[interviewRoute[1]]);
+      if(!app.rowCount){await client.query("rollback");return fail(404,"APPLICATION_NOT_FOUND","Application was not found.");}
+      if(!["shortlisted","interview","assessment"].includes(app.rows[0].stage)){await client.query("rollback");return fail(409,"INTERVIEW_STAGE_REQUIRED","Move the application to shortlisted, interview or assessment before scheduling.");
+      }
+      const saved=await client.query("insert into careers_private.interviews(application_id,starts_at,duration_minutes,interview_type,location_or_link,candidate_message,created_by) values($1,$2,$3,$4,$5,$6,$7) returning id,starts_at,duration_minutes,interview_type,status,created_at",[interviewRoute[1],new Date(starts).toISOString(),duration,type,str(b.locationOrLink)?b.locationOrLink.trim().slice(0,1000):null,str(b.candidateMessage)?b.candidateMessage.trim().slice(0,2000):null,adminId]);
+      await client.query("commit");return reply(201,{data:saved.rows[0]});
+     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
     const stageChange=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/stage$/.exec(req.pathname);
     if(req.method==="PATCH"&&stageChange){
@@ -86,11 +101,11 @@ export function createCentralCareersDispatcher({pool}={}){
    if(method==="GET"&&path==="/api/careers/me/workspace"){
     const [p,a,v]=await Promise.all([
      pool.query("select profile,version,updated_at from careers_private.candidate_profiles where account_id=$1",[accountId]),
-     pool.query("select a.id,a.stage,a.version,a.submitted_at,a.updated_at,v.title as vacancy_title,v.department,v.employment_type from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id where a.applicant_id=$1 order by a.submitted_at desc limit 100",[accountId]),
+     pool.query("select a.id,a.stage,a.version,a.submitted_at,a.updated_at,v.title as vacancy_title,v.department,v.employment_type,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id and i.status='scheduled' and i.starts_at>now()-interval '1 day'),'[]'::json) as interviews from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id where a.applicant_id=$1 order by a.submitted_at desc limit 100",[accountId]),
      pool.query("select id,title,department,employment_type,location,description,requirements,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100")
     ]);
     const profile=p.rows[0]?.profile||{},r=readiness(profile);
-    return reply(200,{data:{profile,profileVersion:p.rows[0]?.version||0,readiness:{...r,percentage:r.readyForApplications?100:Math.round((6-r.missingRequired.length)/6*100)},applications:a.rows.map(x=>({id:x.id,stage:x.stage,version:x.version,submittedAt:x.submitted_at,updatedAt:x.updated_at,title:x.vacancy_title,vacancyTitle:x.vacancy_title,department:x.department})),openVacancies:v.rows,candidateName:profile.personal?.fullName||profile.personal?.name||null}});
+    return reply(200,{data:{profile,profileVersion:p.rows[0]?.version||0,readiness:{...r,percentage:r.readyForApplications?100:Math.round((6-r.missingRequired.length)/6*100)},applications:a.rows.map(x=>({id:x.id,stage:x.stage,version:x.version,submittedAt:x.submitted_at,updatedAt:x.updated_at,title:x.vacancy_title,vacancyTitle:x.vacancy_title,department:x.department,interviews:x.interviews||[]})),openVacancies:v.rows,candidateName:profile.personal?.fullName||profile.personal?.name||null}});
    }
    if(method==="GET"&&path==="/api/careers/vacancies"){
     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100");
