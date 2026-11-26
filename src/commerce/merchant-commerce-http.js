@@ -104,7 +104,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       select $1,t.tenant_id,$3,$4,'draft',$5::jsonb from commerce.merchant_tenants t
        where t.tenant_id=$2 and t.status='active' and
         (t.owner_account_id=$6 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$6 and m.status='active' and m.role in ('owner','administrator','store-manager')))
-      returning storefront_id as "storefrontId",tenant_id as "tenantId",slug,name,status`,[idFactory(),tenantId,storeSlug,name,JSON.stringify(seo),accountId]);
+      returning storefront_id as "storefrontId",tenant_id as "tenantId",slug,name,status`,[idFactory(),tenantId,storeSlug,name,JSON.stringify({}),accountId]);
     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active approved merchant business and storefront permission are required.",403);
     return reply(201,{data:{storefront:rows[0]}});
    }
@@ -160,7 +160,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      const rawTags=input.tags===undefined?[]:input.tags;if(!Array.isArray(rawTags)||rawTags.length>10)fail("INVALID_TAGS","Provide no more than 10 product tags.");
      const tagNames=[...new Set(rawTags.map(x=>text(x,"Product tag",60).toLowerCase()))];
      const {rows}=await client.query("insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,image_url,status,seo) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'draft',$12::jsonb) returning product_id as \"productId\",tenant_id as \"tenantId\",storefront_id as \"storefrontId\",name,slug,description,currency,base_price_minor as \"priceMinor\",image_url as \"imageUrl\",category_id as \"categoryId\",status",
-      [productId,tenant.rows[0].tenant_id,productPath[1],categoryId,name,productSlug,description,sku,tenant.rows[0].default_currency,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{})]);
+      [productId,tenant.rows[0].tenant_id,productPath[1],categoryId,name,productSlug,description,sku,tenant.rows[0].default_currency,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(seo)]);
      for(const tagName of tagNames){const tagSlug=tagName.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");if(!tagSlug)fail("INVALID_TAGS","Product tags must contain letters or numbers.");const tag=await client.query("insert into commerce.product_tags(tag_id,tenant_id,name,slug) values($1,$2,$3,$4) on conflict(tenant_id,slug) do update set name=excluded.name returning tag_id",[idFactory(),tenant.rows[0].tenant_id,tagName,tagSlug]);await client.query("insert into commerce.product_tag_assignments(tenant_id,product_id,tag_id) values($1,$2,$3) on conflict do nothing",[tenant.rows[0].tenant_id,productId,tag.rows[0].tag_id]);}
      rows[0].categoryName=input.categoryName||null;rows[0].tags=tagNames;
      await client.query("insert into commerce.product_variants(variant_id,tenant_id,product_id,sku,option_values,price_minor,currency,track_inventory,status) values($1,$2,$3,$4,'{}'::jsonb,$5,$6,true,'active')",[variantId,rows[0].tenantId,productId,sku,price,rows[0].currency]);
