@@ -31,6 +31,7 @@ import {createMerchantPaymentReviewDispatch} from "../commerce/merchant-payment-
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
 import {createHybridCyberDispatch} from "../cyber/hybrid-cyber-http.js";
 import {createWebsiteBuilderDispatch} from "../builder/website-builder-dispatch.js";
+import {createProfessionalServicesDispatch} from "../services/professional-services-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -68,5 +69,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
  const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,adminAccountAdministration:identityAdministration,identityAdministration})});
+ const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
