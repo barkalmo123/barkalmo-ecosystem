@@ -461,7 +461,7 @@ For remaining work, group related modules into coherent implementation batches a
 - Added a privileged role-invitation operation for existing active accounts. It validates the account, target role and department scope, queues an encrypted one-time invitation, and records an audit event.
 - Invitation acceptance now executes in a database function: verifies the pending token and matching verified email, attaches the role assignment to the existing account, marks the invitation accepted and retains the same identity ID.
 - System-managed roles cannot be assigned through this workflow. Public account metadata remains non-authoritative.
-- Added tests for successful existing-account invitation and refusal of missing/inactive accounts or non-assignable roles. The migration must be applied to the Supabase project before live activation; this commit does not apply it remotely.
+- Added tests for successful existing-account invitation and refusal of missing/inactive accounts or non-assignable roles. The migration has since been applied and verified on the Barkalmo ecosystem Supabase project; API adapter/deployment and email-delivery configuration remain release gates.
 
 
 ## Phase 78 — Least-privilege public registration and workspace handover
