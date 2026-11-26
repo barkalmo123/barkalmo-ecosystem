@@ -575,3 +575,14 @@ For remaining work, group related modules into coherent implementation batches a
 - Platform integration tests and Vite production build passed. The complete test workflow still reports existing unrelated failures.
 - Render deployment for commit `e54a7be994cf20707ecd1757307acfa8ab06b87e` is live.
 - This phase does not implement publish/hosting, isolated build workers, free subdomain allocation, custom-domain/DNS/SSL, billing or usage enforcement. Those remain pending.
+
+
+## Phase 88 — Professional Services customer intake
+
+- Added a shared customer request portal for Data Analytics, Digital Marketing, Professional ICT, Website Development, Software Development, MS Office/Productivity Training and AI/ML solutions.
+- Connected the Data Analytics, Digital Marketing and Professional Services public pages to the account-authenticated request workflow.
+- Added customer-owned request history, a protected administrator queue, quote-controlled proposal status, explicit transitions, optimistic version checks and durable request events.
+- Applied Supabase migration `20261127160000_professional_services_intake.sql`; verified forced RLS and backend-only policies on catalogue, request and event tables.
+- Platform integration tests and production Vite build passed. The complete test workflow continues to report existing unrelated baseline failures.
+- Render deployment for commit `ba8fadf61028185416d010a393f8072b99b36b49` is live.
+- Payments, private file uploads, milestones, invoice automation, deliverable downloads and timesheets remain pending; the intake brief is not a secure file-upload channel.
