@@ -46,7 +46,7 @@ export function createCommercePaymentAdminDispatch({pool,idFactory=randomUUID}={
    if(nextAmount!==null&&((nextMin!==null&&nextAmount<nextMin)||(nextMax!==null&&nextAmount>nextMax)))fail("SERVICE_AMOUNT_OUT_OF_RANGE","Service amount must fall within the configured minimum and maximum.");
     const nextMethods=Object.hasOwn(patch,"providerMethods")?patch.providerMethods:(current.provider_methods||[]);
     const nextReference=Object.hasOwn(patch,"providerReference")?patch.providerReference:current.provider_reference;
-    if(patch.enabled===true&&(!Array.isArray(nextMethods)||nextMethods.length===0||!nextReference))fail("PROVIDER_CONFIGURATION_INCOMPLETE","Select at least one payment method and save its provider reference before enabling the module.",409);
+    if((patch.enabled===true||patch.automaticReleaseEnabled===true)&&(!Array.isArray(nextMethods)||nextMethods.length===0||!nextReference))fail("PROVIDER_CONFIGURATION_INCOMPLETE","Select at least one payment method and save its provider reference before enabling the module.",409);
     if(patch.enabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","A payment module cannot be enabled until its provider is verified.",409);
     if(patch.automaticReleaseEnabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","Automatic payouts cannot be released until the provider is verified.",409);
     if(patch.automaticReleaseEnabled===true&&(Object.hasOwn(patch,"enabled")?patch.enabled:current.enabled)!==true)fail("PAYMENT_MODULE_DISABLED","Enable the verified payout module before enabling automatic release.",409);
