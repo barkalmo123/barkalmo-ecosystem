@@ -17,6 +17,7 @@ import {createWorkspaceHomeDispatch} from "../admin/workspace-home-http.js";
 import {loadProductDispatchers} from "./product-adapter-contract.js";
 import {createSharedAiClient} from "../ai/shared-ai-client.js";
 import {createAiChatDispatch} from "../ai/ai-chat-http.js";
+import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -40,6 +41,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
  const aiChat=createAiChatDispatch({client:createSharedAiClient({env,fetchImpl})});
+ const careers=createCentralCareersDispatcher({pool});
  const identityRepository=createPostgresAccountAdministrationRepository({pool});
  let invitationSealer=null;
  const sealInvitationToken=async context=>{invitationSealer??=createInvitationTokenSealer({key:env.BARKALMO_INVITATION_ENCRYPTION_KEY});return invitationSealer.seal(context);};
@@ -52,6 +54,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveAccess:access.resolveAccess,
   resolveDepartmentScope:access.resolveDepartmentScope,
   resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,...productDispatchers,adminAccountAdministration:identityAdministration,identityAdministration})
+  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,...productDispatchers,careers,adminAccountAdministration:identityAdministration,identityAdministration})
  });
 }
