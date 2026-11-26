@@ -15,7 +15,7 @@ export function createAcademyDispatch({pool}={}){
    }
    if(route.id==="academy-enrollments"&&req.method==="GET"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view your Academy enrolments.");
-    const q=await pool.query(`select e.id,e.status,e.enrolled_at as "enrolledAt",e.activated_at as "activatedAt",e.completed_at as "completedAt",c.course_key as "courseKey",c.title,c.category,c.level,c.price_amount as "priceAmount",c.currency,c.pricing_status as "pricingStatus" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 order by e.enrolled_at desc limit 100`,[actor]);
+    const q=await pool.query(`select e.id,e.status,e.enrolled_at as "enrolledAt",e.activated_at as "activatedAt",e.completed_at as "completedAt",e.quoted_amount as "quotedAmount",e.quoted_currency as "quotedCurrency",e.quote_notes as "quoteNotes",e.payment_verified_at as "paymentVerifiedAt",c.course_key as "courseKey",c.title,c.category,c.level,c.price_amount as "priceAmount",c.currency,c.pricing_status as "pricingStatus" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 order by e.enrolled_at desc limit 100`,[actor]);
     return reply(200,{data:q.rows});
    }
    if(route.id==="academy-enrollments"&&req.method==="POST"){
@@ -28,6 +28,29 @@ export function createAcademyDispatch({pool}={}){
     const status=q.rows[0].price_amount===null?"awaiting_quote":"awaiting_payment";
     const saved=await pool.query(`insert into academy_private.enrollments as existing(learner_account_id,course_id,status) values($1,$2,$3) on conflict(learner_account_id,course_id) do update set status=case when existing.status in ('cancelled','refunded') then excluded.status else existing.status end returning id,status,enrolled_at as "enrolledAt"`,[actor,q.rows[0].id,status]);
     return reply(201,{data:saved.rows[0],message:status==="awaiting_quote"?"Your course request is recorded. The Academy team must confirm the fee before payment.":"Your enrolment request is recorded. Learning access will open only after payment is verified."});
+   }
+   if(route.id==="academy-payment-submissions"&&req.method==="GET"){
+    if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view payment submissions.");
+    const q=await pool.query(`select p.id,p.enrollment_id as "enrollmentId",p.payment_method as "paymentMethod",p.amount,p.currency,p.payment_reference as "paymentReference",p.payer_phone as "payerPhone",p.status,p.submitted_at as "submittedAt",p.reviewed_at as "reviewedAt",p.review_note as "reviewNote",c.title from academy_private.payment_submissions p join academy_private.enrollments e on e.id=p.enrollment_id join academy_private.courses c on c.id=e.course_id where p.learner_account_id=$1 order by p.submitted_at desc limit 100`,[actor]);
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="academy-payment-submissions"&&req.method==="POST"){
+    if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before submitting a payment reference.");
+    const b=parseBody(req.body),method=b?.paymentMethod,reference=b?.paymentReference,amount=Number(b?.amount),currency=b?.currency;
+    if(!b||!text(b.enrollmentId)||!/^[0-9a-f-]{36}$/i.test(b.enrollmentId)||!text(method)||method.trim().length<2||method.trim().length>40||!text(reference)||reference.trim().length<4||reference.trim().length>160||!Number.isFinite(amount)||amount<=0||typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_PAYMENT_SUBMISSION","Provide the enrolment, payment method, amount, currency and receipt reference.");
+    if(b.payerPhone!==undefined&&b.payerPhone!==null&&(!text(b.payerPhone)||b.payerPhone.trim().length>30))return fail(400,"INVALID_PHONE","Payer phone must be 30 characters or fewer.");
+    const client=await pool.connect();
+    try{
+     await client.query("begin");
+     const enrol=await client.query(`select e.id,e.status,coalesce(e.quoted_amount,c.price_amount) as expected_amount,coalesce(e.quoted_currency,c.currency) as expected_currency from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.id=$1 and e.learner_account_id=$2 for update of e`,[b.enrollmentId,actor]);
+     if(!enrol.rowCount){await client.query("rollback");return fail(404,"ENROLMENT_NOT_FOUND","Your Academy enrolment was not found.");}
+     if(enrol.rows[0].status!=="awaiting_payment"){await client.query("rollback");return fail(409,"PAYMENT_NOT_DUE","This enrolment is not awaiting payment.");}
+     if(enrol.rows[0].expected_amount===null){await client.query("rollback");return fail(409,"QUOTE_REQUIRED","The Academy must issue your course quotation before you submit payment.");}
+     if(Number(enrol.rows[0].expected_amount)!==amount||String(enrol.rows[0].expected_currency).trim()!==currency){await client.query("rollback");return fail(409,"PAYMENT_AMOUNT_MISMATCH","The submitted amount and currency must match the current Academy fee or quotation.");}
+     const saved=await client.query(`insert into academy_private.payment_submissions(enrollment_id,learner_account_id,payment_method,amount,currency,payment_reference,payer_phone) values($1,$2,$3,$4,$5,$6,$7) returning id,status,submitted_at as "submittedAt"`,[b.enrollmentId,actor,method.trim(),amount,currency,reference.trim(),text(b.payerPhone)?b.payerPhone.trim():null]);
+     await client.query("insert into academy_private.enrollment_events(enrollment_id,actor_account_id,event_type,from_status,to_status,note,metadata) values($1,$2,'payment_submitted',$3,$3,$4,$5::jsonb)",[b.enrollmentId,actor,enrol.rows[0].status,"Learner submitted a payment reference for manual verification.",JSON.stringify({paymentSubmissionId:saved.rows[0].id,paymentMethod:method.trim(),amount,currency})]);
+     await client.query("commit");return reply(201,{data:saved.rows[0],message:"Payment reference submitted. Course access remains locked until Academy staff verify the payment."});
+    }catch(error){await client.query("rollback").catch(()=>{});if(error?.code==="23505")return fail(409,"PAYMENT_REFERENCE_ALREADY_USED","That payment reference has already been submitted.");throw error;}finally{client.release();}
    }
    if(route.id==="academy-course-content"&&req.method==="GET"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to access your learning content.");
