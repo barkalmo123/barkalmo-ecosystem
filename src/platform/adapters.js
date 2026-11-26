@@ -21,6 +21,7 @@ import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 import {createCommerceDispatcher} from "../commerce/commerce-dispatch.js";
+import {createCommercePaymentAdminDispatch} from "../commerce/commerce-payment-admin-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -48,5 +49,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
  const careers=createCentralCareersDispatcher({pool});
  const commerce=createCommerceDispatcher({pool,env});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,adminAccountAdministration:identityAdministration,identityAdministration})});
+ const commercePayments=createCommercePaymentAdminDispatch({pool});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
