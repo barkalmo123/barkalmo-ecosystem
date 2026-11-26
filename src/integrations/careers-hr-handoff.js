@@ -9,7 +9,7 @@ function validate(event){
  if(!d||typeof d!=="object"||Array.isArray(d))fail("INVALID_EVENT","Event data is required.");
  for(const key of ["handoffId","applicationId","offerId","candidateAccountId","vacancyId","positionId","departmentId","startDate","approvedBy","idempotencyKey"])if(!text(d[key]))fail("INVALID_EVENT","Required hire handoff fields are missing.");
  if(!TYPES.has(d.employmentType)||!STATUSES.has(d.offerStatus))fail("INVALID_EVENT","Employment type or offer status is invalid.");
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(d.startDate)||Number.isNaN(Date.parse(d.startDate+"T00:00:00Z")))fail("INVALID_EVENT","A valid ISO start date is required.");
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)||Number.isNaN(Date.parse(d.startDate+"T00:00:00Z")))fail("INVALID_EVENT","A valid ISO start date is required.");
  if(d.offerStatus!=="accepted")fail("OFFER_NOT_ACCEPTED","HR handoff requires an accepted offer.");
  return Object.freeze({...d});
 }
