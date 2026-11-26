@@ -22,3 +22,15 @@ test("Careers bridge marks receipt only for a still-pending handoff",async()=>{
  assert.equal(result.status,"received_by_hr");
  assert.match(queryText,/status='pending_hr_onboarding'/);
 });
+
+test("Careers is moved to hired only after HR receipt and an accepted offer",async()=>{
+ const statements=[];
+ const client={async query(sql,values=[]){statements.push({sql,values});if(sql.includes("select h.id,h.application_id"))return {rows:[{id:"h1",application_id:"a1",status:"received_by_hr",offer_status:"accepted",stage:"offered",version:4}],rowCount:1};if(sql.includes("update careers_private.hire_handoffs"))return {rows:[{id:"h1"}],rowCount:1};if(sql.includes("update careers_private.applications"))return {rows:[{id:"a1",stage:"hired",version:5}],rowCount:1};return {rows:[],rowCount:1};},release(){}};
+ const centralPool={query:async()=>({rows:[]}),connect:async()=>client};
+ const integrations=createHrOnboardingIntegrations({centralPool,platform:{access:{resolveAccess:async()=>({})}}});
+ const result=await integrations.careersAdapter.markHireHandoffCompleted({handoffId:"h1",actorId:"123e4567-e89b-42d3-a456-426614174000"});
+ assert.equal(result.applicationStage,"hired");
+ assert.ok(statements.some(x=>x.sql.includes("application_stage_history")));
+ assert.equal(statements[0].sql,"begin");
+ assert.equal(statements.at(-1).sql,"commit");
+});
