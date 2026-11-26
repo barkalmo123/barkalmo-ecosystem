@@ -8,9 +8,9 @@ const readiness=profile=>{const p=profile||{},personal=p.personal||{};return {re
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 async function queueCareersNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
  const recipient=await client.query(`select u.email,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as display_name
-  from careers_private.applications a join auth.users u on u.id=a.applicant_id
+  from careers_private.applications a join identity_private.accounts u on u.id=a.applicant_id::text
   left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id
-  where a.id=$1::uuid and u.email_confirmed_at is not null limit 1`,[applicationId]);
+  where a.id=$1::uuid and u.status='active' and u.verified_at is not null limit 1`,[applicationId]);
  const email=recipient.rows?.[0]?.email;if(!str(email))return false;
  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
   values($1,$2::uuid,$3,$4,$5,$6,$7) on conflict(event_key) do nothing`,
