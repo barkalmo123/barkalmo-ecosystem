@@ -31,3 +31,11 @@ The migration is intentionally not included in Supabase central migrations. The 
 - Employment-status changes require a positive `expectedVersion`; employee lifecycle and department-transfer writes now return a conflict when an optimistic update loses a race rather than misreporting a missing employee.
 - Added HR domain tests for input allowlisting, identity-link rejection, valid employment types/dates, mandatory version checks, stale-write conflicts and privacy-safe directory output.
 - These are source and CI changes only. They do not apply migrations to an HR database or activate HR endpoints. The separate HR database and its TLS credentials remain a release prerequisite.
+
+
+## Phase 83C — Verified hire input controls
+
+- The HR accepted-hire approval service now accepts only the approved employment fields; arbitrary candidate identity links, salary/compensation data and other caller-supplied fields are rejected.
+- Employment type is checked against the HR database's supported values, start dates must be real calendar dates (not merely parseable strings), and names/job titles/employee numbers are length-bounded.
+- Reporting managers must be existing active employees before the hire can be approved.
+- Added these checks to the platform test suite. The HR onboarding service still verifies the accepted offer directly with Careers and uses its own handoff identifier; it does not trust event-supplied applicant identity fields.
