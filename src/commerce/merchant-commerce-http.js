@@ -59,7 +59,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    const productPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/products$/.exec(request.pathname);
    if(productPath&&request.method==="GET"){
     const {rows}=await pool.query(`
-      select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.status,p.seo,p.updated_at as "updatedAt"
+      select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",p.status,p.seo,p.updated_at as "updatedAt"
        from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
       where p.storefront_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
       order by p.updated_at desc limit 200`,[productPath[1],accountId]);
@@ -69,13 +69,13 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     const input=body(request.body),name=text(input.name,"Product name"),productSlug=slug(input.slug),description=typeof input.description==="string"?input.description.trim().slice(0,5000):"",price=input.priceMinor;
     if(!Number.isSafeInteger(price)||price<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor currency units.");
     const {rows}=await pool.query(`
-      insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,status,seo)
-      select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,'draft',$9::jsonb
+      insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,image_url,status,seo)
+      select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,$9,'draft',$10::jsonb
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
        where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and t.default_currency is not null and
         (t.owner_account_id=$10 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$10 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
       returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",status`,
-      [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
+      [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
     return reply(201,{data:{product:rows[0]}});
    }
@@ -86,7 +86,8 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     if(Object.hasOwn(input,"slug")){fields.slug=slug(input.slug);}
     if(Object.hasOwn(input,"description")){if(typeof input.description!=="string")fail("INVALID_INPUT","Description must be text.");fields.description=input.description.trim().slice(0,5000);}
     if(Object.hasOwn(input,"priceMinor")){if(!Number.isSafeInteger(input.priceMinor)||input.priceMinor<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor units.");fields.base_price_minor=input.priceMinor;}
-    const allowed=new Set(["name","slug","description","priceMinor"]);if(Object.keys(input).some(k=>!allowed.has(k)))fail("UNKNOWN_FIELD","Only draft product name, slug, description and price can be edited.");
+    if(Object.hasOwn(input,"imageUrl")){if(input.imageUrl!==null&&(typeof input.imageUrl!=="string"||!input.imageUrl.startsWith("https://")))fail("INVALID_IMAGE_URL","Product images must use HTTPS URLs.");fields.image_url=input.imageUrl===null?null:input.imageUrl.trim().slice(0,1000);}
+    const allowed=new Set(["name","slug","description","priceMinor","imageUrl"]);if(Object.keys(input).some(k=>!allowed.has(k)))fail("UNKNOWN_FIELD","Only draft product name, slug, description and price can be edited.");
     const keys=Object.keys(fields);if(!keys.length)fail("NO_CHANGES","Provide at least one product change.");
     const sets=keys.map((k,i)=>k+"=$"+(i+3));sets.push("updated_at=now()");
     const {rows}=await pool.query(`
@@ -94,7 +95,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
        from commerce.merchant_tenants t
       where p.product_id=$1 and t.tenant_id=p.tenant_id and p.status='draft' and t.status='active'
         and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
-      returning p.product_id as "productId",p.name,p.slug,p.description,p.currency,p.base_price_minor as "priceMinor",p.status`,[...values,...keys.map(k=>fields[k])]);
+      returning p.product_id as "productId",p.name,p.slug,p.description,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",p.status`,[...values,...keys.map(k=>fields[k])]);
     if(!rows[0])fail("PRODUCT_NOT_EDITABLE","Product not found, not editable, or merchant permission is missing.",404);
     return reply(200,{data:{product:rows[0]}});
    }
