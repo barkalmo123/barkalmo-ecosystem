@@ -32,12 +32,20 @@ export function createCommercePaymentAdminDispatch({pool,idFactory=randomUUID}={
    if(Object.hasOwn(body,"providerReference")){if(body.providerReference!==null&&(typeof body.providerReference!=="string"||body.providerReference.trim().length>160))fail("INVALID_PROVIDER_REFERENCE","Provider reference is invalid.");patch.providerReference=body.providerReference?.trim()||null;}
    for(const key of ["enabled","adminApprovalRequired","automaticReleaseEnabled"]){if(Object.hasOwn(body,key)){if(typeof body[key]!=="boolean")fail("INVALID_SETTING",key+" must be boolean.");patch[key]=body[key];}}
    if(moduleId!=="automatic_payouts"&&patch.automaticReleaseEnabled===true)fail("INVALID_SETTING","Automatic release is only available for the payouts module.");
+   const nextMin=Object.hasOwn(patch,"minimumAmountMinor")?patch.minimumAmountMinor:(current.minimum_amount_minor===null?null:Number(current.minimum_amount_minor));
+   const nextMax=Object.hasOwn(patch,"maximumAmountMinor")?patch.maximumAmountMinor:(current.maximum_amount_minor===null?null:Number(current.maximum_amount_minor));
+   const nextAmount=Object.hasOwn(patch,"serviceAmountMinor")?patch.serviceAmountMinor:(current.service_amount_minor===null?null:Number(current.service_amount_minor));
+   if(nextMin!==null&&nextMax!==null&&nextMin>nextMax)fail("INVALID_AMOUNT_RANGE","Minimum amount cannot exceed maximum amount.");
+   if(nextAmount!==null&&((nextMin!==null&&nextAmount<nextMin)||(nextMax!==null&&nextAmount>nextMax)))fail("SERVICE_AMOUNT_OUT_OF_RANGE","Service amount must fall within the configured minimum and maximum.");
+
    const client=await pool.connect();let began=false;
    try{
     await client.query("begin");began=true;
     const currentResult=await client.query(SELECT+" where module_id=$1 for update",[moduleId]);
     const current=currentResult.rows[0];if(!current)fail("MODULE_NOT_FOUND","Payment module settings were not found.",404);
     if(current.version!==body.expectedVersion)fail("VERSION_CONFLICT","Payment settings changed. Reload before saving.",409);
+    if(patch.enabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","A payment module cannot be enabled until its provider is verified.",409);
+    if(patch.automaticReleaseEnabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","Automatic payouts cannot be released until the provider is verified.",409);
     if((patch.providerReference!==undefined&&patch.providerReference!==current.provider_reference)||(patch.providerMethods!==undefined&&JSON.stringify(patch.providerMethods)!==JSON.stringify(current.provider_methods))){
      patch.enabled=false;patch.automaticReleaseEnabled=false;
      await client.query("update commerce.payment_module_settings set provider_status='pending-verification',provider_verified_at=null where module_id=$1",[moduleId]);
