@@ -77,3 +77,11 @@ test("merchant tax policy and its audit record commit atomically",async()=>{
  const out=await json(await dispatch(route,req("POST","/v1/merchant/fulfilment-policies/tax",{tenantId:"tenant-1",countryCode:"KE",currency:"KES",taxRegistered:true,taxName:"VAT",ratePercent:16,reason:"Confirmed tax registration"})));
  assert.equal(out.status,200);assert.ok(statements.some(x=>x.includes("insert into commerce.merchant_audit_events")));assert.ok(statements.includes("commit"));
 });
+
+test("automatic payouts cannot release while the payout module is disabled",async()=>{
+ const row={...paymentSettingsRow,module_id:"automatic_payouts",provider_status:"verified",provider_reference:"payout-provider-1",provider_methods:["paystack"],enabled:false};
+ const client={query:async sql=>sql.includes("where module_id=$1 for update")?{rows:[row]}:{rows:[]},release(){}};
+ const dispatch=createCommercePaymentAdminDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch({id:"commerce-payment-module-settings",productId:"admin"},req("PATCH","/v1/admin/payments/modules/automatic_payouts",{expectedVersion:1,reason:"Enable automatic payout release",automaticReleaseEnabled:true},{subject:"admin-1"})));
+ assert.equal(out.status,409);assert.equal(out.body.error.code,"PAYMENT_MODULE_DISABLED");
+});
