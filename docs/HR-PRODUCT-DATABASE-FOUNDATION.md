@@ -39,3 +39,11 @@ The migration is intentionally not included in Supabase central migrations. The 
 - Employment type is checked against the HR database's supported values, start dates must be real calendar dates (not merely parseable strings), and names/job titles/employee numbers are length-bounded.
 - Reporting managers must be existing active employees before the hire can be approved.
 - Added these checks to the platform test suite. The HR onboarding service still verifies the accepted offer directly with Careers and uses its own handoff identifier; it does not trust event-supplied applicant identity fields.
+
+
+## Phase 84A — Dedicated onboarding persistence
+
+- Added `database/migrations/012_hr_onboarding_persistence.sql` for HR-owned onboarding cases, task state, private document references and equipment custody/return records. The migration is designed for the separate HR PostgreSQL database only.
+- Added `src/hr/postgres-onboarding-repository.js` implementing the onboarding repository contract, with version-checked case/task updates, unique handoff references, private document references and equipment custody history.
+- Added tests for repository conformance, handoff lookup, optimistic case/task writes, approved patch fields and document/equipment persistence.
+- The migration has **not** been applied to any database. The repository is not activated by the API until the separate HR database is provisioned, the migration is applied there, and trusted Careers, identity, private-file and asset adapters are composed.
