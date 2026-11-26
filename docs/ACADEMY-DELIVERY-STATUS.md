@@ -27,6 +27,7 @@
 - Other catalogue course fees, levels, duration and facilitator details remain unconfirmed until an authorized administrator supplies them. The UI allows these to remain unset.
 - Course keys are immutable. Quote-required enrolments remain `awaiting_quote` until a quotation is issued; they then move to `awaiting_payment`.
 - Payment references are unique. Learner submissions never activate access. Verification is an explicit staff action and checks exact amount/currency; rejected references leave the enrolment awaiting payment.
+- Enrolments snapshot the agreed course fee and currency. Later catalogue price changes do not alter the amount already owed by an enrolled learner; a new quotation is stored on the enrolment.
 - The current workflow is a manual payment-reference review process, not an automated M-Pesa, Paystack or bank gateway integration. Secure receipt uploads and automated provider callbacks remain future work.
 - Creating a module or lesson does not publish it. Draft lesson content is not available to learners.
 
