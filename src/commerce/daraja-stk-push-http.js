@@ -1,4 +1,4 @@
-import {randomUUID,createDecipheriv,createHash} from "node:crypto";
+import {randomUUID,randomBytes,createDecipheriv,createHash} from "node:crypto";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:H});
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
@@ -49,8 +49,8 @@ export function createDarajaStkPushDispatch({pool,env=process.env,fetchImpl=fetc
    if(row.currency.trim()!=="KES"||Number(row.amountMinor)<=0||Number(row.amountMinor)%100!==0)fail("UNSUPPORTED_PAYMENT_AMOUNT","M-Pesa STK Push requires a positive whole-KES order total.");
    const existing=await pool.query("select payment_attempt_id as id,status,provider_checkout_request_id as \"checkoutRequestId\" from commerce.merchant_payment_attempts where tenant_id=$1 and idempotency_key=$2 limit 1",[row.tenantId,idempotencyKey]);
    if(existing.rows[0])return reply(200,{data:{paymentAttemptId:existing.rows[0].id,status:existing.rows[0].status,checkoutRequestId:existing.rows[0].checkoutRequestId,reused:true}});
-   const attemptId=idFactory();
-   const inserted=await pool.query("insert into commerce.merchant_payment_attempts(payment_attempt_id,tenant_id,payment_account_id,order_id,account_id,idempotency_key,phone_number,amount_minor,currency,status) values($1,$2,$3,$4,$5,$6,$7,$8,'KES','initiating') on conflict(tenant_id,idempotency_key) do nothing returning payment_attempt_id",[attemptId,row.tenantId,row.paymentAccountId,orderId,actor,idempotencyKey,phone,Number(row.amountMinor)]);
+   const attemptId=idFactory(),callbackToken=randomBytes(32).toString("hex"),callbackTokenHash=createHash("sha256").update(callbackToken).digest("hex");
+   const inserted=await pool.query("insert into commerce.merchant_payment_attempts(payment_attempt_id,tenant_id,payment_account_id,order_id,account_id,idempotency_key,phone_number,amount_minor,currency,status,callback_token_hash) values($1,$2,$3,$4,$5,$6,$7,$8,'KES','initiating',$9) on conflict(tenant_id,idempotency_key) do nothing returning payment_attempt_id",[attemptId,row.tenantId,row.paymentAccountId,orderId,actor,idempotencyKey,phone,Number(row.amountMinor),callbackTokenHash]);
    if(!inserted.rows[0])return reply(409,{error:{code:"PAYMENT_ATTEMPT_IN_PROGRESS",message:"A payment request with this idempotency key is already being processed.",requestId:request.requestId}});
    const credentials=decrypt(row,env.BARKALMO_MERCHANT_CREDENTIALS_ENCRYPTION_KEY);
    const base=row.environment==="production"?"https://api.safaricom.co.ke":"https://sandbox.safaricom.co.ke";
@@ -60,8 +60,9 @@ export function createDarajaStkPushDispatch({pool,env=process.env,fetchImpl=fetc
    if(!tokenResponse.ok||typeof tokenData.access_token!=="string"){await pool.query("update commerce.merchant_payment_attempts set status='failed',failure_code='DARAJA_AUTH_FAILED',updated_at=now() where payment_attempt_id=$1",[attemptId]);fail("DARAJA_AUTH_FAILED","Daraja authentication failed. Check the merchant's credentials and environment.",502);}
    const callbackUrl=env.BARKALMO_DARAJA_CALLBACK_URL;
    if(typeof callbackUrl!=="string"||!callbackUrl.startsWith("https://")){await pool.query("update commerce.merchant_payment_attempts set status='failed',failure_code='CALLBACK_URL_NOT_CONFIGURED',updated_at=now() where payment_attempt_id=$1",[attemptId]);fail("CALLBACK_URL_NOT_CONFIGURED","The secure Daraja callback URL is not configured.",503);}
+   const callback=new URL(callbackUrl);callback.searchParams.set("token",callbackToken);
    const timestamp=timestampNairobi(),password=Buffer.from(row.shortcode+credentials.passkey+timestamp).toString("base64");
-   const payload={BusinessShortCode:row.shortcode,Password:password,Timestamp:timestamp,TransactionType:row.transactionType,Amount:Number(row.amountMinor)/100,PartyA:phone,PartyB:row.shortcode,PhoneNumber:phone,CallBackURL:callbackUrl,AccountReference:(row.accountReference||row.orderId).slice(0,12),TransactionDesc:"Barkalmo order "+row.orderId.slice(-12)};
+   const payload={BusinessShortCode:row.shortcode,Password:password,Timestamp:timestamp,TransactionType:row.transactionType,Amount:Number(row.amountMinor)/100,PartyA:phone,PartyB:row.shortcode,PhoneNumber:phone,CallBackURL:callback.toString(),AccountReference:(row.accountReference||row.orderId).slice(0,12),TransactionDesc:"Barkalmo order "+row.orderId.slice(-12)};
    const stkResponse=await fetchImpl(base+"/mpesa/stkpush/v1/processrequest",{method:"POST",headers:{authorization:"Bearer "+tokenData.access_token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify(payload)});
    const stk=await stkResponse.json().catch(()=>({}));
    if(!stkResponse.ok||String(stk.ResponseCode)!=="0"||typeof stk.CheckoutRequestID!=="string"){
