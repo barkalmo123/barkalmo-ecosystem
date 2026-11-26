@@ -21,26 +21,11 @@ export function createPostgresAccountAdministrationRepository({pool,revokeSessio
     },
     async findAccountByEmail(email){const q=await client.query("select id from identity_private.accounts where lower(email)=lower($1) limit 1",[email]);return q.rows?.[0]||null;},
     async createPendingAccount(a){const q=await client.query("insert into identity_private.accounts(id,email,display_name,status,created_at,created_by) values($1,$2,$3,'invited',$4,$5) returning id,email,display_name,status,created_at,last_seen_at,verified_at,updated_at",[a.id,a.email,a.displayName,a.createdAt,a.createdBy]);return account(q.rows[0]);},
-    async createInvitation(i){const q=await client.query("insert into identity_private.invitations(id,account_id,token_hash,expires_at,created_by,created_at) values($1,$2,$3,$4,$5,$6) returning id,account_id,expires_at,created_at,status",[i.id,i.accountId,i.tokenHash,i.expiresAt,i.createdBy,i.createdAt]);const r=q.rows[0];return {id:r.id,accountId:r.account_id,expiresAt:r.expires_at,createdAt:r.created_at,status:r.status};},
+    async getAssignableRole({roleKey,departmentId=null}){const q=await client.query("select id,role_key,scope,department_id,system_managed from access_private.roles where role_key=$1 and ((scope='global' and $2::text is null) or (scope='department' and department_id=$2)) and system_managed=false limit 1",[roleKey,departmentId]);const r=q.rows?.[0];return r?{id:r.id,roleKey:r.role_key,departmentId:r.department_id}:null;},
+    async createInvitation(i){const q=await client.query("insert into identity_private.invitations(id,account_id,token_hash,expires_at,created_by,created_at,invited_role_id,invited_department_id,invitation_kind) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id,account_id,expires_at,created_at,status",[i.id,i.accountId,i.tokenHash,i.expiresAt,i.createdBy,i.createdAt,i.roleId||null,i.departmentId||null,i.roleId?"role":"account"]);const r=q.rows[0];return {id:r.id,accountId:r.account_id,expiresAt:r.expires_at,createdAt:r.created_at,status:r.status};},
     async enqueueInvitationDelivery(x){await client.query("insert into identity_private.invitation_outbox(invitation_id,account_id,delivery_envelope) values($1,$2,$3::jsonb)",[x.invitationId,x.accountId,JSON.stringify(x.deliveryEnvelope)]);},
     async acceptInvitation({tokenHash,subject,email,identityId,acceptedAt}){
-     const q=await client.query(`with claimed as (
-       update identity_private.invitations
-       set status='accepted',consumed_by=$2,consumed_at=$5
-       where token_hash=$1 and status='pending' and expires_at>$5
-       returning account_id
-      ), activated as (
-       update identity_private.accounts a
-       set status='active',verified_at=$5,updated_at=$5
-       from claimed c
-       where a.id=c.account_id and lower(a.email)=lower($3) and a.status='invited'
-       returning a.id,a.email,a.display_name,a.status,a.created_at,a.last_seen_at,a.verified_at,a.updated_at
-      ), linked as (
-       insert into identity_private.external_identities(id,account_id,provider,provider_subject,linked_by,linked_at)
-       select $4,id,'supabase-auth',$2,$2,$5 from activated
-       returning account_id
-      )
-      select a.* from activated a join linked l on l.account_id=a.id`,[tokenHash,subject,email,identityId,acceptedAt]);
+     const q=await client.query("select * from identity_private.accept_invitation($1,$2,$3,$4,$5)",[tokenHash,subject,email,identityId,acceptedAt]);
      if(!q.rows?.length){const e=new Error("Invitation is invalid, expired, already used, or does not match the verified email.");e.code="INVITATION_INVALID_OR_EXPIRED";throw e;}
      return account(q.rows[0]);
     },
