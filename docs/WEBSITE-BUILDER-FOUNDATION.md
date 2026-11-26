@@ -19,15 +19,15 @@
 - `database/migrations/001_builder_project_storage.sql` proposes a private backend-only schema with RLS enabled and direct browser grants revoked.
 - `test/website-project-service.test.js` and `test/website-project-handlers.test.js` cover ownership boundaries and optimistic concurrency.
 
-These are source foundations, not live cloud storage. The migration has not been applied, the API handlers are not mounted in a running backend, and the browser UI is not connected to them.
+The account-owned project service, PostgreSQL adapter and gateway API are now mounted. The cloud-project migration has been applied and its forced-RLS policies verified. The editor can create, list, reopen and version-save cloud drafts for a signed-in account.
 
 ## Current limitations
 
-This is an early front-end prototype, not the hosted website-builder service. Drafts remain in the current browser and are not synced to an account or server. HTML export is a local file and is not an online publish action.
+This is an early front-end prototype, not the hosted website-builder service. Browser-local recovery drafts remain available, and account cloud projects now sync through the authenticated API. HTML export is still a local file and is not an online publish action.
 
 Not implemented yet:
-- Account authentication and cloud project storage.
-- Multi-page visual canvas, drag-and-drop sections and asset library.
+- [x] Account authentication and cloud project storage.
+- Multi-page visual canvas, drag-and-drop sections and cloud-backed asset library.
 - Server-side build pipeline, isolated build workers and production hosting.
 - Free Barkalmo subdomain allocation and custom-domain purchase/connection.
 - DNS, SSL, registrar/reseller integration, renewals and domain dashboard.
