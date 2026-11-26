@@ -1,5 +1,6 @@
 const METHODS = "GET, POST, PATCH, DELETE, OPTIONS";
 const HEADERS = "Authorization, Content-Type, X-Request-Id, Idempotency-Key";
+const PLATFORM_ORIGINS = ["https://ecosystem.barkalmo.co.ke", "https://barkalmo-ecosystem-preview.onrender.com"];
 function normalizeOrigin(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
@@ -9,7 +10,7 @@ function normalizeOrigin(value) {
   } catch { return null; }
 }
 export function createCorsPolicy({ publicAppUrl, allowedOrigins = "" } = {}) {
-  const approved = new Set([normalizeOrigin(publicAppUrl), ...String(allowedOrigins).split(",").map(normalizeOrigin)].filter(Boolean));
+  const approved = new Set([...PLATFORM_ORIGINS.map(normalizeOrigin), normalizeOrigin(publicAppUrl), ...String(allowedOrigins).split(",").map(normalizeOrigin)].filter(Boolean));
   const isAllowed = value => { const candidate = normalizeOrigin(value); return !!candidate && approved.has(candidate); };
   return Object.freeze({
     isAllowed,
