@@ -63,3 +63,11 @@ The migration is intentionally not included in Supabase central migrations. The 
 - Registered seven non-overlapping, capability-gated HR onboarding route families in the central gateway and added the dedicated `hrEmployeeOnboarding` dispatcher key to the product-adapter allowlist.
 - Added gateway tests for route collision validation, verified actor propagation, strict request fields and query validation.
 - These routes deliberately remain unavailable until an approved HR product adapter supplies the onboarding service. Registering the routes does not claim that the HR database or external Careers/identity/storage integrations are live.
+
+
+## Phase 84D — Conditional onboarding adapter composition
+
+- Extended the dedicated HR product adapter to mount `hrEmployeeOnboarding` only when an absolute `BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE` is configured.
+- That module must export `createHrOnboardingIntegrations({env,platform,pool})` and provide trusted Careers accepted-offer verification, identity verification/activation invitations and private-file verification. An explicit contract validator rejects missing or malformed adapters.
+- The onboarding service reuses the dedicated HR database pool and repositories, while authorization and department scope continue to resolve through central trusted access control.
+- Added the optional environment variable names to `.env.example`. No integration module path, HR database URL or credentials have been configured in Render; the onboarding dispatcher therefore remains unmounted.
