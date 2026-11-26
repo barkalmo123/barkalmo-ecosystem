@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createResendCareersNotificationSender} from "../src/careers/resend-careers-notification-sender.js";
+
+test("Careers sender escapes untrusted candidate content and sends through Resend",async()=>{
+ let sent;
+ const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://ecosystem.barkalmo.co.ke",fetchImpl:async(url,options)=>{sent={url,options};return {ok:true,json:async()=>({id:"msg_123"})};}});
+ const result=await sender({to:"candidate@example.com",displayName:"<script>alert(1)</script>",subject:"Interview scheduled",textBody:"Interview details\n<script>unsafe</script>"});
+ assert.equal(result.messageId,"msg_123");
+ const payload=JSON.parse(sent.options.body);
+ assert.equal(sent.url,"https://api.resend.com/emails");
+ assert.ok(payload.html.includes("&lt;script&gt;"));
+ assert.ok(!payload.html.includes("<script>"));
+ assert.equal(payload.to[0],"candidate@example.com");
+});
+
+test("Careers sender rejects invalid recipient and untrusted app origins",async()=>{
+ assert.throws(()=>createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"http://ecosystem.barkalmo.co.ke"}));
+ const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://ecosystem.barkalmo.co.ke",fetchImpl:async()=>({ok:true,json:async()=>({id:"x"})})});
+ await assert.rejects(()=>sender({to:"bad",subject:"Valid subject",textBody:"Body"}),{code:"INVALID_DELIVERY"});
+});
