@@ -40,6 +40,7 @@ export default defineConfig({
         "service-request.html",
         "academy.html",
         "academy-operations.html",
+        "academy-enrolments.html",
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
