@@ -17,6 +17,7 @@ export function createMerchantPaymentReviewDispatch({pool,idFactory=randomUUID}=
    const match=/^\/v1\/admin\/commerce\/merchant-payment-accounts\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
    if(request.method!=="PATCH"||!match)return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
    const v=parse(request.body),action=v.action,reason=required(v.reason,"Review reason",500);
+   if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A review reason of at least 12 characters is required.");
    if(!["verify","reject","disable"].includes(action))fail("INVALID_ACTION","Choose verify, reject or disable.");
    const client=await pool.connect();let began=false;
    try{
