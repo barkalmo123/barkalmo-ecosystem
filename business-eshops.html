@@ -24,7 +24,7 @@ function shopCard(s){
 }
 function productCard(p){
  const card=el("article","product"),pic=el("div","pic",""),name=el("h4","",p.name),store=el("small","",p.storefrontName||p.storefrontSlug||""),price=el("div","price",money(p.priceMinor,p.currency||"KES")),btn=el("button","addcart","Add to cart");if(p.imageUrl){const img=el("img","");img.src=p.imageUrl;img.alt=p.name;img.loading="lazy";pic.append(img)}else pic.textContent="📦";
- btn.type="button";btn.disabled=Boolean(p.trackInventory&&Number(p.stockOnHand)<=0);btn.textContent=btn.disabled?"Out of stock":"Add to cart";btn.addEventListener("click",()=>{const key=p.productId;const item=cart.get(key)||{...p,quantity:0};item.quantity++;cart.set(key,item);renderCart();});card.append(pic,name,store,price,btn);return card;
+ btn.type="button";btn.disabled=Boolean(p.trackInventory&&Number(p.stockOnHand)<=0);btn.textContent=btn.disabled?"Out of stock":"Add to cart";btn.addEventListener("click",()=>{if(cart.size&&[...cart.values()].some(item=>item.storefrontSlug!==p.storefrontSlug)){if(!confirm("Checkout is processed one merchant shop at a time. Clear the current basket and start a basket for "+(p.storefrontName||"this shop")+"?"))return;cart.clear();}const key=p.productId;const item=cart.get(key)||{...p,quantity:0};item.quantity++;cart.set(key,item);renderCart();});card.append(pic,name,store,price,btn);return card;
 }
 async function load(){
  shopsNode.replaceChildren(el("div","empty","Loading approved shops…"));productsNode.replaceChildren(el("div","empty","Loading published products…"));
