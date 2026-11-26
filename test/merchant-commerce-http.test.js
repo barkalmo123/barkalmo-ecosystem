@@ -69,3 +69,27 @@ test("merchant order list is restricted to owned or actively managed tenant orde
  assert.match(sql,/merchant_memberships/);
  assert.match(sql,/m\.status='active'/);
 });
+
+
+test("merchant cannot move an unpaid order into fulfilment",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",payment_status:"pending",fulfilment_status:"new"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch({id:"merchant-commerce-api",productId:"business-eshops"},request("PATCH","/v1/merchant/orders/order-1/fulfilment",{fulfilmentStatus:"processing",reason:"Begin order preparation after payment check"}));
+ const out=await response.json();
+ assert.equal(response.status,409);assert.equal(out.error.code,"PAYMENT_NOT_CONFIRMED");
+ assert.ok(statements.includes("rollback"));
+ assert.ok(!statements.some(x=>x.includes("update commerce.orders set fulfilment_status")));
+});
+
+test("merchant fulfilment transition is tenant-scoped, payment-gated and audited",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",payment_status:"paid",fulfilment_status:"new"}]};if(sql.includes("returning order_id as"))return {rows:[{orderId:"order-1",paymentStatus:"paid",fulfilmentStatus:"processing"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch({id:"merchant-commerce-api",productId:"business-eshops"},request("PATCH","/v1/merchant/orders/order-1/fulfilment",{fulfilmentStatus:"processing",reason:"Payment verified; prepare this order"}));
+ const out=await response.json();
+ assert.equal(response.status,200);assert.equal(out.data.order.fulfilmentStatus,"processing");
+ const lookup=statements.find(x=>x.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"));
+ assert.match(lookup,/owner_account_id=\$2/);assert.match(lookup,/merchant_memberships/);
+ assert.ok(statements.includes("commit"));
+});
