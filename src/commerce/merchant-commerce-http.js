@@ -62,7 +62,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
     const {rows}=await pool.query(`
       select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,
-             t.tenant_id as "tenantId",t.trading_name as "merchantName",t.default_currency as currency,
+             t.tenant_id as "tenantId",t.trading_name as "merchantName",t.country_code as "countryCode",t.default_currency as currency,
              count(distinct p.product_id)::int as "productCount"
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
         left join commerce.products p on p.tenant_id=s.tenant_id and p.storefront_id=s.storefront_id
