@@ -15,18 +15,18 @@ export function createAcademyDispatch({pool}={}){
    }
    if(route.id==="academy-enrollments"&&req.method==="GET"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view your Academy enrolments.");
-    const q=await pool.query(`select e.id,e.status,e.enrolled_at as "enrolledAt",e.activated_at as "activatedAt",e.completed_at as "completedAt",e.quoted_amount as "quotedAmount",e.quoted_currency as "quotedCurrency",e.quote_notes as "quoteNotes",e.payment_verified_at as "paymentVerifiedAt",c.course_key as "courseKey",c.title,c.category,c.level,c.price_amount as "priceAmount",c.currency,c.pricing_status as "pricingStatus" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 order by e.enrolled_at desc limit 100`,[actor]);
+    const q=await pool.query(`select e.id,e.status,e.enrolled_at as "enrolledAt",e.activated_at as "activatedAt",e.completed_at as "completedAt",e.quoted_amount as "quotedAmount",e.quoted_currency as "quotedCurrency",e.quote_notes as "quoteNotes",e.payment_verified_at as "paymentVerifiedAt",c.course_key as "courseKey",c.title,c.category,c.level,e.fee_amount as "priceAmount",coalesce(e.fee_currency,c.currency) as currency,c.pricing_status as "pricingStatus" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 order by e.enrolled_at desc limit 100`,[actor]);
     return reply(200,{data:q.rows});
    }
    if(route.id==="academy-enrollments"&&req.method==="POST"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before requesting Academy enrolment.");
     const b=parseBody(req.body);
     if(!b||!text(b.courseKey)||!/^[a-z0-9][a-z0-9-]{2,79}$/.test(b.courseKey))return fail(400,"INVALID_COURSE","Select a valid Academy course.");
-    const q=await pool.query(`select id,price_amount,published,enrollment_open from academy_private.courses where course_key=$1`,[b.courseKey]);
+    const q=await pool.query(`select id,price_amount,currency,published,enrollment_open from academy_private.courses where course_key=$1`,[b.courseKey]);
     if(!q.rowCount||!q.rows[0].published)return fail(404,"COURSE_NOT_FOUND","That Academy course is not available.");
     if(!q.rows[0].enrollment_open)return fail(409,"ENROLMENT_CLOSED","Requests for this course are not currently open.");
     const status=q.rows[0].price_amount===null?"awaiting_quote":"awaiting_payment";
-    const saved=await pool.query(`insert into academy_private.enrollments as existing(learner_account_id,course_id,status) values($1,$2,$3) on conflict(learner_account_id,course_id) do update set status=case when existing.status in ('cancelled','refunded') then excluded.status else existing.status end returning id,status,enrolled_at as "enrolledAt"`,[actor,q.rows[0].id,status]);
+    const saved=await pool.query(`insert into academy_private.enrollments as existing(learner_account_id,course_id,status,fee_amount,fee_currency) values($1,$2,$3,$4,$5) on conflict(learner_account_id,course_id) do update set status=case when existing.status in ('cancelled','refunded') then excluded.status else existing.status end,fee_amount=case when existing.status in ('cancelled','refunded') then excluded.fee_amount else existing.fee_amount end,fee_currency=case when existing.status in ('cancelled','refunded') then excluded.fee_currency else existing.fee_currency end returning id,status,enrolled_at as "enrolledAt"`,[actor,q.rows[0].id,status,q.rows[0].price_amount,q.rows[0].currency]);
     return reply(201,{data:saved.rows[0],message:status==="awaiting_quote"?"Your course request is recorded. The Academy team must confirm the fee before payment.":"Your enrolment request is recorded. Learning access will open only after payment is verified."});
    }
    if(route.id==="academy-payment-submissions"&&req.method==="GET"){
@@ -42,7 +42,7 @@ export function createAcademyDispatch({pool}={}){
     const client=await pool.connect();
     try{
      await client.query("begin");
-     const enrol=await client.query(`select e.id,e.status,coalesce(e.quoted_amount,c.price_amount) as expected_amount,coalesce(e.quoted_currency,c.currency) as expected_currency from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.id=$1 and e.learner_account_id=$2 for update of e`,[b.enrollmentId,actor]);
+     const enrol=await client.query(`select e.id,e.status,coalesce(e.quoted_amount,e.fee_amount,c.price_amount) as expected_amount,coalesce(e.quoted_currency,e.fee_currency,c.currency) as expected_currency from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.id=$1 and e.learner_account_id=$2 for update of e`,[b.enrollmentId,actor]);
      if(!enrol.rowCount){await client.query("rollback");return fail(404,"ENROLMENT_NOT_FOUND","Your Academy enrolment was not found.");}
      if(enrol.rows[0].status!=="awaiting_payment"){await client.query("rollback");return fail(409,"PAYMENT_NOT_DUE","This enrolment is not awaiting payment.");}
      if(enrol.rows[0].expected_amount===null){await client.query("rollback");return fail(409,"QUOTE_REQUIRED","The Academy must issue your course quotation before you submit payment.");}
