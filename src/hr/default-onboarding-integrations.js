@@ -59,7 +59,7 @@ export function createHrOnboardingIntegrations({centralPool,platform}={}){
  });
  const identityAdapter=Object.freeze({
   async isVerifiedCandidate({accountId}){
-   const q=await centralPool.query("select 1 from auth.users where id=$1::uuid and email_confirmed_at is not null limit 1",[accountId]);
+   const q=await centralPool.query("select 1 from identity_private.accounts where id=$1::text and status='active' and verified_at is not null limit 1",[accountId]);
    return q.rowCount===1;
   },
   async createActivationInvitation(){
