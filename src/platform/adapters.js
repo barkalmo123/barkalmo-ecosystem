@@ -27,6 +27,7 @@ import {createMerchantPaymentSettingsDispatch} from "../commerce/merchant-paymen
 import {createMerchantOnboardingDispatch} from "../commerce/merchant-onboarding-http.js";
 import {createDarajaStkPushDispatch} from "../commerce/daraja-stk-push-http.js";
 import {createMerchantFulfilmentDispatch} from "../commerce/merchant-fulfilment-http.js";
+import {createMerchantPaymentReviewDispatch} from "../commerce/merchant-payment-review-http.js";
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
@@ -61,6 +62,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantOnboarding=createMerchantOnboardingDispatch({pool});
  const merchantDarajaPayments=createDarajaStkPushDispatch({pool,env,fetchImpl});
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
+ const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceCatalogueAdmin,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
