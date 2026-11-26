@@ -24,5 +24,36 @@ $("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signO
   $("access-state").textContent="Customer access verified";
   $("workspace-state").textContent="Customer workspace ready";
   $("workspace-detail").textContent=data.roles.map(r=>r.name).filter(Boolean).join(" · ")||"Customer";
+
+  const api=async(path,options={})=>{const response=await fetch(API+path,{...options,headers:{authorization:"Bearer "+token,accept:"application/json","content-type":"application/json",...(options.headers||{})},cache:"no-store"});const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error?.message||payload.error?.code||"Commerce request failed.");return payload.data||{};};
+  const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
+  const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+  const ordersHost=$("customerOrders"),wishlistHost=$("customerWishlist"),reviewsHost=$("customerReviews");
+  document.querySelectorAll("[data-commerce-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-commerce-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".commerce-panel").forEach(x=>x.classList.toggle("active",x.id===button.dataset.commerceTab));}));
+  async function loadOrders(){
+   ordersHost.replaceChildren(node("p","muted","Loading your orders…"));
+   try{const data=await api("/v1/customer/orders"),items=data.items||[];ordersHost.replaceChildren();
+    if(!items.length){ordersHost.append(node("p","muted","No orders have been placed with this account yet."));return;}
+    for(const order of items){const card=node("article","commerce-row"),left=node("div",""),right=node("div","");left.append(node("h3","",order.storefrontName||"Barkalmo merchant"),node("p","muted","Order "+order.orderId+" · "+new Date(order.createdAt).toLocaleString()),node("p","muted",(order.items||[]).map(x=>x.name+" × "+x.quantity).join(" · ")));right.append(node("strong","",money(order.totalMinor,order.currency)),node("p","muted","Payment: "+order.paymentStatus+" · Fulfilment: "+order.fulfilmentStatus));card.append(left,right);
+     const actions=node("div","commerce-actions");for(const item of order.items||[]){const review=node("button","","Review "+item.name);review.type="button";review.addEventListener("click",()=>showReviewForm(card,order,item));actions.append(review);}if(actions.childNodes.length)card.append(actions);ordersHost.append(card);
+    }
+   }catch(e){ordersHost.replaceChildren(node("p","muted",e.message||"Orders could not be loaded."));}
+  }
+  function showReviewForm(card,order,item){
+   card.querySelector(".review-form")?.remove();const form=node("form","review-form"),rating=node("select",""),title=node("input",""),body=node("textarea",""),submit=node("button","","Submit review");rating.setAttribute("aria-label","Rating");for(let n=5;n>=1;n--){const option=node("option","",n+" stars");option.value=String(n);rating.append(option);}title.placeholder="Review title";title.maxLength=120;body.placeholder="Share your experience (at least 10 characters)";body.minLength=10;body.maxLength=3000;submit.type="submit";form.append(rating,title,body,submit);form.addEventListener("submit",async e=>{e.preventDefault();if(title.value.trim().length<2||body.value.trim().length<10)return;submit.disabled=true;try{await api("/v1/customer/reviews",{method:"POST",body:JSON.stringify({tenantId:order.tenantId,productId:item.productId,orderId:order.orderId,rating:Number(rating.value),title:title.value.trim(),body:body.value.trim()})});form.replaceChildren(node("p","muted","Review submitted for merchant moderation."));await loadReviews();}catch(error){form.prepend(node("p","muted",error.message||"Review could not be submitted."));submit.disabled=false;}});card.append(form);
+  }
+  async function loadWishlist(){
+   wishlistHost.replaceChildren(node("p","muted","Loading your wishlist…"));
+   try{const data=await api("/v1/customer/wishlist"),items=data.items||[];wishlistHost.replaceChildren();if(!items.length){wishlistHost.append(node("p","muted","Your wishlist is empty. Save products from the marketplace to see them here."));return;}
+    for(const item of items){const row=node("article","commerce-row"),info=node("div",""),actions=node("div","commerce-actions");info.append(node("h3","",item.name),node("p","muted",item.storefrontName||item.storefrontSlug||"Barkalmo shop"),node("strong","",money(item.priceMinor,item.currency)));const remove=node("button","","Remove");remove.addEventListener("click",async()=>{remove.disabled=true;try{await api("/v1/customer/wishlist/"+encodeURIComponent(item.tenantId)+"/"+encodeURIComponent(item.productId),{method:"DELETE"});await loadWishlist();}catch(e){remove.disabled=false;notice(e.message||"Could not remove saved product.");}});actions.append(remove);row.append(info,actions);wishlistHost.append(row);}
+   }catch(e){wishlistHost.replaceChildren(node("p","muted",e.message||"Wishlist could not be loaded."));}
+  }
+  async function loadReviews(){
+   reviewsHost.replaceChildren(node("p","muted","Loading your reviews…"));
+   try{const data=await api("/v1/customer/reviews"),items=data.items||[];reviewsHost.replaceChildren();if(!items.length){reviewsHost.append(node("p","muted","You have not submitted any product reviews yet."));return;}
+    for(const item of items){const row=node("article","commerce-row"),info=node("div","");info.append(node("h3","",item.productName),node("div","rating","★".repeat(item.rating)+"☆".repeat(5-item.rating)),node("p","",item.title),node("p","muted",item.body),node("p","muted","Status: "+item.status));if(item.merchantResponse)info.append(node("p","muted","Merchant response: "+item.merchantResponse));row.append(info);reviewsHost.append(row);}
+   }catch(e){reviewsHost.replaceChildren(node("p","muted",e.message||"Reviews could not be loaded."));}
+  }
+  await Promise.all([loadOrders(),loadWishlist(),loadReviews()]);
  }catch(error){showError(error.message||"Could not load your customer workspace.");}
 })();
