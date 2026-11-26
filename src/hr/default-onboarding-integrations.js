@@ -62,8 +62,12 @@ export function createHrOnboardingIntegrations({centralPool,platform}={}){
    const q=await centralPool.query("select 1 from identity_private.accounts where id=$1::text and status='active' and verified_at is not null limit 1",[accountId]);
    return q.rowCount===1;
   },
-  async createActivationInvitation(){
-   throw Object.assign(new Error("Employee activation invitation integration is not configured."),{code:"IDENTITY_INVITATION_FAILED"});
+  async createActivationInvitation({actor,employeeId,candidateId,idempotencyKey}={}){
+   if(typeof platform.identityService?.inviteEmployeeRoleFromHr!=="function")throw Object.assign(new Error("HR employee role invitation service is not configured."),{code:"IDENTITY_INVITATION_FAILED"});
+   const q=await centralPool.query("select email from identity_private.accounts where id=$1::text and status='active' and verified_at is not null limit 1",[candidateId]);
+   const email=q.rows?.[0]?.email;if(typeof email!=="string"||!email.includes("@"))throw Object.assign(new Error("Verified candidate account was not found."),{code:"IDENTITY_VERIFICATION_REQUIRED"});
+   const result=await platform.identityService.inviteEmployeeRoleFromHr({actor,email,reason:"Employee onboarding activation "+String(idempotencyKey||employeeId||"")});
+   return {invitationId:result.invitation?.id||null,deliveryStatus:result.invitation?.deliveryStatus||"queued"};
   },
   async revokeAllSessions(){
    throw Object.assign(new Error("Identity session revocation integration is not configured."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
