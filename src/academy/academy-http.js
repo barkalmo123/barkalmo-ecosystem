@@ -26,7 +26,7 @@ export function createAcademyDispatch({pool}={}){
     if(!q.rowCount||!q.rows[0].published)return fail(404,"COURSE_NOT_FOUND","That Academy course is not available.");
     if(!q.rows[0].enrollment_open)return fail(409,"ENROLMENT_CLOSED","Requests for this course are not currently open.");
     const status=q.rows[0].price_amount===null?"awaiting_quote":"awaiting_payment";
-    const saved=await pool.query(`insert into academy_private.enrollments(learner_account_id,course_id,status) values($1,$2,$3) on conflict(learner_account_id,course_id) do update set status=case when academy_private.enrollments.status in ('cancelled','refunded') then excluded.status else academy_private.enrollments.status end returning id,status,enrolled_at as "enrolledAt"`,[actor,q.rows[0].id,status]);
+    const saved=await pool.query(`insert into academy_private.enrollments as existing(learner_account_id,course_id,status) values($1,$2,$3) on conflict(learner_account_id,course_id) do update set status=case when existing.status in ('cancelled','refunded') then excluded.status else existing.status end returning id,status,enrolled_at as "enrolledAt"`,[actor,q.rows[0].id,status]);
     return reply(201,{data:saved.rows[0],message:status==="awaiting_quote"?"Your course request is recorded. The Academy team must confirm the fee before payment.":"Your enrolment request is recorded. Learning access will open only after payment is verified."});
    }
    if(route.id==="academy-course-content"&&req.method==="GET"){
