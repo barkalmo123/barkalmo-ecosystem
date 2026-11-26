@@ -20,14 +20,12 @@ import {createAiChatDispatch} from "../ai/ai-chat-http.js";
 import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
+import {createCommerceDispatcher} from "../commerce/commerce-dispatch.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
- if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){
-  await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});
-  env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";
- }
+ if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";}
  const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
  const dashboardService=createOperationalDashboardService({authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),sources:{ecosystem:{read:({departmentIds})=>access.readAdminOverview({departmentIds})}}});
@@ -35,11 +33,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
  const workspaceHome=createWorkspaceHomeDispatch({service:createWorkspaceHomeService({resolveAccess:access.resolveAccess})});
- const resolveProducerSecret=async({producerId,keyVersion})=>{
-  if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;
-  const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");
-  return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;
- };
+ const resolveProducerSecret=async({producerId,keyVersion})=>{if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;};
  const identityRepository=createPostgresAccountAdministrationRepository({pool});
  let invitationSealer=null;
  const sealInvitationToken=async context=>{invitationSealer??=createInvitationTokenSealer({key:env.BARKALMO_INVITATION_ENCRYPTION_KEY});return invitationSealer.seal(context);};
@@ -53,13 +47,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
  const careers=createCentralCareersDispatcher({pool});
- return Object.freeze({
-  authenticate:auth,
-  authorize:access.authorize,
-  rateLimit:access.rateLimit,
-  resolveAccess:access.resolveAccess,
-  resolveDepartmentScope:access.resolveDepartmentScope,
-  resolveProducerSecret,
-  dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,adminAccountAdministration:identityAdministration,identityAdministration})
- });
+ const commerce=createCommerceDispatcher({pool,env});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
