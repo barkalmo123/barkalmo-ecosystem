@@ -54,7 +54,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  }
  async function getPrivateFile({fileId,ownerId}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
-  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/"))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate.");
+  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/")||(text(arguments[0]?.onboardingId)&&!fileId.startsWith(ownerId+"/"+arguments[0].onboardingId+"/")))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate and onboarding case.");
   const ext=fileId.split(".").pop().toLowerCase();
   if(!["pdf","docx"].includes(ext))throw fail("DOCUMENT_TYPE_NOT_ALLOWED","Only PDF and DOCX employment documents are accepted.");
   let stored;
