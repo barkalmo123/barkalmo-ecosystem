@@ -38,6 +38,7 @@ export default defineConfig({
         "candidate-workspace.html",
         "builder.html",
         "service-request.html",
+        "academy.html",
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
