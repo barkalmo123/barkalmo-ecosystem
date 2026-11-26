@@ -27,16 +27,16 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
     const body=parseBody(req.body);if(!body)return fail(400,"INVALID_BODY","A valid JSON project is required.");
     const data=await service.create(identity,body);return reply(201,{data});
    }
-   const match=/^\/([^/]+)(?:\/versions(?:\/([^/]+))?)?$/.exec(suffix);
+   const match=/^\/([^/]+)(\/versions(?:\/([^/]+))?)?$/.exec(suffix);
    if(!match)return fail(404,"NOT_FOUND","The requested builder resource was not found.");
    const projectId=decodeURIComponent(match[1]);
-   if(match[2]!==undefined){
+   if(match[2]){
     if(req.method!=="GET")return fail(405,"METHOD_NOT_ALLOWED","This operation is read-only.");
-    if(match[2]===""){
+    if(!match[3]){
      const limit=parseLimit(req.search);if(limit===null)return fail(400,"INVALID_LIMIT","Limit must be between 1 and 100.");
      const data=await service.versions(identity,projectId,{limit});return data?reply(200,{data}):fail(404,"PROJECT_NOT_FOUND","Project not found.");
     }
-    const versionNumber=Number(match[2]);if(!Number.isInteger(versionNumber)||versionNumber<1)return fail(400,"INVALID_VERSION","Version number is invalid.");
+    const versionNumber=Number(match[3]);if(!Number.isInteger(versionNumber)||versionNumber<1)return fail(400,"INVALID_VERSION","Version number is invalid.");
     const data=await service.getVersion(identity,projectId,versionNumber);return data?reply(200,{data}):fail(404,"VERSION_NOT_FOUND","Version not found.");
    }
    if(req.method==="GET"){
