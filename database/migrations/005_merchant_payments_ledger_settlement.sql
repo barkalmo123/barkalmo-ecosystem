@@ -81,7 +81,7 @@ create table if not exists commerce.financial_journal_lines (
  check((debit_minor>0 and credit_minor=0) or (credit_minor>0 and debit_minor=0))
 );
 create index if not exists financial_journal_lines_journal_idx on commerce.financial_journal_lines(tenant_id,journal_id);
-create or replace function commerce.guard_financial_journal_line() returns trigger language plpgsql as $
+create or replace function commerce.guard_financial_journal_line() returns trigger language plpgsql as $$
 declare v_status text;
 begin
  if tg_op in ('UPDATE','DELETE') then
@@ -94,10 +94,10 @@ begin
  end if;
  if tg_op='DELETE' then return old; end if;
  return new;
-end; $;
+end; $$;
 drop trigger if exists financial_journal_lines_guard on commerce.financial_journal_lines;
 create trigger financial_journal_lines_guard before insert or update or delete on commerce.financial_journal_lines for each row execute function commerce.guard_financial_journal_line();
-create or replace function commerce.guard_financial_journal_header() returns trigger language plpgsql as $
+create or replace function commerce.guard_financial_journal_header() returns trigger language plpgsql as $$
 begin
  if tg_op='INSERT' then
   if new.status<>'draft' or new.posted_at is not null then raise exception 'New journals must start as unposted drafts'; end if;
