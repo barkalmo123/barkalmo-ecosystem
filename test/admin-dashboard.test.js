@@ -1,8 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getDashboardSnapshot, getRoleNavigation, filterSurfaces } from "../src/admin/dashboard-model.js";
+import { ADMIN_MODULES } from "../src/admin/navigation.js";
+import { ecosystemRoutes } from "../src/gateway/ecosystem-routes.js";
 
 test("dashboard snapshot counts every mapped ecosystem domain",()=>{const s=getDashboardSnapshot();assert.equal(s.total,s.surfaces.length);assert.equal(Object.values(s.counts).reduce((a,b)=>a+b,0),s.total);});
-test("department manager navigation is permission-filtered",()=>{const groups=getRoleNavigation("Department manager");const items=groups.flatMap(g=>g.items);assert.ok(items.some(x=>x.id==="employees"));assert.ok(!items.some(x=>x.id==="payroll"));});
-test("finance manager receives finance navigation without HR compensation access",()=>{const items=getRoleNavigation("Finance manager").flatMap(g=>g.items);assert.ok(items.some(x=>x.id==="company-finance"));assert.ok(items.some(x=>x.id==="accounting"));assert.ok(!items.some(x=>x.id==="payroll"));});
+test("department manager navigation exposes only granted HR read scopes",()=>{const items=getRoleNavigation("Department manager").flatMap(g=>g.items);assert.ok(items.some(x=>x.id==="employees"));assert.ok(items.some(x=>x.id==="workforce"));assert.ok(!items.some(x=>x.id==="compensation"));assert.ok(!items.some(x=>x.id==="company-finance"));});
+test("finance manager receives company finance but not HR compensation",()=>{const items=getRoleNavigation("Finance manager").flatMap(g=>g.items);assert.ok(items.some(x=>x.id==="company-finance"));assert.ok(!items.some(x=>x.id==="compensation"));assert.ok(!items.some(x=>x.id==="employees"));});
+test("navigation entries resolve to real authenticated gateway route declarations",()=>{const ids=new Set(ecosystemRoutes.map(r=>r.id));assert.ok(ADMIN_MODULES.length>0);for(const module of ADMIN_MODULES){assert.ok(module.href.endsWith(".html"));assert.ok(module.routeIds.length>0);for(const id of module.routeIds)assert.ok(ids.has(id),id);}});
+test("compensation navigation is restricted to its explicit amount-read capability",()=>{const finance=getRoleNavigation("Finance manager").flatMap(g=>g.items);assert.ok(!finance.some(x=>x.sensitive));const ceo=getRoleNavigation("CEO / Director").flatMap(g=>g.items);assert.ok(ceo.some(x=>x.id==="compensation"&&x.sensitive));});
 test("surface filtering supports domain, status and search",()=>{assert.ok(filterSurfaces({domain:"Finance"}).some(x=>x.id==="finance"));assert.ok(filterSurfaces({status:"planned"}).every(x=>x.status==="planned"));assert.ok(filterSurfaces({query:"merchant"}).some(x=>x.id==="eshops"));});
