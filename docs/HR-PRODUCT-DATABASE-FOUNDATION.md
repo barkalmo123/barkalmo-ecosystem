@@ -71,3 +71,12 @@ The migration is intentionally not included in Supabase central migrations. The 
 - That module must export `createHrOnboardingIntegrations({env,platform,pool})` and provide trusted Careers accepted-offer verification, identity verification/activation invitations and private-file verification. An explicit contract validator rejects missing or malformed adapters.
 - The onboarding service reuses the dedicated HR database pool and repositories, while authorization and department scope continue to resolve through central trusted access control.
 - Added the optional environment variable names to `.env.example`. No integration module path, HR database URL or credentials have been configured in Render; the onboarding dispatcher therefore remains unmounted.
+
+
+## Phase 85 — Employee exit persistence and gateway
+
+- Added `database/migrations/013_hr_employee_exit_persistence.sql`, to be applied only after HR migrations 009 and 012 on the dedicated HR database. It stores exit decisions, clearance state, final-payroll review status, access-revocation state and replacement requisition status. It does not store salary or execute payment.
+- Added a PostgreSQL exit-case repository with strict patch allowlisting, optimistic version checks and due-exit lookup.
+- Employee lifecycle persistence now records the exit-case reference atomically with the employment status transition, enabling idempotent recovery after an interrupted revocation saga.
+- Added seven distinct, capability-gated exit route prefixes and an authenticated HTTP dispatcher. The dispatcher is mounted only when the trusted HR integration module provides session-revocation capability.
+- Added repository, route and HTTP boundary tests. Migration 013 remains unapplied because the dedicated HR database has not yet been provisioned.
