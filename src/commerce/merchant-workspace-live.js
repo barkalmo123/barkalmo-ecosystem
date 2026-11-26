@@ -5,7 +5,7 @@ mountBarkalmoSignOut();
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const $=id=>document.getElementById(id),el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 function field(label,id,type="text",placeholder=""){const wrap=el("div","field"),l=el("label","",label),input=el("input","field");input.id=id;input.type=type;input.placeholder=placeholder;wrap.append(l,input);return wrap;}
-function renderPayments(accounts,stores){
+async function renderPayments(accounts,stores){
  const section=$("payments");section.replaceChildren();
  const head=el("div","heading"),left=el("div","");left.append(el("div","eyebrow","MERCHANT PAYMENT SETUP"),el("h1","","Your payment methods"),el("p","","Add your own M-Pesa Till, Paybill or Daraja STK Push credentials. Provider secrets are encrypted on the server."));head.append(left);section.append(head);
  const panel=el("div","card");panel.style.marginTop="18px";
@@ -54,7 +54,7 @@ async function renderFulfilmentPolicies(section,stores){
 
 async function loadPayments(){
  const [s,a]=await Promise.all([api.request("/v1/merchant/stores"),api.request("/v1/merchant/payment-accounts")]);
- stores=s.data?.items||[];renderPayments(a.data?.items||[],stores);
+ stores=s.data?.items||[];await renderPayments(a.data?.items||[],stores);
  const storeSection=$("store");if(storeSection){let banner=$("merchantPublicUrl");if(!banner){banner=el("div","notice info");banner.id="merchantPublicUrl";storeSection.prepend(banner);}const live=stores[0];banner.textContent=live?.publicUrl?"Your shop URL: "+live.publicUrl+" · Status: "+live.status:"Your shop URL will appear here after your business is approved and its storefront is provisioned.";}
 }
 
