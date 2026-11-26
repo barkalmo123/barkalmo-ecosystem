@@ -13,7 +13,7 @@ form.onsubmit=async event=>{
  try{
   const result=await api.request("/v1/merchant/applications",{method:"POST",body:{
    businessName:values.business, businessType:types[values.type]||"other",countryCode:values.country,
-   contactEmail:values.email,contactPhone:values.phone,description:values.description
+   contactEmail:values.email,contactPhone:values.phone,description:values.description,preferredSubdomain:values.slug
   }});
   const app=result.data?.application;
   message.textContent="Application "+(app?.applicationId||"")+" submitted. Status: "+(app?.status||"submitted")+". We will show your shop URL after approval and provisioning.";
