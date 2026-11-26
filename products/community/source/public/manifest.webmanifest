@@ -1,0 +1,12 @@
+{
+  "name": "Barkalmo Community",
+  "short_name": "Barkalmo",
+  "description": "Connect, share and collaborate in Barkalmo Community.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1d4ed8",
+  "icons": [{"src":"/barkalmo-logo.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}
