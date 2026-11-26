@@ -23,7 +23,7 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
      const app=q.rows[0];if(!app||!["submitted","under-review"].includes(app.status))fail("APPLICATION_NOT_APPROVABLE","Application is not awaiting approval.",409);
      const base=app.business_name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18)||"shop";
      const suffix=app.application_id.toLowerCase().replace(/[^a-z0-9]/g,"").slice(-5).padStart(5,"0");
-     const subdomain=base+"-"+suffix,tenantId=idFactory(),storefrontId=idFactory();
+     const requested=app.preferred_subdomain||base;\n     const taken=await client.query("select 1 from commerce.storefronts where lower(subdomain)=lower($1) limit 1",[requested]);\n     const subdomain=taken.rows.length?requested+"-"+suffix:requested,tenantId=idFactory(),storefrontId=idFactory();
      const currency=({KE:"KES",UG:"UGX",TZ:"TZS",RW:"RWF",US:"USD",GB:"GBP",NG:"NGN",ZA:"ZAR"})[String(app.country_code).trim()]||"KES";
      await client.query("insert into commerce.merchant_tenants(tenant_id,application_id,owner_account_id,legal_business_name,trading_name,country_code,default_currency,status) values($1,$2,$3,$4,$4,$5,$6,'active')",[tenantId,app.application_id,app.applicant_account_id,app.business_name,app.country_code,currency]);
      const storefront=await client.query("insert into commerce.storefronts(storefront_id,tenant_id,slug,name,subdomain,status,seo) values($1,$2,$3,$4,$3,'draft','{}'::jsonb) returning storefront_id as \"storefrontId\",slug,name,subdomain,status",[storefrontId,tenantId,subdomain,app.business_name]);
