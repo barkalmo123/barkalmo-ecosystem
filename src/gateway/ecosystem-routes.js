@@ -17,10 +17,11 @@ import { validateGatewayRoutes } from "./route-policy.js";
 import { aiGatewayRoutes } from "./ai-routes.js";
 import { commerceCheckoutRoutes } from "./commerce-checkout-routes.js";
 import { commercePaymentAdminRoutes } from "./commerce-payment-admin-routes.js";
+import { merchantCommerceRoutes } from "./merchant-commerce-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...commercePaymentAdminRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...commercePaymentAdminRoutes, ...merchantCommerceRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -51,7 +52,7 @@ const routeDispatcherIds = Object.freeze({
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
   "hr-onboarding-tasks":"hrEmployeeOnboarding","hr-onboarding-documents":"hrEmployeeOnboarding","hr-onboarding-equipment":"hrEmployeeOnboarding","hr-onboarding-account-activation":"hrEmployeeOnboarding","hr-onboarding-directory":"hrEmployeeOnboarding",
   "hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit","hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit","hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit",
-  "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce","commerce-payment-module-settings":"commercePayments"
+  "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce","commerce-payment-module-settings":"commercePayments","merchant-commerce-api":"merchantCommerce"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
