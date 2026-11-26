@@ -35,4 +35,5 @@ test("every route has exactly one dispatcher mapping", () => {
   assert.deepEqual(Object.keys(ecosystemDispatcherMap).sort(),ecosystemRoutes.map(r=>r.id).sort());
 });
 
+test("account routes separate read access from account mutation access",()=>{const byId=Object.fromEntries(ecosystemRoutes.map(r=>[r.id,r]));assert.deepEqual(byId["admin-account-directory"].methods,["GET"]);assert.deepEqual(byId["admin-account-directory"].requiredCapabilities,["admin:accounts:read"]);assert.deepEqual(byId["admin-account-administration"].methods,["POST","PATCH","DELETE"]);assert.deepEqual(byId["admin-account-administration"].requiredCapabilities,["admin:accounts:manage"]);assert.equal(ecosystemDispatcherMap["admin-account-directory"],"adminAccountAdministration");});
 test("audit producer intake is machine authenticated and has no browser-user capability",()=>{const route=ecosystemRoutes.find(r=>r.id==="audit-event-ingest");assert.equal(route.authenticationRequired,false);assert.deepEqual(route.requiredCapabilities,[]);});
