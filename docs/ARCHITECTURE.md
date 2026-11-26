@@ -26,3 +26,9 @@ Legacy GitHub repositories and Pory/Airtable content are imported as source and 
 Public customer/business registration remains open. Staff and authority roles are invitation-only and attach to existing verified accounts. Authorization comes from server-verified roles and capabilities, never client metadata.
 
 Keep old deployments, the HR database and Pory intact until data parity, route tests, account continuity, backups, security review and rollback are verified. Keep Render on the existing free/starter arrangement unless the user approves otherwise.
+
+## Barkalmo AI Engine
+
+Barkalmo AI is a shared, provider-neutral service for the ecosystem and its products. Applications call it through a server-only client using an application ID/key and a short-lived HMAC-signed account context. Groq and Gemini are supported provider choices/fallbacks from the existing AI-engine configuration; Anthropic is optional and must remain disabled when its account has no available credit; Ollama is optional and remains off until a managed host is provisioned. Provider API keys stay on the AI Engine service and are never exposed to browsers or individual product databases.
+
+Product adapters pass the verified ecosystem account ID, not a client-supplied identity. The engine is an AI capability service, not a database: it must not merge product data stores. Each product must apply its own authorization, consent, data-minimization, rate limits, audit and human-approval rules before sending contextual data. HR data is never sent to AI without an explicit authorized HR workflow, scoped fields, consent/policy review and a dedicated server-side HR adapter; the AI Engine itself has no direct HR database credentials. Barkalmo DB v1.0 remains a separate product and may call the shared engine through its application credentials.

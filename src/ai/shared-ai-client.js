@@ -1,0 +1,48 @@
+import {createHmac} from "node:crypto";
+
+const text=value=>typeof value==="string"&&value.trim().length>0;
+const safeError=()=>Object.assign(new Error("Barkalmo AI is temporarily unavailable. Please try again later."),{code:"AI_UNAVAILABLE"});
+
+/** Server-only client for the shared Barkalmo AI Engine. Provider keys never belong here. */
+export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>Date.now()}={}){
+ const base=String(env.BARKALMO_AI_ENGINE_URL||"").replace(/\\/+$/,"");
+ const appId=env.BARKALMO_AI_APP_ID,key=env.BARKALMO_AI_APP_KEY,secret=env.BARKALMO_AI_CONTEXT_SECRET;
+ let endpoint=null;
+ if(base){
+  try{endpoint=new URL(base);}catch{throw new Error("BARKALMO_AI_ENGINE_URL must be a valid HTTPS URL.");}
+  if(endpoint.protocol!=="https:"&&endpoint.hostname!=="localhost"&&endpoint.hostname!=="127.0.0.1")throw new Error("Barkalmo AI Engine must use HTTPS.");
+ }
+ const configured=!!(endpoint&&text(appId)&&text(key)&&typeof secret==="string"&&secret.length>=32);
+ function signContext(userId){
+  const now=Math.floor(clock()/1000);
+  const payload=Buffer.from(JSON.stringify({aud:appId,sub:userId,iat:now,exp:now+300})).toString("base64url");
+  const signature=createHmac("sha256",secret).update(payload).digest("base64url");
+  return payload+"."+signature;
+ }
+ return Object.freeze({
+  configured,
+  async chat({userId,message,history=[]}={}){
+   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
+   if(!text(message)||message.trim().length>8000)throw new TypeError("Message must contain 1–8000 characters.");
+   if(!Array.isArray(history)||history.length>12)throw new TypeError("Conversation history is invalid.");
+   const prior=history.map(item=>{
+    if(!item||!["user","assistant"].includes(item.role)||!text(item.content)||item.content.length>8000)throw new TypeError("Conversation history contains an invalid message.");
+    return {role:item.role,content:item.content};
+   });
+   let response;
+   try{
+    response=await fetchImpl(endpoint.toString().replace(/\\/$/,"")+"/v1/chat",{
+     method:"POST",
+     headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
+     body:JSON.stringify({messages:[...prior,{role:"user",content:message.trim()}],max_tokens:1200,temperature:0.2}),
+     signal:AbortSignal.timeout(100000)
+    });
+   }catch{throw safeError();}
+   if(!response.ok)throw safeError();
+   const data=await response.json().catch(()=>null);
+   if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
+   return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",fallback_used:data.fallback_used===true,request_id:text(data.request_id)?data.request_id:null});
+  }
+ });
+}
