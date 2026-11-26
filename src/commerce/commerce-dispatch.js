@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import { CheckoutError, createCheckoutService } from "./checkout.js";
 import { createCheckoutDispatch } from "./checkout-http.js";
 import { createPostgresCheckoutRepository } from "./postgres-checkout-repository.js";
