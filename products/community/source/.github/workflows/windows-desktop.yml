@@ -1,0 +1,51 @@
+name: Build and publish Barkalmo Windows Desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'desktop-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: barkalmo-windows-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build Windows installer
+        run: npm run desktop:dist
+      - name: Publish Windows installer and updater metadata
+        env:
+          SUPABASE_URL: https://qgwwnsofmdzrufhcgcpx.supabase.co
+          SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnd3duc29mbWR6cnVmaGNnY3B4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI5NTAzMTksImV4cCI6MjEwODUyNjMxOX0.MydN2heQVjoz4BzmO_j9XEMhYhVmF2kRm9JiDOUUxFs
+          DOWNLOAD_UPLOAD_TOKEN: ${{ secrets.DOWNLOAD_UPLOAD_TOKEN }}
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter '*.exe' | Select-Object -First 1
+          if (-not $installer) { throw 'Windows installer was not generated.' }
+          node scripts/publish-download.cjs $installer.FullName windows/$($installer.Name) application/octet-stream
+          node scripts/publish-download.cjs $installer.FullName windows/latest.exe application/octet-stream
+          node scripts/publish-download.cjs dist/latest.yml windows/latest.yml text/yaml
+      - name: Keep build artifacts for diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: barkalmo-community-windows
+          path: |
+            dist/*.exe
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 14
