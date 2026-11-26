@@ -6,7 +6,7 @@ create table if not exists commerce.customer_notification_preferences (
   phone_e164 text,
   updated_at timestamptz not null default now(),
   constraint customer_notification_preferences_phone_e164_check
-    check (phone_e164 is null or phone_e164 ~ '^\\+[1-9][0-9]{7,14}$'),
+    check (phone_e164 is null or phone_e164 ~ '^\+[1-9][0-9]{7,14}$'),
   constraint customer_notification_preferences_sms_phone_check
     check (not sms_enabled or phone_e164 is not null),
   constraint customer_notification_preferences_whatsapp_phone_check
