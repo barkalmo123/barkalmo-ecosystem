@@ -18,7 +18,7 @@ All endpoints require a verified gateway identity. The gateway splits the namesp
 - Read and mutation capabilities are checked independently at both gateway admission and the domain-service boundary. The directory route cannot invoke mutation methods, and the mutation route cannot invoke directory reads. UI visibility is not authorization.
 - Directory responses use an explicit safe projection and never expose password hashes, session tokens, invitation tokens, provider access tokens or recovery secrets.
 - Invitation delivery is queued transactionally. The identity adapter must generate a high-entropy, single-use token, store only a secure hash, enforce expiry and rate limits, and deliver through an outbox worker. The token is never returned to this API.
-- Account email is not used to automatically link external identities. Linking requires an independently verified provider subject and uniqueness checks.
+- Supabase Auth identities are linked to central accounts by the verified immutable Auth subject (UUID), never by email matching alone. Other external providers still require an independently verified, one-time provider assertion and uniqueness checks.
 - Suspension and account closure revoke active sessions. Status changes require an injected policy to protect privileged/system accounts and avoid disabling the final recovery administrator. Closing accounts is terminal in this endpoint.
 - Unlinking an external identity requires a policy check that prevents account lockout.
 - Every mutation requires a reason and writes an audit record in the same durable transaction.
@@ -59,3 +59,12 @@ The central identity, access-control and invitation schema migrations have been 
 - The shared workspace home reads only server-resolved roles and capabilities. A single authorized workspace is opened automatically; accounts with multiple authorized workspaces receive a selector; accounts without approved grants receive a safe unassigned state.
 - Added tests for the customer landing path and for forged public metadata failing to grant staff/admin workspaces.
 - Applied and verified migration `20261126210000_public_customer_workspace_default.sql`. The Auth trigger is installed. New signup behavior still requires the Supabase Auth provider settings and an end-to-end signup test; Render deployment and API adapter readiness remain separate gates.
+
+
+## Phase 79 — Supabase Auth identity binding
+
+- Corrected a critical integration gap: public Supabase Auth signups were projected into `identity_private.accounts`, but the gateway's active-identity check also requires a `supabase-auth` external identity link. Without that link, ordinary public signups could authenticate with Supabase but would be denied by the ecosystem gateway.
+- Applied migration `20261126220000_supabase_auth_external_identity_projection.sql`. The Auth trigger now creates the external identity link using the immutable Supabase Auth user UUID, never an email-based match. Existing Auth users are backfilled idempotently.
+- Verified the remote migration history, trigger definition, and that both existing Auth identities have active central identity links. Existing super-admin role assignments were not changed.
+- New verified public signups now follow this chain: Auth user -> central account -> immutable provider-subject link -> baseline customer role (only if no active role already exists) -> server-resolved workspace.
+- End-to-end public signup remains gated on Supabase Auth signup/confirmation settings, frontend environment configuration and live API/preview verification. Invitation delivery remains gated on provisioning the outbox worker and Resend environment secrets.
