@@ -43,11 +43,11 @@ export function createAcademyDispatch({pool}={}){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to save lesson progress.");
     const b=parseBody(req.body),lessonId=b?.lessonId,status=b?.status;
     if(!text(lessonId)||!/^[0-9a-f-]{36}$/i.test(lessonId)||!["in_progress","completed"].includes(status))return fail(400,"INVALID_PROGRESS","Provide a valid lesson and progress status.");
-    const q=await pool.query(`insert into academy_private.lesson_progress(enrollment_id,lesson_id,status,started_at,completed_at,updated_at)
+    const q=await pool.query(`insert into academy_private.lesson_progress as existing(enrollment_id,lesson_id,status,started_at,completed_at,updated_at)
       select e.id,l.id,$3,now(),case when $3='completed' then now() else null end,now()
       from academy_private.enrollments e join academy_private.course_modules m on m.course_id=e.course_id join academy_private.lessons l on l.module_id=m.id
       where e.learner_account_id=$1 and e.status='active' and l.id=$2 and l.published=true
-      on conflict(enrollment_id,lesson_id) do update set status=excluded.status,completed_at=case when excluded.status='completed' then now() else academy_private.lesson_progress.completed_at end,updated_at=now()
+      on conflict(enrollment_id,lesson_id) do update set status=case when existing.status='completed' then 'completed' else excluded.status end,completed_at=case when excluded.status='completed' then now() else existing.completed_at end,updated_at=now()
       returning status,started_at as "startedAt",completed_at as "completedAt"`,[actor,lessonId,status]);
     if(!q.rowCount)return fail(403,"LEARNING_ACCESS_PENDING","An active enrolment is required to update lesson progress.");
     return reply(200,{data:q.rows[0]});
