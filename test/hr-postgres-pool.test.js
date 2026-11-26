@@ -12,3 +12,25 @@ test("HR pool enforces TLS and uses a bounded free-tier connection pool",()=>{
 test("HR pool rejects disabled TLS",()=>{
  assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{BARKALMO_HR_DATABASE_URL:"postgres://user:pass@host/postgres?sslmode=disable"}}),/TLS is mandatory/);
 });
+
+test("HR pool builds a bounded TLS session-pooler URL from separately stored credentials",()=>{
+ const pool=createHrPostgresPool({Pool:FakePool,env:{
+  BARKALMO_HR_DATABASE_HOST:"aws-1-eu-west-1.pooler.supabase.com",
+  BARKALMO_HR_DATABASE_USER:"barkalmo_hr_runtime.projectref",
+  BARKALMO_HR_DATABASE_PASSWORD:"secret-with-safe-characters"
+ }});
+ assert.match(pool.options.connectionString,/barkalmo_hr_runtime\.projectref/);
+ assert.match(pool.options.connectionString,/aws-1-eu-west-1\.pooler\.supabase\.com:5432\/postgres/);
+ assert.equal(pool.options.ssl.rejectUnauthorized,true);assert.equal(pool.options.max,3);
+});
+test("HR pool refuses incomplete or non-Supabase host component configuration",()=>{
+ assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{BARKALMO_HR_DATABASE_USER:"u",BARKALMO_HR_DATABASE_PASSWORD:"p"}}),/all of BARKALMO_HR_DATABASE_HOST/);
+ assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{BARKALMO_HR_DATABASE_HOST:"localhost",BARKALMO_HR_DATABASE_USER:"u",BARKALMO_HR_DATABASE_PASSWORD:"p"}}),/exact Supabase shared session-pooler/);
+});
+test("HR pool refuses mixed URL and component configuration",()=>{
+ assert.throws(()=>createHrPostgresPool({Pool:FakePool,env:{
+  BARKALMO_HR_DATABASE_URL:"postgres://user:pass@host/postgres",
+  BARKALMO_HR_DATABASE_HOST:"aws-1-eu-west-1.pooler.supabase.com",
+  BARKALMO_HR_DATABASE_USER:"user",BARKALMO_HR_DATABASE_PASSWORD:"pass"
+ }}),/either BARKALMO_HR_DATABASE_URL/);
+});
