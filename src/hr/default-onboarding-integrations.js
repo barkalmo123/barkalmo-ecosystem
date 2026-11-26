@@ -1,3 +1,4 @@
+import {createPrivateHrDocumentAdapter} from "./private-document-adapter.js";
 /**
  * In-process, server-only Careers -> HR bridge.
  * Careers records stay in the central pool; HR records stay in the dedicated HR pool.
