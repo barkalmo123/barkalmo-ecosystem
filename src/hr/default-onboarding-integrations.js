@@ -23,12 +23,16 @@ export function createHrOnboardingIntegrations({centralPool,platform}={}){
   async listPendingHireHandoffs(){
    const q=await centralPool.query(`select h.id as "handoffId",h.application_id as "applicationId",
       h.offer_id as "offerId",h.department_id as "departmentId",h.position_id as "positionId",
-      h.created_at as "acceptedAt"
+      h.status,h.created_at as "acceptedAt"
      from careers_private.hire_handoffs h
      join careers_private.offers o on o.id=h.offer_id
-     where h.status='pending_hr_onboarding' and o.status='accepted'
+     where h.status in ('awaiting_hr_routing','pending_hr_onboarding') and o.status='accepted'
      order by h.created_at asc limit 100`);
    return q.rows||[];
+  },
+  async routeHireHandoff({handoffId,departmentId,positionId,routedBy}){
+   const q=await centralPool.query("update careers_private.hire_handoffs set department_id=$2::uuid,position_id=$3,status='pending_hr_onboarding',routed_by=$4::uuid,routed_at=now(),updated_at=now() where id=$1::uuid and status='awaiting_hr_routing' returning id as \"handoffId\",department_id as \"departmentId\",position_id as \"positionId\",status,routed_at as \"routedAt\"",[handoffId,departmentId,positionId||"unassigned",routedBy]);
+   return q.rows?.[0]||null;
   },
   async markHireHandoffReceived({handoffId}){
    const q=await centralPool.query("update careers_private.hire_handoffs set status='received_by_hr',received_at=coalesce(received_at,now()),updated_at=now() where id=$1::uuid and status='pending_hr_onboarding' returning id,status",[handoffId]);
