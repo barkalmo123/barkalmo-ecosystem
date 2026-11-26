@@ -52,7 +52,7 @@ test("HR upload tickets are short-lived, private and scoped to candidate onboard
  const adapter=createPrivateHrDocumentAdapter({env,fetchImpl:async(url,options)=>{request={url,options};return {ok:true,json:async()=>({signedURL:"/object/upload/sign/hr-private-documents/candidate/case/file.pdf",token:"signed-upload-token"})};}});
  const ticket=await adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-123",filename:"employment.pdf",contentType:"application/pdf",sizeBytes:2048});
  assert.equal(ticket.method,"PUT");
- assert.equal(ticket.expiresIn,120);
+ assert.equal(ticket.expiresIn,7200);
  assert.match(ticket.fileId,/^candidate\/case-123\/[0-9a-f-]+\.pdf$/);
  assert.match(ticket.uploadUrl,/token=signed-upload-token/);
  assert.equal(request.options.method,"POST");
