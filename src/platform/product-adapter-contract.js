@@ -19,6 +19,7 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "commercePayments",
   "merchantCommerce",
   "merchantPaymentSettings",
+  "merchantOnboarding",
   "commerceCatalogueAdmin"
 ]);
 
