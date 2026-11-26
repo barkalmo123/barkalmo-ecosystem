@@ -71,7 +71,7 @@ begin
   if role_row.scope='department' and inv.invited_department_id is distinct from role_row.department_id then return; end if;
   if role_row.scope='global' and inv.invited_department_id is not null then return; end if;
   insert into access_private.role_assignments(account_id,role_id,department_id,assigned_by,reason_hash,assigned_at)
-  values(acct.id,role_row.id,inv.invited_department_id,inv.created_by,encode(digest('invitation:'||inv.id,'sha256'),'hex'),p_accepted_at)
+  values(acct.id,role_row.id,inv.invited_department_id,inv.created_by,encode(sha256(convert_to('invitation:'||inv.id,'UTF8')),'hex'),p_accepted_at)
   on conflict do nothing;
  end if;
  update identity_private.invitations set status='accepted',consumed_by=p_subject,consumed_at=p_accepted_at where id=inv.id;
