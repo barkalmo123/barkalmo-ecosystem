@@ -1,0 +1,67 @@
+# Free-tier deployment for Barkalmo Code Studio.
+# Render Free web services sleep after inactivity. Render Free Postgres expires
+# after 30 days, so persistent user/project data must use a separately managed
+# persistent database on a free plan. This Blueprint intentionally creates none.
+
+services:
+  - type: web
+    name: barkalmo-runtime-worker
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: execution-worker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: EXECUTION_GATEWAY_TOKEN
+        sync: false
+
+  - type: web
+    name: barkalmo-code-studio-api
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm install --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DB_POOL_MAX
+        value: "3"
+      - key: APP_ORIGINS
+        fromService:
+          name: barkalmo-code-studio-web
+          type: web
+          property: host
+      - key: AI_MODEL
+        value: gpt-4.1-mini
+      - key: BARKALMO_EXECUTION_GATEWAY_URL
+        fromService:
+          name: barkalmo-runtime-worker
+          type: web
+          property: host
+      - key: BARKALMO_EXECUTION_GATEWAY_TOKEN
+        sync: false
+
+  - type: web
+    name: barkalmo-code-studio-web
+    runtime: static
+    buildCommand: npm install --no-audit --no-fund && npm run build
+    staticPublishPath: ./dist
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        fromService:
+          name: barkalmo-code-studio-api
+          type: web
+          property: host

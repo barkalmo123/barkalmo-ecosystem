@@ -1,0 +1,51 @@
+name: Isolated execution worker
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "execution-worker/**"
+      - "server/**"
+      - ".github/workflows/execution-worker.yml"
+  push:
+    branches: [main, feature/cloud-foundation]
+    paths:
+      - "execution-worker/**"
+      - "server/**"
+      - ".github/workflows/execution-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasi-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: execution-worker/requirements.txt
+      - name: Install worker dependencies
+        run: pip install -r execution-worker/requirements.txt
+      - name: Build worker container (includes pinned WASI SDK)
+        run: docker build -t barkalmo-runtime-worker ./execution-worker
+      - name: Run worker unit tests inside the toolchain image
+        run: docker run --rm --entrypoint python barkalmo-runtime-worker -m unittest discover -s /app/tests -v
+
+  api-syntax:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install API dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check API JavaScript syntax
+        run: npm run check

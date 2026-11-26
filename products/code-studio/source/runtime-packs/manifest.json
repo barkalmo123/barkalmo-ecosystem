@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-11-22",
+  "policy": "fail-closed",
+  "note": "Catalogue entries are planning metadata only until a release is pinned and its SHA-256 is committed. No installer may treat an entry with a null sha256 as installable.",
+  "runtimes": [
+    {
+      "id": "node",
+      "languageIds": [
+        "javascript",
+        "typescript"
+      ],
+      "displayName": "Node.js LTS",
+      "versionPolicy": "pinned-lts",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "official-node-distribution",
+      "sha256": null,
+      "executionAdapter": "node"
+    },
+    {
+      "id": "python",
+      "languageIds": [
+        "python"
+      ],
+      "displayName": "CPython",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "python-org-or-python-build-standalone",
+      "sha256": null,
+      "executionAdapter": "python"
+    },
+    {
+      "id": "jdk",
+      "languageIds": [
+        "java",
+        "kotlin"
+      ],
+      "displayName": "Eclipse Temurin JDK",
+      "versionPolicy": "pinned-lts",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "adoptium-api",
+      "sha256": null,
+      "executionAdapter": "java"
+    },
+    {
+      "id": "go",
+      "languageIds": [
+        "go"
+      ],
+      "displayName": "Go",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "go-dev-downloads",
+      "sha256": null,
+      "executionAdapter": "go"
+    },
+    {
+      "id": "rust",
+      "languageIds": [
+        "rust"
+      ],
+      "displayName": "Rust stable",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "rustup-distribution",
+      "sha256": null,
+      "executionAdapter": "rust"
+    },
+    {
+      "id": "dotnet",
+      "languageIds": [
+        "csharp",
+        "fsharp",
+        "vbnet"
+      ],
+      "displayName": ".NET SDK LTS",
+      "versionPolicy": "pinned-lts",
+      "platforms": [
+        "windows-x64",
+        "windows-arm64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "dotnet-installable-archive",
+      "sha256": null,
+      "executionAdapter": "dotnet"
+    },
+    {
+      "id": "php",
+      "languageIds": [
+        "php"
+      ],
+      "displayName": "PHP CLI",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "php-net-or-os-specific-build",
+      "sha256": null,
+      "executionAdapter": "php"
+    },
+    {
+      "id": "ruby",
+      "languageIds": [
+        "ruby"
+      ],
+      "displayName": "Ruby",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "ruby-installer-or-portable-build",
+      "sha256": null,
+      "executionAdapter": "ruby"
+    },
+    {
+      "id": "r",
+      "languageIds": [
+        "r"
+      ],
+      "displayName": "R",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "cran-or-platform-build",
+      "sha256": null,
+      "executionAdapter": "r"
+    },
+    {
+      "id": "gcc",
+      "languageIds": [
+        "c",
+        "cpp"
+      ],
+      "displayName": "GCC toolchain",
+      "versionPolicy": "pinned-stable",
+      "platforms": [
+        "windows-x64",
+        "linux-x64",
+        "linux-arm64",
+        "macos-x64",
+        "macos-arm64"
+      ],
+      "archive": "platform-toolchain-build",
+      "sha256": null,
+      "executionAdapter": "gcc"
+    }
+  ]
+}
