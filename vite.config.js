@@ -20,6 +20,7 @@ export default defineConfig({
         "account-security.html",
         "admin-dashboard.html",
         "admin-ai.html",
+        "admin-payments.html",
         "ai-assistant/index.html",
         "admin-accounts.html",
         "admin-audit.html",
