@@ -1,0 +1,11 @@
+{
+  "name": "@barkalmo/db",
+  "version": "0.3.0",
+  "description": "JavaScript SDK for Barkalmo DB (zero dependencies, Node 18+ and modern browsers)",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}
