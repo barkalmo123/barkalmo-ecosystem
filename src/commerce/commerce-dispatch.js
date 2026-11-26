@@ -99,7 +99,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const match=/^\/v1\/marketplace\/storefronts\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(request.pathname);
     if(!match)return reply(404,{error:{code:"STOREFRONT_NOT_FOUND",requestId:request.requestId}});
     const {rows}=await pool.query(`
-      select s.storefront_id as "storefrontId",s.slug,s.name,s.subdomain,s.seo,
+      select s.storefront_id as "storefrontId",s.slug,s.name,s.subdomain,s.seo,s.theme_id as "themeId",s.content,
              t.trading_name as "merchantName",t.country_code as "countryCode",t.default_currency as currency
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
        where s.slug=$1 and s.status='published' and t.status='active' limit 1`,[match[1]]);
