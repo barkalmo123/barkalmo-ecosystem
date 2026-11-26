@@ -20,7 +20,7 @@ export function createCustomerNotificationPreferencesDispatch({pool}={}){
   if(!input||typeof input!=="object"||Array.isArray(input))return fail(400,"INVALID_INPUT","Provide a valid preferences object.",request.requestId);
   for(const key of ["marketingEmailEnabled","smsEnabled","whatsappEnabled"])if(typeof input[key]!=="boolean")return fail(400,"INVALID_PREFERENCE",key+" must be true or false.",request.requestId);
   const phone=typeof input.phoneE164==="string"?input.phoneE164.trim():"";
-  if(phone&&!/^\\+[1-9][0-9]{7,14}$/.test(phone))return fail(400,"INVALID_PHONE","Enter a phone number in international format, for example +2547XXXXXXXX.",request.requestId);
+  if(phone&&!/^\+[1-9][0-9]{7,14}$/.test(phone))return fail(400,"INVALID_PHONE","Enter a phone number in international format, for example +2547XXXXXXXX.",request.requestId);
   if((input.smsEnabled||input.whatsappEnabled)&&!phone)return fail(400,"PHONE_REQUIRED","Add an international phone number before enabling SMS or WhatsApp preferences.",request.requestId);
   try{
    const q=await pool.query(`insert into commerce.customer_notification_preferences(account_id,marketing_email_enabled,sms_enabled,whatsapp_enabled,phone_e164)
