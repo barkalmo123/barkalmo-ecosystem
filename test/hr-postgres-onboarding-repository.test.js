@@ -21,9 +21,9 @@ test("onboarding handoff reads and case lists map private HR records",async()=>{
  assert.equal(record.employeeId,"emp-1");
  assert.deepEqual(record.tasks,[{key:"personal_details",status:"pending"}]);
  assert.equal("documents" in record,false);
- const rows=await repository.listCases({limit:10,excludePrivateDocuments:true});
+ const rows=await repository.listCases({limit:10,departmentIds:["dep-1"],excludePrivateDocuments:true});
  assert.equal(rows.length,1);
- assert.match(calls.at(-1).sql,/order by created_at desc,id limit/);
+ assert.match(calls.at(-1).sql,/department_id=any\(\$2::uuid\[\]\)/);assert.deepEqual(calls.at(-1).values,[10,["dep-1"]]);
 });
 test("case updates use an atomic expected-version predicate and only approved fields",async()=>{
  const {repository,calls}=setup();
