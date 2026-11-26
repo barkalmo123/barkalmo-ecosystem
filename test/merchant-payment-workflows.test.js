@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createMerchantFulfilmentDispatch} from "../src/commerce/merchant-fulfilment-http.js";
+import {createMerchantPaymentReviewDispatch} from "../src/commerce/merchant-payment-review-http.js";
+import {ecosystemRoutes,ecosystemDispatcherMap,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
+
+const route={id:"merchant-fulfilment-settings",productId:"business-eshops"};
+const req=(method,pathname,body,identity={subject:"merchant-1"},search="")=>({method,pathname,body:body===undefined?null:new TextEncoder().encode(JSON.stringify(body)),identity,requestId:"req-123456",search});
+const json=async response=>({status:response.status,body:await response.json()});
+
+test("merchant fulfilment and admin payment review routes are registered",()=>{
+ assert.deepEqual(validateEcosystemRoutes(),[]);
+ assert.equal(ecosystemDispatcherMap["merchant-fulfilment-settings"],"merchantFulfilment");
+ assert.equal(ecosystemDispatcherMap["commerce-merchant-payment-account-review"],"commerceMerchantPaymentReview");
+ assert.ok(ecosystemRoutes.some(x=>x.id==="merchant-fulfilment-settings"));
+ assert.ok(ecosystemRoutes.some(x=>x.id==="commerce-merchant-payment-account-review"));
+});
+
+test("merchant fulfilment settings require an authenticated identity",async()=>{
+ const dispatch=createMerchantFulfilmentDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>({query:async()=>({rows:[]}),release(){}})}});
+ const out=await json(await dispatch(route,req("GET","/v1/merchant/fulfilment-policies",undefined,null,"?tenantId=tenant-1")));
+ assert.equal(out.status,401);
+});
+
+test("merchant shipping zone writes require tenant ownership and create a saved zone",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select t.tenant_id,t.default_currency"))return {rows:[{tenant_id:"tenant-1",default_currency:"KES"}]};if(sql.includes("select shipping_profile_id"))return {rows:[]};if(sql.includes("select shipping_zone_id"))return {rows:[]};if(sql.includes("returning shipping_zone_id"))return {rows:[{shippingZoneId:"zone-1",zoneName:"Kenya",countries:["KE"],rateMinor:25000,currency:"KES",freeShippingThresholdMinor:null}]};return {rows:[]};},release(){}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>client};
+ let n=0;const dispatch=createMerchantFulfilmentDispatch({pool,idFactory:()=>("id-"+(++n))});
+ const out=await json(await dispatch(route,req("POST","/v1/merchant/fulfilment-policies/shipping-zones",{tenantId:"tenant-1",zoneName:"Kenya",countries:["KE"],rateMinor:25000,currency:"KES",reason:"Approved delivery fee"})));
+ assert.equal(out.status,201);
+ assert.equal(out.body.data.shippingZone.shippingZoneId,"zone-1");
+ assert.ok(statements.includes("commit"));
+});
+
+test("merchant tax policy rejects unregistered businesses with a non-zero rate",async()=>{
+ const dispatch=createMerchantFulfilmentDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>({query:async()=>({rows:[]}),release(){}})}});
+ const out=await json(await dispatch(route,req("POST","/v1/merchant/fulfilment-policies/tax",{tenantId:"tenant-1",countryCode:"KE",currency:"KES",taxRegistered:false,taxName:"VAT",ratePercent:16,reason:"Tax settings approved"})));
+ assert.equal(out.status,400);
+ assert.equal(out.body.error.code,"TAX_RATE_CONFLICT");
+});
+
+test("admin payment account review verifies and enables only after a recorded reference",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select payment_account_id,tenant_id,method"))return {rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:"encrypted"}]};if(sql.includes("returning payment_account_id as"))return {rows:[{paymentAccountId:"account-1",tenantId:"tenant-1",method:"daraja_stk",status:"verified",enabled:true,verifiedAt:"now",verificationReference:"test-123"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantPaymentReviewDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Successful provider test",reason:"Daraja test payment checked",enable:true},{subject:"admin-1"})));
+ assert.equal(out.status,200);assert.equal(out.body.data.paymentAccount.enabled,true);assert.ok(statements.includes("commit"));
+});
+
+test("admin cannot verify Daraja without stored credentials",async()=>{
+ const client={query:async(sql)=>sql.includes("select payment_account_id,tenant_id,method")?{rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:null}]}:{rows:[]},release(){}};
+ const dispatch=createMerchantPaymentReviewDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Provider test",reason:"Tested",enable:true},{subject:"admin-1"})));
+ assert.equal(out.status,400);assert.equal(out.body.error.code,"DARAJA_CREDENTIALS_MISSING");
+});
