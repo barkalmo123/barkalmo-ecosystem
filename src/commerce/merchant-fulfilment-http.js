@@ -23,6 +23,7 @@ export function createMerchantFulfilmentDispatch({pool,idFactory=randomUUID}={})
    }
    if(request.method==="POST"&&request.pathname==="/v1/merchant/fulfilment-policies/shipping-zones"){
     const v=parse(request.body),tenantId=text(v.tenantId,"Business"),zoneName=text(v.zoneName,"Shipping zone",120),currency=text(v.currency,"Currency",3).toUpperCase();
+    if(typeof v.reason!=="string"||v.reason.trim().length<12||v.reason.trim().length>500)fail("CHANGE_REASON_REQUIRED","A shipping policy reason of 12 to 500 characters is required.");
     const countries=Array.isArray(v.countries)?[...new Set(v.countries.map(x=>String(x).toUpperCase()))]:[];
     if(!countries.length||countries.some(x=>!/^[A-Z]{2}$/.test(x)))fail("INVALID_COUNTRIES","Select at least one valid two-letter country code.");
     if(!/^[A-Z]{3}$/.test(currency))fail("INVALID_CURRENCY","Use a three-letter currency code.");
@@ -49,6 +50,7 @@ export function createMerchantFulfilmentDispatch({pool,idFactory=randomUUID}={})
    }
    if(request.method==="POST"&&request.pathname==="/v1/merchant/fulfilment-policies/tax"){
     const v=parse(request.body),tenantId=text(v.tenantId,"Business"),countryCode=text(v.countryCode,"Country",2).toUpperCase(),currency=text(v.currency,"Currency",3).toUpperCase();
+    if(typeof v.reason!=="string"||v.reason.trim().length<12||v.reason.trim().length>500)fail("CHANGE_REASON_REQUIRED","A tax policy reason of 12 to 500 characters is required.");
     if(!/^[A-Z]{2}$/.test(countryCode)||!/^[A-Z]{3}$/.test(currency))fail("INVALID_TAX_SCOPE","Select a valid country and currency.");
     if(typeof v.taxRegistered!=="boolean")fail("TAX_STATUS_REQUIRED","Confirm whether the business is registered to collect this tax.");
     const taxName=text(v.taxName||"VAT","Tax name",60),ratePercent=Number(v.ratePercent);
