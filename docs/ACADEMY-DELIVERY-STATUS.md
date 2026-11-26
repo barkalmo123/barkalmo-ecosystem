@@ -6,24 +6,33 @@
 - Academy administrator course directory and controlled course configuration: title, level, description, fee, currency, pricing state, duration, delivery modes, publication, enrolment window, facilitator display name and tutor account assignment.
 - Tutor workspace limited to courses assigned to the signed-in tutor account.
 - Tutor module creation and lesson draft authoring with structured JSON content and estimated lesson time.
-- Lesson publication controls; lessons are created unpublished and only published after staff review.
-- Standalone learner portal at `/academy.html` and staff/tutor workspace at `/academy-operations.html`.
+- Learner payment-reference submission API and portal form. Submissions remain pending review and do not unlock learning access.
+- Academy quotation workflow for courses without a published fixed fee.
+- Academy staff enrolment queue, payment-reference review, rejection and verified-payment activation.
+- Payment activation checks the submitted amount and currency against the course fee or issued quote. Only an authorized verification action activates the enrolment.
+- Standalone learner portal at `/academy.html`, staff/tutor workspace at `/academy-operations.html`, and enrolment/payment review workspace at `/academy-enrolments.html`.
 
 ## Authorization and data boundaries
-- Academy administrator operations require the existing trusted `admin:products:manage` capability.
-- Tutor operations require `academy:tutor:manage` and verify the signed-in account is assigned to the course. A tutor cannot manage another tutor's course.
+- Course management requires `admin:academy:courses:manage`.
+- Tutor assignment additionally requires `admin:academy:tutors:manage`.
+- Learner/enrolment queue access requires `admin:academy:learners:read`.
+- Payment verification requires the dedicated `admin:academy:payments:verify` capability.
+- Tutor APIs require `academy:tutor:workspace` and verify that the signed-in account is assigned to the course. A tutor cannot manage another tutor's course.
 - All records remain in `academy_private`, separate from HR and the independent Family System, LMS School and Barkalmo DB.
-- The operations API uses the shared Ecosystem database pool and trusted access resolver; no client-side role claims grant privileges.
+- The operations APIs use the shared Ecosystem database pool and trusted access resolver; no client-side role claims grant privileges.
 - Academy tables retain forced RLS; the backend uses the trusted server-side pool.
 
 ## Commercial and course-data safeguards
 - The three confirmed Digital Marketing prices remain KSh 3,000 / 6,000 / 7,000, with Agnes Adongo as facilitator and four weekly modules per tier.
-- Other catalogue course fees, levels, duration and facilitator details remain unconfirmed until an authorized administrator supplies them. The UI explicitly allows these to remain blank.
-- Course keys are immutable. Fixed-price courses must use a configured fee; quote-required courses remain without a fixed fee.
+- Other catalogue course fees, levels, duration and facilitator details remain unconfirmed until an authorized administrator supplies them. The UI allows these to remain unset.
+- Course keys are immutable. Quote-required enrolments remain `awaiting_quote` until a quotation is issued; they then move to `awaiting_payment`.
+- Payment references are unique. Learner submissions never activate access. Verification is an explicit staff action and checks exact amount/currency; rejected references leave the enrolment awaiting payment.
+- The current workflow is a manual payment-reference review process, not an automated M-Pesa, Paystack or bank gateway integration. Secure receipt uploads and automated provider callbacks remain future work.
 - Creating a module or lesson does not publish it. Draft lesson content is not available to learners.
 
 ## Still pending
-- Verified payment reconciliation and enrolment activation.
+- Automated payment gateway integration and reconciliation (provider selection/configuration required).
+- Secure payment proof uploads.
 - Module publication workflow and richer lesson editor / secure attachments.
 - Assessment authoring, grading, tutor feedback, learner schedules and attendance.
 - Certificate issuance and public verification.
