@@ -9,6 +9,7 @@ export default defineConfig({
       input: [
         "index.html",
         "login.html",
+        "workspace.html",
         "create-account.html",
         "accept-invitation.html",
         "account-security.html",
