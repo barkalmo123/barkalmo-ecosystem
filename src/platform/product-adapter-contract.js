@@ -23,7 +23,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "merchantDarajaPayments",
   "merchantFulfilment",
   "commerceCatalogueAdmin",
-  "commerceMerchantPaymentReview"
+  "commerceMerchantPaymentReview",
+  "hybridCyber"
 ]);
 
 export function validateProductAdapters(adapters) {
