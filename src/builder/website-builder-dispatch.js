@@ -6,7 +6,7 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const isObject=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 function parseBody(bytes){if(!(bytes instanceof Uint8Array))return null;try{const value=JSON.parse(new TextDecoder().decode(bytes));return isObject(value)?value:null;}catch{return null;}}
-function parseLimit(search){const raw=new URLSearchParams((search||"").replace(/^\\?/,"")).get("limit");if(raw===null)return 20;const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=100?n:null;}
+function parseLimit(search){const raw=new URLSearchParams((search||"").replace(/^\?/,"")).get("limit");if(raw===null)return 20;const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=100?n:null;}
 export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={}){
  const store=createPostgresWebsiteProjectStore({pool});
  const service=createWebsiteProjectService({store,idFactory,now});
