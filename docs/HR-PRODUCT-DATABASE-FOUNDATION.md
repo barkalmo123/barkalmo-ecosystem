@@ -79,4 +79,14 @@ The migration is intentionally not included in Supabase central migrations. The 
 - Added a PostgreSQL exit-case repository with strict patch allowlisting, optimistic version checks and due-exit lookup.
 - Employee lifecycle persistence now records the exit-case reference atomically with the employment status transition, enabling idempotent recovery after an interrupted revocation saga.
 - Added seven distinct, capability-gated exit route prefixes and an authenticated HTTP dispatcher. The dispatcher is mounted only when the trusted HR integration module provides session-revocation capability.
-- Added repository, route and HTTP boundary tests. Migration 013 remains unapplied because the dedicated HR database has not yet been provisioned.
+- Added repository, route and HTTP boundary tests. Migration 013 has been applied to the dedicated Barkalmo HR Supabase project. The Render runtime connection and trusted identity-revocation integration remain release gates.
+
+
+## Phase 86 — Dedicated HR database configuration (2026-11-26)
+
+- Confirmed the separate Supabase project **Barkalmo HR** (`lelhitonszdahndwibai`) is healthy in `eu-west-1`. It is separate from the central Barkalmo Ecosystem identity project.
+- Verified the HR core schema and `barkalmo_hr_app` role before applying the onboarding, employee-exit and runtime-grant migrations in order: 012, 013 and 014.
+- Verified seven HR tables, RLS enabled on all four new onboarding/exit tables, four HR app policies, and no employee or exit-case records were created by the migrations.
+- Created a dedicated non-superuser login role for the Render runtime, inheriting the HR application role. Verified it has employee read, onboarding write and exit write privileges. Its generated password was stored as a Render secret; it is not recorded in repository files.
+- The API now supports Supabase shared session-pooler settings as separate host, user and password environment variables. Render already has the runtime username and password.
+- **Still required:** the exact shared session-pooler hostname copied from the Barkalmo HR project's Connect → Session pooler panel. It cannot safely be inferred from region or from another project. Until it is supplied, the database host and `BARKALMO_PRODUCT_ADAPTER_MODULES` remain unset, so no HR dispatcher is claimed live.
