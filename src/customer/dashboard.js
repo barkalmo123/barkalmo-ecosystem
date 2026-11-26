@@ -1,4 +1,5 @@
 import "../auth/supabase-browser.js";
+import "./notification-preferences.js";
 const $=id=>document.getElementById(id);
 const API=import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com";
 const showError=message=>{$("access-state").textContent="Access check unavailable";$("access-state").style.background="#fff0f0";$("access-state").style.color="#9c3e3e";$("notice").classList.add("error");$("notice").textContent=message;};
