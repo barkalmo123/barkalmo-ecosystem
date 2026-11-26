@@ -5,6 +5,7 @@ export function createCareersNotificationWorker({pool,sender,clock=()=>new Date(
  async function claim(){
   const client=await pool.connect();try{
    await client.query("begin");
+   await client.query("update careers_private.notification_outbox set status='failed',locked_at=null,last_error_code='MAX_ATTEMPTS_EXCEEDED' where status='processing' and locked_at<now()-interval '5 minutes' and attempts >= $1",[maxAttempts]);
    const q=await client.query(`select id,event_key,recipient_email,recipient_name,subject,text_body,attempts
     from careers_private.notification_outbox
     where ((status in ('queued','failed') and available_at<=now()) or (status='processing' and locked_at<now()-interval '5 minutes'))
