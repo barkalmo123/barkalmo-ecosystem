@@ -1,6 +1,4 @@
-import pg from "pg";
 import {createPostgresHrRepositories} from "./postgres-repositories.js";
-import {createHrPostgresPool} from "./postgres-pool.js";
 import {createEmployeeOperations} from "./employee-operations.js";
 import {createEmployeeOperationsDispatch} from "./employee-operations-http.js";
 import {createDepartmentOperations} from "./department-operations.js";
@@ -14,29 +12,39 @@ import {createEmployeeExitService} from "./employee-exit.js";
 import {createEmployeeExitDispatch} from "./employee-exit-http.js";
 
 /**
- * HR is a separately persisted product. No central pool is accepted here.
- * Payroll preparation, Careers and collaboration remain fail-closed until
- * their own adapters are supplied.
+ * HR is a protected product schema inside the single Barkalmo ecosystem
+ * Supabase project. It reuses the platform's central PostgreSQL pool; it must
+ * never open a second Supabase project connection. The HR schema and RLS role
+ * preserve product-level data isolation within that shared database.
  */
-export async function createProductAdapters({env=process.env,platform,Pool=pg.Pool}={}){
+export async function createProductAdapters({env=process.env,platform,pool}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("The shared ecosystem PostgreSQL pool is required.");
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
- const pool=createHrPostgresPool({Pool,env});
  try{
   const probe=await pool.query(`select
+   to_regclass('hr_private.departments') is not null as department_schema,
    to_regclass('hr_private.employees') is not null as employee_schema,
+   to_regclass('hr_private.audit_events') is not null as audit_schema,
    to_regclass('hr_private.onboarding_cases') is not null as onboarding_schema,
+   to_regclass('hr_private.onboarding_documents') is not null as documents_schema,
+   to_regclass('hr_private.onboarding_equipment') is not null as equipment_schema,
    to_regclass('hr_private.employee_exit_cases') is not null as exit_schema,
-   not r.rolsuper and not r.rolbypassrls as least_privilege,
-   has_table_privilege(current_user,'hr_private.employees','SELECT') as employee_read,
-   has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT') as onboarding_read,
-   has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT') as exit_read
-   from pg_roles r where r.rolname=current_user`);
+   pg_has_role(current_user,'barkalmo_hr_app','member') as hr_role_membership,
+   has_schema_privilege(current_user,'hr_private','USAGE') as schema_usage,
+   has_table_privilege(current_user,'hr_private.employees','SELECT,INSERT,UPDATE,DELETE') as employee_access,
+   has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT,INSERT,UPDATE,DELETE') as onboarding_access,
+   has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT,INSERT,UPDATE,DELETE') as exit_access,
+   (select bool_and(relrowsecurity) from pg_class where oid in (
+    'hr_private.departments'::regclass,'hr_private.employees'::regclass,
+    'hr_private.audit_events'::regclass,'hr_private.onboarding_cases'::regclass,
+    'hr_private.onboarding_documents'::regclass,'hr_private.onboarding_equipment'::regclass,
+    'hr_private.employee_exit_cases'::regclass
+   )) as rls_enabled`);
   const health=probe.rows?.[0];
-  if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("HR database schema or least-privilege grants are incomplete."),{code:"HR_DATABASE_SCHEMA_NOT_READY"});
-  console.info("HR product database readiness verified",{schema:"hr_private",connectionPoolMax:3});
+  if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("Shared HR schema, RLS or least-privilege grants are incomplete."),{code:"HR_SCHEMA_NOT_READY"});
+  console.info("HR product schema readiness verified",{schema:"hr_private",database:"shared-ecosystem"});
  }catch(error){
-  await pool.end?.().catch(()=>{});
-  console.warn("HR product database is unavailable or not ready; HR dispatchers disabled",{code:typeof error?.code==="string"?error.code:"HR_DATABASE_UNAVAILABLE"});
+  console.warn("HR product schema is unavailable or not ready; HR dispatchers disabled",{code:typeof error?.code==="string"?error.code:"HR_SCHEMA_UNAVAILABLE"});
   return Object.freeze({dispatchers:Object.freeze({})});
  }
  const repositories=createPostgresHrRepositories({pool});
