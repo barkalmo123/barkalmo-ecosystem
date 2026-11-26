@@ -1,0 +1,88 @@
+# Build Barkalmo Community Windows installer on Azure Pipelines.
+# GitHub remains the source repository and receives release assets after a tagged build.
+
+trigger:
+  branches:
+    include:
+      - feature/offline-multiplatform-app
+  tags:
+    include:
+      - desktop-v*
+  paths:
+    include:
+      - electron/*
+      - package.json
+      - azure-pipelines.yml
+
+pr: none
+
+pool:
+  vmImage: windows-latest
+
+variables:
+  NODE_VERSION: '20.x'
+
+steps:
+  - checkout: self
+    clean: true
+    fetchDepth: 0
+
+  - task: NodeTool@0
+    displayName: Install Node.js
+    inputs:
+      versionSpec: $(NODE_VERSION)
+
+  - powershell: npm install --no-audit --no-fund
+    displayName: Install project dependencies
+
+  - powershell: npm run desktop:dist
+    displayName: Build Barkalmo Windows installer
+    timeoutInMinutes: 20
+
+  - task: PublishPipelineArtifact@1
+    displayName: Store Windows installer in pipeline artifacts
+    inputs:
+      targetPath: dist
+      artifact: Barkalmo-Windows-Desktop
+      publishLocation: pipeline
+
+  - powershell: |
+      $ErrorActionPreference = 'Stop'
+      $tag = "$(Build.SourceBranchName)"
+      if (-not $tag.StartsWith('desktop-v')) {
+        Write-Host "Not a desktop release tag; installer is available in pipeline artifacts only."
+        exit 0
+      }
+
+      if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+        throw "Missing secret pipeline variable GH_TOKEN. Add a GitHub token with Contents: Read and write permission to barkalmo/barkalmo_community."
+      }
+
+      $headers = @{
+        Authorization = "Bearer $env:GH_TOKEN"
+        Accept = "application/vnd.github+json"
+        "X-GitHub-Api-Version" = "2022-11-28"
+      }
+
+      $releaseBody = @{
+        tag_name = $tag
+        name = "Barkalmo Community Desktop $tag"
+        body = "Windows x64 installer built by Azure Pipelines."
+        draft = $true
+        prerelease = $true
+      } | ConvertTo-Json
+
+      $release = Invoke-RestMethod -Method Post -Uri "https://api.github.com/repos/barkalmo/barkalmo_community/releases" -Headers $headers -ContentType "application/json" -Body $releaseBody
+      $uploadBase = $release.upload_url -replace '\{\?name,label\}$', ''
+      $files = Get-ChildItem -Path "dist" -File | Where-Object { $_.Extension -eq ".exe" -or $_.Name -eq "latest.yml" }
+      if (-not $files) { throw "No Windows installer or updater metadata found in dist." }
+
+      foreach ($file in $files) {
+        $assetUri = "$uploadBase?name=$([uri]::EscapeDataString($file.Name))"
+        Invoke-RestMethod -Method Post -Uri $assetUri -Headers $headers -ContentType "application/octet-stream" -InFile $file.FullName | Out-Null
+        Write-Host "Uploaded $($file.Name) to the draft GitHub Release."
+      }
+    displayName: Upload installer to a draft GitHub Release
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/desktop-v'))
+    env:
+      GH_TOKEN: $(GH_TOKEN)
