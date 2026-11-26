@@ -14,7 +14,7 @@ alter table academy_private.courses
  add column if not exists enrollment_open boolean not null default false;
 
 update academy_private.courses
-set pricing_status='fixed', enrollment_open=true
+set pricing_status='fixed', enrollment_open=false
 where price_amount is not null;
 
 insert into academy_private.courses
