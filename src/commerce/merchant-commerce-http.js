@@ -35,6 +35,11 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
        select $1,$2,o.tenant_id,o.order_id,o.customer_id,'payment_confirmed' from commerce.orders o
        where o.order_id=$3 and o.tenant_id=$4 and o.customer_id is not null
        on conflict(event_key) do nothing`,[idFactory(),"commerce:payment-confirmed:"+item.order_id,item.order_id,item.tenant_id]);
+      await client.query(`insert into commerce.customer_notifications(notification_id,event_key,account_id,tenant_id,order_id,event_type,title,body)
+       select $1,$2,o.customer_account_id,o.tenant_id,o.order_id,'payment_confirmed','Payment confirmed',
+              'Payment for your order '||o.order_id||' has been confirmed.'
+       from commerce.orders o where o.order_id=$3 and o.tenant_id=$4 and o.customer_account_id is not null
+       on conflict(event_key) do nothing`,[idFactory(),"commerce:payment-confirmed:"+item.order_id,item.order_id,item.tenant_id]);
      }
      if(status==="rejected")await client.query("update commerce.orders set payment_status='unpaid' where order_id=$1 and tenant_id=$2 and payment_status='pending' and not exists(select 1 from commerce.manual_payment_submissions ms where ms.order_id=$1 and ms.status='pending' and ms.payment_submission_id<>$3) and not exists(select 1 from commerce.merchant_payment_attempts pa where pa.order_id=$1 and pa.status in ('initiating','pending'))",[item.order_id,item.tenant_id,item.payment_submission_id]);
      const updated=await client.query("update commerce.manual_payment_submissions set status=$2,review_note=$3,reviewed_by_account_id=$4,reviewed_at=now() where payment_submission_id=$1 returning payment_submission_id as \"submissionId\",status,reviewed_at as \"reviewedAt\"",[item.payment_submission_id,status,reason,accountId]);
@@ -62,6 +67,11 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      await client.query(`insert into commerce.notification_outbox(notification_id,event_key,tenant_id,order_id,customer_id,event_type,variables)
       select $1,$2,o.tenant_id,o.order_id,o.customer_id,'fulfilment_updated',jsonb_build_object('status',$3)
       from commerce.orders o where o.order_id=$4 and o.tenant_id=$5 and o.customer_id is not null
+      on conflict(event_key) do nothing`,[idFactory(),"commerce:fulfilment:"+order.order_id+":"+next,next,order.order_id,order.tenant_id]);
+     await client.query(`insert into commerce.customer_notifications(notification_id,event_key,account_id,tenant_id,order_id,event_type,title,body)
+      select $1,$2,o.customer_account_id,o.tenant_id,o.order_id,'fulfilment_updated','Order status updated',
+             'Your order '||o.order_id||' is now '||replace($3,'_',' ')||'.'
+      from commerce.orders o where o.order_id=$4 and o.tenant_id=$5 and o.customer_account_id is not null
       on conflict(event_key) do nothing`,[idFactory(),"commerce:fulfilment:"+order.order_id+":"+next,next,order.order_id,order.tenant_id]);
      await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'order-fulfilment-updated',$4,$5::jsonb)",[idFactory(),order.tenant_id,accountId,reason,JSON.stringify({orderId:order.order_id,from:order.fulfilment_status,to:next})]);
      await client.query("commit");began=false;return reply(200,{data:{order:updated.rows[0]}});
