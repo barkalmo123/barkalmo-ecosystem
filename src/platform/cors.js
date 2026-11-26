@@ -12,7 +12,7 @@ function normalizeOrigin(value) {
 }
 export function createCorsPolicy({ publicAppUrl, allowedOrigins = "" } = {}) {
   const approved = new Set([...PLATFORM_ORIGINS.map(normalizeOrigin), normalizeOrigin(publicAppUrl), ...String(allowedOrigins).split(",").map(normalizeOrigin)].filter(Boolean));
-  const isAllowed = value => { const candidate = normalizeOrigin(value); if (!candidate) return false; if (approved.has(candidate)) return true; const host = new URL(candidate).hostname.toLowerCase(); const match = /^([a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?)\\.barkalmo\\.co\\.ke$/.exec(host); return !!match && !RESERVED_BARKALMO_HOSTS.has(match[1]); };
+  const isAllowed = value => { const candidate = normalizeOrigin(value); if (!candidate) return false; if (approved.has(candidate)) return true; const host = new URL(candidate).hostname.toLowerCase(); const match = /^([a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?)\.barkalmo\.co\.ke$/.exec(host); return !!match && !RESERVED_BARKALMO_HOSTS.has(match[1]); };
   return Object.freeze({
     isAllowed,
     preflight(value) {
