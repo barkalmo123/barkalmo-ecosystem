@@ -34,6 +34,28 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active approved merchant business and storefront permission are required.",403);
     return reply(201,{data:{storefront:rows[0]}});
    }
+   const storeSubmit=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/submit$/.exec(request.pathname);
+   if(storeSubmit&&request.method==="POST"){
+    const {rows}=await pool.query(`
+      update commerce.storefronts s set status='review',updated_at=now()
+       from commerce.merchant_tenants t
+      where s.storefront_id=$1 and t.tenant_id=s.tenant_id and s.status='draft' and t.status='active'
+       and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager')))
+      returning s.storefront_id as "storefrontId",s.slug,s.name,s.status`,[storeSubmit[1],accountId]);
+    if(!rows[0])fail("STOREFRONT_NOT_SUBMITTABLE","Storefront is not a draft or you do not have permission.",409);
+    return reply(200,{data:{storefront:rows[0]}});
+   }
+   const productSubmit=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})\/submit$/.exec(request.pathname);
+   if(productSubmit&&request.method==="POST"){
+    const {rows}=await pool.query(`
+      update commerce.products p set status='review',updated_at=now()
+       from commerce.merchant_tenants t join commerce.storefronts s on s.tenant_id=t.tenant_id
+      where p.product_id=$1 and t.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id and s.status in ('review','published') and p.status='draft' and t.status='active'
+       and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
+      returning p.product_id as "productId",p.name,p.slug,p.status`,[productSubmit[1],accountId]);
+    if(!rows[0])fail("PRODUCT_NOT_SUBMITTABLE","Submit the storefront for review first and confirm the product is still a draft.",409);
+    return reply(200,{data:{product:rows[0]}});
+   }
    const productPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/products$/.exec(request.pathname);
    if(productPath&&request.method==="GET"){
     const {rows}=await pool.query(`
