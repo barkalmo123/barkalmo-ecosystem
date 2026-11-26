@@ -1,4 +1,4 @@
--- Employee exit cases in the central database's isolated HR schema; apply after 009 and 012.
+-- Employee exit cases. Apply only after 009 and 012 on the dedicated Barkalmo HR database.
 create table if not exists hr_private.employee_exit_cases (
  id uuid primary key,
  employee_id uuid not null references hr_private.employees(id),
