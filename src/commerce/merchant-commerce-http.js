@@ -129,9 +129,9 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       returning product_id as "productId",tenant_id as "tenantId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",image_url as "imageUrl",status`,
       [productId,productPath[1],input.categoryId||null,name,productSlug,description,sku,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
      if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
-     await client.query("insert into commerce.product_variants(variant_id,tenant_id,product_id,sku,option_values,price_minor,currency,track_inventory,status) values($1,$2,$3,$4,'{}'::jsonb,$5,$6,$7,'active')",[variantId,rows[0].tenantId,productId,sku,price,rows[0].currency,stockQuantity>0]);
+     await client.query("insert into commerce.product_variants(variant_id,tenant_id,product_id,sku,option_values,price_minor,currency,track_inventory,status) values($1,$2,$3,$4,'{}'::jsonb,$5,$6,true,'active')",[variantId,rows[0].tenantId,productId,sku,price,rows[0].currency]);
      if(stockQuantity>0)await client.query("insert into commerce.inventory_movements(movement_id,tenant_id,variant_id,movement_type,quantity_delta,source_reference,note,actor_account_id,occurred_at,recorded_at) values($1,$2,$3,'opening-stock',$4,$5,'Opening stock entered during product creation',$6,now(),now())",[idFactory(),rows[0].tenantId,variantId,stockQuantity,"opening:"+productId,accountId]);
-     await client.query("commit");began=false;return reply(201,{data:{product:{...rows[0],variantId,stockQuantity,trackInventory:stockQuantity>0}}});
+     await client.query("commit");began=false;return reply(201,{data:{product:{...rows[0],variantId,stockQuantity,trackInventory:true}}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
    const stockPath=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})\/stock$/.exec(request.pathname);
