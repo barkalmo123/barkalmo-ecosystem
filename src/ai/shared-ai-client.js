@@ -20,7 +20,20 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   return payload+"."+signature;
  }
 
- async function conversationRequest({userId,path,method="GET",body}={}){
+
+ async function appAdminRequest({userId,path,method="GET",body}={}){
+  if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+  if(!text(userId)||userId.length>200)throw new TypeError("A verified administrator account ID is required.");
+  let response;
+  try{response=await fetchImpl(endpoint.origin+"/v1/admin"+path,{
+   method,headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
+   ...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(30000)
+  });}catch{throw safeError();}
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){const error=Object.assign(new Error("AI administration request failed."),{code:response.status===503?"AI_STORAGE_NOT_CONFIGURED":"AI_UNAVAILABLE"});throw error;}
+  return data?.data;
+ }
+\n async function conversationRequest({userId,path,method="GET",body}={}){
   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
   let response;
@@ -62,6 +75,9 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   async createConversation({userId,title}={}){return conversationRequest({userId,path:"",method:"POST",body:{title}});},
   async getConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id)});},
   async appendConversationMessages({userId,id,messages}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id)+"/messages",method:"POST",body:{messages}});},
-  async deleteConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id),method:"DELETE"});}
+  async deleteConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id),method:"DELETE"});},
+  async getAdminOverview({userId}={}){return appAdminRequest({userId,path:"/overview"});},
+  async getAdminSettings({userId}={}){return appAdminRequest({userId,path:"/settings"});},
+  async updateAdminSettings({userId,settings}={}){return appAdminRequest({userId,path:"/settings",method:"PATCH",body:settings});}
  });
 }
