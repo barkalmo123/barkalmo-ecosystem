@@ -9,6 +9,9 @@ import {createPostgresEmployeeOnboardingRepository} from "./postgres-onboarding-
 import {createEmployeeOnboardingService} from "./employee-onboarding.js";
 import {createEmployeeOnboardingDispatch} from "./employee-onboarding-http.js";
 import {validateHrOnboardingIntegrations} from "./onboarding-integration-contract.js";
+import {createPostgresEmployeeExitRepository} from "./postgres-employee-exit-repository.js";
+import {createEmployeeExitService} from "./employee-exit.js";
+import {createEmployeeExitDispatch} from "./employee-exit-http.js";
 
 /**
  * HR is a separately persisted product. No central pool is accepted here.
@@ -55,6 +58,18 @@ export async function createProductAdapters({env=process.env,platform}={}){
    ...integrations
   });
   dispatchers.hrEmployeeOnboarding=createEmployeeOnboardingDispatch({onboardingService});
+  if(typeof integrations.identityAdapter.revokeAllSessions==="function"){
+   const exitRepository=createPostgresEmployeeExitRepository({pool});
+   const exitService=createEmployeeExitService({
+    exitRepository,employeeRepository:repositories.employeeRepository,authorization,audit,
+    identityRevocationAdapter:integrations.identityAdapter,
+    productAccessAdapter:integrations.productAccessAdapter,
+    careersAdapter:integrations.careersAdapter,
+    lifecycleEventPublisher:integrations.lifecycleEventPublisher,
+    lifecycleEventActor:integrations.lifecycleEventActor
+   });
+   dispatchers.hrEmployeeExit=createEmployeeExitDispatch({exitService});
+  }
  }
  return Object.freeze({dispatchers:Object.freeze(dispatchers)});
 }
