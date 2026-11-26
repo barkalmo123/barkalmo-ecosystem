@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ecosystemRoutes, validateEcosystemRoutes, createEcosystemDispatch, ecosystemDispatcherMap } from "../src/gateway/ecosystem-routes.js";
+import { ecosystemRoutes, validateEcosystemRoutes, createEcosystemDispatch, ecosystemDispatcherMap, getEcosystemDispatcherCoverage } from "../src/gateway/ecosystem-routes.js";
 import { createEcosystemGateway } from "../src/gateway/ecosystem-gateway.js";
 
 test("central registry has unique IDs and no method collisions", () => {
@@ -36,4 +36,6 @@ test("every route has exactly one dispatcher mapping", () => {
 });
 
 test("account routes separate read access from account mutation access",()=>{const byId=Object.fromEntries(ecosystemRoutes.map(r=>[r.id,r]));assert.deepEqual(byId["admin-account-directory"].methods,["GET"]);assert.deepEqual(byId["admin-account-directory"].requiredCapabilities,["admin:accounts:read"]);assert.deepEqual(byId["admin-account-administration"].methods,["POST","PATCH","DELETE"]);assert.deepEqual(byId["admin-account-administration"].requiredCapabilities,["admin:accounts:manage"]);assert.equal(ecosystemDispatcherMap["admin-account-directory"],"adminAccountAdministration");});
+test("dispatcher coverage reports every missing product adapter for readiness",()=>{const partial=getEcosystemDispatcherCoverage({adminDashboard:async()=>new Response("ok")});assert.equal(partial.complete,false);assert.equal(partial.totalRoutes,ecosystemRoutes.length);assert.equal(partial.configuredRoutes,1);assert.ok(partial.missingRouteIds.includes("careers-candidate-api"));assert.deepEqual(partial.staleMappingIds,[]);});
+test("dispatcher coverage becomes complete only when all mapped adapters exist",()=>{const keys=[...new Set(Object.values(ecosystemDispatcherMap))];const dispatchers=Object.fromEntries(keys.map(key=>[key,async()=>new Response("ok")]));const coverage=getEcosystemDispatcherCoverage(dispatchers);assert.equal(coverage.complete,true);assert.equal(coverage.configuredRoutes,ecosystemRoutes.length);assert.deepEqual(coverage.missingRouteIds,[]);});
 test("audit producer intake is machine authenticated and has no browser-user capability",()=>{const route=ecosystemRoutes.find(r=>r.id==="audit-event-ingest");assert.equal(route.authenticationRequired,false);assert.deepEqual(route.requiredCapabilities,[]);});
