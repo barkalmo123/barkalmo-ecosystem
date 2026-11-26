@@ -9,6 +9,10 @@ const fail=(status,code,message)=>reply(status,{error:{code,message}});
 export function createCentralCareersDispatcher({pool}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
+  if(route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies"){
+   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100");return reply(200,{data:q.rows});}
+   catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
+  }
   if(route?.id!=="careers-candidate-api")return fail(404,"NOT_FOUND","Careers route not found.");
   const accountId=req.identity?.subject;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId||""))return fail(401,"AUTH_REQUIRED","Verified account identity is required.");

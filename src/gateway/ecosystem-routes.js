@@ -44,7 +44,7 @@ const routeDispatcherIds = Object.freeze({
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
   "finance-entry":"companyFinance","finance-settlement":"companyFinance","finance-merchant-liability":"companyFinance",
   "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance",
-  "careers-candidate-api":"careers","careers-admin-api":"careers",
+  "careers-public-vacancies":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard",
   "admin-workspace-bootstrap":"adminWorkspace",
   "workspace-home":"workspaceHome",
