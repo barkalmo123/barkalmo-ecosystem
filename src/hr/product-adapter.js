@@ -33,6 +33,7 @@ export async function createProductAdapters({env=process.env,platform,Pool=pg.Po
    from pg_roles r where r.rolname=current_user`);
   const health=probe.rows?.[0];
   if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("HR database schema or least-privilege grants are incomplete."),{code:"HR_DATABASE_SCHEMA_NOT_READY"});
+  console.info("HR product database readiness verified",{schema:"hr_private",connectionPoolMax:3});
  }catch(error){
   await pool.end?.().catch(()=>{});
   console.warn("HR product database is unavailable or not ready; HR dispatchers disabled",{code:typeof error?.code==="string"?error.code:"HR_DATABASE_UNAVAILABLE"});
