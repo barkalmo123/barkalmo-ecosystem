@@ -64,7 +64,7 @@ export function createAcademyDispatch({pool}={}){
    }
    if(route.id==="academy-progress"&&req.method==="GET"){
     if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view lesson progress.");
-    const url=new URL(req.url||"https://ecosystem.barkalmo.co.ke"+(req.pathname||"/api/academy/progress"));
+    const url=new URL("https://ecosystem.barkalmo.co.ke"+(req.pathname||"/api/academy/progress")+(req.search||""));
     const enrollmentId=url.searchParams.get("enrollmentId");
     if(!text(enrollmentId)||!/^[0-9a-f-]{36}$/i.test(enrollmentId))return fail(400,"INVALID_ENROLMENT","Provide your enrolment ID.");
     const q=await pool.query("select lp.lesson_id as \"lessonId\",lp.status,lp.started_at as \"startedAt\",lp.completed_at as \"completedAt\" from academy_private.lesson_progress lp join academy_private.enrollments e on e.id=lp.enrollment_id where e.id=$1 and e.learner_account_id=$2 and e.status in ('active','completed')",[enrollmentId,actor]);
