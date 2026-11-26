@@ -425,3 +425,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Dashboard links expose route metadata for traceability; the gateway and product services remain responsible for authorization on every API request.
 - Added route-backed navigation, role separation and compensation visibility tests; updated workspace bootstrap tests, dashboard script, preview and `docs/ADMIN-DASHBOARD-ROUTE-BINDING.md`.
 - Tests are authored but not executed. The gateway remains a composition factory and live access resolver, product adapters, page/API wiring, database persistence and deployment remain outstanding.
+
+## Phase 74 — Account-administration gateway privilege separation
+
+- Split `/v1/admin/accounts/*` into two non-overlapping method groups in the central gateway: `GET` directory/security-history reads require `admin:accounts:read`; `POST`, `PATCH` and `DELETE` account mutations require `admin:accounts:manage`.
+- Both route IDs map to the same identity-owned dispatcher, which independently rejects methods assigned to the other route group. The identity domain service continues to re-check read/manage capabilities using the trusted access resolver.
+- Added the account-administration page to server-derived administrator navigation. The module is visible to account readers, while its mutation capability is separately advertised for action-level controls. The secondary capability is included in the allowlisted role capability catalogue.
+- Updated the illustrative CEO/Director capability preset; administrator/read-only roles do not gain account mutation authority by default.
+- Added route-registry, navigation, workspace-bootstrap and HTTP dispatcher tests, and updated `docs/IDENTITY-ACCOUNT-ADMINISTRATION.md`.
+- Tests have been authored but not executed in this environment. The route split does not itself provision the identity database, invitation delivery worker, provider assertion verifier or live account UI. Render auto-deploys `main`; deployment success must still be checked separately from functional acceptance.
