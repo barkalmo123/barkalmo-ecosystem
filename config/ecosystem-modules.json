@@ -1,0 +1,352 @@
+{
+  "schemaVersion": "1.0.0",
+  "navigationModel": "single-portal",
+  "description": "One Barkalmo portal for public discovery and role-authorized workspaces. Product data and databases remain independently owned.",
+  "modules": [
+    {
+      "id": "hybrid-cyber",
+      "name": "Hybrid Cyber Services",
+      "group": "Cyber & ICT",
+      "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
+      "status": "planned",
+      "publicPath": "/#hybrid-cyber",
+      "keywords": [
+        "cyber cafe",
+        "computer services",
+        "online cyber services",
+        "ICT support Kenya"
+      ]
+    },
+    {
+      "id": "cybersecurity",
+      "name": "Cybersecurity Services",
+      "group": "Cyber & ICT",
+      "description": "Cybersecurity awareness, security reviews, privacy guidance and approved hardening services.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "cybersecurity Kenya",
+        "security awareness",
+        "cyber security services"
+      ]
+    },
+    {
+      "id": "academy",
+      "name": "Barkalmo Academy",
+      "group": "Learning",
+      "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
+      "status": "catalogue",
+      "publicPath": "/#academy",
+      "keywords": [
+        "online courses Kenya",
+        "digital skills training",
+        "Barkalmo Academy"
+      ]
+    },
+    {
+      "id": "lms-school",
+      "name": "LMS School",
+      "group": "Learning",
+      "description": "A separate school learning and administration product for institutions, teachers, learners and parents.",
+      "status": "planned",
+      "publicPath": "/#products",
+      "keywords": [
+        "school management system",
+        "learning management system Kenya"
+      ]
+    },
+    {
+      "id": "data-analysis-classroom",
+      "name": "Data Analysis Classroom",
+      "group": "Learning",
+      "description": "Practical training in R, Python, Stata, SPSS, statistics, data visualisation and machine learning.",
+      "status": "planned",
+      "publicPath": "/#course-catalogue",
+      "keywords": [
+        "data analysis training Kenya",
+        "R Python Stata SPSS training"
+      ]
+    },
+    {
+      "id": "code-studio",
+      "name": "Code Studio",
+      "group": "Technology",
+      "description": "Programming workspace, projects, supported runtimes and developer learning tools.",
+      "status": "planned",
+      "publicPath": "/#products",
+      "keywords": [
+        "online coding workspace",
+        "programming IDE",
+        "learn coding Kenya"
+      ]
+    },
+    {
+      "id": "barkalmo-ai",
+      "name": "Barkalmo AI",
+      "group": "Technology",
+      "description": "AI assistant and approved AI-powered workflows across Barkalmo services.",
+      "status": "planned",
+      "publicPath": "/#products",
+      "keywords": [
+        "AI assistant Kenya",
+        "business AI tools"
+      ]
+    },
+    {
+      "id": "community-hub",
+      "name": "Community Hub",
+      "group": "Community",
+      "description": "Groups, messaging, member collaboration and community support.",
+      "status": "planned",
+      "publicPath": "/#products",
+      "keywords": [
+        "online community platform",
+        "group messaging platform"
+      ]
+    },
+    {
+      "id": "careers",
+      "name": "Careers & Recruitment",
+      "group": "Business",
+      "description": "Vacancies, candidate profiles, job applications and recruitment workflows.",
+      "status": "foundation",
+      "path": "/candidate-workspace.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "Barkalmo jobs",
+        "careers Kenya",
+        "job applications"
+      ]
+    },
+    {
+      "id": "ordering",
+      "name": "Ordering & Fulfilment",
+      "group": "Commerce",
+      "description": "Customer orders, order tracking, fulfilment and receipts.",
+      "status": "foundation",
+      "path": "/customer-checkout.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "online ordering platform",
+        "order tracking"
+      ]
+    },
+    {
+      "id": "investor-platform",
+      "name": "Investor Platform",
+      "group": "Business",
+      "description": "Investment opportunity information, applications and disclosure workflows.",
+      "status": "planned",
+      "publicPath": "/#products",
+      "keywords": [
+        "business investment opportunities",
+        "investor portal"
+      ]
+    },
+    {
+      "id": "website-builder",
+      "name": "Website Builder",
+      "group": "Create & Build",
+      "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
+      "status": "foundation",
+      "path": "/builder.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "website builder Kenya",
+        "create business website",
+        "web design tools"
+      ]
+    },
+    {
+      "id": "ecommerce-builder",
+      "name": "E-commerce Store Builder",
+      "group": "Create & Build",
+      "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
+      "status": "foundation",
+      "path": "/store-builder.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "ecommerce website builder",
+        "online shop builder Kenya"
+      ]
+    },
+    {
+      "id": "portfolio-builder",
+      "name": "Portfolio Builder",
+      "group": "Create & Build",
+      "description": "Create professional, student, creative and business portfolios.",
+      "status": "foundation",
+      "path": "/portfolio-builder.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "online portfolio builder",
+        "professional portfolio website"
+      ]
+    },
+    {
+      "id": "creative-studio",
+      "name": "Creative Studio",
+      "group": "Create & Build",
+      "description": "CV and resume tools, AI-assisted application letters and image editing foundations.",
+      "status": "foundation",
+      "path": "/studio.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "CV builder Kenya",
+        "resume builder",
+        "application letter generator"
+      ]
+    },
+    {
+      "id": "business-eshops",
+      "name": "Business E-shops",
+      "group": "Commerce",
+      "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
+      "status": "foundation",
+      "path": "/business-eshops.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "online shops Kenya",
+        "business ecommerce storefronts"
+      ]
+    },
+    {
+      "id": "merchant-portal",
+      "name": "Merchant Business Portal",
+      "group": "Commerce",
+      "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
+      "status": "foundation",
+      "path": "/merchant-workspace.html",
+      "publicPath": "/#products",
+      "keywords": [
+        "merchant portal",
+        "business ecommerce dashboard"
+      ]
+    },
+    {
+      "id": "digital-marketing",
+      "name": "Digital Marketing",
+      "group": "Business",
+      "description": "SEO, content, social media, campaign support and digital visibility services.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "digital marketing Kenya",
+        "SEO services Kenya",
+        "social media marketing"
+      ]
+    },
+    {
+      "id": "data-analytics",
+      "name": "Data & Analytics",
+      "group": "Professional Services",
+      "description": "Data cleaning, statistical analysis, modelling, machine learning, dashboards and reporting.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "data analytics Kenya",
+        "statistical analysis services",
+        "machine learning consulting"
+      ]
+    },
+    {
+      "id": "web-development",
+      "name": "Web Development",
+      "group": "Professional Services",
+      "description": "Business websites, web applications, integrations and maintenance.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "web development Kenya",
+        "business website development"
+      ]
+    },
+    {
+      "id": "software-development",
+      "name": "Software Development",
+      "group": "Professional Services",
+      "description": "Custom software, automation, API integrations and maintenance.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "software development Kenya",
+        "business automation"
+      ]
+    },
+    {
+      "id": "professional-services",
+      "name": "Professional & ICT Services",
+      "group": "Professional Services",
+      "description": "ICT support, technical consultancy and digital transformation services.",
+      "status": "planned",
+      "publicPath": "/#services",
+      "keywords": [
+        "ICT services Kenya",
+        "IT support Kenya",
+        "digital transformation"
+      ]
+    },
+    {
+      "id": "hr-workspace",
+      "name": "HR & Employee Operations",
+      "group": "Internal Operations",
+      "description": "Employee records, onboarding, employee exit, departments and workforce administration.",
+      "status": "connected",
+      "path": "/hr-workspace.html",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "payroll",
+      "name": "Payroll Preparation & Visibility",
+      "group": "Internal Operations",
+      "description": "Payroll preparation, restricted compensation visibility and approval controls.",
+      "status": "foundation",
+      "path": "/hr-workspace.html",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "company-finance",
+      "name": "Company Finance & Accounting",
+      "group": "Internal Operations",
+      "description": "Company finance controls, budgets, accounting periods, journals and reconciliation foundations.",
+      "status": "foundation",
+      "path": "/finance-dashboard.html",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "admin-control-centre",
+      "name": "Administrator Control Centre",
+      "group": "Administration",
+      "description": "Ecosystem administration, accounts, permissions, audit, organization and product controls.",
+      "status": "foundation",
+      "path": "/admin-dashboard.html",
+      "private": true,
+      "keywords": []
+    },
+    {
+      "id": "team-operations",
+      "name": "Team & Workforce Operations",
+      "group": "Administration",
+      "description": "Team operations, employee lifecycle, departments and workforce planning.",
+      "status": "foundation",
+      "path": "/admin-team-operations.html",
+      "private": true,
+      "keywords": []
+    }
+  ],
+  "statusLabels": {
+    "connected": "Connected foundation",
+    "foundation": "Workspace foundation",
+    "catalogue": "Public catalogue",
+    "planned": "Integration pending"
+  },
+  "security": {
+    "publicSignup": "customer-and-business-client",
+    "staffRoles": "invitation-only",
+    "authorization": "server-verified",
+    "productDatabases": "independently-owned"
+  }
+}
