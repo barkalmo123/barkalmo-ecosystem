@@ -17,8 +17,8 @@ import {createEmployeeExitDispatch} from "./employee-exit-http.js";
  * from the central ecosystem database. The shared platform is used only for
  * trusted identity/capability checks; all HR domain repositories use this pool.
  */
-export async function createProductAdapters({env=process.env,platform}={}){
- const pool=createPostgresHrPool({env});
+export async function createProductAdapters({env=process.env,platform,hrPoolFactory=createPostgresHrPool}={}){
+ const pool=hrPoolFactory({env});
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
  try{
   const probe=await pool.query(`select
