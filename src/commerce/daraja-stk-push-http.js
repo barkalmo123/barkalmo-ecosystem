@@ -1,4 +1,5 @@
 import {randomUUID,randomBytes,createDecipheriv,createHash} from "node:crypto";
+import {reconcileDarajaCallback} from "./daraja-callback-reconciler.js";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:H});
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
@@ -25,17 +26,7 @@ export function createDarajaStkPushDispatch({pool,env=process.env,fetchImpl=fetc
   if(route.productId!=="business-eshops")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   try{
    if(route.id==="daraja-stk-callback"&&request.method==="POST"&&request.pathname==="/v1/commerce/payments/daraja/callback"){
-    const payload=parse(request.body),callback=payload?.Body?.stkCallback;
-    const checkoutId=callback?.CheckoutRequestID,merchantId=callback?.MerchantRequestID;
-    if(typeof checkoutId!=="string"||typeof merchantId!=="string")return reply(200,{ResultCode:0,ResultDesc:"Callback acknowledged"});
-    const found=await pool.query("select payment_attempt_id as id,tenant_id as \"tenantId\",provider_merchant_request_id as \"merchantRequestId\" from commerce.merchant_payment_attempts where provider_checkout_request_id=$1 limit 1",[checkoutId]);
-    if(found.rows[0]&&found.rows[0].merchantRequestId===merchantId){
-     const metadata={resultCode:callback.ResultCode??null,resultDescription:typeof callback.ResultDesc==="string"?callback.ResultDesc.slice(0,240):null,merchantRequestId:merchantId,checkoutRequestId:checkoutId,callbackMetadata:[]};
-     const items=callback.CallbackMetadata?.Item;if(Array.isArray(items))for(const item of items){if(!item||typeof item.Name!=="string")continue;if(["Amount","MpesaReceiptNumber","TransactionDate"].includes(item.Name))metadata.callbackMetadata.push({name:item.Name,value:String(item.Value??"").slice(0,80)});}
-     const hash=createHash("sha256").update(JSON.stringify(payload)).digest("hex");
-     await pool.query("insert into commerce.payment_provider_events(provider_event_row_id,provider,provider_event_id,tenant_id,event_type,payload_sha256,signature_verified,processing_status,safe_metadata) values($1,'mpesa',$2,$3,'daraja_stk_callback',$4,false,'received',$5::jsonb) on conflict do nothing",[idFactory(),checkoutId,found.rows[0].tenantId,hash,JSON.stringify(metadata)]);
-    }
-    return reply(200,{ResultCode:0,ResultDesc:"Callback received for provider reconciliation"});
+    const payload=parse(request.body);await reconcileDarajaCallback({pool,request,payload,idFactory});return reply(200,{ResultCode:0,ResultDesc:"Callback received"});
    }
    if(route.id!=="checkout-stk-push"||request.method!=="POST"||request.pathname!=="/v1/checkout/payments/stk-push")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
    const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
