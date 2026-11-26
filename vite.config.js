@@ -35,6 +35,7 @@ export default defineConfig({
         "merchant-onboarding.html",
         "merchant-workspace.html",
         "merchant-finance-operations.html",
+        "finance-dashboard.html",
         "customer-checkout.html",
         "studio.html"
       ]
