@@ -16,7 +16,8 @@ insert into access_private.capability_catalog(capability_key,label,category,assi
 on conflict(capability_key) do update set label=excluded.label,category=excluded.category,assignable=excluded.assignable;
 
 insert into access_private.roles(role_key,name,description,scope,department_id,system_managed,created_by)
-values
+select v.role_key,v.name,v.description,v.scope,v.department_id,v.system_managed,v.created_by
+from (values
  ('hr-manager','HR Manager','Manage approved employee records, workforce and HR operations.','global',null,true,'system:workspace-catalog-v1'),
  ('finance-manager','Finance Manager','Access finance operations within assigned finance permissions.','global',null,true,'system:workspace-catalog-v1'),
  ('employee','Employee','Access personal employee self-service and approved team collaboration.','global',null,true,'system:workspace-catalog-v1'),
@@ -31,7 +32,8 @@ values
  ('code-studio-user','Code Studio User','Access Code Studio projects and execution services.','global',null,true,'system:workspace-catalog-v1'),
  ('community-member','Community Member','Access approved Community Hub spaces.','global',null,true,'system:workspace-catalog-v1'),
  ('partner','Partner','Access approved Barkalmo partner services.','global',null,true,'system:workspace-catalog-v1')
-on conflict(role_key) do nothing;
+) as v(role_key,name,description,scope,department_id,system_managed,created_by)
+where not exists (select 1 from access_private.roles existing where existing.role_key=v.role_key);
 
 insert into access_private.role_capabilities(role_id,capability_key)
 select r.id,v.capability_key
