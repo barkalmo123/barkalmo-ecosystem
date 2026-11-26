@@ -3,7 +3,7 @@ import { ADMIN_MODULES, buildAdminNavigation } from "./navigation.js";
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const isObject=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 const CAPABILITY_PATTERN=/^[a-z][a-z0-9-]*(?::[a-z][a-z0-9-]*){1,5}$/;
-const KNOWN_CAPABILITIES=Object.freeze([...new Set(ADMIN_MODULES.map(item=>item.permission))]);
+const KNOWN_CAPABILITIES=Object.freeze([...new Set(ADMIN_MODULES.flatMap(item=>[item.permission,...(item.additionalPermissions??[])]))]);
 
 /**
  * Builds navigation from authoritative access grants. resolveAccess must query
