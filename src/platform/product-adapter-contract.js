@@ -8,6 +8,7 @@
  */
 export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "adminAccountAdministration",
+  "workspaceHome",
   "hrEmployeeOperations",
   "hrPayrollVisibility",
   "companyFinance",
