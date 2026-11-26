@@ -59,9 +59,36 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      await client.query("commit");began=false;return reply(200,{data:{order:updated.rows[0]}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
+   const designPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/design$/.exec(request.pathname);
+   if(designPath&&request.method==="PATCH"){
+    const input=body(request.body),allowed=new Set(["name","headline","intro","cta","themeId","seoTitle","seoDescription","reason"]);
+    if(Object.keys(input).some(k=>!allowed.has(k)))fail("UNKNOWN_DESIGN_FIELD","The storefront design contains an unsupported field.");
+    const reason=text(input.reason,"Change reason",500);if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A design change reason of at least 12 characters is required.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const prior=await client.query("select s.storefront_id,s.tenant_id,s.name,s.theme_id,s.content,s.seo,s.status from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id where s.storefront_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager'))) for update of s",[designPath[1],accountId]);
+     const current=prior.rows[0];if(!current)fail("STOREFRONT_NOT_FOUND","Storefront not found or you do not have design permission.",404);
+     const content={...(current.content||{})},seo={...(current.seo||{})};
+     const name=Object.hasOwn(input,"name")?text(input.name,"Store name",120):current.name;
+     if(Object.hasOwn(input,"headline"))content.headline=text(input.headline,"Hero headline",100);
+     if(Object.hasOwn(input,"intro"))content.intro=text(input.intro,"Store introduction",500);
+     if(Object.hasOwn(input,"cta"))content.cta=text(input.cta,"Call-to-action",32);
+     const themeId=Object.hasOwn(input,"themeId")?input.themeId:(current.theme_id||"lilac");
+     if(!["lilac","dark","warm"].includes(themeId))fail("INVALID_THEME","Choose one of the approved storefront themes.");
+     if(Object.hasOwn(input,"seoTitle"))seo.title=text(input.seoTitle,"SEO title",70);
+     if(Object.hasOwn(input,"seoDescription"))seo.description=text(input.seoDescription,"SEO description",160);
+     if(!Object.keys(input).some(k=>["name","headline","intro","cta","themeId","seoTitle","seoDescription"].includes(k)))fail("EMPTY_DESIGN_UPDATE","Change at least one storefront design field.");
+     const updated=await client.query("update commerce.storefronts set name=$2,theme_id=$3,content=$4::jsonb,seo=$5::jsonb,updated_at=now() where storefront_id=$1 returning storefront_id as \"storefrontId\",slug,name,subdomain,theme_id as \"themeId\",content,seo,status,updated_at as \"updatedAt\"",
+      [current.storefront_id,name,themeId,JSON.stringify(content),JSON.stringify(seo)]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'storefront-design-updated',$4,$5::jsonb)",
+      [idFactory(),current.tenant_id,accountId,reason,JSON.stringify({storefrontId:current.storefront_id,before:{name:current.name,themeId:current.theme_id,content:current.content,seo:current.seo},after:updated.rows[0]})]);
+     await client.query("commit");began=false;return reply(200,{data:{storefront:updated.rows[0]}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
     const {rows}=await pool.query(`
-      select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,
+      select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,s.content,
              t.tenant_id as "tenantId",t.trading_name as "merchantName",t.country_code as "countryCode",t.default_currency as currency,
              count(distinct p.product_id)::int as "productCount"
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
