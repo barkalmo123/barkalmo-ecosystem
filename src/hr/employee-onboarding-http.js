@@ -51,6 +51,17 @@ export function createEmployeeOnboardingDispatch({onboardingService}={}){
     const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>!["filename","contentType","sizeBytes","reason"].includes(k)))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
     return reply(201,{data:{upload:await onboardingService.createEmploymentDocumentUpload({actor,onboardingId:id,...b})}});
    }
+   if(route.id==="hr-onboarding-documents"&&method==="GET"&&path.startsWith("/v1/hr/onboarding/documents/")){
+    const id=path.split("/")[5];
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||""))return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
+    return reply(200,{data:{documents:await onboardingService.listEmploymentDocuments({actor,onboardingId:id})}});
+   }
+   if(route.id==="hr-onboarding-documents"&&method==="POST"&&path.startsWith("/v1/hr/onboarding/documents/")&&path.endsWith("/download")){
+    const parts=path.split("/"),id=parts[5],documentId=parts[6];
+    if(!/^[A-Za-z0-9_-]{1,100}$/.test(id||"")||!documentId||!/^[A-Za-z0-9_-]{1,100}$/.test(documentId))return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
+    const b=await readBody(request.body);if(!b||Object.keys(b).some(k=>k!=="reason"))return reply(400,{error:{code:"INVALID_BODY",requestId:request.requestId}});
+    return reply(200,{data:{download:await onboardingService.createEmploymentDocumentDownload({actor,onboardingId:id,documentId,reason:b.reason})}});
+   }
    if(route.id==="hr-onboarding-documents"&&method==="POST"){
     const id=path.match(/^\/v1\/hr\/onboarding\/documents\/([A-Za-z0-9_-]{1,100})$/)?.[1];
     if(!id)return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
