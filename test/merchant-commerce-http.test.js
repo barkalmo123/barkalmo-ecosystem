@@ -57,13 +57,18 @@ test("merchant product creation assigns a tenant-owned category, search tags and
 
 test("merchant order list is restricted to owned or actively managed tenant orders",async()=>{
  let sql,values;
- const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{orderId:"order-1",paymentStatus:"paid",fulfilmentStatus:"new",items:[]}]};}};
+ const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{orderId:"order-1",paymentStatus:"paid",fulfilmentStatus:"new",customerName:"Customer One",customerEmail:"customer@example.test",customerPhone:"+254700000000",deliveryMethod:"delivery",deliveryAddress:{countryCode:"KE",locality:"Nairobi",addressLine:"Westlands"},deliveryInstructions:"Call on arrival",items:[]}]};}};
  const dispatch=createMerchantCommerceDispatch({pool});
  const response=await dispatch(route,request("GET","/v1/merchant/orders"));
  const result=await response.json();
  assert.equal(response.status,200);
  assert.deepEqual(values,["merchant-account"]);
  assert.equal(result.data.items[0].orderId,"order-1");
+ assert.equal(result.data.items[0].deliveryAddress.locality,"Nairobi");
+ assert.equal(result.data.items[0].deliveryInstructions,"Call on arrival");
+ assert.match(sql,/delivery_address_snapshot/);
+ assert.match(sql,/commerce\.customers/);
+ assert.match(sql,/c\.email/);
  assert.match(sql,/exists\s*\(select 1 from commerce\.merchant_tenants/);
  assert.match(sql,/owner_account_id=\$1/);
  assert.match(sql,/merchant_memberships/);
