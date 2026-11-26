@@ -1,0 +1,13 @@
+import modules from "../../config/ecosystem-modules.json";
+const grid=document.querySelector("#grid"),search=document.querySelector("#search"),group=document.querySelector("#group"),status=document.querySelector("#status"),count=document.querySelector("#count");
+const safe=(value)=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const groups=[...new Set(modules.modules.filter(m=>!m.private).map(m=>m.group))].sort();
+for(const item of groups){const option=document.createElement("option");option.value=item;option.textContent=item;group.append(option);}
+function render(){
+ const q=search.value.trim().toLowerCase(),g=group.value,s=status.value;
+ const items=modules.modules.filter(m=>(!m.private)&& (g==="all"||m.group===g)&&(s==="all"||m.status===s)&&(!q||[m.name,m.description,m.group,...(m.keywords||[])].join(" ").toLowerCase().includes(q)));
+ count.textContent=items.length+" MODULES";
+ grid.innerHTML=items.map(m=>`<article class="module"><div class="module-top"><span class="group">${safe(m.group)}</span><span class="state state-${safe(m.status)}">${safe(modules.statusLabels[m.status])}</span></div><h3>${safe(m.name)}</h3><p>${safe(m.description)}</p><div class="keywords">${(m.keywords||[]).slice(0,3).map(k=>`<span>${safe(k)}</span>`).join("")}</div><div class="module-foot">${m.path? `<a href="${safe(m.path)}">Open workspace ↗</a>`: `<a href="${safe(m.publicPath||"/#services")}">Explore service ↗</a>`}</div></article>`).join("");
+ if(!items.length)grid.innerHTML='<div class="empty">No matching modules. Try another search.</div>';
+}
+search.addEventListener("input",render);group.addEventListener("change",render);status.addEventListener("change",render);render();
