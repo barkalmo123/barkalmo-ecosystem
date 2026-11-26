@@ -531,3 +531,11 @@ For remaining work, group related modules into coherent implementation batches a
 - Onboarding list queries now apply department scope in PostgreSQL before pagination. Missing scope fails closed.
 - Added tests for scope denial, missing resolver and SQL-level department filtering.
 - Still not activated: separate HR database migration, Careers/identity/private-file/asset adapters and the gateway dispatcher composition remain release gates.
+
+
+## Phase 84C — HR onboarding gateway contract (2026-11-26)
+
+- Added an authenticated HR onboarding HTTP dispatcher for accepted-hire receipt, HR approval, task lifecycle, restricted document references, equipment custody, activation invitations and department-scoped reads.
+- Registered seven capability-gated onboarding route families with non-overlapping prefixes. Added the explicit `hrEmployeeOnboarding` adapter key; route readiness remains incomplete until a real onboarding service is configured.
+- Added tests for route collision validation, verified actor propagation, strict request fields and query validation.
+- No onboarding dispatcher has been activated in Render and no Careers, identity, private-file or asset integration is represented as live.
