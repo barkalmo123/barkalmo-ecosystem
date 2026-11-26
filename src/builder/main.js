@@ -1,9 +1,12 @@
 import templateCatalogue from "../../config/website-templates.example.json";
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
 import "../builder.css";
 import { mountLocalMediaLibrary } from "./media-library.js";
 
 const root = document.querySelector("#builder-app");
 const STORAGE_KEY = "barkalmo.website-builder.draft.v1";
+const api = createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const templates = templateCatalogue.templates;
 
 const state = {
@@ -16,6 +19,9 @@ const state = {
   content: { ...templates[0].contentFields },
   previewWidth: "desktop",
   mediaAssets: [],
+  projectId: null,
+  currentVersion: null,
+  cloudProjects: [],
   notice: "Choose a template, edit its code and preview your changes."
 };
 
@@ -50,7 +56,7 @@ function render() {
       <header class="builder-topbar">
         <a class="builder-brand" href="/"><span class="builder-mark">b</span><span>barkalmo<span>.</span></span></a>
         <div class="builder-project"><span class="builder-status-dot"></span><input id="project-name" aria-label="Website project name" value="${escapeHtml(state.projectName)}"></div>
-        <div class="builder-actions"><span class="builder-local-note">Local preview workspace</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export website</button></div>
+        <div class="builder-actions"><span class="builder-local-note">Account cloud + local recovery</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export website</button></div>
       </header>
       <main class="builder-layout">
         <aside class="builder-sidebar">
@@ -58,6 +64,9 @@ function render() {
           <label class="builder-label" for="template-select">Template</label>
           <select id="template-select">${templates.map(t => `<option value="${escapeHtml(t.id)}" ${state.templateId===t.id?"selected":""}>${escapeHtml(t.name)}</option>`).join("")}</select>
           <p class="builder-template-description">${escapeHtml(currentTemplate().description)}</p>
+          <div class="builder-divider"></div>
+          <label class="builder-label" for="cloud-project-select">Cloud projects</label>
+          <select id="cloud-project-select"><option value="">Open a saved project…</option>${state.cloudProjects.map(project => `<option value="${escapeHtml(project.projectId)}" ${state.projectId===project.projectId?"selected":""}>${escapeHtml(project.name)} · v${project.currentVersion}</option>`).join("")}</select>
           <div class="builder-divider"></div>
           <span class="builder-label">Editor mode</span>
           <div class="builder-mode-switch">
@@ -128,6 +137,7 @@ function render() {
     render();
   }));
   root.querySelector("#save-draft").addEventListener("click", saveDraft);
+  root.querySelector("#cloud-project-select").addEventListener("change", event => { if(event.target.value) openCloudProject(event.target.value); });
   root.querySelector("#export-site").addEventListener("click", exportSite);
 
   if (state.mode === "code") {
@@ -174,23 +184,56 @@ function readCodeFields() {
   if (js) state.js = js.value;
 }
 
-function saveDraft() {
+async function saveDraft() {
   if (state.mode === "code") readCodeFields();
   const draft = {
-    projectName: state.projectName,
-    templateId: state.templateId,
-    html: state.html,
-    css: state.css,
-    js: state.js,
-    content: state.content,
-    savedAt: new Date().toISOString()
+    projectName: state.projectName, templateId: state.templateId, html: state.html,
+    css: state.css, js: state.js, content: state.content, savedAt: new Date().toISOString()
   };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(draft)); } catch {}
+  const button = root.querySelector("#save-draft");
+  if (button) { button.disabled = true; button.textContent = "Saving…"; }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-    state.notice = "Draft saved in this browser. It is not yet synced to a Barkalmo account.";
-  } catch {
-    state.notice = "This browser could not save the draft. Export your website to keep a copy.";
+    const token = await window.barkalmoAuth?.getAccessToken?.();
+    if (!token) { state.notice = "Draft saved in this browser. Sign in to sync projects to your Barkalmo account."; return; }
+    const snapshot = {templateId:state.templateId,mode:state.mode==="code"?"custom-code":state.mode,html:state.html,css:state.css,js:state.js,contentFields:state.content,customCodeEnabled:true};
+    const result = state.projectId
+      ? await api.request("/api/v1/builder/projects/"+encodeURIComponent(state.projectId),{method:"PUT",body:{name:state.projectName,expectedVersion:state.currentVersion,snapshot}})
+      : await api.request("/api/v1/builder/projects",{method:"POST",body:{name:state.projectName,snapshot}});
+    const project = result.data;
+    state.projectId = project.projectId; state.currentVersion = project.currentVersion;
+    state.cloudProjects = [project,...state.cloudProjects.filter(item=>item.projectId!==project.projectId)];
+    state.notice = "Project saved securely to your Barkalmo account · version "+project.currentVersion+".";
+  } catch(error) {
+    state.notice = error?.status===409 ? "This project was updated elsewhere. Reload it before saving again." : (error.message||"Cloud save failed. Your browser recovery draft is still available.");
+  } finally { render(); }
+}
+
+async function loadCloudProjects() {
+  try {
+    const token = await window.barkalmoAuth?.getAccessToken?.();
+    if (!token) return;
+    const result = await api.request("/api/v1/builder/projects");
+    state.cloudProjects = result.data?.items || [];
+    if (state.cloudProjects.length) state.notice = "Your account projects are ready. Choose one to continue editing.";
+    render();
+  } catch(error) {
+    state.notice = error?.status===401 ? "Sign in again to access your cloud projects." : "Cloud projects are temporarily unavailable. You can continue with a local draft.";
+    render();
   }
+}
+
+async function openCloudProject(projectId) {
+  try {
+    const result = await api.request("/api/v1/builder/projects/"+encodeURIComponent(projectId));
+    const project = result.data;
+    state.projectId = project.projectId; state.currentVersion = project.currentVersion;
+    state.projectName = project.name; state.templateId = project.templateId;
+    state.mode = project.mode==="custom-code"?"code":"visual";
+    state.html = project.html; state.css = project.css; state.js = project.js;
+    state.content = {...project.contentFields};
+    state.notice = "Loaded "+project.name+" · version "+project.currentVersion+".";
+  } catch(error) { state.notice = error.message||"The selected project could not be loaded."; }
   render();
 }
 
@@ -225,3 +268,4 @@ function restoreDraft() {
 
 restoreDraft();
 render();
+loadCloudProjects();
