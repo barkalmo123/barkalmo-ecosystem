@@ -32,3 +32,12 @@ The service is adapter-driven. The repository must implement transaction, accoun
 
 ## Not live yet
 The host must configure the identity repository, token verifier, trusted capability resolver, provider verification adapter, transactional outbox worker, session revocation, audit storage and dispatcher composition. No identity database migration or provider login configuration is included. Tests are authored but not executed. Render currently deploys the repository automatically on `main`, but a successful deploy does not prove the account workflows or their database adapters are operational.
+
+
+## Public registration and later role activation
+
+- Public users may self-register with email/password as a customer or business client through the shared account portal. Supabase Auth owns credentials and email verification; the browser never writes privileged role assignments.
+- The selected public account category is submitted only as descriptive user metadata. It is not an authorization claim and must never grant staff, finance, management, authority or administrator capabilities.
+- Staff and authority invitations are a separate privileged onboarding flow. The intended behavior is to target an already existing customer/client identity by verified email, then attach the approved role to that same account after one-time invitation acceptance. It must not create a duplicate login or replace the user's existing identity.
+- Current limitation: the existing invitation repository was originally designed around pending invited accounts and does not yet fully implement role invitations for an already-active self-registered account. That backend/database workflow, audit trail, role assignment and invitation email acceptance must be completed and tested before promising that an existing account can activate a staff/authority role end to end.
+- The public registration UI and browser Supabase Auth bridge are implemented; live signup still depends on enabling Supabase email signups, configuring the confirmation-email sender and allowing the /login.html redirect URL in Supabase Auth settings.
