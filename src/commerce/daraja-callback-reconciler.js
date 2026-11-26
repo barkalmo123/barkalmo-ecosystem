@@ -16,7 +16,7 @@ export async function reconcileDarajaCallback({pool,request,payload,idFactory}){
   await client.query("begin");began=true;
   const locked=await client.query("select payment_attempt_id,tenant_id,order_id,amount_minor,currency,status from commerce.merchant_payment_attempts where payment_attempt_id=$1 for update",[attempt.id]);
   const current=locked.rows[0];if(!current){await client.query("rollback");began=false;return;}
-  await client.query("insert into commerce.payment_provider_events(provider_event_row_id,provider,provider_event_id,tenant_id,event_type,payload_sha256,signature_verified,verification_key_version,processing_status,safe_metadata,processed_at) values($1,'mpesa',$2,$3,'daraja_stk_callback',$4,true,'callback-url-token-v1','received',$5::jsonb,now()) on conflict do nothing",[idFactory(),checkoutId,current.tenant_id,hash,JSON.stringify(metadata)]);
+  await client.query("insert into commerce.payment_provider_events(provider_event_row_id,provider,provider_event_id,tenant_id,event_type,payload_sha256,signature_verified,callback_token_verified,verification_key_version,processing_status,safe_metadata,processed_at) values($1,'mpesa',$2,$3,'daraja_stk_callback',$4,false,true,'callback-url-token-v1','received',$5::jsonb,now()) on conflict do nothing",[idFactory(),checkoutId,current.tenant_id,hash,JSON.stringify(metadata)]);
   if(current.status!=="succeeded"&&Number(callback.ResultCode)===0){
    const paidMinor=Number(meta.Amount)*100,receipt=typeof meta.MpesaReceiptNumber==="string"?meta.MpesaReceiptNumber.trim():"";
    if(!Number.isSafeInteger(paidMinor)||paidMinor!==Number(current.amount_minor)||!receipt){
