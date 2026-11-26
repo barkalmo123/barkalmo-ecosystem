@@ -51,7 +51,8 @@ $("#placeOrder").onclick=async()=>{
  const button=$("#placeOrder");button.disabled=true;button.textContent="Checking merchant policies…";
  try{
   const deliveryMethod=document.querySelector('input[name="delivery"]:checked')?.value==="pickup"?"collection":"delivery";
-  const result=await api.request("/v1/checkout/orders",{method:"POST",headers:{"idempotency-key":crypto.randomUUID()},body:{storefrontSlug:storefront.slug,idempotencyKey:crypto.randomUUID(),items:products.filter(p=>cart[p.productId]).map(p=>({productId:p.productId,quantity:cart[p.productId]})),customer:{displayName:$("#name").value.trim(),email:$("#email").value.trim(),phone:$("#phone").value.trim()},deliveryAddress:{countryCode:"KE",locality:$("#county").value,addressLine:$("#address").value.trim()},deliveryMethod,deliveryInstructions:$("#notes").value.trim()}});
+  const idempotencyKey=crypto.randomUUID();
+  const result=await api.request("/v1/checkout/orders",{method:"POST",headers:{"idempotency-key":idempotencyKey},body:{storefrontSlug:storefront.slug,idempotencyKey,items:products.filter(p=>cart[p.productId]).map(p=>({productId:p.productId,quantity:cart[p.productId]})),customer:{displayName:$("#name").value.trim(),email:$("#email").value.trim(),phone:$("#phone").value.trim()},deliveryAddress:{countryCode:"KE",locality:$("#county").value,addressLine:$("#address").value.trim()},deliveryMethod,deliveryInstructions:$("#notes").value.trim()}});
   order=result.data?.order;if(!order)throw new Error("The server did not confirm an order.");
   $("#orderRef").textContent=order.orderId;$("#confirmationMessage").textContent="Order "+order.orderId+" was created with payment status "+order.paymentStatus+". No payment has been collected.";
   $("#orderSummary").textContent="Amount: "+fmt(order.totalMinor,order.currency);show("confirmation");
