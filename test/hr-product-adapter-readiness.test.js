@@ -12,7 +12,7 @@ function setup(health){
  const platform={access:{resolveAccess:async()=>({capabilities:[]}),resolveDepartmentScope:async()=>({allDepartments:true,departmentIds:[]})}};
  return {FakePool,platform,state};
 }
-const env={BARKALMO_HR_DATABASE_URL:"postgres://app:secret@hr.example.test/postgres",BARKALMO_HR_DATABASE_SSL_CA:"-----BEGIN CERTIFICATE-----\\ntest\\n-----END CERTIFICATE-----"};
+const env={BARKALMO_HR_DATABASE_URL:"postgres://app:secret@hr.example.test/postgres",BARKALMO_HR_DATABASE_SSL_CA:"-----BEGIN CERTIFICATE-----test-----END CERTIFICATE-----"};
 test("HR adapter mounts employee operations only after schema and least-privilege checks pass",async()=>{
  const {FakePool,platform}=setup({employee_schema:true,onboarding_schema:true,exit_schema:true,least_privilege:true,employee_read:true,onboarding_read:true,exit_read:true});
  const result=await createProductAdapters({env,platform,Pool:FakePool});
