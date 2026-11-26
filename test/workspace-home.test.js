@@ -9,6 +9,8 @@ test("returns only workspaces backed by trusted capability grants",async()=>{
  assert.equal(result.state,"ready");
  assert.deepEqual(result.workspaces.map(x=>x.id),["admin","hr-employees","hr-departments"]);
  assert.ok(result.workspaces.every(x=>!Object.hasOwn(x,"capability")));
+ assert.equal(result.workspaces[0].status,"preview");
+ assert.ok(result.workspaces[1].description.includes("not yet verified"));
 });
 test("returns an explicit unassigned state without inventing a role",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({capabilities:[]})});
