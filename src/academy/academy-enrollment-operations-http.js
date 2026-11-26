@@ -25,8 +25,8 @@ export function createAcademyEnrollmentOperationsDispatch({pool,resolveAccess}={
     try{
      await client.query("begin");began=true;
      const current=await client.query("select e.status,e.course_id,c.title from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.id=$1 for update of e",[m[1]]);
-     if(!current.rowCount)return fail(404,"ENROLMENT_NOT_FOUND","The Academy enrolment was not found.");
-     if(current.rows[0].status!=="awaiting_quote")return fail(409,"QUOTE_NOT_ALLOWED","A quotation can only be issued for an enrolment awaiting a quote.");
+     if(!current.rowCount){await client.query("rollback");began=false;return fail(404,"ENROLMENT_NOT_FOUND","The Academy enrolment was not found.");}
+     if(current.rows[0].status!=="awaiting_quote"){await client.query("rollback");began=false;return fail(409,"QUOTE_NOT_ALLOWED","A quotation can only be issued for an enrolment awaiting a quote.");}
      const q=await client.query(`update academy_private.enrollments set quoted_amount=$2,quoted_currency=$3,quote_notes=$4,quote_issued_at=now(),quote_issued_by_account_id=$5,status='awaiting_payment' where id=$1 returning id,status,quoted_amount as "quotedAmount",quoted_currency as "quotedCurrency",quote_notes as "quoteNotes",quote_issued_at as "quoteIssuedAt"`,[m[1],Number(b.amount),b.currency,b.notes?.trim()||null,actor]);
      await client.query("insert into academy_private.enrollment_events(enrollment_id,actor_account_id,event_type,from_status,to_status,note,metadata) values($1,$2,'quote_issued','awaiting_quote','awaiting_payment',$3,$4::jsonb)",[m[1],actor,b.notes?.trim()||"Course quotation issued.",JSON.stringify({amount:Number(b.amount),currency:b.currency})]);
      await client.query("commit");began=false;return send(200,{data:q.rows[0],message:"Quotation issued. The learner can now submit a payment reference for verification."});
@@ -39,11 +39,11 @@ export function createAcademyEnrollmentOperationsDispatch({pool,resolveAccess}={
     try{
      await client.query("begin");began=true;
      const q=await client.query(`select p.id,p.enrollment_id,p.learner_account_id,p.amount,p.currency,p.payment_reference,p.status as payment_status,e.status as enrollment_status,coalesce(e.quoted_amount,c.price_amount) as expected_amount,coalesce(e.quoted_currency,c.currency) as expected_currency,c.title from academy_private.payment_submissions p join academy_private.enrollments e on e.id=p.enrollment_id join academy_private.courses c on c.id=e.course_id where p.id=$1 for update of p,e`,[m[1]]);
-     if(!q.rowCount)return fail(404,"PAYMENT_SUBMISSION_NOT_FOUND","The payment submission was not found.");
-     const p=q.rows[0];if(p.payment_status!=="pending_review")return fail(409,"PAYMENT_ALREADY_REVIEWED","This payment submission has already been reviewed.");
-     if(p.enrollment_status!=="awaiting_payment")return fail(409,"ENROLMENT_NOT_PAYABLE","The enrolment is no longer awaiting payment.");
+     if(!q.rowCount){await client.query("rollback");began=false;return fail(404,"PAYMENT_SUBMISSION_NOT_FOUND","The payment submission was not found.");}
+     const p=q.rows[0];if(p.payment_status!=="pending_review"){await client.query("rollback");began=false;return fail(409,"PAYMENT_ALREADY_REVIEWED","This payment submission has already been reviewed.");}
+     if(p.enrollment_status!=="awaiting_payment"){await client.query("rollback");began=false;return fail(409,"ENROLMENT_NOT_PAYABLE","The enrolment is no longer awaiting payment.");}
      if(b.action==="verify"){
-      if(p.expected_amount===null||Number(p.amount)!==Number(p.expected_amount)||String(p.currency).trim()!==String(p.expected_currency).trim())return fail(409,"PAYMENT_AMOUNT_MISMATCH","The submitted payment does not match the current course fee or quotation.");
+      if(p.expected_amount===null||Number(p.amount)!==Number(p.expected_amount)||String(p.currency).trim()!==String(p.expected_currency).trim()){await client.query("rollback");began=false;return fail(409,"PAYMENT_AMOUNT_MISMATCH","The submitted payment does not match the current course fee or quotation.");}
       await client.query("update academy_private.payment_submissions set status='verified',reviewed_at=now(),reviewed_by_account_id=$2,review_note=$3 where id=$1",[p.id,actor,b.note?.trim()||"Payment reference verified by Academy staff."]);
       await client.query("update academy_private.enrollments set status='active',payment_reference=$2,payment_verified_at=now(),payment_verified_by_account_id=$3,activated_at=now() where id=$1 and status='awaiting_payment'",[p.enrollment_id,p.payment_reference,actor]);
       await client.query("insert into academy_private.enrollment_events(enrollment_id,actor_account_id,event_type,from_status,to_status,note,metadata) values($1,$2,'payment_verified','awaiting_payment','active',$3,$4::jsonb)",[p.enrollment_id,actor,b.note?.trim()||"Payment reference verified and learning access activated.",JSON.stringify({paymentSubmissionId:p.id,paymentReference:p.payment_reference,amount:Number(p.amount),currency:String(p.currency).trim()})]);
