@@ -6,6 +6,8 @@ const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const rec=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const nonempty=v=>typeof v==="string"&&v.trim().length>0;
 const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated","retired"]);
+const EMPLOYMENT_TYPES=new Set(["full_time","part_time","contract","intern","temporary"]);
+const EMPLOYEE_INPUT_FIELDS=new Set(["displayName","departmentId","jobTitle","employmentType","employeeNumber","positionId","managerEmployeeId","startDate"]);
 const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[],retired:[]};
 const PERMISSIONS=Object.freeze({
  directory:"hr:employees:read",manage:"hr:employees:manage",transferDepartment:"hr:employees:department:transfer",
@@ -30,9 +32,14 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
   permissions:PERMISSIONS,
   async addEmployee({actor,employee,reason}) {
    await permit(actor,PERMISSIONS.manage);
-   if(!rec(employee)||!nonempty(employee.displayName)||!nonempty(employee.departmentId)||!nonempty(employee.jobTitle)||!nonempty(employee.employmentType)||!nonempty(reason))fail("INVALID_EMPLOYEE","Required employee fields and an audit reason are required.");
+   if(!rec(employee)||Object.keys(employee).some(key=>!EMPLOYEE_INPUT_FIELDS.has(key))||!nonempty(employee.displayName)||employee.displayName.trim().length>160||!nonempty(employee.departmentId)||!nonempty(employee.jobTitle)||employee.jobTitle.trim().length>160||!EMPLOYMENT_TYPES.has(employee.employmentType)||!nonempty(reason))fail("INVALID_EMPLOYEE","Only approved employee fields, valid employment details and an audit reason are accepted.");
+   if(employee.employeeNumber!==undefined&&(!nonempty(employee.employeeNumber)||employee.employeeNumber.trim().length>64))fail("INVALID_EMPLOYEE","Employee number must be 1–64 characters.");
+   if(employee.startDate!==undefined&&(!/^\\d{4}-\\d{2}-\\d{2}$/.test(employee.startDate)||!Number.isFinite(Date.parse(employee.startDate+"T00:00:00Z"))||new Date(employee.startDate+"T00:00:00Z").toISOString().slice(0,10)!==employee.startDate))fail("INVALID_EMPLOYEE","Start date must be a valid YYYY-MM-DD date.");
+   for(const key of ["positionId","managerEmployeeId"])if(employee[key]!==undefined&&!nonempty(employee[key]))fail("INVALID_EMPLOYEE",key+" must be a non-empty identifier.");
    const department=await departmentRepository.get({departmentId:employee.departmentId});if(!department)fail("DEPARTMENT_NOT_FOUND","The selected department does not exist.");if(department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be assigned to active departments.");
-   const record={...employee,status:"onboarding",createdAt:clock().toISOString(),createdBy:actor.accountId,version:1};
+   // Account linking and Careers handoff IDs are intentionally excluded here;
+   // only a separately verified onboarding handoff may attach an identity.
+   const record={displayName:employee.displayName.trim(),departmentId:employee.departmentId,jobTitle:employee.jobTitle.trim(),employmentType:employee.employmentType,...(employee.employeeNumber?{employeeNumber:employee.employeeNumber.trim()}:{}),...(employee.positionId?{positionId:employee.positionId}:{}),...(employee.managerEmployeeId?{managerEmployeeId:employee.managerEmployeeId}:{}),...(employee.startDate?{startDate:employee.startDate}:{}),status:"onboarding",createdAt:clock().toISOString(),createdBy:actor.accountId,version:1};
    const saved=await employeeRepository.create({employee:record});
    await audited(actor,"employee.created",saved.id,reason);
    const lifecycleEventStatus=await emitLifecycle(saved,"employee.created",saved.id);
@@ -56,19 +63,21 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
    if(current.departmentId===departmentId)fail("SAME_DEPARTMENT","Employee is already assigned to this department.");
    const updated=await employeeRepository.transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
-   if(updated){await audited(actor,"employee.department_transferred",employeeId,reason);await emitLifecycle(updated,"employee.department_transferred",employeeId);}
-   return updated?safeEmployee(updated):null;
+   if(!updated)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
+   await audited(actor,"employee.department_transferred",employeeId,reason);await emitLifecycle(updated,"employee.department_transferred",employeeId);
+   return safeEmployee(updated);
   },
   async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
    await permit(actor,PERMISSIONS.manage);
-   if(!EMPLOYMENT.has(status)||!nonempty(reason)||!nonempty(effectiveAt))fail("INVALID_CHANGE","Valid status, effective date and reason are required.");
+   if(!EMPLOYMENT.has(status)||!nonempty(reason)||!nonempty(effectiveAt)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_CHANGE","Valid status, effective date, reason and expectedVersion are required.");
    const current=await employeeRepository.get({employeeId});
    if(!current) return null;
    if(!TRANSITIONS[current.status]?.includes(status))fail("INVALID_TRANSITION","Employment status transition is not permitted.");
    const date=new Date(effectiveAt);if(!Number.isFinite(date.getTime()))fail("INVALID_DATE","Effective date is invalid.");
    const updated=await employeeRepository.updateLifecycle({employeeId,expectedVersion,patch:{status,effectiveAt:date.toISOString(),statusReason:reason,updatedAt:clock().toISOString()}});
-   if(updated){await audited(actor,"employee.status_changed",employeeId,reason);const eventType=status==="active"?"employee.activated":status==="terminated"?"employee.terminated":status==="retired"?"employee.retired":"employee.status_changed";await emitLifecycle(updated,eventType,employeeId);}
-   return updated?safeEmployee(updated):null;
+   if(!updated)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
+   await audited(actor,"employee.status_changed",employeeId,reason);const eventType=status==="active"?"employee.activated":status==="terminated"?"employee.terminated":status==="retired"?"employee.retired":"employee.status_changed";await emitLifecycle(updated,eventType,employeeId);
+   return safeEmployee(updated);
   },
   async createPayrollDraft({actor,payPeriod,entries,reason}) {
    await permit(actor,PERMISSIONS.payrollDraft);
