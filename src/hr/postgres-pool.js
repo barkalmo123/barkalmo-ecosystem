@@ -2,8 +2,7 @@ export function createHrPostgresPool({Pool,env=process.env}={}){
  if(typeof Pool!=="function")throw new TypeError("node-postgres Pool is required.");
  const hasUrl=typeof env.BARKALMO_HR_DATABASE_URL==="string"&&env.BARKALMO_HR_DATABASE_URL.trim().length>0;
  const hasParts=[env.BARKALMO_HR_DATABASE_HOST,env.BARKALMO_HR_DATABASE_USER,env.BARKALMO_HR_DATABASE_PASSWORD].some(v=>typeof v==="string"&&v.length>0);
- if(hasUrl&&hasParts)throw new Error("Configure either BARKALMO_HR_DATABASE_URL or the separate HR database host/user/password settings, not both.");
- let value=env.BARKALMO_HR_DATABASE_URL;
+ let value=hasUrl?env.BARKALMO_HR_DATABASE_URL:undefined;
  if(!hasUrl){
   const host=env.BARKALMO_HR_DATABASE_HOST,user=env.BARKALMO_HR_DATABASE_USER,password=env.BARKALMO_HR_DATABASE_PASSWORD;
   if(!host||!user||!password)throw new Error("BARKALMO_HR_DATABASE_URL or all of BARKALMO_HR_DATABASE_HOST, BARKALMO_HR_DATABASE_USER and BARKALMO_HR_DATABASE_PASSWORD are required.");
