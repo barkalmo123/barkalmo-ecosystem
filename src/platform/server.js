@@ -22,6 +22,10 @@ import { startCareersNotificationLoop } from "../careers/careers-notification-lo
 import { createCommerceNotificationWorker } from "../commerce/commerce-notification-worker.js";
 import { startCommerceNotificationLoop } from "../commerce/commerce-notification-loop.js";
 import { createResendCommerceNotificationSender } from "../commerce/resend-commerce-notification-sender.js";
+import { createCommerceChannelDeliveryWorker } from "../commerce/commerce-channel-delivery-worker.js";
+import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-delivery-loop.js";
+import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
+import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
 const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
 const imported=await import(adapterUrl);
@@ -33,6 +37,7 @@ try {
  validatePlatformAdapters(adapters);
  let careersNotificationLoop=null;
  let commerceNotificationLoop=null;
+ let commerceChannelDeliveryLoop=null;
  const careersNotificationEnv=["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
  const missingCareersNotificationEnv=careersNotificationEnv.filter(key=>!process.env[key]);
  if(missingCareersNotificationEnv.length===0){
@@ -67,6 +72,16 @@ try {
  }else{
   console.warn("Invitation delivery polling disabled; missing configuration keys",{missing:missingInvitationWorkerEnv});
  }
+ const smsConfigured=Boolean(process.env.AT_USERNAME&&process.env.AT_API_KEY);
+ const whatsappConfigured=Boolean(process.env.WHATSAPP_CLOUD_ACCESS_TOKEN&&process.env.WHATSAPP_PHONE_NUMBER_ID);
+ if(smsConfigured||whatsappConfigured){
+  try{
+   const channelWorker=createCommerceChannelDeliveryWorker({pool,smsSender:smsConfigured?createAfricaTalkingCommerceSmsSender():null,whatsappSender:whatsappConfigured?createWhatsAppCommerceSender():null});
+   const configuredInterval=Number(process.env.BARKALMO_COMMERCE_CHANNEL_INTERVAL_MS||30000);
+   commerceChannelDeliveryLoop=startCommerceChannelDeliveryLoop({worker:channelWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   console.info("Commerce SMS and WhatsApp delivery polling enabled",{smsConfigured,whatsappConfigured,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+  }catch(error){console.error("Commerce channel delivery polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});}
+ }else console.info("Commerce SMS and WhatsApp delivery disabled; optional provider credentials are not configured.");
  const repository=createPostgresAuditRepository({pool});
  const verifyProducer=createPostgresProducerVerifier({pool,resolveSecret:adapters.resolveProducerSecret});
  const service=createAuditSecurityService({repository,verifyProducer,resolveAccess:adapters.resolveAccess,resolveDepartmentScope:adapters.resolveDepartmentScope});
@@ -91,6 +106,6 @@ try {
  });
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
- let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
+ let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
  process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
 } catch(error) { await pool.end().catch(()=>{}); throw error; }
