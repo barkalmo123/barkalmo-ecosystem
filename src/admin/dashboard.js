@@ -57,7 +57,7 @@ async function refreshWorkspace(){
    const section=el("section","group"),heading=el("h3","",group.label||"Modules");section.append(heading);
    for(const item of Array.isArray(group.items)?group.items:[]){
     if(typeof item.label!=="string"||typeof item.href!=="string"||!item.href.startsWith("/"))continue;
-    const link=el("a","",item.label);link.href=item.href;section.append(link);
+    const link=el("a","",item.sensitive?item.label+" · restricted":item.label);link.href=item.href;if(typeof item.apiBasePath==="string")link.dataset.apiBasePath=item.apiBasePath;if(Array.isArray(item.routeIds))link.dataset.gatewayRouteIds=item.routeIds.join(",");if(item.sensitive)link.dataset.sensitive="true";link.title=item.sensitive?"Restricted capability: compensation amounts are not visible to ordinary employees.":"Open authorized module workspace.";section.append(link);
    }
    if(section.children.length>1)root.append(section);
   }
