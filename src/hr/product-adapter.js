@@ -21,6 +21,23 @@ import {createEmployeeExitDispatch} from "./employee-exit-http.js";
 export async function createProductAdapters({env=process.env,platform}={}){
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
  const pool=createHrPostgresPool({Pool:pg.Pool,env});
+ try{
+  const probe=await pool.query(`select
+   to_regclass('hr_private.employees') is not null as employee_schema,
+   to_regclass('hr_private.onboarding_cases') is not null as onboarding_schema,
+   to_regclass('hr_private.employee_exit_cases') is not null as exit_schema,
+   not r.rolsuper and not r.rolbypassrls as least_privilege,
+   has_table_privilege(current_user,'hr_private.employees','SELECT') as employee_read,
+   has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT') as onboarding_read,
+   has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT') as exit_read
+   from pg_roles r where r.rolname=current_user`);
+  const health=probe.rows?.[0];
+  if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("HR database schema or least-privilege grants are incomplete."),{code:"HR_DATABASE_SCHEMA_NOT_READY"});
+ }catch(error){
+  await pool.end?.().catch(()=>{});
+  console.warn("HR product database is unavailable or not ready; HR dispatchers disabled",{code:typeof error?.code==="string"?error.code:"HR_DATABASE_UNAVAILABLE"});
+  return Object.freeze({dispatchers:Object.freeze({})});
+ }
  const repositories=createPostgresHrRepositories({pool});
  const authorization=async({actor,permission})=>{
   const access=await platform.access.resolveAccess({accountId:actor.accountId});
