@@ -70,13 +70,16 @@ export async function createProductAdapters({env=process.env,platform,hrPoolFact
  };
  const dispatchers={hrEmployeeOperations:dispatch};
  const integrationPath=env.BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE;
- if(integrationPath){
-  const {isAbsolute}=await import("node:path");
-  const {pathToFileURL}=await import("node:url");
-  if(typeof integrationPath!=="string"||!isAbsolute(integrationPath))throw new Error("BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE must be an absolute module path.");
-  const integrationModule=await import(pathToFileURL(integrationPath).href);
-  if(typeof integrationModule.createHrOnboardingIntegrations!=="function")throw new Error("HR onboarding integration module must export createHrOnboardingIntegrations({env,platform,pool}).");
-  const integrations=validateHrOnboardingIntegrations(await integrationModule.createHrOnboardingIntegrations({env,platform,pool}));
+ if(integrationPath||ecosystemPool){
+  let integrationModule;
+  if(integrationPath){
+   const {isAbsolute}=await import("node:path");
+   const {pathToFileURL}=await import("node:url");
+   if(typeof integrationPath!=="string"||!isAbsolute(integrationPath))throw new Error("BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE must be an absolute module path.");
+   integrationModule=await import(pathToFileURL(integrationPath).href);
+  }else integrationModule=await import("./default-onboarding-integrations.js");
+  if(typeof integrationModule.createHrOnboardingIntegrations!=="function")throw new Error("HR onboarding integration module must export createHrOnboardingIntegrations({env,platform,pool,centralPool}).");
+  const integrations=validateHrOnboardingIntegrations(await integrationModule.createHrOnboardingIntegrations({env,platform,pool,centralPool:ecosystemPool}));
   const onboardingRepository=createPostgresEmployeeOnboardingRepository({pool});
   const onboardingService=createEmployeeOnboardingService({
    repository:onboardingRepository,employeeRepository:repositories.employeeRepository,
