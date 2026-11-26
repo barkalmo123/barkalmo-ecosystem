@@ -33,7 +33,8 @@ test("HR private PDF is accepted only after a clean malware verdict",async()=>{
 });
 test("infected or unavailable scans never return a clean document",async()=>{
  const pdf=new TextEncoder().encode("%PDF-1.7\nprivate");
- let infectedCalls=0;\n const infected=createPrivateHrDocumentAdapter({env,fetchImpl:async()=>++infectedCalls===1?response(pdf):{ok:true,json:async()=>({status:"infected"})}});
+ let infectedCalls=0;
+ const infected=createPrivateHrDocumentAdapter({env,fetchImpl:async()=>++infectedCalls===1?response(pdf):{ok:true,json:async()=>({status:"infected"})}});
  await assert.rejects(()=>infected.getPrivateFile({fileId:"candidate/file.pdf",ownerId:"candidate"}),{code:"DOCUMENT_MALWARE_DETECTED"});
  const unavailable=createPrivateHrDocumentAdapter({env,fetchImpl:async(url)=>url.includes("/storage/")?response(pdf):{ok:false}});
  await assert.rejects(()=>unavailable.getPrivateFile({fileId:"candidate/file.pdf",ownerId:"candidate"}),{code:"DOCUMENT_SCAN_UNAVAILABLE"});
