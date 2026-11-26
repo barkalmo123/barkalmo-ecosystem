@@ -72,7 +72,7 @@ test("HR download tickets are issued only after a clean scan and expire after fi
  assert.equal(ticket.expiresIn,300);
  assert.match(ticket.downloadUrl,/token=download-token/);
  assert.equal(calls.length,3);
- assert.match(calls[2].url,/storage\\/v1\\/object\\/sign\\/hr-private-documents/);
+ assert.ok(calls[2].url.includes("/storage/v1/object/sign/hr-private-documents/"));
  assert.equal(JSON.parse(calls[2].options.body).expiresIn,300);
 });
 test("HR download tickets reject a document outside the onboarding case",async()=>{
