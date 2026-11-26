@@ -73,6 +73,7 @@ export function createCentralCareersDispatcher({pool}={}){
       if(!["shortlisted","interview","assessment"].includes(app.rows[0].stage)){await client.query("rollback");return fail(409,"INTERVIEW_STAGE_REQUIRED","Move the application to shortlisted, interview or assessment before scheduling.");
       }
       const saved=await client.query("insert into careers_private.interviews(application_id,starts_at,duration_minutes,interview_type,location_or_link,candidate_message,created_by) values($1,$2,$3,$4,$5,$6,$7) returning id,starts_at,duration_minutes,interview_type,status,created_at",[interviewRoute[1],new Date(starts).toISOString(),duration,type,str(b.locationOrLink)?b.locationOrLink.trim().slice(0,1000):null,str(b.candidateMessage)?b.candidateMessage.trim().slice(0,2000):null,adminId]);
+      await queueCareersNotification(client,{applicationId:interviewRoute[1],eventKey:"interview:"+saved.rows[0].id+":scheduled",eventType:"interview_scheduled",subject:"Your Barkalmo interview is scheduled",textBody:"Your interview is scheduled for "+new Date(starts).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+". Format: "+type+". Duration: "+duration+" minutes."+(str(b.locationOrLink)?"\nMeeting details: "+b.locationOrLink.trim():"")+(str(b.candidateMessage)?"\nMessage: "+b.candidateMessage.trim():"")+"\nSign in to your Barkalmo candidate workspace for the latest details."});
       await client.query("commit");return reply(201,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
@@ -98,6 +99,7 @@ export function createCentralCareersDispatcher({pool}={}){
        saved=await client.query("update careers_private.interviews set status=$2,updated_at=now() where id=$1 returning id,starts_at,duration_minutes,interview_type,status,location_or_link,updated_at",[row.id,action==="cancel"?"cancelled":"completed"]);
       }
       await client.query("insert into careers_private.interview_events(interview_id,event_type,previous_values,new_values,actor_id) values($1,$2,$3::jsonb,$4::jsonb,$5)",[row.id,action==="reschedule"?"rescheduled":action==="cancel"?"cancelled":"completed",JSON.stringify({startsAt:row.starts_at,durationMinutes:row.duration_minutes,type:row.interview_type,locationOrLink:row.location_or_link,status:row.status}),JSON.stringify(saved.rows[0]),adminId]);
+      if(action==="reschedule"||action==="cancel")await queueCareersNotification(client,{applicationId:row.application_id,eventKey:"interview:"+row.id+":"+action+":"+new Date(saved.rows[0].updated_at).getTime(),eventType:action==="reschedule"?"interview_rescheduled":"interview_cancelled",subject:action==="reschedule"?"Your Barkalmo interview was rescheduled":"Your Barkalmo interview was cancelled",textBody:action==="reschedule"?"Your interview has been rescheduled to "+new Date(saved.rows[0].starts_at).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+". Sign in to your candidate workspace for the updated details.":"Your interview has been cancelled. Sign in to your candidate workspace for further updates."});
       await client.query("commit");return reply(200,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
@@ -126,6 +128,7 @@ export function createCentralCareersDispatcher({pool}={}){
       if(!app.rowCount){await client.query("rollback");return fail(404,"APPLICATION_NOT_FOUND","Application was not found.");}
       if(!["shortlisted","interview","assessment"].includes(app.rows[0].stage)){await client.query("rollback");return fail(409,"ASSESSMENT_STAGE_REQUIRED","Move the application to shortlisted, interview or assessment before assigning an assessment.");}
       const saved=await client.query("insert into careers_private.assessments(application_id,title,instructions,due_at,created_by) values($1,$2,$3,$4,$5) returning id,application_id,title,instructions,due_at,status,created_at",[assessmentCreate[1],b.title.trim().slice(0,160),b.instructions.trim().slice(0,8000),new Date(due).toISOString(),adminId]);
+      await queueCareersNotification(client,{applicationId:assessmentCreate[1],eventKey:"assessment:"+saved.rows[0].id+":assigned",eventType:"assessment_assigned",subject:"A Barkalmo assessment has been assigned to you",textBody:"Assessment: "+saved.rows[0].title+"\nDeadline: "+new Date(due).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+"\nInstructions: "+saved.rows[0].instructions+"\nSign in to your Barkalmo candidate workspace to submit your response."});
       await client.query("commit");return reply(201,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
@@ -156,6 +159,7 @@ export function createCentralCareersDispatcher({pool}={}){
       const saved=await client.query("insert into careers_private.offers(application_id,salary_amount,currency,employment_type,start_date,expires_at,candidate_message,created_by) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,application_id,salary_amount,currency,employment_type,start_date,expires_at,candidate_message,status,created_at,updated_at",[offerCreate[1],amount,currency,str(b.employmentType)?b.employmentType.trim().slice(0,80):null,b.startDate||null,new Date(expires).toISOString(),str(b.candidateMessage)?b.candidateMessage.trim().slice(0,2000):null,adminId]);
       await client.query("update careers_private.applications set stage='offered',version=version+1,updated_at=now() where id=$1",[offerCreate[1]]);
       await client.query("insert into careers_private.application_stage_history(application_id,previous_stage,next_stage,actor_id,internal_note) values($1,'offer_pending','offered',$2,'Offer issued')",[offerCreate[1],adminId]);
+      await queueCareersNotification(client,{applicationId:offerCreate[1],eventKey:"offer:"+saved.rows[0].id+":issued",eventType:"offer_issued",subject:"A Barkalmo employment offer is ready",textBody:"You have received an employment offer. It expires on "+new Date(expires).toLocaleString("en-KE",{timeZone:"Africa/Nairobi"})+". Sign in to your Barkalmo candidate workspace to review the terms and respond."});
       await client.query("commit");return reply(201,{data:saved.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
@@ -221,6 +225,7 @@ export function createCentralCareersDispatcher({pool}={}){
      const row=current.rows[0];
      if(row.status!=="sent"||new Date(row.expires_at).getTime()<=Date.now()){await client.query("rollback");return fail(409,"OFFER_CLOSED","This offer is no longer open for a response.");}
      const saved=await client.query("update careers_private.offers set status=$2,responded_at=now(),updated_at=now() where id=$1 returning id,status,responded_at",[row.id,body.response]);
+     await queueCareersNotification(client,{applicationId:row.application_id,eventKey:"offer:"+row.id+":"+body.response,eventType:body.response==="accepted"?"offer_accepted":"offer_declined",subject:body.response==="accepted"?"You accepted your Barkalmo employment offer":"Your Barkalmo employment offer response was recorded",textBody:body.response==="accepted"?"Thank you. Your offer acceptance has been recorded. The HR team will now review and receive your hire handoff.":"Your decision to decline the employment offer has been recorded."});
      let handoff=null;
      if(body.response==="accepted"){
       const created=await client.query("insert into careers_private.hire_handoffs(application_id,offer_id,applicant_id,status) values($1,$2,$3,'awaiting_hr_routing') on conflict(offer_id) do update set updated_at=now() returning id,status",[current.rows[0].application_id,row.id,accountId]);
