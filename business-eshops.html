@@ -10,7 +10,7 @@
 <footer class="foot"><div class="wrap">Barkalmo Business E-shops · Live catalogue from approved merchant storefronts. Checkout is subject to merchant policy and verified payment configuration.</div></footer>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="shopTitle"><div class="panel"><div class="panelhead"><div><div class="eyebrow">BUSINESS STOREFRONT PREVIEW</div><h2 id="shopTitle"></h2></div><button class="close" id="close" aria-label="Close">×</button></div><p id="shopDesc"></p><div class="meta"><span id="shopLocation"></span><span id="shopSlug"></span></div><div class="notice">Published merchant catalogue. Product availability and checkout are confirmed by the merchant backend.</div><h3>Shop products</h3><div class="shopitems" id="shopItems"></div></div></div>
 <script>
-const q=document.querySelector("#q"),cat=document.querySelector("#category"),loc=document.querySelector("#location"),sort=document.querySelector("#sort");
+const q=document.querySelector("#q"),cat=document.querySelector("#category"),sort=document.querySelector("#sort");
 const shopsNode=document.querySelector("#shops"),productsNode=document.querySelector("#products"),countNode=document.querySelector("#count");
 const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
 let shops=[],active=null;const cart=new Map();
@@ -57,7 +57,7 @@ function renderCart(){let count=0;for(const p of cart.values())count+=p.quantity
 document.querySelector("#cartToggle")?.addEventListener("click",()=>{if(!cart.size){alert("Your shopping cart is empty.");return;}const entries=[...cart.values()],slug=entries[0].storefrontSlug,items=entries.filter(p=>p.storefrontSlug===slug).map(p=>({productId:p.productId,variantId:p.variantId||null,quantity:p.quantity}));if(!slug){alert("This product has no published shop checkout route yet.");return;}localStorage.setItem("barkalmo.checkout.cart",JSON.stringify({storefrontSlug:slug,items}));location.assign("/customer-checkout.html?store="+encodeURIComponent(slug));});
 document.querySelector("#close").addEventListener("click",close);
 document.querySelector("#modal").addEventListener("click",e=>{if(e.target.id==="modal")close();});
-[q,cat,loc,sort].forEach(node=>node.addEventListener("input",load));
+[q,cat,sort].forEach(node=>node.addEventListener("input",load));
 document.querySelector("#searchBtn").addEventListener("click",load);
 q.addEventListener("keydown",e=>{if(e.key==="Enter")load();});
 load();
