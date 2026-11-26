@@ -42,3 +42,18 @@ test("onboarding list validates query parameters before service invocation",asyn
  assert.equal(good.status,200);
  assert.equal(calls,1);
 });
+
+test("HR onboarding departments endpoint returns only service-authorized department data",async()=>{
+ let actor;
+ const dispatch=createEmployeeOnboardingDispatch({onboardingService:{listActiveDepartments:async input=>{actor=input.actor;return [{id:"d1",name:"Technology"}];}}});
+ const response=await dispatch(route("hr-onboarding-departments"),request({method:"GET",pathname:"/v1/hr/onboarding/departments"}));
+ assert.equal(response.status,200);assert.equal(actor.accountId,"account-1");
+});
+test("HR routing endpoint passes the verified HR actor and strict routing payload",async()=>{
+ let received;
+ const dispatch=createEmployeeOnboardingDispatch({onboardingService:{routeAcceptedHireHandoff:async input=>(received=input,{status:"pending_hr_onboarding"})}});
+ const response=await dispatch(route("hr-onboarding-receive-hire"),request({method:"PATCH",pathname:"/v1/hr/onboarding/handoffs/123e4567-e89b-42d3-a456-426614174000/route",body:{departmentId:"30000000-0000-4000-8000-000000000003",reason:"Assigned"}}));
+ assert.equal(response.status,200);assert.equal(received.actor.accountId,"account-1");
+ const bad=await dispatch(route("hr-onboarding-receive-hire"),request({method:"PATCH",pathname:"/v1/hr/onboarding/handoffs/123e4567-e89b-42d3-a456-426614174000/route",body:{departmentId:"d1",reason:"Assigned",actorId:"forged"}}));
+ assert.equal(bad.status,400);
+});
