@@ -18,9 +18,9 @@ import {createEmployeeExitDispatch} from "./employee-exit-http.js";
  * Payroll preparation, Careers and collaboration remain fail-closed until
  * their own adapters are supplied.
  */
-export async function createProductAdapters({env=process.env,platform}={}){
+export async function createProductAdapters({env=process.env,platform,Pool=pg.Pool}={}){
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
- const pool=createHrPostgresPool({Pool:pg.Pool,env});
+ const pool=createHrPostgresPool({Pool,env});
  try{
   const probe=await pool.query(`select
    to_regclass('hr_private.employees') is not null as employee_schema,
