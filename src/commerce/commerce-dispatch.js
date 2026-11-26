@@ -75,6 +75,26 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    }
   }
   if(route.id==="checkout-order-create"||route.id==="checkout-order-read")return checkoutDispatch(route,request);
+  if(route.id==="merchant-product-reviews-api"){
+   const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+   try{
+    if(request.pathname==="/v1/merchant/reviews"&&request.method==="GET"){
+     const status=(new URLSearchParams(request.search||"").get("status")||"pending").trim();
+     if(!["pending","published","rejected","hidden","all"].includes(status))return reply(400,{error:{code:"INVALID_REVIEW_STATUS",requestId:request.requestId}});
+     const q=await pool.query(`select r.review_id as "reviewId",r.tenant_id as "tenantId",r.product_id as "productId",p.name as "productName",r.customer_account_id as "customerAccountId",r.order_id as "orderId",r.rating,r.title,r.body,r.status,r.merchant_response as "merchantResponse",r.created_at as "createdAt" from commerce.product_reviews r join commerce.products p on p.tenant_id=r.tenant_id and p.product_id=r.product_id join commerce.merchant_tenants t on t.tenant_id=r.tenant_id where t.owner_account_id=$1 and ($2='all' or r.status=$2) order by r.created_at desc limit 200`,[actor,status]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    if(request.pathname==="/v1/merchant/reviews"&&request.method==="PATCH"){
+     let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+     const reviewId=String(input?.reviewId||"").trim(),status=String(input?.status||"").trim(),responseText=input?.merchantResponse==null?null:String(input.merchantResponse).trim().slice(0,2000);
+     if(!reviewId||!["published","rejected","hidden"].includes(status))return reply(400,{error:{code:"INVALID_MODERATION",message:"Choose published, rejected or hidden and provide a review ID.",requestId:request.requestId}});
+     const q=await pool.query(`update commerce.product_reviews r set status=$3,merchant_response=$4,merchant_responded_at=case when $4 is null or $4='' then r.merchant_responded_at else now() end,moderated_by=$1,moderated_at=now(),updated_at=now() from commerce.merchant_tenants t where t.tenant_id=r.tenant_id and t.owner_account_id=$1 and r.review_id=$2 returning r.review_id as "reviewId",r.tenant_id as "tenantId",r.product_id as "productId",r.status,r.merchant_response as "merchantResponse",r.moderated_at as "moderatedAt"`,[actor,reviewId,status,responseText]);
+     if(!q.rows[0])return reply(404,{error:{code:"REVIEW_NOT_FOUND",requestId:request.requestId}});
+     return reply(200,{data:{review:q.rows[0]}});
+    }
+    return reply(404,{error:{code:"MERCHANT_REVIEW_ROUTE_NOT_FOUND",requestId:request.requestId}});
+   }catch(error){return reply(500,{error:{code:error.code||"MERCHANT_REVIEW_FAILED",message:"Merchant review moderation could not be completed.",requestId:request.requestId}});}
+  }
   if(route.id==="customer-commerce-api"){
    const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
    try{
