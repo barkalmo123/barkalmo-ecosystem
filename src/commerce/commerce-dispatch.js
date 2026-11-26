@@ -52,7 +52,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const store=rows[0];if(!store)return reply(404,{error:{code:"STOREFRONT_NOT_FOUND",requestId:request.requestId}});
     const products=await pool.query(`
       select p.product_id as "productId",p.slug,p.name,p.description,p.sku,
-             p.currency,p.base_price_minor as "priceMinor",p.seo,
+             p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",p.seo,
              coalesce((select sum(b.quantity_on_hand) from commerce.variant_stock_balances b join commerce.product_variants v on v.tenant_id=b.tenant_id and v.variant_id=b.variant_id where v.tenant_id=p.tenant_id and v.product_id=p.product_id),0)::bigint as "stockOnHand"
         from commerce.products p
        where p.tenant_id=(select tenant_id from commerce.storefronts where storefront_id=$1)
@@ -66,7 +66,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const limit=Math.min(100,Math.max(1,Number.parseInt(params.get("limit")||"40",10)||40));
     const {rows}=await pool.query(`
       select p.product_id as "productId",p.slug,p.name,p.description,p.currency,
-             p.base_price_minor as "priceMinor",s.slug as "storefrontSlug",s.name as "storefrontName"
+             p.base_price_minor as "priceMinor",p.image_url as "imageUrl",s.slug as "storefrontSlug",s.name as "storefrontName"
         from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id
         join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
        where p.status='published' and s.status='published' and t.status='active'
