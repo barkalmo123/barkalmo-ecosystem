@@ -37,6 +37,7 @@ export default defineConfig({
         "hr-workspace.html",
         "candidate-workspace.html",
         "builder.html",
+        "service-request.html",
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
