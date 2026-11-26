@@ -107,3 +107,28 @@ test("merchant application adds a deterministic suffix when an automatic email h
  const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"KtiXz@example.com",contactPhone:"+254700000002"})));
  assert.equal(out.status,201);assert.equal(out.body.data.storeUrl,"https://ktixz-abcdef.barkalmo.co.ke");
 });
+
+
+test("merchant cannot move an unpaid order into fulfilment",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",payment_status:"pending",fulfilment_status:"new"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantFulfilmentDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch(route,req("PATCH","/v1/merchant/orders/order-1/fulfilment",{fulfilmentStatus:"processing",reason:"Begin order preparation after payment check"})));
+ assert.equal(out.status,409);
+ assert.equal(out.body.error.code,"PAYMENT_NOT_CONFIRMED");
+ assert.ok(statements.includes("rollback"));
+ assert.ok(!statements.some(x=>x.includes("update commerce.orders set fulfilment_status")));
+});
+
+test("merchant fulfilment transition checks order ownership before updating",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",payment_status:"paid",fulfilment_status:"new"}]};if(sql.includes("returning order_id as"))return {rows:[{orderId:"order-1",paymentStatus:"paid",fulfilmentStatus:"processing"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantFulfilmentDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch(route,req("PATCH","/v1/merchant/orders/order-1/fulfilment",{fulfilmentStatus:"processing",reason:"Payment verified; prepare this order"})));
+ assert.equal(out.status,200);
+ assert.equal(out.body.data.order.fulfilmentStatus,"processing");
+ const lookup=statements.find(x=>x.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"));
+ assert.match(lookup,/owner_account_id=\$2/);
+ assert.match(lookup,/merchant_memberships/);
+ assert.ok(statements.includes("commit"));
+});
