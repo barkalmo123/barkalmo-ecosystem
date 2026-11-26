@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createMerchantFulfilmentDispatch} from "../src/commerce/merchant-fulfilment-http.js";
 import {createMerchantPaymentReviewDispatch} from "../src/commerce/merchant-payment-review-http.js";
 import {createCommercePaymentAdminDispatch} from "../src/commerce/commerce-payment-admin-http.js";
+import {createMerchantOnboardingDispatch} from "../src/commerce/merchant-onboarding-http.js";
 import {ecosystemRoutes,ecosystemDispatcherMap,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 
 const route={id:"merchant-fulfilment-settings",productId:"business-eshops"};
@@ -84,4 +85,25 @@ test("automatic payouts cannot release while the payout module is disabled",asyn
  const dispatch=createCommercePaymentAdminDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
  const out=await json(await dispatch({id:"commerce-payment-module-settings",productId:"admin"},req("PATCH","/v1/admin/payments/modules/automatic_payouts",{expectedVersion:1,reason:"Enable automatic payout release",automaticReleaseEnabled:true},{subject:"admin-1"})));
  assert.equal(out.status,409);assert.equal(out.body.error.code,"PAYMENT_MODULE_DISABLED");
+});
+
+const onboardingRoute={id:"merchant-onboarding-api",productId:"business-eshops"};
+test("merchant application immediately reserves a unique email-based Barkalmo shop URL",async()=>{
+ const statements=[];const pool={query:async(sql,values)=>{statements.push({sql,values});if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:[]};if(sql.includes("insert into commerce.merchant_applications"))return {rows:[{applicationId:"app-abcdef",businessName:"Kiti Market",preferredSubdomain:"ktixz",status:"submitted",submittedAt:"now"}]};return {rows:[]};}};
+ const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"KtiXz@example.com",contactPhone:"+254700000000",description:"Retail business"})));
+ assert.equal(out.status,201);assert.equal(out.body.data.storeUrl,"https://ktixz.barkalmo.co.ke");assert.equal(out.body.data.application.preferredSubdomain,"ktixz");
+ const insert=statements.find(x=>x.sql.includes("insert into commerce.merchant_applications"));assert.equal(insert.values[8],"ktixz");
+});
+test("merchant application rejects an explicitly requested shop URL already reserved",async()=>{
+ const pool={query:async sql=>{if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:[{exists:1}]};return {rows:[]};}};
+ const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Another Shop",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"owner@example.com",contactPhone:"+254700000001",preferredSubdomain:"ktixz"})));
+ assert.equal(out.status,409);assert.equal(out.body.error.code,"SUBDOMAIN_UNAVAILABLE");
+});
+test("merchant application adds a deterministic suffix when an automatic email handle is already taken",async()=>{
+ let collisionChecks=0;const pool={query:async(sql)=>{if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:++collisionChecks===1?[{exists:1}]:[]};if(sql.includes("insert into commerce.merchant_applications"))return {rows:[{applicationId:"app-abcdef",businessName:"Kiti Market",preferredSubdomain:"ktixz-abcdef",status:"submitted",submittedAt:"now"}]};return {rows:[]};}};
+ const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"KtiXz@example.com",contactPhone:"+254700000002"})));
+ assert.equal(out.status,201);assert.equal(out.body.data.storeUrl,"https://ktixz-abcdef.barkalmo.co.ke");
 });
