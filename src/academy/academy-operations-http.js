@@ -31,8 +31,8 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
     if(!sets.length)return fail(400,"EMPTY_UPDATE","No course fields were supplied.");
     if(b.priceAmount!==undefined&&b.pricingStatus===undefined){if(b.priceAmount===null)return fail(400,"PRICING_STATUS_REQUIRED","Set pricing status when removing a fee.");}
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus==="quote_required")return fail(400,"PRICING_CONFLICT","A quote-required course cannot have a fixed fee.");
-    if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus==="fixed"||b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus===undefined)sets.push("pricing_status='fixed'");
-    if(b.priceAmount===null&&b.pricingStatus==="quote_required")sets.push("pricing_status='quote_required'");
+    if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus===undefined)sets.push("pricing_status='fixed'");
+    if(b.priceAmount===null&&b.pricingStatus===undefined)sets.push("pricing_status='quote_required'");
     sets.push("updated_at=now()");
     const q=await pool.query("update academy_private.courses set "+sets.join(",")+" where course_key=$1 returning course_key as \"courseKey\",title,level,description,tutor_name as facilitator,tutor_account_id as \"tutorAccountId\",price_amount as \"priceAmount\",currency,pricing_status as \"pricingStatus\",duration_weeks as \"durationWeeks\",delivery_modes as \"deliveryModes\",published,enrollment_open as \"enrollmentOpen\"",values);
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"COURSE_NOT_FOUND","The course was not found.");
