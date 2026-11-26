@@ -12,11 +12,12 @@ import { identityInvitationRoutes } from "./identity-invitation-routes.js";
 import { auditSecurityRoutes } from "./audit-security-routes.js";
 import { workspaceHomeRoutes } from "./workspace-home-routes.js";
 import { employeeOnboardingRoutes } from "./employee-onboarding-routes.js";
+import { employeeExitRoutes } from "./employee-exit-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -53,7 +54,10 @@ const routeDispatcherIds = Object.freeze({
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding", "hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
   "hr-onboarding-tasks":"hrEmployeeOnboarding", "hr-onboarding-documents":"hrEmployeeOnboarding",
   "hr-onboarding-equipment":"hrEmployeeOnboarding", "hr-onboarding-account-activation":"hrEmployeeOnboarding",
-  "hr-onboarding-directory":"hrEmployeeOnboarding"
+  "hr-onboarding-directory":"hrEmployeeOnboarding",
+  "hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit",
+  "hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit",
+  "hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
