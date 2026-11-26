@@ -5,7 +5,7 @@
 - Active-enrolment-gated course content and lesson progress.
 - Academy administrator course directory and controlled course configuration: title, level, description, fee, currency, pricing state, duration, delivery modes, publication, enrolment window, facilitator display name and tutor account assignment.
 - Tutor workspace limited to courses assigned to the signed-in tutor account.
-- Tutor module creation and lesson draft authoring with structured JSON content and estimated lesson time.
+- Tutor module creation and lesson draft authoring with structured JSON content and estimated lesson time.\n- Assessment authoring for assigned tutors and Academy administrators, with multiple-choice questions, server-only answer keys, configurable pass marks and attempt limits.\n- Learner assessment access for active enrolments, server-side scoring, result feedback and transaction-locked attempt-limit enforcement.\n- Learner learning workspace at `/academy-learning.html?course=<course-key>` with published lessons, lesson completion tracking and assessments.
 - Learner payment-reference submission API and portal form. Submissions remain pending review and do not unlock learning access.
 - Academy quotation workflow for courses without a published fixed fee.
 - Academy staff enrolment queue, payment-reference review, rejection and verified-payment activation.
@@ -18,7 +18,7 @@
 - Learner/enrolment queue access requires `admin:academy:learners:read`.
 - Payment verification requires the dedicated `admin:academy:payments:verify` capability.
 - Tutor APIs require `academy:tutor:workspace` and verify that the signed-in account is assigned to the course. A tutor cannot manage another tutor's course.
-- All records remain in `academy_private`, separate from HR and the independent Family System, LMS School and Barkalmo DB.
+- All records remain in `academy_private`, separate from HR and other independent projects. The assessment and assessment-attempt tables have RLS enabled and forced.
 - The operations APIs use the shared Ecosystem database pool and trusted access resolver; no client-side role claims grant privileges.
 - Academy tables retain forced RLS; the backend uses the trusted server-side pool.
 
@@ -35,6 +35,6 @@
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
 - Secure payment proof uploads.
 - Module publication workflow and richer lesson editor / secure attachments.
-- Assessment authoring, grading, tutor feedback, learner schedules and attendance.
+- Rich assessment types beyond multiple-choice, manual grading, tutor feedback, learner schedules and attendance.
 - Certificate issuance and public verification.
 - Browser-level acceptance testing against the custom domain.
