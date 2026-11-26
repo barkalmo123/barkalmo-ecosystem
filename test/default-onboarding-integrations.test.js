@@ -43,3 +43,15 @@ test("HR candidate verification uses the central verified account registry",asyn
  assert.match(sql,/identity_private\.accounts/);
  assert.match(sql,/verified_at is not null/);
 });
+
+test("HR activation creates an Employee role invitation for an existing verified candidate",async()=>{
+ let received;
+ const centralPool={async query(){return {rows:[{email:"candidate@example.com"}],rowCount:1};}};
+ const platform={access:{resolveAccess:async()=>({})},identityService:{inviteEmployeeRoleFromHr:async input=>(received=input,{invitation:{id:"invite-hr-1",deliveryStatus:"queued"}})}};
+ const integrations=createHrOnboardingIntegrations({centralPool,platform});
+ const result=await integrations.identityAdapter.createActivationInvitation({actor:{accountId:"hr-1"},employeeId:"emp-1",candidateId:"candidate-1",idempotencyKey:"employee-onboarding:handoff-1"});
+ assert.equal(result.invitationId,"invite-hr-1");
+ assert.equal(received.actor.accountId,"hr-1");
+ assert.equal(received.email,"candidate@example.com");
+ assert.match(received.reason,/employee-onboarding:handoff-1/);
+});
