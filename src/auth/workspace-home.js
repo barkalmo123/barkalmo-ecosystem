@@ -1,7 +1,7 @@
 import "./supabase-browser.js";
 const status=document.getElementById("status"),grid=document.getElementById("workspaces");
 const setStatus=(message,error=false)=>{status.textContent=message;status.className="status"+(error?" error":"");};
-const safeHref=value=>typeof value==="string"&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\\\")?value:null;
+const safeHref=value=>typeof value==="string"&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:null;
 document.getElementById("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signOut?.();location.replace("/login.html");});
 (async()=>{
  if(!window.barkalmoAuth?.isConfigured){setStatus("Authentication is not configured. Please contact the platform administrator.",true);return;}
