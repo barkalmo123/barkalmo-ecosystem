@@ -12,10 +12,10 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
   if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to use Academy operations.");
   try{
    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
-   const admin=caps.includes("admin:products:manage");
+   const admin=caps.includes("admin:academy:courses:manage");
    const tutor=route.id.startsWith("academy-tutor-");
    if(route.id.startsWith("academy-admin-")&&!admin)return fail(403,"FORBIDDEN","Academy administration permission is required.");
-   if(tutor&&!admin&&!caps.includes("academy:tutor:manage"))return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
+   if(tutor&&!admin&&!caps.includes("academy:tutor:workspace"))return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
    if(route.id==="academy-admin-courses"&&req.method==="GET"){
     const q=await pool.query(`select course_key as "courseKey",title,category,level,description,tutor_name as facilitator,tutor_account_id as "tutorAccountId",price_amount as "priceAmount",currency,pricing_status as "pricingStatus",duration_weeks as "durationWeeks",delivery_modes as "deliveryModes",published,enrollment_open as "enrollmentOpen" from academy_private.courses order by sort_order,title`);
     return send(200,{data:q.rows});
@@ -33,6 +33,7 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
     if(b.pricingStatus==="quote_required"&&b.priceAmount===undefined)sets.push("price_amount=null");
     if(b.priceAmount!==undefined&&b.pricingStatus===undefined){if(b.priceAmount===null)return fail(400,"PRICING_STATUS_REQUIRED","Set pricing status when removing a fee.");}
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus==="quote_required")return fail(400,"PRICING_CONFLICT","A quote-required course cannot have a fixed fee.");
+    if(b.tutorAccountId!==undefined&&!caps.includes("admin:academy:tutors:manage"))return fail(403,"FORBIDDEN","Tutor assignment requires Academy tutor-management permission.");
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus===undefined)sets.push("pricing_status='fixed'");
     if(b.priceAmount===null&&b.pricingStatus===undefined)sets.push("pricing_status='quote_required'");
     sets.push("updated_at=now()");
