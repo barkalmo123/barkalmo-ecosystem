@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createCommerceCatalogueAdminDispatch} from "../src/commerce/commerce-catalogue-admin-http.js";
 const route={id:"commerce-admin-catalogue",productId:"admin"};
 test("moderation queue returns separate review-only storefront and product collections",async()=>{
- const pool={query:async sql=>({rows:sql.includes("storefronts")?[{id:"store-123",status:"review"}]:[{id:"product-123",status:"review"}]})};
+ const pool={query:async sql=>({rows:sql.includes("from commerce.storefronts s")?[{id:"store-123",status:"review"}]:[{id:"product-123",status:"review"}]})};
  const dispatch=createCommerceCatalogueAdminDispatch({pool});
  const response=await dispatch(route,{method:"GET",pathname:"/v1/admin/commerce/review-queue",identity:{subject:"admin-1"},requestId:"request-123456"});
  assert.equal(response.status,200);const body=await response.json();assert.equal(body.data.storefronts[0].status,"review");assert.equal(body.data.products[0].status,"review");
