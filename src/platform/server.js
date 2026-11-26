@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { createEcosystemGateway } from "../gateway/ecosystem-gateway.js";
+import { getEcosystemDispatcherCoverage } from "../gateway/ecosystem-routes.js";
+import { buildPlatformReadiness } from "./readiness.js";
 import { createPlatformPostgresPool, checkDatabaseReadiness } from "./postgres-pool.js";
 import { createPostgresAuditRepository } from "../audit/postgres-audit-repository.js";
 import { createAuditSecurityService } from "../audit/audit-security-service.js";
@@ -24,6 +26,7 @@ try {
  const verifyProducer=createPostgresProducerVerifier({pool,resolveSecret:adapters.resolveProducerSecret});
  const service=createAuditSecurityService({repository,verifyProducer,resolveAccess:adapters.resolveAccess,resolveDepartmentScope:adapters.resolveDepartmentScope});
  const dispatchers={...(adapters.dispatchers||{}),auditSecurity:createAuditSecurityDispatch({service})};
+ const dispatcherCoverage=getEcosystemDispatcherCoverage(dispatchers);
  const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
@@ -32,14 +35,14 @@ try {
   try {
    if(req.method==="GET"&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if(req.method==="GET"&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"alive"}');return;}
-   if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});res.end('{"status":"ready"}');return;}
+   if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
    const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
    const init={method:req.method,headers};
    if(req.method!=="GET"&&req.method!=="HEAD"){init.body=Readable.toWeb(req);init.duplex="half";}
    const response=cors.apply(await gateway(new Request(new URL(req.url||"/","http://"+(req.headers.host||"localhost")),init)),requestOrigin);
    res.writeHead(response.status,Object.fromEntries(response.headers));
    if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
-  } catch(error) {if(url.pathname==="/health/ready"){console.error("Database readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN"});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
+  } catch(error) {if(url.pathname==="/health/ready"){console.error("Platform readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN",missingGatewayRoutes:dispatcherCoverage.missingRouteIds,staleGatewayMappings:dispatcherCoverage.staleMappingIds});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
  });
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
