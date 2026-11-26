@@ -52,9 +52,9 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   if(!uploadUrl.searchParams.has("token"))uploadUrl.searchParams.set("token",result.token);
   return Object.freeze({fileId,uploadUrl:uploadUrl.toString(),method:"PUT",headers:Object.freeze({"content-type":contentType,"x-upsert":"false"}),expiresIn:120});
  }
- async function getPrivateFile({fileId,ownerId}={}){
+ async function getPrivateFile({fileId,ownerId,onboardingId}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
-  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/")||(text(arguments[0]?.onboardingId)&&!fileId.startsWith(ownerId+"/"+arguments[0].onboardingId+"/")))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate and onboarding case.");
+  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/")||(text(onboardingId)&&!fileId.startsWith(ownerId+"/"+onboardingId+"/")))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate and onboarding case.");
   const ext=fileId.split(".").pop().toLowerCase();
   if(!["pdf","docx"].includes(ext))throw fail("DOCUMENT_TYPE_NOT_ALLOWED","Only PDF and DOCX employment documents are accepted.");
   let stored;
