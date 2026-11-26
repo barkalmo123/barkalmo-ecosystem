@@ -498,3 +498,12 @@ For remaining work, group related modules into coherent implementation batches a
 - The loader validates every module's dispatcher allowlist, rejects duplicate dispatcher ownership, rejects relative paths and malformed/empty module lists, and freezes the merged dispatcher registry.
 - Added tests for independent HR/Careers module composition, duplicate ownership, malformed configuration and legacy configuration compatibility.
 - This is a code-level integration improvement; no product database URL, adapter module, payroll persistence or Careers service has been fabricated or activated. Configure only product modules whose separate database and authorization contracts have been verified.
+
+
+## Phase 83B — HR employee lifecycle API hardening (2026-11-26)
+
+- Restricted the HR employee-create API to an explicit allowlist of non-sensitive employment fields; client payloads cannot set employment status, salary data, account identity links or Careers handoff IDs. Verified hire-to-employee identity linking stays in the HR onboarding handoff workflow.
+- Validated employment type and date input; newly created employee records always enter `onboarding`.
+- Required optimistic `expectedVersion` on employment-status changes and return explicit HTTP 409 version conflicts for stale lifecycle and department-transfer writes.
+- Added and registered HR domain tests for field allowlisting, identity-link rejection, dates/employment types, version checks, stale writes and safe directory projections.
+- No HR database migration was applied and no HR adapter was activated. The HR product database remains separate and must be provisioned/configured before live HR routes are enabled.
