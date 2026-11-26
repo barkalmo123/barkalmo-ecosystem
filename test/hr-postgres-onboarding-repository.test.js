@@ -35,7 +35,7 @@ test("case updates use an atomic expected-version predicate and only approved fi
 test("task updates compare the case version and list task state from the case record",async()=>{
  const {repository,calls}=setup();
  const saved=await repository.updateTask({onboardingId:"onb-1",taskKey:"personal_details",patch:{status:"complete"},expectedVersion:1});
- assert.equal(saved.tasks[0].status,"pending");
+ assert.equal(saved.key,"personal_details");assert.equal(saved.status,"pending");
  assert.match(calls.at(-1).sql,/c\.version=\$2/);
  assert.deepEqual(await repository.listTasks({onboardingId:"onb-1"}),[{key:"personal_details",status:"pending"}]);
 });
