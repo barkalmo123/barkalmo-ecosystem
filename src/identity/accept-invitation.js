@@ -23,7 +23,7 @@ try{
 }catch{}
 function showSignIn(){
  $("signin").hidden=false;
- $("signin").href="/login.html?returnTo="+encodeURIComponent("/accept-invitation.html");
+ $("signin").href="/account.html?returnTo="+encodeURIComponent("/accept-invitation.html");
 }
 async function start(){
  if(!token){note("This invitation link is missing its secure token. Open the original invitation email and use its link.","error");return;}
@@ -44,7 +44,7 @@ $("accept").addEventListener("click",async()=>{
   const result=await api.request("/v1/identity/invitations/accept",{method:"POST",body:{token}});
   try{sessionStorage.removeItem(TOKEN_KEY);}catch{}
   button.hidden=true;note("Your Barkalmo account is active. You can now continue to the ecosystem.","success");
-  const next=document.createElement("a");next.className="action";next.href="/admin-dashboard.html";next.textContent="Continue to Barkalmo";button.after(next);
+  const next=document.createElement("a");next.className="action";next.href="/workspace.html";next.textContent="Continue to Barkalmo";button.after(next);
  }catch(error){
   if(error.code==="INVITATION_INVALID_OR_EXPIRED")note("This invitation is invalid, expired, already used, or was sent to a different verified email address. Ask an administrator to issue a new invitation.","error");
   else if(error.code==="AUTHENTICATION_REQUIRED"||error.code==="VERIFIED_EMAIL_REQUIRED"){note("Your sign-in session or email verification is no longer valid. Sign in again and retry.","error");showSignIn();}
