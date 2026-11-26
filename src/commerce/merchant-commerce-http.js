@@ -89,16 +89,24 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    if(productPath&&request.method==="POST"){
     const input=body(request.body),name=text(input.name,"Product name"),productSlug=slug(input.slug),description=typeof input.description==="string"?input.description.trim().slice(0,5000):"",price=input.priceMinor;
     if(!Number.isSafeInteger(price)||price<0)fail("INVALID_PRICE","Product price must be a non-negative integer in minor currency units.");
-    const {rows}=await pool.query(`
+    const stockQuantity=input.stockQuantity===undefined?0:input.stockQuantity;
+    if(!Number.isSafeInteger(stockQuantity)||stockQuantity<0||stockQuantity>1000000)fail("INVALID_STOCK","Opening stock must be a whole number between 0 and 1,000,000.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;const productId=idFactory(),variantId=idFactory(),sku=typeof input.sku==="string"&&input.sku.trim()?input.sku.trim().slice(0,100):"SKU-"+productId.slice(-8);
+     const {rows}=await client.query(`
       insert into commerce.products(product_id,tenant_id,storefront_id,category_id,name,slug,description,sku,currency,base_price_minor,image_url,status,seo)
       select $1,s.tenant_id,s.storefront_id,$3,$4,$5,$6,$7,t.default_currency,$8,$9,'draft',$10::jsonb
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
        where s.storefront_id=$2 and s.status in ('draft','review','published') and t.status='active' and t.default_currency is not null and
         (t.owner_account_id=$11 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$11 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
-      returning product_id as "productId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",image_url as "imageUrl",status`,
-      [idFactory(),productPath[1],input.categoryId||null,name,productSlug,description,typeof input.sku==="string"?input.sku.trim().slice(0,100)||null:null,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
-    if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
-    return reply(201,{data:{product:rows[0]}});
+      returning product_id as "productId",tenant_id as "tenantId",storefront_id as "storefrontId",name,slug,description,currency,base_price_minor as "priceMinor",image_url as "imageUrl",status`,
+      [productId,productPath[1],input.categoryId||null,name,productSlug,description,sku,price,typeof input.imageUrl==="string"&&input.imageUrl.startsWith("https://")?input.imageUrl.trim().slice(0,1000):null,JSON.stringify(input.seo&&typeof input.seo==="object"&&!Array.isArray(input.seo)?input.seo:{}),accountId]);
+     if(!rows[0])fail("MERCHANT_ACCESS_DENIED","An active merchant catalogue permission is required.",403);
+     await client.query("insert into commerce.product_variants(variant_id,tenant_id,product_id,sku,option_values,price_minor,currency,track_inventory,status) values($1,$2,$3,$4,'{}'::jsonb,$5,$6,$7,'active')",[variantId,rows[0].tenantId,productId,sku,price,rows[0].currency,stockQuantity>0]);
+     if(stockQuantity>0)await client.query("insert into commerce.inventory_movements(movement_id,tenant_id,variant_id,movement_type,quantity_delta,source_reference,note,actor_account_id,occurred_at,recorded_at) values($1,$2,$3,'opening-stock',$4,$5,'Opening stock entered during product creation',$6,now(),now())",[idFactory(),rows[0].tenantId,variantId,stockQuantity,"opening:"+productId,accountId]);
+     await client.query("commit");began=false;return reply(201,{data:{product:{...rows[0],variantId,stockQuantity,trackInventory:stockQuantity>0}}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
    const productMatch=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
    if(productMatch&&request.method==="PATCH"){
