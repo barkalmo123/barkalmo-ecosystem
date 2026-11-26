@@ -68,3 +68,12 @@ The central identity, access-control and invitation schema migrations have been 
 - Verified the remote migration history, trigger definition, and that both existing Auth identities have active central identity links. Existing super-admin role assignments were not changed.
 - New verified public signups now follow this chain: Auth user -> central account -> immutable provider-subject link -> baseline customer role (only if no active role already exists) -> server-resolved workspace.
 - End-to-end public signup remains gated on Supabase Auth signup/confirmation settings, frontend environment configuration and live API/preview verification. Invitation delivery remains gated on provisioning the outbox worker and Resend environment secrets.
+
+
+## Phase 80 — Invitation acceptance handover hardening
+
+- Corrected the invitation sender's destination to `/accept-invitation.html`, the actual Vite multi-page entry. The previous `/accept-invitation` path did not match a built page and could leave recipients at a missing route.
+- Added a regression test that runs a delivery batch, checks the generated HTTPS link path, confirms the one-time token remains in the URL fragment, and verifies the outbox row is settled as sent.
+- The acceptance page retains the token in browser session storage while the invited user signs in, requires the same verified email, consumes the token through the authenticated API, and then links to the shared workspace resolver. The workspace resolver performs a fresh server-side access lookup after acceptance.
+- GitHub Actions and Render deployment for the new correction are running; this phase is not considered live until the latest CI and deployments complete and the outbox worker is provisioned with the API's database URL, invitation encryption key, Resend API key, verified sender, and public app URL.
+- No worker service or cron job has been created yet. Do not create one with missing/guessed secrets; configure it using the existing secret values in the Render dashboard or a secure shared environment group.
