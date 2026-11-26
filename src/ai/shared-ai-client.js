@@ -33,7 +33,8 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   if(!response.ok){const error=Object.assign(new Error("AI administration request failed."),{code:response.status===503?"AI_STORAGE_NOT_CONFIGURED":"AI_UNAVAILABLE"});throw error;}
   return data?.data;
  }
-\n async function conversationRequest({userId,path,method="GET",body}={}){
+
+ async function conversationRequest({userId,path,method="GET",body}={}){
   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
   let response;
