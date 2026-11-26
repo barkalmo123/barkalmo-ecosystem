@@ -29,12 +29,30 @@ $("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signO
   const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
   const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const ordersHost=$("customerOrders"),wishlistHost=$("customerWishlist"),reviewsHost=$("customerReviews");
+  const notificationsHost=$("customerNotifications"),notificationCount=$("notificationCount"),markAllNotificationsRead=$("markAllNotificationsRead");
   document.querySelectorAll("[data-commerce-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-commerce-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".commerce-panel").forEach(x=>x.classList.toggle("active",x.id===button.dataset.commerceTab));}));
+  async function loadNotifications(){
+   notificationsHost.replaceChildren(node("p","muted","Loading notifications…"));
+   try{
+    const data=await api("/v1/customer/notifications"),items=data.items||[],unread=Number(data.unreadCount||0);
+    notificationCount.textContent=String(unread);notificationCount.setAttribute("aria-label",unread+" unread notifications");
+    markAllNotificationsRead.disabled=unread===0;notificationsHost.replaceChildren();
+    if(!items.length){notificationsHost.append(node("p","muted","You have no order notifications yet. Updates will appear here as you shop."));return;}
+    for(const item of items){
+     const card=node("article","notification-item"+(item.readAt?"":" unread")),content=node("div",""),actions=node("div","notification-actions");
+     content.append(node("h3","",item.title),node("p","",item.body),node("div","notification-meta",(item.storefrontName?item.storefrontName+" · ":"")+"Order "+item.orderId+" · "+new Date(item.createdAt).toLocaleString()));
+     if(!item.readAt){const mark=node("button","","Mark read");mark.type="button";mark.addEventListener("click",async()=>{mark.disabled=true;try{await api("/v1/customer/notifications/"+encodeURIComponent(item.notificationId)+"/read",{method:"POST"});await loadNotifications();}catch(error){mark.disabled=false;content.append(node("p","muted",error.message||"Could not update notification."));}});actions.append(mark);}
+     const view=document.createElement("a");view.href="/customer-dashboard.html?orderId="+encodeURIComponent(item.orderId)+"#orders";view.textContent="View order";actions.append(view);
+     card.append(content,actions);notificationsHost.append(card);
+    }
+   }catch(error){notificationsHost.replaceChildren(node("p","muted",error.message||"Notifications could not be loaded."));}
+  }
+  markAllNotificationsRead.addEventListener("click",async()=>{markAllNotificationsRead.disabled=true;try{await api("/v1/customer/notifications/read-all",{method:"POST"});await loadNotifications();}catch(error){markAllNotificationsRead.disabled=false;notificationsHost.prepend(node("p","muted",error.message||"Could not mark notifications as read."));}});
   async function loadOrders(){
    ordersHost.replaceChildren(node("p","muted","Loading your orders…"));
    try{const data=await api("/v1/customer/orders"),items=data.items||[];ordersHost.replaceChildren();
     if(!items.length){ordersHost.append(node("p","muted","No orders have been placed with this account yet."));return;}
-    for(const order of items){const card=node("article","commerce-row"),left=node("div",""),right=node("div","");left.append(node("h3","",order.storefrontName||"Barkalmo merchant"),node("p","muted","Order "+order.orderId+" · "+new Date(order.createdAt).toLocaleString()),node("p","muted",(order.items||[]).map(x=>x.name+" × "+x.quantity).join(" · ")));right.append(node("strong","",money(order.totalMinor,order.currency)),node("p","muted","Payment: "+order.paymentStatus+" · Fulfilment: "+order.fulfilmentStatus));card.append(left,right);
+    for(const order of items){const card=node("article","commerce-row"),left=node("div",""),right=node("div","");if(new URLSearchParams(location.search).get("orderId")===order.orderId){card.style.borderColor="#6485db";card.style.background="#f7f9ff";card.id="order-"+order.orderId;}left.append(node("h3","",order.storefrontName||"Barkalmo merchant"),node("p","muted","Order "+order.orderId+" · "+new Date(order.createdAt).toLocaleString()),node("p","muted",(order.items||[]).map(x=>x.name+" × "+x.quantity).join(" · ")));right.append(node("strong","",money(order.totalMinor,order.currency)),node("p","muted","Payment: "+order.paymentStatus+" · Fulfilment: "+order.fulfilmentStatus));card.append(left,right);
      const actions=node("div","commerce-actions");for(const item of order.items||[]){const review=node("button","","Review "+item.name);review.type="button";review.addEventListener("click",()=>showReviewForm(card,order,item));actions.append(review);}if(actions.childNodes.length)card.append(actions);ordersHost.append(card);
     }
    }catch(e){ordersHost.replaceChildren(node("p","muted",e.message||"Orders could not be loaded."));}
@@ -54,6 +72,6 @@ $("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signO
     for(const item of items){const row=node("article","commerce-row"),info=node("div","");info.append(node("h3","",item.productName),node("div","rating","★".repeat(item.rating)+"☆".repeat(5-item.rating)),node("p","",item.title),node("p","muted",item.body),node("p","muted","Status: "+item.status));if(item.merchantResponse)info.append(node("p","muted","Merchant response: "+item.merchantResponse));row.append(info);reviewsHost.append(row);}
    }catch(e){reviewsHost.replaceChildren(node("p","muted",e.message||"Reviews could not be loaded."));}
   }
-  await Promise.all([loadOrders(),loadWishlist(),loadReviews()]);
+  await Promise.all([loadNotifications(),loadOrders(),loadWishlist(),loadReviews()]);
  }catch(error){showError(error.message||"Could not load your customer workspace.");}
 })();
