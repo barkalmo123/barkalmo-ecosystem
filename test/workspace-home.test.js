@@ -46,4 +46,9 @@ test("dispatch requires a verified gateway identity and fixed route",async()=>{
  assert.equal(ok.status,200);
 });
 
-test("routes a finance manager to the authenticated finance dashboard",async()=>{\n const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"finance-manager",name:"Finance Manager"}],capabilities:["finance:dashboard:read"]})});\n const result=await service.getHome({actor:{accountId}});\n assert.equal(result.landingHref,"/finance-dashboard.html");\n assert.equal(result.workspaces[0].status,"verification_pending");\n});\n
+test("routes a finance manager to the authenticated finance dashboard",async()=>{
+ const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"finance-manager",name:"Finance Manager"}],capabilities:["finance:dashboard:read"]})});
+ const result=await service.getHome({actor:{accountId}});
+ assert.equal(result.landingHref,"/finance-dashboard.html");
+ assert.equal(result.workspaces[0].status,"verification_pending");
+});
