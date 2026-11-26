@@ -4,7 +4,7 @@
 
 Barkalmo Ecosystem is one application on one public origin:
 
-- Canonical origin: `https://ecosystem.barkalmo.co.ke`
+- Example canonical origin: `https://ecosystem.barkalmo.co.ke` (the final hostname is to be confirmed before DNS cutover)
 - Public product routes use paths on that origin, for example:
   - `/e-commerce`
   - `/careers`
@@ -52,7 +52,7 @@ The existing Pory platform and its Airtable-backed course data are known migrati
 
 ## Release gates
 
-- Every public product path remains on `ecosystem.barkalmo.co.ke`.
+- Every public product path remains on the one confirmed ecosystem hostname.
 - No product card points to a legacy hostname or standalone page as its final destination.
 - Shared sign-in and role/capability enforcement are tested for customer, business-client, employee, merchant, candidate, and administrator journeys.
 - Product APIs and data stores are verified independently.
