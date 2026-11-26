@@ -434,3 +434,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Updated the illustrative CEO/Director capability preset; administrator/read-only roles do not gain account mutation authority by default.
 - Added route-registry, navigation, workspace-bootstrap and HTTP dispatcher tests, and updated `docs/IDENTITY-ACCOUNT-ADMINISTRATION.md`.
 - Tests have been authored but not executed in this environment. The route split does not itself provision the identity database, invitation delivery worker, provider assertion verifier or live account UI. Render auto-deploys `main`; deployment success must still be checked separately from functional acceptance.
+
+
+## Phase 75 — Gateway adapter coverage and API readiness
+
+- Added `getEcosystemDispatcherCoverage` to compare every registered route with its fixed server-side dispatcher and detect missing adapters or stale route mappings.
+- Added a minimal platform readiness report. `/health/live` remains a process-liveness check; `/health/ready` now requires both central database readiness and complete gateway dispatcher coverage.
+- An incomplete gateway returns HTTP 503 from readiness with a non-sensitive configured/missing route count. Detailed missing route IDs are retained in server logs rather than exposed publicly.
+- Added tests for incomplete/complete dispatcher coverage and readiness fail-closed behavior. Added `docs/GATEWAY-ADAPTER-READINESS.md`.
+- This deliberately makes the distinction visible: Render may show the API service as live while the platform is not ready for all API traffic. Missing product adapters are not replaced with success stubs. Product data stores remain independent.
+- Tests have been authored but not executed. The readiness check validates adapter presence, not the correctness of product database connections, policies or end-to-end workflows.
