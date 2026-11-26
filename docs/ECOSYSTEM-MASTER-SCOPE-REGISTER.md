@@ -539,3 +539,11 @@ For remaining work, group related modules into coherent implementation batches a
 - Registered seven capability-gated onboarding route families with non-overlapping prefixes. Added the explicit `hrEmployeeOnboarding` adapter key; route readiness remains incomplete until a real onboarding service is configured.
 - Added tests for route collision validation, verified actor propagation, strict request fields and query validation.
 - No onboarding dispatcher has been activated in Render and no Careers, identity, private-file or asset integration is represented as live.
+
+
+## Phase 84D — Conditional HR onboarding adapter composition (2026-11-26)
+
+- HR product adapter now conditionally composes the onboarding service and dispatcher from the dedicated HR pool only when an absolute `BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE` is configured.
+- The integration module contract requires trusted Careers offer verification, identity verification/activation invitations and private-file verification. Invalid integration contracts fail closed.
+- Central capability and department-scope resolution remains authoritative; HR persistence remains separate.
+- Configuration names are documented in `.env.example`. No HR database URL or integration module is configured in Render, so the dispatcher is not mounted.
