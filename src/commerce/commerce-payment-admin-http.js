@@ -49,6 +49,7 @@ export function createCommercePaymentAdminDispatch({pool,idFactory=randomUUID}={
     if(patch.enabled===true&&(!Array.isArray(nextMethods)||nextMethods.length===0||!nextReference))fail("PROVIDER_CONFIGURATION_INCOMPLETE","Select at least one payment method and save its provider reference before enabling the module.",409);
     if(patch.enabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","A payment module cannot be enabled until its provider is verified.",409);
     if(patch.automaticReleaseEnabled===true&&current.provider_status!=="verified")fail("PROVIDER_NOT_VERIFIED","Automatic payouts cannot be released until the provider is verified.",409);
+    if(patch.automaticReleaseEnabled===true&&(Object.hasOwn(patch,"enabled")?patch.enabled:current.enabled)!==true)fail("PAYMENT_MODULE_DISABLED","Enable the verified payout module before enabling automatic release.",409);
     if((patch.providerReference!==undefined&&patch.providerReference!==current.provider_reference)||(patch.providerMethods!==undefined&&JSON.stringify(patch.providerMethods)!==JSON.stringify(current.provider_methods))){
      patch.enabled=false;patch.automaticReleaseEnabled=false;
      await client.query("update commerce.payment_module_settings set provider_status='pending-verification',provider_verified_at=null where module_id=$1",[moduleId]);
