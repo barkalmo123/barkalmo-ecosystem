@@ -72,7 +72,7 @@ test("customer can mark only their own notification as read",async()=>{
  const pool={query:async(sql,values)=>{captured={sql,values};return{rows:[{notificationId:values[0],readAt:"2026-11-27T00:00:00Z"}],rowCount:1};},connect:()=>({})};
  const dispatch=createCommerceDispatcher({pool});
  const id="00000000-0000-4000-8000-000000000001";
- const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},request("POST",`/v1/customer/notifications/${id}/read"));
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},request("POST",`/v1/customer/notifications/${id}/read`));
  assert.equal(response.status,200);assert.equal(captured.values[0],id);assert.equal(captured.values[1],"account-123");
  assert.match(captured.sql,/notification_id=\$1 and account_id=\$2/);
 });
