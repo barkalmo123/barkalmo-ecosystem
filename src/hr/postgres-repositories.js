@@ -6,7 +6,7 @@ const departmentRow=r=>r?Object.freeze({
  createdAt:iso(r.created_at),createdBy:r.created_by,updatedAt:iso(r.updated_at),archivedAt:iso(r.archived_at)
 }):null;
 const employeeRow=r=>r?Object.freeze({
- id:r.id,accountId:r.account_id,employeeNumber:r.employee_number,positionId:r.position_id,
+ id:r.id,accountId:r.account_id,exitCaseId:r.exit_case_id,employeeNumber:r.employee_number,positionId:r.position_id,
  hireHandoffId:r.hire_handoff_id,displayName:r.display_name,departmentId:r.department_id,
  jobTitle:r.job_title,managerEmployeeId:r.manager_employee_id,employmentType:r.employment_type,
  status:r.status,startDate:r.start_date,effectiveAt:iso(r.effective_at),statusReason:r.status_reason,
@@ -78,9 +78,10 @@ export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()
   },
   async updateLifecycle({employeeId,expectedVersion,patch}){
    const q=await pool.query(`update hr_private.employees set status=$3,effective_at=$4::timestamptz,
-    status_reason=$5,updated_at=$6,version=version+1
-    where id=$1::uuid and version=$2 returning *`,
-    [employeeId,expectedVersion,patch.status,patch.effectiveAt,patch.statusReason,patch.updatedAt]);
+    status_reason=$5,updated_at=$6,exit_case_id=case when $7::boolean then $8::uuid else exit_case_id end,
+    version=version+1 where id=$1::uuid and version=$2 returning *`,
+    [employeeId,expectedVersion,patch.status,patch.effectiveAt,patch.statusReason,patch.updatedAt,
+     Object.hasOwn(patch,"exitCaseId"),patch.exitCaseId??null]);
    return employeeRow(q.rows?.[0]);
   },
   async transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt,updatedBy}){
