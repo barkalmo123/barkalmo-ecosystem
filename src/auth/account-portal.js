@@ -1,0 +1,30 @@
+import "./supabase-browser.js";
+const $=id=>document.getElementById(id);
+const notice=(message,kind="")=>{$("notice").textContent=message;$("notice").className="notice"+(kind?" "+kind:"");};
+function selectTab(tab){
+ const signin=tab==="signin";
+ $("signin-tab").setAttribute("aria-selected",String(signin));
+ $("create-tab").setAttribute("aria-selected",String(!signin));
+ $("signin-panel").hidden=!signin;$("create-panel").hidden=signin;
+}
+$("signin-tab").addEventListener("click",()=>selectTab("signin"));
+$("create-tab").addEventListener("click",()=>selectTab("create"));
+const requested=new URLSearchParams(location.search).get("mode");
+if(requested==="create")selectTab("create");
+const safeReturn=()=>{const value=new URLSearchParams(location.search).get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:"/workspace.html";};
+$("password-form").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("password-submit");button.disabled=true;notice("Verifying your account…");
+ try{const result=await window.barkalmoAuth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(result.error)throw result.error;location.replace(safeReturn());}
+ catch(error){notice(error.message||"Sign-in failed. Check your details and try again.","error");}
+ finally{button.disabled=false;}
+});
+$("magic-form").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("magic-submit");button.disabled=true;
+ try{const result=await window.barkalmoAuth.sendMagicLink({email:$("magic-email").value.trim()});if(result.error)throw result.error;notice("If this account is eligible, a secure sign-in link has been sent. Check your email.","success");}
+ catch(error){notice(error.message||"Could not send a sign-in link.","error");}
+ finally{button.disabled=false;}
+});
+(async()=>{
+ if(!window.barkalmoAuth?.isConfigured){notice("Secure authentication is not configured. Please contact the platform administrator.","error");$("password-submit").disabled=true;$("magic-submit").disabled=true;return;}
+ const token=await window.barkalmoAuth.getAccessToken();if(token)location.replace(safeReturn());else notice("Sign in to continue, or choose Create account if you have an invitation.");
+})();
