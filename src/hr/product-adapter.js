@@ -5,6 +5,10 @@ import {createEmployeeOperations} from "./employee-operations.js";
 import {createEmployeeOperationsDispatch} from "./employee-operations-http.js";
 import {createDepartmentOperations} from "./department-operations.js";
 import {createDepartmentDispatch} from "./department-administration-http.js";
+import {createPostgresEmployeeOnboardingRepository} from "./postgres-onboarding-repository.js";
+import {createEmployeeOnboardingService} from "./employee-onboarding.js";
+import {createEmployeeOnboardingDispatch} from "./employee-onboarding-http.js";
+import {validateHrOnboardingIntegrations} from "./onboarding-integration-contract.js";
 
 /**
  * HR is a separately persisted product. No central pool is accepted here.
@@ -34,5 +38,23 @@ export async function createProductAdapters({env=process.env,platform}={}){
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
   return employeeDispatch(route,request);
  };
- return Object.freeze({dispatchers:Object.freeze({hrEmployeeOperations:dispatch})});
+ const dispatchers={hrEmployeeOperations:dispatch};
+ const integrationPath=env.BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE;
+ if(integrationPath){
+  const {isAbsolute}=await import("node:path");
+  const {pathToFileURL}=await import("node:url");
+  if(typeof integrationPath!=="string"||!isAbsolute(integrationPath))throw new Error("BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE must be an absolute module path.");
+  const integrationModule=await import(pathToFileURL(integrationPath).href);
+  if(typeof integrationModule.createHrOnboardingIntegrations!=="function")throw new Error("HR onboarding integration module must export createHrOnboardingIntegrations({env,platform,pool}).");
+  const integrations=validateHrOnboardingIntegrations(await integrationModule.createHrOnboardingIntegrations({env,platform,pool}));
+  const onboardingRepository=createPostgresEmployeeOnboardingRepository({pool});
+  const onboardingService=createEmployeeOnboardingService({
+   repository:onboardingRepository,employeeRepository:repositories.employeeRepository,
+   departmentRepository:repositories.departmentRepository,authorization,audit,
+   departmentScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+   ...integrations
+  });
+  dispatchers.hrEmployeeOnboarding=createEmployeeOnboardingDispatch({onboardingService});
+ }
+ return Object.freeze({dispatchers:Object.freeze(dispatchers)});
 }
