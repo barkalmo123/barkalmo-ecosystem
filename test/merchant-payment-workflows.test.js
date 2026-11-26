@@ -70,3 +70,10 @@ test("payment module amount limits must remain internally consistent",async()=>{
  const out=await json(await dispatch({id:"commerce-payment-module-settings",productId:"admin"},paymentSettingsRequest({expectedVersion:1,reason:"Adjust service amount limits",minimumAmountMinor:200000,maximumAmountMinor:100000})));
  assert.equal(out.status,400);assert.equal(out.body.error.code,"INVALID_AMOUNT_RANGE");
 });
+
+test("merchant tax policy and its audit record commit atomically",async()=>{
+ const statements=[];const client={query:async sql=>{statements.push(sql);if(sql.includes("insert into commerce.merchant_tax_policies"))return {rows:[{taxPolicyId:"tax-1",countryCode:"KE",currency:"KES",taxRegistrationStatus:"registered",taxName:"VAT",rateBasisPoints:1600,applyToShipping:false,status:"active"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantFulfilmentDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const out=await json(await dispatch(route,req("POST","/v1/merchant/fulfilment-policies/tax",{tenantId:"tenant-1",countryCode:"KE",currency:"KES",taxRegistered:true,taxName:"VAT",ratePercent:16,reason:"Confirmed tax registration"})));
+ assert.equal(out.status,200);assert.ok(statements.some(x=>x.includes("insert into commerce.merchant_audit_events")));assert.ok(statements.includes("commit"));
+});
