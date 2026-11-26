@@ -68,7 +68,7 @@ test("merchant order list is restricted to owned or actively managed tenant orde
  assert.equal(result.data.items[0].deliveryInstructions,"Call on arrival");
  assert.match(sql,/delivery_address_snapshot/);
  assert.match(sql,/commerce\.customers/);
- assert.match(sql,/customer_email/);
+ assert.match(sql,/c\.email/);
  assert.match(sql,/exists\s*\(select 1 from commerce\.merchant_tenants/);
  assert.match(sql,/owner_account_id=\$1/);
  assert.match(sql,/merchant_memberships/);
