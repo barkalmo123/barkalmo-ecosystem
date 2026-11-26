@@ -1,0 +1,1 @@
+export const merchantFulfilmentRoutes=Object.freeze([Object.freeze({id:"merchant-fulfilment-settings",productId:"business-eshops",pathPrefix:"/v1/merchant/fulfilment-policies",methods:Object.freeze(["GET","POST"]),authenticationRequired:true,requiredCapabilities:Object.freeze(["commerce:merchant:manage"])})]);
