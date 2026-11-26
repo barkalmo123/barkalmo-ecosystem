@@ -11,7 +11,7 @@ insert into access_private.role_capabilities(role_id,capability_key)
 select r.id,c.capability_key
 from access_private.roles r
 cross join access_private.capability_catalog c
-where r.role_key in ('hr-manager','super-admin')
+where r.role_key='hr-manager'
 and c.capability_key in (
  'hr:onboarding:read','hr:onboarding:receive','hr:onboarding:manage',
  'hr:onboarding:documents:manage','hr:onboarding:equipment:manage','hr:onboarding:account:activate'
