@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createCommerceDispatcher} from "../src/commerce/commerce-dispatch.js";
 import {ecosystemRoutes,validateEcosystemRoutes,ecosystemDispatcherMap} from "../src/gateway/ecosystem-routes.js";
+import {matchGatewayRoute} from "../src/gateway/route-policy.js";
 
 const request=(method,pathname,{identity={subject:"account-123"},body=null,search=""}={})=>({method,pathname,search,identity,body:body===null?null:new TextEncoder().encode(JSON.stringify(body)),requestId:"customer-test-123"});
 
@@ -10,6 +11,7 @@ test("customer and merchant review routes are registered and unambiguous",()=>{
  assert.equal(ecosystemDispatcherMap["customer-commerce-api"],"commerce");
  assert.equal(ecosystemDispatcherMap["merchant-product-reviews-api"],"commerce");
  assert.equal(ecosystemRoutes.find(r=>r.id==="customer-commerce-api").authenticationRequired,true);
+ assert.equal(matchGatewayRoute(ecosystemRoutes,"/v1/merchant/reviews","GET").id,"merchant-product-reviews-api");
 });
 
 test("wishlist reads are scoped to the authenticated account",async()=>{
