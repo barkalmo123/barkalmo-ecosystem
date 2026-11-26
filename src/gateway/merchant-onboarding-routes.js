@@ -1,0 +1,1 @@
+export const merchantOnboardingRoutes=Object.freeze([Object.freeze({id:"merchant-onboarding-api",productId:"business-eshops",pathPrefix:"/v1/merchant/applications",methods:Object.freeze(["GET","POST"]),authenticationRequired:true,requiredCapabilities:Object.freeze(["commerce:customer:workspace"])})]);
