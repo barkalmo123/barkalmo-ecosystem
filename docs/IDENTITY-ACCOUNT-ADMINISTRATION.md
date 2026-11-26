@@ -7,7 +7,7 @@ This module administers shared identity accounts only. It does not move or merge
 All endpoints require a verified gateway identity. The gateway splits the namespace into `admin-account-directory` (`GET`, `admin:accounts:read`) and `admin-account-administration` (`POST`/`PATCH`/`DELETE`, `admin:accounts:manage`). The domain service independently repeats the read/manage checks; route admission is not a substitute for service authorization.
 
 - `GET /v1/admin/accounts?q=&status=&limit=&cursor=` — safe account directory projection.
-- `POST /v1/admin/accounts/invitations` — body `{email, displayName, reason}`; creates a pending account and invitation then enqueues delivery through a transactional outbox.
+- `POST /v1/admin/accounts/invitations` — retired with HTTP 410 (`PUBLIC_REGISTRATION_REQUIRED`). Public users create their own accounts through `/account.html`; administrators cannot create duplicate logins.
 - `PATCH /v1/admin/accounts/:accountId/status` — body `{status, reason}`; statuses are active, suspended or closed.
 - `POST /v1/admin/accounts/:accountId/identities` — body `{provider, providerAssertion, reason}`; the assertion must be one-time, cryptographically verified, audience-bound and bound to the target account. The verified provider subject is extracted server-side and the assertion is consumed transactionally.
 - `DELETE /v1/admin/accounts/:accountId/identities/:linkId` — body `{reason}`; identity recovery policy must ensure another safe authentication path remains.
@@ -30,8 +30,8 @@ The service is adapter-driven. The repository must implement transaction, accoun
 ## Workspace
 `admin-accounts.html` and `src/admin/accounts.js` provide the account directory, invitation queueing, status changes and security-history view. The page obtains an access token from `window.barkalmoAuth.getAccessToken()`; it does not persist credentials. External identity linking is intentionally not exposed as a free-text UI operation because a provider subject must first be cryptographically verified by the identity provider adapter.
 
-## Not live yet
-The host must configure the identity repository, token verifier, trusted capability resolver, provider verification adapter, transactional outbox worker, session revocation, audit storage and dispatcher composition. No identity database migration or provider login configuration is included. Tests are authored but not executed. Render currently deploys the repository automatically on `main`, but a successful deploy does not prove the account workflows or their database adapters are operational.
+## Operational status
+The central identity, access-control and invitation schema migrations have been applied to the healthy Supabase project `Barkalmo123` in the Barkalmo ecosystem organization. The Supabase Auth projection trigger and role-invitation database function are installed. The API still requires the production identity adapters, trusted token/capability resolvers, invitation outbox worker, private backend database credentials, audit composition and a verified Render deployment before the workflows can be considered live. Supabase Auth email signup/confirmation sender and `/login.html` redirect allowlist must also be configured. A successful deploy alone does not prove end-to-end operation.
 
 
 ## Public registration and later role activation
@@ -39,7 +39,7 @@ The host must configure the identity repository, token verifier, trusted capabil
 - Public users may self-register with email/password as a customer or business client through the shared account portal. Supabase Auth owns credentials and email verification; the browser never writes privileged role assignments.
 - The selected public account category is submitted only as descriptive user metadata. It is not an authorization claim and must never grant staff, finance, management, authority or administrator capabilities.
 - Staff and authority invitations are a separate privileged onboarding flow. The intended behavior is to target an already existing customer/client identity by verified email, then attach the approved role to that same account after one-time invitation acceptance. It must not create a duplicate login or replace the user's existing identity.
-- Current limitation: the existing invitation repository was originally designed around pending invited accounts and does not yet fully implement role invitations for an already-active self-registered account. That backend/database workflow, audit trail, role assignment and invitation email acceptance must be completed and tested before promising that an existing account can activate a staff/authority role end to end.
+- Public signup now receives only the least-privilege `customer` role from a database trigger. The public `account_type` metadata is ignored for authorization. A business-client selection remains descriptive and does not grant merchant, staff or authority permissions; elevated business roles require separate approval.
 - The public registration UI and browser Supabase Auth bridge are implemented; live signup still depends on enabling Supabase email signups, configuring the confirmation-email sender and allowing the /login.html redirect URL in Supabase Auth settings.
 
 
@@ -49,4 +49,13 @@ The host must configure the identity repository, token verifier, trusted capabil
 - Administrators can issue a separate role invitation to an already-existing, active, email-verified account using `POST /v1/admin/accounts/role-invitations` with the email, role key, optional department and audit reason. The operation requires `admin:accounts:manage`.
 - The role must exist, must not be system-managed, and its global/department scope must match. Invitation acceptance requires the same verified email and authenticated Supabase identity. The backend consumes the one-time invitation and attaches the approved role to the existing account ID; no second Auth user is created.
 - The role assignment is committed in the central access-control schema, while the user's existing customer/client identity and product data remain intact. Public signup metadata does not grant privileges.
-- Migration `20261126200000_public_identity_projection_and_role_invitations.sql` must be applied to the Barkalmo Ecosystem Supabase project before this flow is live. Configure the Auth confirmation sender and redirect allowlist as a separate provider step.
+- Applied migration `20261126200000_public_identity_projection_and_role_invitations.sql` and `20261126210000_public_customer_workspace_default.sql` to the Barkalmo ecosystem Supabase project. Verified both migration records, the Auth trigger, role schema columns and the existing super-admin assignments. Configure the Auth confirmation sender and redirect allowlist as a separate provider step; API deployment and outbox delivery remain release gates.
+
+
+## Phase 78 — Least-privilege public workspace handover
+
+- New public Auth identities are projected into the central account store and receive the baseline `customer` role only when they have no active role assignment. The trigger deliberately ignores `raw_user_meta_data.account_type` for authorization.
+- Existing identities without an active role receive only the same least-privilege customer role; existing staff and super-admin assignments are untouched.
+- The shared workspace home reads only server-resolved roles and capabilities. A single authorized workspace is opened automatically; accounts with multiple authorized workspaces receive a selector; accounts without approved grants receive a safe unassigned state.
+- Added tests for the customer landing path and for forged public metadata failing to grant staff/admin workspaces.
+- Applied and verified migration `20261126210000_public_customer_workspace_default.sql`. The Auth trigger is installed. New signup behavior still requires the Supabase Auth provider settings and an end-to-end signup test; Render deployment and API adapter readiness remain separate gates.
