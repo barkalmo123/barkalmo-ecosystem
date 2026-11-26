@@ -507,3 +507,11 @@ For remaining work, group related modules into coherent implementation batches a
 - Required optimistic `expectedVersion` on employment-status changes and return explicit HTTP 409 version conflicts for stale lifecycle and department-transfer writes.
 - Added and registered HR domain tests for field allowlisting, identity-link rejection, dates/employment types, version checks, stale writes and safe directory projections.
 - No HR database migration was applied and no HR adapter was activated. The HR product database remains separate and must be provisioned/configured before live HR routes are enabled.
+
+
+## Phase 83C — Verified HR accepted-hire input controls (2026-11-26)
+
+- Hardened HR approval of accepted Careers offers: only approved employment fields are accepted, with strict employment-type, calendar-date and field-length validation. Caller-supplied account identity and compensation fields are rejected.
+- HR verifies any reporting manager is already an active employee before creating the new hire record.
+- Added onboarding safeguards to the platform CI suite. The handoff remains verified by re-reading the authoritative accepted offer from Careers.
+- No HR product database was provisioned or migrated and no HR dispatcher was activated in Render.
