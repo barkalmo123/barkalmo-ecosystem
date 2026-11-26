@@ -1,0 +1,30 @@
+import "./supabase-browser.js";
+const status=document.getElementById("status"),grid=document.getElementById("workspaces");
+const setStatus=(message,error=false)=>{status.textContent=message;status.className="status"+(error?" error":"");};
+const safeHref=value=>typeof value==="string"&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\\\")?value:null;
+document.getElementById("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signOut?.();location.replace("/login.html");});
+(async()=>{
+ if(!window.barkalmoAuth?.isConfigured){setStatus("Authentication is not configured. Please contact the platform administrator.",true);return;}
+ try{
+  const token=await window.barkalmoAuth.getAccessToken();
+  if(!token){location.replace("/login.html?returnTo=%2Fworkspace.html");return;}
+  const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/workspace/home",{headers:{authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
+  const payload=await response.json().catch(()=>null);
+  if(!response.ok)throw new Error(response.status===401?"Your session is not valid. Please sign in again.":response.status===403?"Your account does not have access to this workspace.":"Workspace access could not be checked right now.");
+  const data=payload?.data;
+  if(!data||!Array.isArray(data.workspaces))throw new Error("The workspace response was incomplete.");
+  grid.replaceChildren();
+  if(!data.workspaces.length){setStatus("Your account is signed in, but no workspace has been assigned yet. Ask an authorized Barkalmo administrator to assign the appropriate role. No administrator access has been granted.");return;}
+  setStatus("Your authorized workspaces are ready.");
+  for(const item of data.workspaces){
+   const href=safeHref(item.href);if(!href)continue;
+   const card=document.createElement("article");card.className="card";
+   const tag=document.createElement("div");tag.className="tag";tag.textContent=item.group||"Workspace";
+   const title=document.createElement("h2");title.textContent=item.label||"Workspace";
+   const description=document.createElement("p");description.textContent="Open the workspace available to your account permissions.";
+   const link=document.createElement("a");link.href=href;link.textContent="Open workspace →";
+   card.append(tag,title,description,link);grid.append(card);
+  }
+  if(!grid.children.length)setStatus("Your account has permissions, but no connected workspace is available yet. Please contact the platform administrator.");
+ }catch(error){if(error.message?.includes("session is not valid")){await window.barkalmoAuth.signOut();location.replace("/login.html?returnTo=%2Fworkspace.html");return;}setStatus(error.message||"Workspace access could not be loaded.",true);}
+})();
