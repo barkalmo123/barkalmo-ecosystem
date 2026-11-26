@@ -1,0 +1,21 @@
+{
+  "name": "barkalmo-ride-food-order",
+  "version": "0.1.0",
+  "description": "Barkalmo ride booking and food ordering platform",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Barkalmo Digital Platform",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.0",
+    "nodemailer": "^6.9.14"
+  }
+}
