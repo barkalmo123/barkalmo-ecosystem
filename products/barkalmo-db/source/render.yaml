@@ -1,0 +1,80 @@
+# Barkalmo DB v0.3 - Render blueprint.  NOT applied automatically: review, then deploy manually.
+# IMPORTANT: DATA_DIR is a NEW subdirectory so the v0.2 files on the same disk stay untouched (rollback baseline).
+# Fresh install: nothing to migrate. (Only if you have v0.2 data: see MIGRATION-v0.2-to-v0.3.md first.)
+# Full checklist: docs/DEPLOY-RENDER.md
+services:
+  - type: web
+    name: barkalmo-db
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data/v0.3
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://db.barkalmo.co.ke
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      - key: PUBLIC_URL
+        value: https://db.barkalmo.co.ke
+      - key: REQUIRE_EMAIL_CONFIRMATION
+        value: "true"
+      # REQUIRED: the service refuses to start in production without a real mail transport (smtp or resend).
+      - key: MAIL_TRANSPORT
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: RESEND_API_KEY      # if MAIL_TRANSPORT=resend
+        sync: false
+      - key: SMTP_HOST           # if MAIL_TRANSPORT=smtp (also SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS)
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      # Optional social sign-in (set both values of a provider to enable its button)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      # Optional AI assistant (docs/AI.md) and Barkalmo Digital Platform sign-in (docs/BARKALMO-SSO.md)
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: BARKALMO_SSO_CLIENT_ID
+        sync: false
+      - key: BARKALMO_SSO_CLIENT_SECRET
+        sync: false
+      - key: BARKALMO_SSO_ISSUER
+        sync: false
+      - key: BARKALMO_COURSES_URL
+        sync: false
+      - key: REGISTRATION_MODE
+        value: approval
+      - key: MIN_FREE_BYTES
+        value: "134217728"
+      - key: AUTO_SNAPSHOT_MINUTES
+        value: "360"
+      - key: AUTO_PRUNE
+        value: "false"
+      - key: AUDIT_RETENTION_DAYS
+        value: "365"
+      - key: SNAPSHOT_RETENTION
+        value: "7"
+    disk:
+      name: barkalmo-db-data
+      mountPath: /var/data
+      sizeGB: 10
