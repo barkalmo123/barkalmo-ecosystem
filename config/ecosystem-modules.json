@@ -9,7 +9,7 @@
       "group": "Cyber & ICT",
       "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
       "status": "planned",
-      "publicPath": "/#hybrid-cyber",
+      "publicPath": "/services/hybrid-cyber/",
       "keywords": [
         "cyber cafe",
         "computer services",
@@ -23,7 +23,7 @@
       "group": "Cyber & ICT",
       "description": "Cybersecurity awareness, security reviews, privacy guidance and approved hardening services.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/cybersecurity/",
       "keywords": [
         "cybersecurity Kenya",
         "security awareness",
@@ -36,7 +36,7 @@
       "group": "Learning",
       "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
       "status": "catalogue",
-      "publicPath": "/#academy",
+      "publicPath": "/services/academy/",
       "keywords": [
         "online courses Kenya",
         "digital skills training",
@@ -49,7 +49,7 @@
       "group": "Learning",
       "description": "A separate school learning and administration product for institutions, teachers, learners and parents.",
       "status": "planned",
-      "publicPath": "/#products",
+      "publicPath": "/services/lms-school/",
       "keywords": [
         "school management system",
         "learning management system Kenya"
@@ -61,7 +61,7 @@
       "group": "Learning",
       "description": "Practical training in R, Python, Stata, SPSS, statistics, data visualisation and machine learning.",
       "status": "planned",
-      "publicPath": "/#course-catalogue",
+      "publicPath": "/services/data-analysis-classroom/",
       "keywords": [
         "data analysis training Kenya",
         "R Python Stata SPSS training"
@@ -73,7 +73,7 @@
       "group": "Technology",
       "description": "Programming workspace, projects, supported runtimes and developer learning tools.",
       "status": "planned",
-      "publicPath": "/#products",
+      "publicPath": "/services/code-studio/",
       "keywords": [
         "online coding workspace",
         "programming IDE",
@@ -86,7 +86,7 @@
       "group": "Technology",
       "description": "AI assistant and approved AI-powered workflows across Barkalmo services.",
       "status": "planned",
-      "publicPath": "/#products",
+      "publicPath": "/services/barkalmo-ai/",
       "keywords": [
         "AI assistant Kenya",
         "business AI tools"
@@ -98,7 +98,7 @@
       "group": "Community",
       "description": "Groups, messaging, member collaboration and community support.",
       "status": "planned",
-      "publicPath": "/#products",
+      "publicPath": "/services/community-hub/",
       "keywords": [
         "online community platform",
         "group messaging platform"
@@ -111,7 +111,7 @@
       "description": "Vacancies, candidate profiles, job applications and recruitment workflows.",
       "status": "foundation",
       "path": "/candidate-workspace.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/careers/",
       "keywords": [
         "Barkalmo jobs",
         "careers Kenya",
@@ -125,7 +125,7 @@
       "description": "Customer orders, order tracking, fulfilment and receipts.",
       "status": "foundation",
       "path": "/customer-checkout.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/ordering/",
       "keywords": [
         "online ordering platform",
         "order tracking"
@@ -137,7 +137,7 @@
       "group": "Business",
       "description": "Investment opportunity information, applications and disclosure workflows.",
       "status": "planned",
-      "publicPath": "/#products",
+      "publicPath": "/services/investor-platform/",
       "keywords": [
         "business investment opportunities",
         "investor portal"
@@ -150,7 +150,7 @@
       "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
       "status": "foundation",
       "path": "/builder.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/website-builder/",
       "keywords": [
         "website builder Kenya",
         "create business website",
@@ -164,7 +164,7 @@
       "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
       "status": "foundation",
       "path": "/store-builder.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/ecommerce-builder/",
       "keywords": [
         "ecommerce website builder",
         "online shop builder Kenya"
@@ -177,7 +177,7 @@
       "description": "Create professional, student, creative and business portfolios.",
       "status": "foundation",
       "path": "/portfolio-builder.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/portfolio-builder/",
       "keywords": [
         "online portfolio builder",
         "professional portfolio website"
@@ -190,7 +190,7 @@
       "description": "CV and resume tools, AI-assisted application letters and image editing foundations.",
       "status": "foundation",
       "path": "/studio.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/creative-studio/",
       "keywords": [
         "CV builder Kenya",
         "resume builder",
@@ -204,7 +204,7 @@
       "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
       "status": "foundation",
       "path": "/business-eshops.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/business-eshops/",
       "keywords": [
         "online shops Kenya",
         "business ecommerce storefronts"
@@ -217,7 +217,7 @@
       "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
       "status": "foundation",
       "path": "/merchant-workspace.html",
-      "publicPath": "/#products",
+      "publicPath": "/services/merchant-portal/",
       "keywords": [
         "merchant portal",
         "business ecommerce dashboard"
@@ -229,7 +229,7 @@
       "group": "Business",
       "description": "SEO, content, social media, campaign support and digital visibility services.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/digital-marketing/",
       "keywords": [
         "digital marketing Kenya",
         "SEO services Kenya",
@@ -242,7 +242,7 @@
       "group": "Professional Services",
       "description": "Data cleaning, statistical analysis, modelling, machine learning, dashboards and reporting.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/data-analytics/",
       "keywords": [
         "data analytics Kenya",
         "statistical analysis services",
@@ -255,7 +255,7 @@
       "group": "Professional Services",
       "description": "Business websites, web applications, integrations and maintenance.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/web-development/",
       "keywords": [
         "web development Kenya",
         "business website development"
@@ -267,7 +267,7 @@
       "group": "Professional Services",
       "description": "Custom software, automation, API integrations and maintenance.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/software-development/",
       "keywords": [
         "software development Kenya",
         "business automation"
@@ -279,7 +279,7 @@
       "group": "Professional Services",
       "description": "ICT support, technical consultancy and digital transformation services.",
       "status": "planned",
-      "publicPath": "/#services",
+      "publicPath": "/services/professional-services/",
       "keywords": [
         "ICT services Kenya",
         "IT support Kenya",
