@@ -2,9 +2,8 @@
  * Optional product-database adapter boundary.
  *
  * The central platform database owns identity access-control and audit only.
- * Product adapters must connect to their own approved stores and enforce their
- * domain-service authorization again. This loader never creates product tables
- * or silently substitutes the central pool for a product database.
+ * Product adapters connect to their own approved stores and enforce domain
+ * authorization again. This loader never substitutes the central pool.
  */
 export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "adminAccountAdministration",
@@ -32,17 +31,47 @@ export function validateProductAdapters(adapters) {
   return Object.freeze({ ...dispatchers });
 }
 
-export async function loadProductDispatchers({ env = process.env, platform } = {}) {
-  const modulePath = env.BARKALMO_PRODUCT_ADAPTER_MODULE;
-  if (!modulePath) return Object.freeze({});
-  if (typeof modulePath !== "string" || !modulePath.trim()) throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULE must be an absolute module path.");
+function resolveModulePaths(env) {
+  const legacy = env.BARKALMO_PRODUCT_ADAPTER_MODULE;
+  const configured = env.BARKALMO_PRODUCT_ADAPTER_MODULES;
+  if (legacy && configured) {
+    throw new Error("Configure either BARKALMO_PRODUCT_ADAPTER_MODULE or BARKALMO_PRODUCT_ADAPTER_MODULES, not both.");
+  }
+  if (configured !== undefined) {
+    let paths;
+    try { paths = JSON.parse(configured); }
+    catch { throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULES must be a JSON array of absolute module paths."); }
+    if (!Array.isArray(paths) || paths.length === 0 || paths.some(path => typeof path !== "string" || !path.trim())) {
+      throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULES must be a non-empty JSON array of absolute module paths.");
+    }
+    if (new Set(paths).size !== paths.length) throw new Error("Product adapter module paths must be unique.");
+    return paths;
+  }
+  return legacy ? [legacy] : [];
+}
+
+/**
+ * Load independent product adapters and merge only their approved dispatchers.
+ * Each module exports createProductAdapters({env,platform}) and owns its own
+ * product database configuration. Duplicate dispatcher ownership fails closed.
+ */
+export async function loadProductDispatchers({ env = process.env, platform, importModule = specifier => import(specifier) } = {}) {
+  const modulePaths = resolveModulePaths(env);
+  if (!modulePaths.length) return Object.freeze({});
   const { isAbsolute } = await import("node:path");
   const { pathToFileURL } = await import("node:url");
-  if (!isAbsolute(modulePath)) throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULE must be absolute.");
-  const imported = await import(pathToFileURL(modulePath).href);
-  if (typeof imported.createProductAdapters !== "function") {
-    throw new Error("Product adapter module must export createProductAdapters({env,platform}).");
+  const merged = Object.create(null);
+  for (const modulePath of modulePaths) {
+    if (!isAbsolute(modulePath)) throw new Error("BARKALMO_PRODUCT_ADAPTER_MODULE paths must be absolute.");
+    const imported = await importModule(pathToFileURL(modulePath).href);
+    if (typeof imported.createProductAdapters !== "function") {
+      throw new Error("Every product adapter module must export createProductAdapters({env,platform}).");
+    }
+    const adapters = validateProductAdapters(await imported.createProductAdapters({ env, platform }));
+    for (const [key, dispatch] of Object.entries(adapters)) {
+      if (Object.hasOwn(merged, key)) throw new Error("Duplicate product dispatcher ownership: " + key);
+      merged[key] = dispatch;
+    }
   }
-  const adapters = await imported.createProductAdapters({ env, platform });
-  return validateProductAdapters(adapters);
+  return Object.freeze(merged);
 }
