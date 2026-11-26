@@ -64,8 +64,10 @@ export function createPostgresEmployeeOnboardingRepository({pool,idFactory=rando
     ]);
    return caseRow(q.rows?.[0]);
   },
-  async listCases({limit=50}={}){
-   const q=await pool.query("select * from hr_private.onboarding_cases order by created_at desc,id limit $1",[limit]);
+  async listCases({limit=50,departmentIds=null}={}){
+   const q=await pool.query(`select * from hr_private.onboarding_cases
+    where ($2::uuid[] is null or department_id=any($2::uuid[]))
+    order by created_at desc,id limit $1`,[limit,Array.isArray(departmentIds)?departmentIds:null]);
    return (q.rows||[]).map(caseRow);
   },
   async createTask({onboardingId,task}){
