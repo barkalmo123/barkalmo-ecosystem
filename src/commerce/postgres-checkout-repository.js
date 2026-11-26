@@ -179,6 +179,13 @@ function createTransactionAdapter({ client, quoteShipping, calculateTax, idFacto
          values ($1,$2,$3,$4,$5,$6)`,
         [idFactory(),order.customerAccountId,order.tenantId,order.storefrontId,order.idempotencyKey,order.orderId]
       );
+      await client.query(
+        `insert into commerce.notification_outbox
+          (notification_id,event_key,tenant_id,order_id,customer_id,event_type)
+         values ($1,$2,$3,$4,$5,'order_received')
+         on conflict (event_key) do nothing`,
+        [idFactory(),"commerce:order-received:"+order.orderId,order.tenantId,order.orderId,order.customerId]
+      );
       return { orderId: order.orderId };
     },
 
