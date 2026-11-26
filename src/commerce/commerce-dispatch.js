@@ -4,7 +4,25 @@ import { createPostgresCheckoutRepository } from "./postgres-checkout-repository
 
 const HEADERS=Object.freeze({"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
-const unavailablePolicy=async()=>{throw new CheckoutError("COMMERCE_POLICY_NOT_CONFIGURED","Merchant shipping and tax policies must be configured before checkout can create an order.",503);};
+async function quoteMerchantShipping({client,tenantId,address,deliveryMethod,subtotalMinor,currency}){
+ if(deliveryMethod==="collection"){
+  const q=await client.query("select 1 from commerce.shipping_profiles where tenant_id=$1 and status='active' and allow_collection=true limit 1",[tenantId]);
+  if(!q.rows[0])throw new CheckoutError("COLLECTION_NOT_CONFIGURED","This merchant has not enabled customer collection.",409);
+  return {amountMinor:0,currency};
+ }
+ const q=await client.query("select z.rate_minor,z.free_shipping_threshold_minor from commerce.shipping_zones z join commerce.shipping_profiles p on p.tenant_id=z.tenant_id and p.shipping_profile_id=z.shipping_profile_id where z.tenant_id=$1 and p.status='active' and z.currency=$2 and z.countries @> array[$3]::text[] order by z.zone_name asc limit 1",[tenantId,currency,address.countryCode]);
+ const zone=q.rows[0];if(!zone)throw new CheckoutError("SHIPPING_POLICY_NOT_CONFIGURED","This merchant has not configured delivery to your country.",409);
+ const free=zone.free_shipping_threshold_minor!==null&&Number(subtotalMinor)>=Number(zone.free_shipping_threshold_minor);
+ return {amountMinor:free?0:Number(zone.rate_minor),currency};
+}
+async function calculateMerchantTax({client,tenantId,address,subtotalMinor,shippingMinor,currency}){
+ const q=await client.query("select tax_registration_status,rate_basis_points,apply_to_shipping,tax_name from commerce.merchant_tax_policies where tenant_id=$1 and country_code=$2 and currency=$3 and status='active' and effective_from<=now() order by effective_from desc limit 1",[tenantId,address.countryCode,currency]);
+ const policy=q.rows[0];if(!policy)throw new CheckoutError("TAX_POLICY_NOT_CONFIGURED","This merchant has not configured its tax status for your country.",409);
+ const rate=Number(policy.rate_basis_points);const taxable=Number(subtotalMinor)+(policy.apply_to_shipping?Number(shippingMinor):0);
+ const amountMinor=policy.tax_registration_status==="not_registered"?0:Math.round(taxable*rate/10000);
+ return {amountMinor,currency,taxName:policy.tax_name};
+}
+
 
 /**
  * Commerce API backed by the central Ecosystem database.
@@ -14,7 +32,7 @@ const unavailablePolicy=async()=>{throw new CheckoutError("COMMERCE_POLICY_NOT_C
  */
 export function createCommerceDispatcher({pool,env=process.env}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("The central Ecosystem PostgreSQL pool is required.");
- const checkoutRepository=createPostgresCheckoutRepository({pool,quoteShipping:unavailablePolicy,calculateTax:unavailablePolicy});
+ const checkoutRepository=createPostgresCheckoutRepository({pool,quoteShipping:quoteMerchantShipping,calculateTax:calculateMerchantTax});
  const checkoutService=createCheckoutService({repository:checkoutRepository});
  const checkoutDispatch=createCheckoutDispatch({checkoutService,repository:checkoutRepository});
  return async function dispatch(route,request){
