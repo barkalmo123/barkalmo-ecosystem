@@ -58,7 +58,7 @@ export async function createProductAdapters({env=process.env,platform}={}){
    ...integrations
   });
   dispatchers.hrEmployeeOnboarding=createEmployeeOnboardingDispatch({onboardingService});
-  if(typeof integrations.identityAdapter.revokeAllSessions==="function"){
+  if(typeof integrations.identityAdapter.revokeAllSessions==="function"&&typeof integrations.productAccessAdapter?.revokeEmployeeMemberships==="function"){
    const exitRepository=createPostgresEmployeeExitRepository({pool});
    const exitService=createEmployeeExitService({
     exitRepository,employeeRepository:repositories.employeeRepository,authorization,audit,
