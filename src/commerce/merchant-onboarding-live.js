@@ -16,9 +16,9 @@ form.onsubmit=async event=>{
    contactEmail:values.email,contactPhone:values.phone,description:values.description,preferredSubdomain:values.slug
   }});
   const app=result.data?.application;
-  message.textContent="Application "+(app?.applicationId||"")+" submitted. Status: "+(app?.status||"submitted")+". We will show your shop URL after approval and provisioning.";
+  const shopUrl=result.data?.storeUrl||null;message.textContent="Application "+(app?.applicationId||"")+" submitted. Status: "+(app?.status||"submitted")+". Your shop URL is reserved: "+(shopUrl||"pending allocation")+". The storefront becomes publicly available after administrator approval and publication.";
   document.querySelectorAll(".formstep").forEach(x=>x.classList.add("hidden"));
-  document.getElementById("summary").textContent="Your application has been received. You can return to this page to check its status.";
+  document.getElementById("summary").textContent="Application received. Reserved shop URL: "+(shopUrl||"pending allocation")+". Your shop will become public after administrator approval and publication.";
   document.querySelector('[data-page="3"]').classList.remove("hidden");
   document.getElementById("submit").classList.add("hidden");
   document.getElementById("next").classList.add("hidden");
