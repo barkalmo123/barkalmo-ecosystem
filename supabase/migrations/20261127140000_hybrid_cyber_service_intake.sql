@@ -60,7 +60,4 @@ grant select,insert on cyber_private.service_request_events to barkalmo_backend;
 create policy cyber_catalogue_backend on cyber_private.service_catalogue for all to barkalmo_backend using(true) with check(true);
 create policy cyber_requests_backend on cyber_private.service_requests for all to barkalmo_backend using(true) with check(true);
 create policy cyber_events_backend on cyber_private.service_request_events for all to barkalmo_backend using(true) with check(true);
-insert into access_private.capability_catalog(capability_key,label,category,assignable) values('cyber:request:create','Submit Hybrid Cyber service requests','cyber',true) on conflict(capability_key) do nothing;
-insert into access_private.role_capabilities(role_id,capability_key) select id,'cyber:request:create' from access_private.roles where role_key='customer' on conflict do nothing;
-insert into access_private.role_capabilities(role_id,capability_key) select id,'cyber:operations:use' from access_private.roles where role_key='super-admin' on conflict do nothing;
 comment on schema cyber_private is 'Hybrid Cyber service catalogue, customer requests and operational timeline. Access only through the trusted Ecosystem backend.';
