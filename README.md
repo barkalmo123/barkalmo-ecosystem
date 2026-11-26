@@ -73,3 +73,8 @@ See:
 - [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
 - [Decision records](docs/decisions/README.md)
+
+
+## Unified portal and SEO
+
+The consolidated public module directory is available at `/portal.html`. It uses `config/ecosystem-modules.json` as its module inventory, links current workspace foundations and labels integrations that are still pending. Public services have crawlable landing pages under `/services/`; `public/sitemap.xml` and `public/robots.txt` define search discovery and exclude private workspace URLs. See [Unified Portal and Product Consolidation](docs/UNIFIED-PORTAL-AND-PRODUCT-CONSOLIDATION.md). The portal is an experience layer: independent product databases and APIs remain separately owned. Do not retire the Pory migration source or change production DNS before parity and acceptance checks.
