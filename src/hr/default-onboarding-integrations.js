@@ -74,11 +74,7 @@ export function createHrOnboardingIntegrations({centralPool,platform,env=process
    throw Object.assign(new Error("Identity session revocation integration is not configured."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
   }
  });
- const documentAdapter=Object.freeze({
-  async getPrivateFile(){
-   throw Object.assign(new Error("Private HR document storage and malware scanning are not configured."),{code:"DOCUMENT_STORAGE_NOT_CONFIGURED"});
-  }
- });
+ const documentAdapter=createPrivateHrDocumentAdapter({env,fetchImpl});
  return Object.freeze({careersAdapter,careersServiceActor:{accountId:"barkalmo-careers-service"},
   identityAdapter,documentAdapter});
 }
