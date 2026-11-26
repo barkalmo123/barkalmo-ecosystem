@@ -83,7 +83,26 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   if(result?.status!=="clean")throw fail("DOCUMENT_SCAN_UNAVAILABLE","The malware scanner did not return a clean verdict.");
   return Object.freeze({status:"scanned_clean",visibility:"private",mimeType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});
  }
- return Object.freeze({configured,createUploadTicket,getPrivateFile});
+ async function createDownloadTicket({fileId,ownerId,onboardingId}={}){
+  const file=await getPrivateFile({fileId,ownerId,onboardingId});
+  if(file.status!=="scanned_clean")throw fail("DOCUMENT_NOT_SECURE","Only clean, private documents can be downloaded.");
+  let response;
+  try{
+   response=await fetchImpl(storageUrl.toString()+"/storage/v1/object/sign/"+encodeURIComponent(bucket)+"/"+encodedPath(fileId),{
+    method:"POST",headers:{apikey:serviceKey,authorization:"Bearer "+serviceKey,"content-type":"application/json"},
+    body:JSON.stringify({expiresIn:300}),signal:AbortSignal.timeout(15000)
+   });
+  }catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","A private download could not be prepared.");}
+  if(!response.ok)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","A private download could not be prepared.");
+  const result=await response.json().catch(()=>null);
+  const signed=result?.signedURL||result?.signedUrl;
+  if(!text(signed))throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage did not return a signed download URL.");
+  let downloadUrl;
+  try{downloadUrl=new URL(signed,storageUrl);}catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an invalid download URL.");}
+  if(downloadUrl.origin!==storageUrl.origin)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an untrusted download URL.");
+  return Object.freeze({downloadUrl:downloadUrl.toString(),expiresIn:300,mimeType:file.mimeType,sizeBytes:file.sizeBytes});
+ }
+ return Object.freeze({configured,createUploadTicket,getPrivateFile,createDownloadTicket});
 }
 async function digest(bytes){
  const hash=await crypto.subtle.digest("SHA-256",bytes);
