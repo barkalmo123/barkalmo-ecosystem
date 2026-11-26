@@ -40,8 +40,10 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
      const q=await client.query("select * from commerce.merchant_applications where application_id=$1 for update",[approve[1]]);
      const app=q.rows[0];if(!app||!["submitted","under-review"].includes(app.status))fail("APPLICATION_NOT_APPROVABLE","Application is not awaiting approval.",409);
      const base=app.business_name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18)||"shop";
+     const account=await client.query("select email from identity_private.accounts where id=$1 limit 1",[app.applicant_account_id]);
+     const emailHandle=String(account.rows[0]?.email||"").split("@")[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18);
      const suffix=app.application_id.toLowerCase().replace(/[^a-z0-9]/g,"").slice(-5).padStart(5,"0");
-     const requested=app.preferred_subdomain||base;
+     const requested=app.preferred_subdomain||emailHandle||base;
      const taken=await client.query("select 1 from commerce.storefronts where lower(subdomain)=lower($1) limit 1",[requested]);
      const subdomain=taken.rows.length?requested+"-"+suffix:requested,tenantId=idFactory(),storefrontId=idFactory();
      const currency=({KE:"KES",UG:"UGX",TZ:"TZS",RW:"RWF",US:"USD",GB:"GBP",NG:"NGN",ZA:"ZAR"})[String(app.country_code).trim()]||"KES";
