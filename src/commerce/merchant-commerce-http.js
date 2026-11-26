@@ -80,8 +80,8 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    const productPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/products$/.exec(request.pathname);
    if(productPath&&request.method==="GET"){
     const {rows}=await pool.query(`
-      select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",p.status,p.seo,p.updated_at as "updatedAt"
-       from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
+      select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",v.variant_id as "variantId",coalesce(v.quantity_on_hand,0) as "stockQuantity",coalesce(v.track_inventory,false) as "trackInventory",p.status,p.seo,p.updated_at as "updatedAt"
+       from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id left join lateral (select pv.variant_id,pv.track_inventory,b.quantity_on_hand from commerce.product_variants pv left join commerce.variant_stock_balances b on b.tenant_id=pv.tenant_id and b.variant_id=pv.variant_id where pv.product_id=p.product_id and pv.tenant_id=p.tenant_id and pv.status='active' order by pv.created_at asc limit 1) v on true
       where p.storefront_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
       order by p.updated_at desc limit 200`,[productPath[1],accountId]);
     return reply(200,{data:{items:rows}});
@@ -106,6 +106,23 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      await client.query("insert into commerce.product_variants(variant_id,tenant_id,product_id,sku,option_values,price_minor,currency,track_inventory,status) values($1,$2,$3,$4,'{}'::jsonb,$5,$6,$7,'active')",[variantId,rows[0].tenantId,productId,sku,price,rows[0].currency,stockQuantity>0]);
      if(stockQuantity>0)await client.query("insert into commerce.inventory_movements(movement_id,tenant_id,variant_id,movement_type,quantity_delta,source_reference,note,actor_account_id,occurred_at,recorded_at) values($1,$2,$3,'opening-stock',$4,$5,'Opening stock entered during product creation',$6,now(),now())",[idFactory(),rows[0].tenantId,variantId,stockQuantity,"opening:"+productId,accountId]);
      await client.query("commit");began=false;return reply(201,{data:{product:{...rows[0],variantId,stockQuantity,trackInventory:stockQuantity>0}}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
+   const stockPath=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})\/stock$/.exec(request.pathname);
+   if(stockPath&&request.method==="POST"){
+    const input=body(request.body),delta=input.quantityDelta,reason=text(input.reason,"Stock adjustment reason",500);
+    if(!Number.isSafeInteger(delta)||delta===0||Math.abs(delta)>1000000)fail("INVALID_STOCK_ADJUSTMENT","Stock adjustment must be a non-zero whole number up to 1,000,000 units.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const q=await client.query("select p.tenant_id as \"tenantId\",v.variant_id as \"variantId\",coalesce(b.quantity_on_hand,0) as \"stockQuantity\" from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id join commerce.product_variants v on v.product_id=p.product_id and v.tenant_id=p.tenant_id and v.status='active' left join commerce.variant_stock_balances b on b.variant_id=v.variant_id and b.tenant_id=v.tenant_id where p.product_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','inventory-manager'))) order by v.created_at asc limit 1 for update of v",[stockPath[1],accountId]);
+     const item=q.rows[0];if(!item)fail("PRODUCT_NOT_FOUND","Product or inventory permission not found.",404);
+     if(item.stockQuantity+delta<0)fail("INSUFFICIENT_STOCK","This adjustment would make stock negative.",409);
+     await client.query("update commerce.product_variants set track_inventory=true where variant_id=$1",[item.variantId]);
+     await client.query("insert into commerce.inventory_movements(movement_id,tenant_id,variant_id,movement_type,quantity_delta,source_reference,note,actor_account_id,occurred_at,recorded_at) values($1,$2,$3,'manual-adjustment',$4,$5,$6,$7,now(),now())",[idFactory(),item.tenantId,item.variantId,delta,"manual:"+idFactory(),reason,accountId]);
+     const balance=await client.query("select coalesce(quantity_on_hand,0) as \"stockQuantity\" from commerce.variant_stock_balances where tenant_id=$1 and variant_id=$2",[item.tenantId,item.variantId]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'inventory-adjusted',$4,$5::jsonb)",[idFactory(),item.tenantId,accountId,reason,JSON.stringify({productId:stockPath[1],variantId:item.variantId,quantityDelta:delta})]);
+     await client.query("commit");began=false;return reply(200,{data:{productId:stockPath[1],variantId:item.variantId,stockQuantity:balance.rows[0]?.stockQuantity??item.stockQuantity+delta}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
    const productMatch=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})$/.exec(request.pathname);
