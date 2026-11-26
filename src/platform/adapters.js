@@ -23,6 +23,7 @@ import {createCentralCareersDispatcher} from "../careers/central-careers-adapter
 import {createCommerceDispatcher} from "../commerce/commerce-dispatch.js";
 import {createCommercePaymentAdminDispatch} from "../commerce/commerce-payment-admin-http.js";
 import {createMerchantCommerceDispatch} from "../commerce/merchant-commerce-http.js";
+import {createMerchantPaymentSettingsDispatch} from "../commerce/merchant-payment-settings-http.js";
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
@@ -52,7 +53,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const careers=createCentralCareersDispatcher({pool});
  const commerce=createCommerceDispatcher({pool,env});
  const commercePayments=createCommercePaymentAdminDispatch({pool});
- const merchantCommerce=createMerchantCommerceDispatch({pool});
+ const merchantCommerce=createMerchantCommerceDispatch({pool,env});
+ const merchantPaymentSettings=createMerchantPaymentSettingsDispatch({pool,env});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,commerceCatalogueAdmin,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,commerceCatalogueAdmin,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
