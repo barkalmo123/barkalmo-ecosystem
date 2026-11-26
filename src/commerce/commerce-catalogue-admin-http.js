@@ -9,6 +9,31 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
   if(route.id!=="commerce-admin-catalogue"||route.productId!=="admin")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
   const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
+   if(request.method==="GET"&&request.pathname==="/v1/admin/commerce/merchant-applications"){
+    const q=await pool.query("select application_id as \"applicationId\",business_name as \"businessName\",business_type as \"businessType\",country_code as \"countryCode\",contact_email as \"contactEmail\",contact_phone as \"contactPhone\",business_description as description,status,submitted_at as \"submittedAt\" from commerce.merchant_applications where status in ('submitted','under-review') order by submitted_at asc limit 100");
+    return reply(200,{data:{applications:q.rows}});
+   }
+   const approve=/^\/v1\/admin\/commerce\/merchant-applications\/([a-zA-Z0-9._:-]{3,128})\/approve$/.exec(request.pathname);
+   if(request.method==="POST"&&approve){
+    const input=parse(request.body);if(typeof input.reason!=="string"||input.reason.trim().length<12||input.reason.trim().length>500)fail("CHANGE_REASON_REQUIRED","An approval reason of 12 to 500 characters is required.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const q=await client.query("select * from commerce.merchant_applications where application_id=$1 for update",[approve[1]]);
+     const app=q.rows[0];if(!app||!["submitted","under-review"].includes(app.status))fail("APPLICATION_NOT_APPROVABLE","Application is not awaiting approval.",409);
+     const base=app.business_name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18)||"shop";
+     const suffix=app.application_id.toLowerCase().replace(/[^a-z0-9]/g,"").slice(-5).padStart(5,"0");
+     const subdomain=base+"-"+suffix,tenantId=idFactory(),storefrontId=idFactory();
+     const currency=({KE:"KES",UG:"UGX",TZ:"TZS",RW:"RWF",US:"USD",GB:"GBP",NG:"NGN",ZA:"ZAR"})[String(app.country_code).trim()]||"KES";
+     await client.query("insert into commerce.merchant_tenants(tenant_id,application_id,owner_account_id,legal_business_name,trading_name,country_code,default_currency,status) values($1,$2,$3,$4,$4,$5,$6,'active')",[tenantId,app.application_id,app.applicant_account_id,app.business_name,app.country_code,currency]);
+     const storefront=await client.query("insert into commerce.storefronts(storefront_id,tenant_id,slug,name,subdomain,status,seo) values($1,$2,$3,$4,$3,'draft','{}'::jsonb) returning storefront_id as \"storefrontId\",slug,name,subdomain,status",[storefrontId,tenantId,subdomain,app.business_name]);
+     await client.query("insert into commerce.merchant_memberships(membership_id,tenant_id,account_id,role,status,permissions) values($1,$2,$3,'owner','active','[]'::jsonb)",[idFactory(),tenantId,app.applicant_account_id]);
+     await client.query("insert into access_private.role_assignments(account_id,role_id,assigned_by,reason_hash) select $1,r.id,$2,$3 from access_private.roles r where r.role_key='merchant' and not exists(select 1 from access_private.role_assignments a where a.account_id=$1 and a.role_id=r.id and a.revoked_at is null)",[app.applicant_account_id,actor,createHash("sha256").update(input.reason.trim()).digest("hex")]);
+     await client.query("update commerce.merchant_applications set status='approved',reviewer_account_id=$2,review_note=$3,reviewed_at=now(),updated_at=now() where application_id=$1",[app.application_id,actor,input.reason.trim()]);
+     await client.query("commit");began=false;
+     return reply(201,{data:{tenantId,storefront:storefront.rows[0],publicUrl:"https://"+subdomain+".barkalmo.co.ke",paymentProcessingEnabled:false}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    if(request.method==="GET"&&request.pathname==="/v1/admin/commerce/review-queue"){
     const [stores,products]=await Promise.all([
      pool.query(`select s.storefront_id as "id",s.name,s.slug,s.status,t.trading_name as "merchantName",t.tenant_id as "tenantId",s.created_at as "submittedAt" from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id where s.status='review' and t.status='active' order by s.created_at asc limit 100`),
