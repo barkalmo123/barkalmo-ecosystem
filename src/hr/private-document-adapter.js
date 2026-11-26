@@ -1,3 +1,5 @@
+import {randomUUID} from "node:crypto";
+
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const safePath=value=>typeof value==="string"&&value.length<=512&&!value.startsWith("/")&&!value.includes("\\")&&value.split("/").every(part=>part&&part!=="."&&part!==".."&&/^[A-Za-z0-9._-]+$/.test(part));
@@ -22,6 +24,34 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  if(scannerUrl&&scannerUrl.protocol!=="https:"&&scannerUrl.hostname!=="localhost")throw fail("HR_DOCUMENT_CONFIG_INVALID","HR malware scanner must use HTTPS.");
  if(!/^[a-z0-9][a-z0-9_-]{1,62}$/.test(bucket))throw fail("HR_DOCUMENT_CONFIG_INVALID","HR storage bucket name is invalid.");
  const configured=!!(storageUrl&&text(serviceKey)&&scannerUrl&&text(scannerKey));
+ async function createUploadTicket({ownerId,onboardingId,filename,contentType,sizeBytes}={}){
+  if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
+  if(!text(ownerId)||!safePath(onboardingId)||onboardingId.includes("/")||!text(filename)||filename.length>180||!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>MAX_BYTES)throw fail("INVALID_DOCUMENT_UPLOAD","Valid candidate, onboarding ID, filename and file size up to 10 MB are required.");
+  const ext=filename.split(".").pop().toLowerCase();
+  const allowed=ext==="pdf"&&contentType==="application/pdf"||ext==="docx"&&contentType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  if(!allowed)throw fail("DOCUMENT_TYPE_NOT_ALLOWED","Only PDF and DOCX employment documents are accepted.");
+  const fileId=ownerId+"/"+onboardingId+"/"+randomUUID()+"."+ext;
+  let response;
+  try{
+   response=await fetchImpl(storageUrl.toString()+"/storage/v1/object/upload/sign/"+encodeURIComponent(bucket)+"/"+encodedPath(fileId),{
+    method:"POST",headers:{apikey:serviceKey,authorization:"Bearer "+serviceKey,"content-type":"application/json"},
+    body:JSON.stringify({upsert:false}),signal:AbortSignal.timeout(15000)
+   });
+  }catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","A private upload could not be prepared.");}
+  if(!response.ok)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","A private upload could not be prepared.");
+  const result=await response.json().catch(()=>null);
+  const signed=result?.signedURL||result?.signedUrl||result?.url;
+  if(!text(signed)||!text(result?.token))throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage did not return a valid short-lived upload ticket.");
+  let uploadUrl;
+  try{
+   if(/^https:\/\//i.test(signed))uploadUrl=new URL(signed);
+   else if(signed.startsWith("/storage/v1/"))uploadUrl=new URL(signed,storageUrl);
+   else uploadUrl=new URL("/storage/v1"+(signed.startsWith("/")?signed:"/"+signed),storageUrl);
+  }catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an invalid upload URL.");}
+  if(uploadUrl.origin!==storageUrl.origin)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","Storage returned an untrusted upload URL.");
+  if(!uploadUrl.searchParams.has("token"))uploadUrl.searchParams.set("token",result.token);
+  return Object.freeze({fileId,uploadUrl:uploadUrl.toString(),method:"PUT",headers:Object.freeze({"content-type":contentType,"x-upsert":"false"}),expiresIn:120});
+ }
  async function getPrivateFile({fileId,ownerId}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
   if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/"))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate.");
@@ -53,7 +83,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   if(result?.status!=="clean")throw fail("DOCUMENT_SCAN_UNAVAILABLE","The malware scanner did not return a clean verdict.");
   return Object.freeze({status:"scanned_clean",visibility:"private",mimeType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});
  }
- return Object.freeze({configured,getPrivateFile});
+ return Object.freeze({configured,createUploadTicket,getPrivateFile});
 }
 async function digest(bytes){
  const hash=await crypto.subtle.digest("SHA-256",bytes);
