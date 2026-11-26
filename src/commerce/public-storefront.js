@@ -4,7 +4,7 @@ const api="https://barkalmo-ecosystem-api.onrender.com/v1/marketplace/storefront
 const money=(minor,currency)=>new Intl.NumberFormat("en-KE",{style:"currency",currency:currency||"KES"}).format(Number(minor||0)/100);
 let store=null,products=[],cart=new Map();
 function render(){
- const q=$("productSearch").value.trim().toLowerCase();let rows=products.filter(p=>(p.name+" "+p.description).toLowerCase().includes(q));
+ const q=$("productSearch").value.trim().toLowerCase();let rows=products.filter(p=>(p.name+" "+p.description+" "+(p.categoryName||"")+" "+(p.tags||[]).join(" ")).toLowerCase().includes(q));
  const sort=$("sort").value;if(sort==="price-low")rows.sort((a,b)=>a.priceMinor-b.priceMinor);if(sort==="price-high")rows.sort((a,b)=>b.priceMinor-a.priceMinor);if(sort==="name")rows.sort((a,b)=>a.name.localeCompare(b.name));
  $("products").replaceChildren();if(!rows.length){$("products").append(el("div","empty","No published products match your search."));}
  rows.forEach(p=>{const card=el("article","product"),pic=el("div","pic"),name=el("h3","",p.name),desc=el("p","muted",p.description||"Available from this merchant"),meta=el("p","muted",[p.categoryName,...(p.tags||[])].filter(Boolean).join(" · ")),price=el("div","price",money(p.priceMinor,p.currency)),btn=el("button","btn","Add to basket");
