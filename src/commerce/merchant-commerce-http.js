@@ -143,6 +143,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
         and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','catalog-manager')))
       returning p.product_id as "productId",p.name,p.slug,p.description,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",p.status`,[...values,...keys.map(k=>fields[k])]);
     if(!rows[0])fail("PRODUCT_NOT_EDITABLE","Product not found, not editable, or merchant permission is missing.",404);
+    if(Object.hasOwn(fields,"base_price_minor"))await pool.query("update commerce.product_variants set price_minor=$2 where product_id=$1 and status='active'",[rows[0].productId,fields.base_price_minor]);
     return reply(200,{data:{product:rows[0]}});
    }
    return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
