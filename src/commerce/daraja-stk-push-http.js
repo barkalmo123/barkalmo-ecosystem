@@ -63,6 +63,7 @@ export function createDarajaStkPushDispatch({pool,env=process.env,fetchImpl=fetc
     fail("DARAJA_STK_REJECTED",typeof stk.errorMessage==="string"?stk.errorMessage.slice(0,240):"Daraja did not accept the STK Push request.",502);
    }
    await pool.query("update commerce.merchant_payment_attempts set status='pending',provider_checkout_request_id=$2,provider_merchant_request_id=$3,provider_response_code=$4,updated_at=now() where payment_attempt_id=$1",[attemptId,stk.CheckoutRequestID,typeof stk.MerchantRequestID==="string"?stk.MerchantRequestID:null,String(stk.ResponseCode)]);
+   await pool.query("update commerce.orders set payment_status='pending' where order_id=$1 and payment_status='unpaid'",[orderId]);
    return reply(202,{data:{paymentAttemptId:attemptId,status:"pending",checkoutRequestId:stk.CheckoutRequestID,customerMessage:typeof stk.CustomerMessage==="string"?stk.CustomerMessage:"Check your phone to complete the M-Pesa payment."}});
   }catch(error){const status=error.status||500;return reply(status,{error:{code:error.code||"DARAJA_PAYMENT_FAILED",message:status===500?"The payment request could not be started.":error.message,requestId:request.requestId}});}
  }
