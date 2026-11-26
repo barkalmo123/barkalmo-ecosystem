@@ -1,0 +1,49 @@
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+const root=document.getElementById("academy-app");
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const state={courses:[],enrolments:[],busy:"",message:"Loading Academy courses…",error:false};
+const css=`*{box-sizing:border-box}body{background:radial-gradient(circle at 80% 0,#17385a 0,transparent 36%),#091423;color:#edf3fc}.shell{max-width:1180px;margin:auto;padding:28px 20px 72px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263b55;padding-bottom:18px}.brand{font-weight:900;font-size:23px;color:#fff;text-decoration:none}.brand span{color:#8fb4ff}.muted{color:#9fb2cc;text-decoration:none}.hero{padding:50px 0 30px}.eyebrow{color:#9bbaff;letter-spacing:2px;font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,6vw,58px);letter-spacing:-2px;line-height:1.02;margin:12px 0}.hero p{max-width:760px;color:#b7c5d9;line-height:1.7}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:24px 0}.toolbar h2{margin:0;font-size:22px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.course,.panel{background:linear-gradient(145deg,#142a43,#0e1e31);border:1px solid #2b4260;border-radius:16px;padding:20px}.course{display:flex;flex-direction:column;min-height:230px}.tag{font-size:10px;letter-spacing:1px;color:#a9c4ff;font-weight:800;text-transform:uppercase}.course h3{font-size:19px;margin:10px 0}.course p{color:#aebfd4;font-size:13px;line-height:1.6;flex:1}.price{font-size:19px;font-weight:900;margin:10px 0}.meta{font-size:11px;color:#9db2ce;line-height:1.6}.btn{border:0;border-radius:9px;background:#a9c4ff;color:#091423;padding:11px 15px;font-weight:800;cursor:pointer;margin-top:14px}.btn:disabled{opacity:.55;cursor:not-allowed}.status{margin:18px 0;color:#b8c7da;font-size:13px;line-height:1.5}.status.error{color:#ffb5b5}.panel{margin-top:26px}.panel h2{margin:0 0 14px;font-size:19px}.list{display:grid;gap:10px}.row{display:flex;justify-content:space-between;gap:16px;align-items:center;border:1px solid #304765;border-radius:10px;padding:13px}.row strong{display:block;margin-bottom:5px}.pill{display:inline-block;border:1px solid #506b8b;border-radius:20px;padding:4px 8px;font-size:10px;color:#c8d8ed}.empty{color:#9db2ce;font-size:13px;line-height:1.6}.notice{font-size:12px;color:#9db2ce;line-height:1.6;margin-top:12px}@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.row{align-items:flex-start;flex-direction:column}}`;
+function el(tag,attrs={},children=[]){const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")n.className=v;else if(k==="text")n.textContent=v;else n.setAttribute(k,v);}for(const child of children)n.append(child);return n;}
+function setMessage(value,error=false){state.message=value;state.error=error;const n=root.querySelector("#academy-message");if(n){n.textContent=value;n.className="status"+(error?" error":"");}}
+function money(c){return c.priceAmount===null?"Fee to be confirmed":new Intl.NumberFormat("en-KE",{style:"currency",currency:c.currency||"KES",maximumFractionDigits:0}).format(Number(c.priceAmount));}
+function render(){
+ root.replaceChildren();const style=el("style");style.textContent=css;root.append(style);
+ const shell=el("main",{class:"shell"});
+ shell.append(el("header",{class:"top"},[el("a",{class:"brand",href:"/"},[el("span",{text:"barkalmo."})]),el("a",{class:"muted",href:"/workspace.html",text:"Back to workspace →"})]));
+ shell.append(el("section",{class:"hero"},[el("div",{class:"eyebrow",text:"BARKALMO · PROFESSIONAL LEARNING"}),el("h1",{text:"Learn skills. Build what’s next."}),el("p",{text:"Explore practical training in digital marketing, productivity, data analysis, machine learning, AI and web development. Study online or through hybrid sessions. Every course request is tied to your Ecosystem account."})]));
+ const toolbar=el("div",{class:"toolbar"},[el("h2",{text:"Explore courses"}),el("span",{class:"meta",text:state.courses.length+" course options"})]);shell.append(toolbar);
+ const grid=el("section",{class:"grid"});
+ for(const c of state.courses){
+  const price=el("div",{class:"price",text:money(c)});
+  const detail=[c.level?c.level.charAt(0).toUpperCase()+c.level.slice(1):"Level to be confirmed",c.durationWeeks?c.durationWeeks+" weeks":"Duration to be confirmed",(c.deliveryModes||[]).map(x=>x==="online"?"Online":x==="hybrid"?"Hybrid":x).join(" / ")].join(" · ");
+  const button=el("button",{class:"btn",type:"button",text:state.busy===c.courseKey?"Submitting…": "Request enrolment"});
+  button.disabled=!!state.busy||!c.enrollmentOpen;
+  button.addEventListener("click",()=>requestEnrolment(c));
+  grid.append(el("article",{class:"course"},[el("div",{class:"tag",text:c.category}),el("h3",{text:c.title}),el("p",{text:c.description}),price,el("div",{class:"meta",text:detail}),el("div",{class:"meta",text:c.facilitator?"Facilitator: "+c.facilitator:"Facilitator to be confirmed"}),button]));
+ }
+ shell.append(grid);
+ const msg=el("p",{id:"academy-message",class:"status"+(state.error?" error":""),text:state.message});shell.append(msg);
+ const panel=el("section",{class:"panel"},[el("h2",{text:"My Academy enrolments"}),el("p",{class:"notice",text:"A request is not a course-access grant. Fixed-fee courses await verified payment; courses without an approved fee await a quotation. Lessons remain locked until activation."})]);
+ const list=el("div",{class:"list"});
+ if(!state.enrolments.length)list.append(el("p",{class:"empty",text:"Sign in and request a course to see your enrolment status here."}));
+ for(const e of state.enrolments){list.append(el("div",{class:"row"},[el("div",{},[el("strong",{text:e.title}),el("span",{class:"meta",text:e.courseKey})]),el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]));}
+ panel.append(list);shell.append(panel);root.append(shell);
+}
+async function requestEnrolment(course){
+ const token=await window.barkalmoAuth?.getAccessToken?.();
+ if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy.html");return;}
+ state.busy=course.courseKey;render();
+ try{const result=await api.request("/api/academy/enrollments",{method:"POST",body:{courseKey:course.courseKey}});setMessage(result.message||"Your course request has been received.");await loadEnrolments();}
+ catch(e){setMessage(e.message||"Could not submit your enrolment request.",true);}
+ finally{state.busy="";render();}
+}
+async function loadEnrolments(){
+ const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){state.enrolments=[];return;}
+ try{const r=await api.request("/api/academy/enrollments");state.enrolments=r.data||[];}catch{state.enrolments=[];}
+}
+async function load(){
+ try{const [catalogue]=await Promise.all([api.request("/api/public/academy/courses")]);state.courses=catalogue.data||[];await loadEnrolments();state.message="Academy catalogue loaded.";render();}
+ catch(e){state.message=e.message||"Academy catalogue is temporarily unavailable.";state.error=true;render();}
+}
+load();
