@@ -2,12 +2,12 @@ import "./supabase-browser.js";
 const status=document.getElementById("status"),grid=document.getElementById("workspaces");
 const setStatus=(message,error=false)=>{status.textContent=message;status.className="status"+(error?" error":"");};
 const safeHref=value=>typeof value==="string"&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:null;
-document.getElementById("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signOut?.();location.replace("/login.html");});
+document.getElementById("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signOut?.();location.replace("/account.html");});
 (async()=>{
  if(!window.barkalmoAuth?.isConfigured){setStatus("Authentication is not configured. Please contact the platform administrator.",true);return;}
  try{
   const token=await window.barkalmoAuth.getAccessToken();
-  if(!token){location.replace("/login.html?returnTo=%2Fworkspace.html");return;}
+  if(!token){location.replace("/account.html?returnTo=%2Fworkspace.html");return;}
   const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/workspace/home",{headers:{authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
   const payload=await response.json().catch(()=>null);
   if(!response.ok)throw new Error(response.status===401?"Your session is not valid. Please sign in again.":response.status===403?"Your account does not have access to this workspace.":"Workspace access could not be checked right now.");
@@ -26,5 +26,5 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
    card.append(tag,title,description,link);grid.append(card);
   }
   if(!grid.children.length)setStatus("Your account has permissions, but no connected workspace is available yet. Please contact the platform administrator.");
- }catch(error){if(error.message?.includes("session is not valid")){await window.barkalmoAuth.signOut();location.replace("/login.html?returnTo=%2Fworkspace.html");return;}setStatus(error.message||"Workspace access could not be loaded.",true);}
+ }catch(error){if(error.message?.includes("session is not valid")){await window.barkalmoAuth.signOut();location.replace("/account.html?returnTo=%2Fworkspace.html");return;}setStatus(error.message||"Workspace access could not be loaded.",true);}
 })();
