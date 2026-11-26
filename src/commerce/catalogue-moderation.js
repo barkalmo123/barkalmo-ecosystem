@@ -17,13 +17,13 @@ function card(item,type){
 }
 function applicationCard(item){
  const root=node("article","card"),title=node("h3","",item.businessName),meta=node("div","meta",(item.businessType||"Business")+" · "+(item.countryCode||"")+" · "+(item.contactEmail||""));
- const phone=node("p","muted",item.contactPhone||"No phone provided"),description=node("p","muted",item.description||"No description provided");
+ const shopUrl=node("div","meta",item.preferredSubdomain?"Reserved URL: https://"+item.preferredSubdomain+".barkalmo.co.ke":"Shop URL will be reserved during review"),phone=node("p","muted",item.contactPhone||"No phone provided"),description=node("p","muted",item.description||"No description provided");
  const reason=node("input","reason");reason.placeholder="Approval reason (at least 12 characters)";reason.maxLength=500;
  const button=node("button","btn","Approve & create shop");button.type="button";button.addEventListener("click",async()=>{if(reason.value.trim().length<12){$("notice").textContent="Enter a clear approval reason of at least 12 characters.";return;}button.disabled=true;
   try{const result=await api.request("/v1/admin/commerce/merchant-applications/"+encodeURIComponent(item.applicationId)+"/approve",{method:"POST",body:{reason:reason.value.trim()}});$("notice").textContent="Merchant approved. Store URL: "+result.data.publicUrl;await load();}
   catch(e){$("notice").textContent=e.message||"Merchant approval failed.";button.disabled=false;}
  });
- root.append(title,meta,phone,description,reason,button);return root;
+ root.append(title,meta,shopUrl,phone,description,reason,button);return root;
 }
 function paymentCard(item){
  const root=node("article","card"),title=node("h3","",item.merchantName+" · "+item.displayName),meta=node("div","meta",(item.method||"M-Pesa")+" · "+item.shortcode+" · "+item.environment);
