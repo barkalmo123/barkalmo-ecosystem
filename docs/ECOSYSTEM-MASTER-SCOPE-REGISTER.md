@@ -606,3 +606,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Requests for unpriced courses enter `awaiting_quote`; fixed-price requests enter `awaiting_payment`. No payment activation is implemented yet; content stays locked until trusted activation.
 - Academy remains distinct from LMS School. HR and Family System data are not included.
 - Code/CI validation and deployment remain in progress for this phase; do not claim the Academy portal is live until Render deployment and browser-level verification are confirmed.
+
+
+## Phase 91 — Academy portal deployment verification (2026-11-27)
+
+- Academy catalogue and learner API PR #18 merged as `d8b2149804c0e3361b7b6391e3566e797ee7b4a7`.
+- Render backend deployment `dep-dc4bft5bedkc73deh2ag` is live; startup logs show the service is running.
+- Render static preview deployment `dep-dc4bft5bedkc73deh2o0` is live and includes `/academy.html`.
+- Platform integration tests and production Vite build passed. The full test workflow still fails on existing unrelated tests (including finance repository fixture, service registry, team-operations sanitization, usage metering and website asset ownership); no Academy test was among the reported failures.
+- Supabase verification confirmed 13 published Academy entries and forced RLS on the course table (and migration had applied forced RLS to all seven Academy tables).
+- Live custom-domain/browser end-to-end acceptance remains unverified; current accessible preview is the Render preview domain.
