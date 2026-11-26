@@ -29,7 +29,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "professionalServices",
   "academy",
   "academyOperations",
-  "academyEnrollmentOperations"
+  "academyEnrollmentOperations",
+  "academyAssessments"
 ]);
 
 export function validateProductAdapters(adapters) {
