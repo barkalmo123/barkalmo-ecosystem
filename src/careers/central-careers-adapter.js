@@ -13,6 +13,46 @@ export function createCentralCareersDispatcher({pool}={}){
    try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100");return reply(200,{data:q.rows});}
    catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
   }
+  if(route?.id==="careers-admin-api"){
+   const adminId=req.identity?.subject;
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(adminId||""))return fail(401,"AUTH_REQUIRED","Verified recruiter identity is required.");
+   let adminBody={};if(req.body?.length){try{adminBody=JSON.parse(new TextDecoder().decode(req.body));}catch{return fail(400,"INVALID_BODY","A valid JSON object is required.");}if(!obj(adminBody))return fail(400,"INVALID_BODY","A JSON object is required.");}
+   try{
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/applications"){
+     const params=new URLSearchParams(req.search||"");for(const key of params.keys())if(!["vacancyId","stage"].includes(key)||params.getAll(key).length!==1)return fail(400,"INVALID_QUERY","Unsupported query parameter.");
+     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
+     return reply(200,{data:q.rows});
+    }
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
+     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,version,created_at from careers_private.vacancies order by created_at desc limit 200");
+     return reply(200,{data:q.rows});
+    }
+    if(req.method==="POST"&&req.pathname==="/api/admin/careers/vacancies"){
+     const b=adminBody;if(!str(b.title)||!str(b.department)||!str(b.description)||!obj(b.requirements||{}))return fail(400,"INVALID_VACANCY","Title, department, description and requirements are required.");
+     const q=await pool.query("insert into careers_private.vacancies(title,department,employment_type,location,description,requirements,created_by) values($1,$2,$3,$4,$5,$6::jsonb,$7) returning id,title,status,version,created_at",[b.title.trim().slice(0,160),b.department.trim().slice(0,120),str(b.employmentType)?b.employmentType.trim().slice(0,60):null,str(b.location)?b.location.trim().slice(0,120):null,b.description.trim().slice(0,12000),JSON.stringify(b.requirements||{}),adminId]);
+     return reply(201,{data:q.rows[0]});
+    }
+    const draft=/^\\/api\\/admin\\/careers\\/vacancies\\/([0-9a-f-]{36})$/.exec(req.pathname);
+    if(req.method==="PATCH"&&draft){
+     const b=adminBody,allowed=new Set(["title","department","employmentType","location","description","requirements"]);
+     if(!Number.isSafeInteger(b.expectedVersion)||!obj(b.patch)||Object.keys(b.patch).some(k=>!allowed.has(k)))return fail(400,"INVALID_VACANCY","A supported patch and expectedVersion are required.");
+     const current=await pool.query("select status from careers_private.vacancies where id=$1",[draft[1]]);if(!current.rowCount||current.rows[0].status!=="draft")return fail(409,"VACANCY_NOT_EDITABLE","Only draft vacancies can be edited.");
+     const p=b.patch,fields={title:"title",department:"department",employmentType:"employment_type",location:"location",description:"description",requirements:"requirements"};
+     const sets=[],values=[draft[1],b.expectedVersion];for(const [k,v] of Object.entries(p)){if(k==="requirements"&&!obj(v))return fail(400,"INVALID_VACANCY","Requirements must be an object.");values.push(k==="requirements"?JSON.stringify(v):String(v).trim());sets.push(fields[k]+"=$"+values.length+(k==="requirements"?"::jsonb":""));}
+     if(!sets.length)return fail(400,"INVALID_VACANCY","No supported fields were supplied.");
+     sets.push("version=version+1","updated_at=now()");
+     const q=await pool.query("update careers_private.vacancies set "+sets.join(",")+" where id=$1 and version=$2 and status='draft' returning id,title,status,version,updated_at",values);
+     if(!q.rowCount)return fail(409,"STALE_VACANCY","The vacancy changed. Reload before saving.");return reply(200,{data:q.rows[0]});
+    }
+    const publish=/^\\/api\\/admin\\/careers\\/vacancies\\/([0-9a-f-]{36})\\/publish$/.exec(req.pathname);
+    if(req.method==="POST"&&publish){
+     const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
+     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
+     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
+    }
+    return fail(404,"NOT_FOUND","Careers administration endpoint was not found.");
+   }catch{return fail(500,"CAREERS_UNAVAILABLE","Careers administration could not complete this request.");}
+  }
   if(route?.id!=="careers-candidate-api")return fail(404,"NOT_FOUND","Careers route not found.");
   const accountId=req.identity?.subject;
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId||""))return fail(401,"AUTH_REQUIRED","Verified account identity is required.");
