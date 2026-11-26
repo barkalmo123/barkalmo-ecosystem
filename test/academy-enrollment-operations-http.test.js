@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createAcademyEnrollmentOperationsDispatch} from "../src/academy/academy-enrollment-operations-http.js";
+const actor="11111111-1111-4111-8111-111111111111";
+const enrollment="22222222-2222-4222-8222-222222222222";
+const payment="33333333-3333-4333-8333-333333333333";
+function req(path,method="GET",body){return {identity:{subject:actor},pathname:path,method,body:body===undefined?undefined:new TextEncoder().encode(JSON.stringify(body))};}
+function setup({caps=["admin:academy:learners:read","admin:academy:courses:manage","admin:academy:payments:verify"],paymentRow={id:payment,enrollment_id:enrollment,amount:"3000.00",currency:"KES",payment_reference:"ABC12345",payment_status:"pending_review",enrollment_status:"awaiting_payment",expected_amount:"3000.00",expected_currency:"KES"}}={}){
+ const calls=[];
+ const client={query:async(sql,values=[])=>{calls.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rows:[]};if(sql.includes("select e.status,e.course_id"))return {rowCount:1,rows:[{status:"awaiting_quote",course_id:"44444444-4444-4444-8444-444444444444",title:"Data Analysis"}]};if(sql.includes("select p.id,p.enrollment_id"))return {rowCount:1,rows:[paymentRow]};if(sql.startsWith("update academy_private.enrollments set quoted_amount"))return {rowCount:1,rows:[{id:enrollment,status:"awaiting_payment",quotedAmount:"4500.00",quotedCurrency:"KES"}]};return {rowCount:1,rows:[]};},release(){}};
+ const pool={query:async(sql,values=[])=>{calls.push({sql,values});return {rowCount:0,rows:[]};},connect:async()=>client};
+ const dispatch=createAcademyEnrollmentOperationsDispatch({pool,resolveAccess:async()=>({capabilities:caps})});return {dispatch,calls};
+}
+test("Academy enrolment queue requires learner-read capability",async()=>{const {dispatch}=setup({caps:[]});const r=await dispatch({id:"academy-admin-enrollment-queue"},req("/api/admin/academy/enrollments"));assert.equal(r.status,403);});
+test("Academy administrator can issue a quotation to a quote-pending enrolment",async()=>{const {dispatch,calls}=setup();const r=await dispatch({id:"academy-admin-enrollment-quote"},req("/api/admin/academy/enrollments/"+enrollment+"/quote","PATCH",{amount:4500,currency:"KES",notes:"Four-week training"}));assert.equal(r.status,200);assert.ok(calls.some(x=>x.sql.includes("update academy_private.enrollments set quoted_amount")));assert.ok(calls.some(x=>x.sql.includes("quote_issued")));});
+test("Academy payment verification activates only an exact matching payment",async()=>{const {dispatch,calls}=setup();const r=await dispatch({id:"academy-admin-payment-review"},req("/api/admin/academy/payment-submissions/"+payment,"PATCH",{action:"verify",note:"Receipt checked"}));assert.equal(r.status,200);assert.ok(calls.some(x=>x.sql.includes("set status='active'")));});
+test("Academy payment verification rejects mismatched amounts",async()=>{const {dispatch,calls}=setup({paymentRow:{id:payment,enrollment_id:enrollment,amount:"2500.00",currency:"KES",payment_reference:"ABC12345",payment_status:"pending_review",enrollment_status:"awaiting_payment",expected_amount:"3000.00",expected_currency:"KES"}});const r=await dispatch({id:"academy-admin-payment-review"},req("/api/admin/academy/payment-submissions/"+payment,"PATCH",{action:"verify"}));assert.equal(r.status,409);assert.ok(calls.some(x=>x.sql==="rollback"));});
+test("Academy payment review requires its dedicated capability",async()=>{const {dispatch}=setup({caps:["admin:academy:learners:read"]});const r=await dispatch({id:"academy-admin-payment-review"},req("/api/admin/academy/payment-submissions/"+payment,"PATCH",{action:"verify"}));assert.equal(r.status,403);});
