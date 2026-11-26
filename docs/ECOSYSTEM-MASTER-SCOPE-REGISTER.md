@@ -480,3 +480,12 @@ For remaining work, group related modules into coherent implementation batches a
 - Verified 2 existing Auth users, 2 central accounts and 2 active Supabase Auth identity links. Existing root administrator role assignments remain unchanged. The two current accounts already have super-admin grants, so the public-customer backfill correctly did not downgrade or add customer roles to them.
 - This closes the gateway active-identity gap that would otherwise block public Auth users even after successful Supabase sign-in. New public identities are linked by subject, then receive customer access only if they have no active role.
 - Render API deployment is automatic and was building when this phase began. End-to-end registration still requires Supabase Auth email signup/confirmation settings and frontend environment values. Role invitation email delivery still requires a running outbox worker with Resend credentials.
+
+
+## Phase 82 — API runtime and identity release-gate verification (2026-11-26)
+
+- Render API commit `1e7c2fec3255d8abe3c49883210365b5035c2816` is confirmed `live`. Application logs confirm the in-process invitation delivery loop is enabled with a 30-second interval; the earlier malformed encryption-key error is resolved in the latest running instance.
+- Supabase migration history confirms Phases 77–79. Read-only checks report 2 Auth users, 2 central accounts, 2 immutable Auth identity links, 0 pending role invitations and 0 outbox rows. Existing administrator roles remain intact.
+- This verifies API deployment and worker startup only. No invitation email has yet been sent, no test recipient journey has completed, and the validity of the Resend sender/key has not been proven by a live delivery.
+- The API's readiness calculation requires every registered gateway route to have a configured dispatcher. Product adapters are deliberately disabled unless supplied; do not equate API liveness with gateway readiness. Product-specific databases and adapter modules remain separate from the central identity database.
+- Supabase Security Advisor still flags leaked-password protection as disabled. Enable this in Supabase Auth password security settings. Public signup/confirmation settings, redirect allowlist, frontend-to-API configuration and end-to-end account journeys remain explicit release gates.
