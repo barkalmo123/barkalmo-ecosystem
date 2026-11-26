@@ -89,10 +89,20 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    if(status==="waived"&&!text(reason))fail("WAIVER_REASON_REQUIRED","A waiver requires a reason.");
    const saved=await repository.updateTask({onboardingId,taskKey,patch:{status,evidenceReference,completedAt:clock().toISOString(),completedBy:actor.accountId,reason},expectedVersion});if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Reload onboarding tasks and retry.");await log(actor,"hr.onboarding_task_completed",onboardingId,reason);return saved;
   },
+  async createEmploymentDocumentUpload({actor,onboardingId,filename,contentType,sizeBytes,reason}){
+   await permit(actor,RIGHTS.documents);
+   if(!text(onboardingId)||!text(filename)||!text(contentType)||!Number.isSafeInteger(sizeBytes)||!text(reason))fail("INVALID_DOCUMENT_UPLOAD","Onboarding, filename, content type, file size and reason are required.");
+   const current=await caseOf(onboardingId);await permitDepartment(actor,current.departmentId);
+   if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Documents can be uploaded after HR approval.");
+   if(typeof documentAdapter.createUploadTicket!=="function")fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Private HR upload tickets are not configured.");
+   const ticket=await documentAdapter.createUploadTicket({ownerId:current.candidateId,onboardingId,filename,contentType,sizeBytes});
+   await log(actor,"hr.onboarding_document_upload_prepared",onboardingId,reason);
+   return ticket;
+  },
   async addEmploymentDocument({actor,onboardingId,document,reason}){
    await permit(actor,RIGHTS.documents);if(!obj(document)||!text(document.fileId)||!text(document.type)||!text(reason))fail("INVALID_DOCUMENT","Private file reference, document type and reason required.");
    const current=await caseOf(onboardingId);await permitDepartment(actor,current.departmentId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Documents can be attached after HR approval.");
-   const file=await documentAdapter.getPrivateFile({fileId:document.fileId,ownerId:current.candidateId,employeeId:current.employeeId});if(!file||file.status!=="scanned_clean"||file.visibility!=="private")fail("DOCUMENT_NOT_SECURE","Employment documents must be privately stored and malware-scanned.");
+   const file=await documentAdapter.getPrivateFile({fileId:document.fileId,ownerId:current.candidateId,onboardingId,employeeId:current.employeeId});if(!file||file.status!=="scanned_clean"||file.visibility!=="private")fail("DOCUMENT_NOT_SECURE","Employment documents must be privately stored and malware-scanned.");
    const saved=await repository.createDocumentRecord({onboardingId,document:{fileId:document.fileId,type:document.type,visibility:"restricted_hr",uploadedBy:actor.accountId,uploadedAt:clock().toISOString(),expiresAt:document.expiresAt||null}});await log(actor,"hr.onboarding_document_added",saved.id,reason);return saved;
   },
   async allocateEquipment({actor,onboardingId,asset,reason}){
