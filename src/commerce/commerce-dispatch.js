@@ -75,6 +75,20 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    }
   }
   if(route.id==="checkout-order-create"||route.id==="checkout-order-read")return checkoutDispatch(route,request);
+  if(route.id==="public-product-reviews-api"&&request.method==="GET"){
+   const params=new URLSearchParams(request.search||"");
+   const tenantId=(params.get("tenantId")||"").trim(),productId=(params.get("productId")||"").trim();
+   if(!tenantId||!productId)return reply(400,{error:{code:"PRODUCT_REQUIRED",message:"Provide tenantId and productId.",requestId:request.requestId}});
+   try{
+    const product=await pool.query(`select p.product_id as "productId",p.tenant_id as "tenantId",p.name as "productName",p.slug,s.slug as "storefrontSlug" from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$1 and p.product_id=$2 and p.status='published' and s.status='published' and t.status='active' limit 1`,[tenantId,productId]);
+    if(!product.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
+    const [summary,reviews]=await Promise.all([
+     pool.query(`select count(*)::int as "reviewCount",coalesce(round(avg(rating)::numeric,2),0)::numeric as "averageRating",count(*) filter(where rating=5)::int as "fiveStar",count(*) filter(where rating=4)::int as "fourStar",count(*) filter(where rating=3)::int as "threeStar",count(*) filter(where rating=2)::int as "twoStar",count(*) filter(where rating=1)::int as "oneStar" from commerce.product_reviews where tenant_id=$1 and product_id=$2 and status='published'`,[tenantId,productId]),
+     pool.query(`select review_id as "reviewId",rating,title,body,merchant_response as "merchantResponse",merchant_responded_at as "merchantRespondedAt",created_at as "createdAt" from commerce.product_reviews where tenant_id=$1 and product_id=$2 and status='published' order by created_at desc limit 50`,[tenantId,productId])
+    ]);
+    return reply(200,{data:{product:product.rows[0],summary:summary.rows[0],reviews:reviews.rows}});
+   }catch(error){return reply(500,{error:{code:error.code||"PUBLIC_REVIEWS_FAILED",message:"Product reviews could not be loaded.",requestId:request.requestId}});}
+  }
   if(route.id==="merchant-product-reviews-api"){
    const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
    try{
