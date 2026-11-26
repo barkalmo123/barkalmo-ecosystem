@@ -16,7 +16,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace");
    if(route.id==="academy-tutor-assessments"&&(req.method==="GET"||req.method==="POST")){
     if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
-    const m=/^\/api\/tutor\/academy\/courses\/([a-z0-9][a-z0-9-]{2,79})\/assessments$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    const m=/^\/api\/tutor\/academy\/assessments\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
     const course=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
     if(!course.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
     if(!admin&&course.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only manage assessments for your assigned courses.");
@@ -32,7 +32,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"ASSESSMENT_NOT_FOUND","Assessment not found or not assigned to your account.");
    }
    if(route.id==="academy-learner-assessments"&&req.method==="GET"){
-    const m=/^\/api\/academy\/courses\/([a-z0-9][a-z0-9-]{2,79})\/assessments$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    const m=/^\/api\/academy\/assessments\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
     const e=await pool.query("select e.id,c.id as course_id from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 and c.course_key=$2 and e.status in ('active','completed') and c.published=true",[actor,m[1]]);
     if(!e.rowCount)return fail(403,"LEARNING_ACCESS_PENDING","An active enrolment is required.");
     const q=await pool.query("select a.id,a.title,a.instructions,a.pass_mark as \"passMark\",a.attempts_allowed as \"attemptsAllowed\",jsonb_agg(jsonb_build_object('id',q.value->>'id','prompt',q.value->>'prompt','options',q.value->'options','points',coalesce((q.value->>'points')::numeric,1)) order by q.ordinality) as questions,(select count(*) from academy_private.assessment_attempts x where x.assessment_id=a.id and x.enrollment_id=$2) as \"attemptsUsed\" from academy_private.assessments a cross join lateral jsonb_array_elements(a.questions) with ordinality q(value,ordinality) where a.course_id=$1 and a.published=true group by a.id order by a.created_at",[e.rows[0].course_id,e.rows[0].id]);
