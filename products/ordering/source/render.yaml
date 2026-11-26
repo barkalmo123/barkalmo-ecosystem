@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: barkalmo
+    runtime: node
+    plan: starter            # a persistent disk needs a paid plan
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: barkalmo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: DB_PATH, value: /var/data/ride-food-order-db.sqlite }
+      - { key: UPLOAD_DIR, value: /var/data/uploads }
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: PAYSTACK_SECRET, sync: false }
+      - { key: SUPER_ADMIN_EMAIL, sync: false }
+      - { key: PLATFORM_EMAIL, value: info@barkalmo.co.ke }
+      - { key: SMTP_HOST, sync: false }
+      - { key: SMTP_PORT, value: "587" }
+      - { key: SMTP_USER, sync: false }
+      - { key: SMTP_PASS, sync: false }
+      - { key: SMTP_FROM, sync: false }
+      - { key: KITCHEN_LAT, sync: false }
+      - { key: KITCHEN_LNG, sync: false }
+      - { key: PUBLIC_URL, sync: false }
