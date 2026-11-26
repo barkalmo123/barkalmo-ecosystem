@@ -404,3 +404,13 @@ For remaining work, group related modules into coherent implementation batches a
 - Tightened administrator navigation to show only the connected overview, role management and audit/security pages. Removed broken placeholder admin links; product interfaces with incomplete adapters are labelled as previews/adapter-pending in quick access rather than represented as live modules.
 
 - Re-verified the newly connected Render account (link `Barkalmo ecosystem`) and its actual workspace `Moses's workspace` (`tea-dc3ffjmtlv9c73c70t40`). It currently has zero services and zero Render Postgres instances. An older workspace ID belongs to a different Render account and is not used. No deployment was started.
+
+
+## Phase 72 — Careers-to-HR onboarding contract alignment
+
+- Added `src/integrations/hr-onboarding-adapter.js` to bridge the Careers event consumer contract into the existing HR `receiveAcceptedHire` service.
+- The adapter passes only the source handoff reference; HR independently re-queries Careers through its trusted verification client and validates accepted offer, candidate/application identity, vacancy position, department and pending handoff before creating its onboarding case.
+- Fixed strict ISO start-date validation in `src/integrations/careers-hr-handoff.js`.
+- Added adapter tests and malformed-date rejection coverage; updated integration documentation and preview.
+- Careers and HR databases remain separate. No candidate CV, hobbies, match scores or assessment notes are copied into HR.
+- Tests are authored but not executed in this environment. The event gateway/worker, durable idempotency store, production service actor, trusted Careers verification client, HR persistence and retry/dead-letter handling remain to be composed and configured. No Render deployment.
