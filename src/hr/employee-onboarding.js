@@ -19,15 +19,23 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
  const validVersion=v=>Number.isSafeInteger(v)&&v>0;
  const emitLifecycle=async(employee,eventType,sourceReference)=>{if(!lifecycleEventPublisher||typeof lifecycleEventPublisher.publish!=="function"||!lifecycleEventActor?.accountId)return "not_configured";try{await lifecycleEventPublisher.publish({actor:lifecycleEventActor,event:{employeeId:employee.id,eventType,lifecycleVersion:employee.version,status:employee.status,departmentId:employee.departmentId??null,positionId:employee.positionId??null,managerEmployeeId:employee.managerEmployeeId??null,effectiveAt:employee.effectiveAt??null,sourceReference:sourceReference??null,idempotencyKey:employee.id+":v"+employee.version}});return "recorded";}catch(error){try{await audit({actorId:lifecycleEventActor.accountId,action:"employee.lifecycle_event_pending",targetId:employee.id,reason:eventType+":"+(error?.code??"OUTBOX_UNAVAILABLE"),occurredAt:clock().toISOString()});}catch{}return "pending_reconciliation";}};
  return Object.freeze({permissions:RIGHTS,requiredTasks:TASKS,
+  async listAcceptedHireHandoffs({actor}){
+   await permit(actor,RIGHTS.receive);
+   if(typeof careersAdapter.listPendingHireHandoffs!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers handoff queue is not configured.");
+   const scope=await departmentScope(actor);
+   const items=await careersAdapter.listPendingHireHandoffs();
+   return Object.freeze((items||[]).filter(item=>scope.allDepartments||scope.departmentIds.includes(item.departmentId)));
+  },
   async receiveAcceptedHire({actor,handoffId,reason}){
    await permit(actor,RIGHTS.receive);if(!text(handoffId)||!text(reason))fail("INVALID_HANDOFF","Hire handoff and reason are required.");
-   const existing=await repository.getByHandoffId({handoffId});if(existing)return existing;
+   const existing=await repository.getByHandoffId({handoffId});if(existing){try{await careersAdapter.markHireHandoffReceived?.({handoffId,onboardingId:existing.id});}catch{}return existing;}
    if(typeof careersAdapter.getVerifiedAcceptedHireHandoff!=="function")fail("CAREERS_VERIFICATION_UNAVAILABLE","Careers must provide an authenticated accepted-offer verification endpoint.");
    const handoff=await careersAdapter.getVerifiedAcceptedHireHandoff({handoffId,serviceActor:careersServiceActor});
    if(!handoff||handoff.status!=="pending_hr_onboarding"||!text(handoff.applicationId)||!text(handoff.offerId)||!text(handoff.applicantId)||!text(handoff.positionId)||!text(handoff.departmentId)||!obj(handoff.acceptedOffer)||handoff.acceptedOffer.status!=="accepted")fail("ACCEPTED_OFFER_REQUIRED","Only a verified accepted offer with a pending HR handoff can be received.");
    const department=await departmentRepository.get({departmentId:handoff.departmentId});if(!department||department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Handoff department must exist and be active.");await permitDepartment(actor,handoff.departmentId);
    const duplicate=await employeeRepository.getByHireHandoff?.({handoffId});if(duplicate)fail("EMPLOYEE_ALREADY_CREATED","This hire handoff already has an employee record.");
    const record=await repository.createCase({case:{handoffId,applicationId:handoff.applicationId,offerId:handoff.offerId,candidateId:handoff.applicantId,positionId:handoff.positionId,departmentId:handoff.departmentId,status:"awaiting_hr_approval",employeeId:null,tasks:TASKS.map(key=>({key,status:"pending",ownerRole:key==="equipment_handover"?"it_asset_manager":key==="role_training"||key==="manager_induction"||key==="department_induction"?"line_manager":"hr",dueAt:null,completedAt:null,evidenceReference:null})),documents:[],equipment:[],accountProvisioning:{status:"not_requested"},version:1,createdAt:clock().toISOString()}});
+   try{await careersAdapter.markHireHandoffReceived?.({handoffId,onboardingId:record.id});}catch(error){try{await audit({actorId:careersServiceActor.accountId,action:"careers.hire_handoff_receipt_pending",targetId:handoffId,reason:error?.code??"HANDOFF_STATUS_UPDATE_FAILED",occurredAt:clock().toISOString()});}catch{}}
    await log(actor,"hr.onboarding_handoff_received",record.id,reason);return record;
   },
   async approveAndCreateEmployee({actor,onboardingId,employment,reason,expectedVersion}){
@@ -39,7 +47,7 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    if(employment.managerEmployeeId){const manager=await employeeRepository.get({employeeId:employment.managerEmployeeId});if(!manager||manager.status!=="active")fail("INVALID_MANAGER","Reporting manager must be an active employee.");}
    if(!/^\d{4}-\d{2}-\d{2}$/.test(employment.startDate)||!Number.isFinite(Date.parse(employment.startDate+"T00:00:00Z")))fail("INVALID_START_DATE","Use a valid YYYY-MM-DD start date.");
    const existing=await employeeRepository.getByHireHandoff?.({handoffId:current.handoffId});if(existing)fail("EMPLOYEE_ALREADY_CREATED","An employee already exists for this hire handoff.");
-   const employee=await employeeRepository.create({employee:{displayName:employment.displayName.trim(),employeeNumber:employment.employeeNumber.trim(),departmentId:current.departmentId,positionId:current.positionId,jobTitle:employment.jobTitle.trim(),managerEmployeeId:employment.managerEmployeeId||null,employmentType:employment.employmentType,startDate:employment.startDate,status:"onboarding",hireHandoffId:current.handoffId,createdAt:clock().toISOString(),version:1}});
+   const employee=await employeeRepository.create({employee:{displayName:employment.displayName.trim(),employeeNumber:employment.employeeNumber.trim(),departmentId:current.departmentId,positionId:current.positionId==="unassigned"?null:current.positionId,jobTitle:employment.jobTitle.trim(),managerEmployeeId:employment.managerEmployeeId||null,employmentType:employment.employmentType,startDate:employment.startDate,status:"onboarding",hireHandoffId:current.handoffId,createdAt:clock().toISOString(),version:1}});
    const saved=await repository.updateCase({onboardingId,expectedVersion,patch:{status:"onboarding",employeeId:employee.id,approvedBy:actor.accountId,approvedAt:clock().toISOString()}});
    if(!saved)fail("ONBOARDING_VERSION_CONFLICT","Employee created but onboarding case update failed; reconcile by hireHandoffId before retrying.");
    await log(actor,"hr.onboarding_employee_created",employee.id,reason);const lifecycleEventStatus=await emitLifecycle(employee,"employee.onboarding_started",current.handoffId);return {onboarding:saved,employee,lifecycleEventStatus};
