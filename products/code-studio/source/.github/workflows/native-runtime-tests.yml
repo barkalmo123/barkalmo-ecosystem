@@ -1,0 +1,26 @@
+name: Native runtime pack tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/native-runtime-tests.yml"
+  push:
+    branches: [feature/cloud-foundation]
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/native-runtime-tests.yml"
+
+jobs:
+  windows-runtime-packs:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Run native runtime manager tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib
