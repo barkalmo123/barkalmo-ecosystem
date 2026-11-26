@@ -39,5 +39,32 @@ async function loadPayments(){
  stores=s.data?.items||[];renderPayments(a.data?.items||[],stores);
  const storeSection=$("store");if(storeSection){let banner=$("merchantPublicUrl");if(!banner){banner=el("div","notice info");banner.id="merchantPublicUrl";storeSection.prepend(banner);}const live=stores[0];banner.textContent=live?.publicUrl?"Your shop URL: "+live.publicUrl+" · Status: "+live.status:"Your shop URL will appear here after your business is approved and its storefront is provisioned.";}
 }
-async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
+
+async function loadProducts(){
+ const section=$("products");if(!section||!stores.length)return;
+ section.replaceChildren();const head=el("div","heading"),title=el("div","");title.append(el("div","eyebrow","LIVE PRODUCT CATALOGUE"),el("h1","","Products and listings"),el("p","","Create products, add product images and submit listings for publication review."));head.append(title);section.append(head);
+ const selectWrap=el("div","field"),label=el("label","","Storefront"),select=el("select","search");stores.forEach(s=>{const o=el("option","",s.name+" · "+s.status);o.value=s.storefrontId;select.append(o);});selectWrap.append(label,select);section.append(selectWrap);
+ const form=el("div","card");form.style.margin="14px 0";form.append(el("h2","","Add a product"));
+ const grid=el("div","formgrid");const name=field("Product name","liveProductName","text","e.g. Wireless headphones"),price=field("Price (KES)","liveProductPrice","number","2500"),sku=field("SKU (optional)","liveProductSku","text","SKU-001"),image=field("Product image HTTPS URL (optional)","liveProductImage","url","https://…");
+ const descWrap=el("div","field full"),descLabel=el("label","","Description"),desc=el("textarea","field");desc.id="liveProductDescription";desc.placeholder="Product details, features and specifications";descWrap.append(descLabel,desc);
+ const save=el("button","btn","Save product draft");save.type="button";save.addEventListener("click",async()=>{const n=name.querySelector("input").value.trim(),p=Number(price.querySelector("input").value);if(!n||!Number.isFinite(p)||p<0){notice("Enter a product name and a valid price.");return;}save.disabled=true;
+  const slug=n.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  try{await api.request("/v1/merchant/stores/"+encodeURIComponent(select.value)+"/products",{method:"POST",body:{name:n,slug,description:desc.value,sku:sku.querySelector("input").value,imageUrl:image.querySelector("input").value||null,priceMinor:Math.round(p*100)}});notice("Product draft saved. Submit it for review when ready.");[name,price,sku,image].forEach(x=>x.querySelector("input").value="");desc.value="";await renderProductRows(select.value);}
+  catch(e){notice(e.message||"Could not save product.");}finally{save.disabled=false;}
+ });
+ grid.append(name,price,sku,image,descWrap);form.append(grid,save);section.append(form);
+ const list=el("div","card");list.append(el("h2","","Your products"));const table=el("div","tablewrap");table.id="liveMerchantProductRows";list.append(table);section.append(list);
+ select.addEventListener("change",()=>renderProductRows(select.value));await renderProductRows(select.value);
+}
+async function renderProductRows(storefrontId){
+ const host=$("liveMerchantProductRows");if(!host)return;host.replaceChildren(el("p","muted","Loading products…"));
+ try{const result=await api.request("/v1/merchant/stores/"+encodeURIComponent(storefrontId)+"/products"),items=result.data?.items||[];
+  host.replaceChildren();if(!items.length){host.append(el("p","muted","No products yet. Add your first product above."));return;}
+  const table=el("table",""),thead=el("thead",""),tr=el("tr","");["Product","Price","Status","Action"].forEach(x=>tr.append(el("th","",x)));thead.append(tr);table.append(thead);const tbody=el("tbody","");
+  for(const p of items){const row=el("tr","");row.append(el("td","",p.name),el("td","",new Intl.NumberFormat("en-KE",{style:"currency",currency:p.currency||"KES"}).format(p.priceMinor/100)),el("td","",p.status));const cell=el("td","");if(p.status==="draft"){const submit=el("button","btn light","Submit for review");submit.addEventListener("click",async()=>{submit.disabled=true;try{await api.request("/v1/merchant/products/"+encodeURIComponent(p.productId)+"/submit",{method:"POST",body:{}});notice("Product submitted for administrator review.");await renderProductRows(storefrontId);}catch(e){notice(e.message||"Could not submit product.");submit.disabled=false;}});cell.append(submit);}else cell.textContent="—";row.append(cell);tbody.append(row);}
+  table.append(tbody);host.append(table);
+ }catch(e){host.replaceChildren(el("p","muted",e.message||"Products could not be loaded."));}
+}
+
+async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadProducts();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
