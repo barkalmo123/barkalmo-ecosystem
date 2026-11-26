@@ -105,6 +105,24 @@ export function createEmployeeOnboardingService({repository,employeeRepository,d
    const file=await documentAdapter.getPrivateFile({fileId:document.fileId,ownerId:current.candidateId,onboardingId,employeeId:current.employeeId});if(!file||file.status!=="scanned_clean"||file.visibility!=="private")fail("DOCUMENT_NOT_SECURE","Employment documents must be privately stored and malware-scanned.");
    const saved=await repository.createDocumentRecord({onboardingId,document:{fileId:document.fileId,type:document.type,visibility:"restricted_hr",uploadedBy:actor.accountId,uploadedAt:clock().toISOString(),expiresAt:document.expiresAt||null}});await log(actor,"hr.onboarding_document_added",saved.id,reason);return saved;
   },
+  async listEmploymentDocuments({actor,onboardingId}){
+   await permit(actor,RIGHTS.documents);
+   const current=await caseOf(onboardingId);await permitDepartment(actor,current.departmentId);
+   const items=await repository.listDocuments({onboardingId});
+   return Object.freeze((items||[]).map(item=>Object.freeze({id:item.id,type:item.type,visibility:item.visibility,uploadedAt:item.uploadedAt,expiresAt:item.expiresAt})));
+  },
+  async createEmploymentDocumentDownload({actor,onboardingId,documentId,reason}){
+   await permit(actor,RIGHTS.documents);
+   if(!text(documentId)||!text(reason))fail("INVALID_DOCUMENT","Document ID and download reason are required.");
+   const current=await caseOf(onboardingId);await permitDepartment(actor,current.departmentId);
+   const items=await repository.listDocuments({onboardingId});
+   const item=(items||[]).find(entry=>entry.id===documentId);
+   if(!item||item.visibility!=="restricted_hr")fail("DOCUMENT_NOT_FOUND","The requested HR document was not found.");
+   if(typeof documentAdapter.createDownloadTicket!=="function")fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Private HR downloads are not configured.");
+   const ticket=await documentAdapter.createDownloadTicket({fileId:item.fileId,ownerId:current.candidateId,onboardingId});
+   await log(actor,"hr.onboarding_document_download_prepared",documentId,reason);
+   return ticket;
+  },
   async allocateEquipment({actor,onboardingId,asset,reason}){
    await permit(actor,RIGHTS.equipment);if(!obj(asset)||!text(asset.assetId)||!text(asset.condition)||!text(reason))fail("INVALID_ASSET","Asset ID, condition and reason required.");
    const current=await caseOf(onboardingId);if(current.status!=="onboarding")fail("ONBOARDING_NOT_ACTIVE","Equipment can be allocated only to an approved onboarding employee.");
