@@ -1,0 +1,1 @@
+export const merchantPaymentSettingsRoutes=Object.freeze([Object.freeze({id:"merchant-payment-settings",productId:"business-eshops",pathPrefix:"/v1/merchant/payment-accounts",methods:Object.freeze(["GET","POST"]),authenticationRequired:true,requiredCapabilities:Object.freeze(["commerce:merchant:manage"])})]);
