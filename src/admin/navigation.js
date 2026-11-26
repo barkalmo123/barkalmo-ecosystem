@@ -9,6 +9,7 @@ import { ecosystemRoutes } from "../gateway/ecosystem-routes.js";
 const MODULES = [
  {id:"ai-engine",label:"Barkalmo AI control",group:"AI & Intelligence",permission:"admin:ai:manage",href:"/admin-ai.html",routeIds:["ai-admin"],apiBasePath:"/api/admin/ai"},
  {id:"payment-settings",label:"Payment settings",group:"Finance",permission:"admin:billing:manage",href:"/admin-payments.html",routeIds:["commerce-payment-module-settings"],apiBasePath:"/v1/admin/payments/modules"},
+ {id:"commerce-moderation",label:"Merchant catalogue review",group:"Commerce",permission:"admin:products:manage",href:"/admin-commerce.html",routeIds:["commerce-admin-catalogue"],apiBasePath:"/v1/admin/commerce"},
  {id:"overview",label:"Overview",group:"Workspace",permission:"admin:dashboard:read",href:"/admin-dashboard.html",routeIds:["admin-workspace-bootstrap","admin-operational-dashboard"],apiBasePath:"/v1/admin/dashboard"},
  {id:"employees",label:"Employee administration",group:"People & HR",permission:"hr:employees:read",href:"/admin-employees.html",routeIds:["hr-employee-directory"],apiBasePath:"/v1/hr/employees"},
  {id:"departments",label:"Department management",group:"People & HR",permission:"hr:employees:manage",href:"/admin-hr-departments.html",routeIds:["hr-departments-list","hr-departments-create","hr-departments-update","hr-departments-archive"],apiBasePath:"/v1/hr/departments"},
