@@ -63,3 +63,19 @@ test("HR upload tickets reject unsupported or oversized files before storage cal
  await assert.rejects(()=>adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-1",filename:"cv.exe",contentType:"application/octet-stream",sizeBytes:100}),{code:"DOCUMENT_TYPE_NOT_ALLOWED"});
  await assert.rejects(()=>adapter.createUploadTicket({ownerId:"candidate",onboardingId:"case-1",filename:"cv.pdf",contentType:"application/pdf",sizeBytes:10*1024*1024+1}),{code:"INVALID_DOCUMENT_UPLOAD"});
 });
+
+test("HR download tickets are issued only after a clean scan and expire after five minutes",async()=>{
+ const pdf=new TextEncoder().encode("%PDF-1.7\\nprivate");
+ const calls=[];
+ const adapter=createPrivateHrDocumentAdapter({env,fetchImpl:async(url,options)=>{calls.push({url,options});if(calls.length===1)return response(pdf);if(calls.length===2)return {ok:true,json:async()=>({status:"clean"})};return {ok:true,json:async()=>({signedURL:"/object/sign/hr-private-documents/candidate/case/file.pdf?token=download-token"})};}});
+ const ticket=await adapter.createDownloadTicket({fileId:"candidate/case/file.pdf",ownerId:"candidate",onboardingId:"case"});
+ assert.equal(ticket.expiresIn,300);
+ assert.match(ticket.downloadUrl,/token=download-token/);
+ assert.equal(calls.length,3);
+ assert.match(calls[2].url,/storage\\/v1\\/object\\/sign\\/hr-private-documents/);
+ assert.equal(JSON.parse(calls[2].options.body).expiresIn,300);
+});
+test("HR download tickets reject a document outside the onboarding case",async()=>{
+ const adapter=createPrivateHrDocumentAdapter({env,fetchImpl:async()=>{throw new Error("must not fetch");}});
+ await assert.rejects(()=>adapter.createDownloadTicket({fileId:"candidate/other/file.pdf",ownerId:"candidate",onboardingId:"case"}),{code:"DOCUMENT_NOT_SECURE"});
+});
