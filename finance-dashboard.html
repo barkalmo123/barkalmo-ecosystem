@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2d"><title>Finance workspace · Barkalmo</title>
+<link rel="stylesheet" href="/src/workspace.css">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0b1220;color:#e8eef8;font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif}.shell{max-width:1180px;margin:auto;padding:32px 22px 64px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.brand{font-weight:750;letter-spacing:.02em}.muted{color:#98a8bf}.eyebrow{color:#8fb6ff;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}.hero{margin:36px 0 24px;max-width:760px}.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.05;margin:10px 0}.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.toolbar input,.toolbar button,.signout{background:#17243a;color:#e8eef8;border:1px solid #31425e;border-radius:10px;padding:10px 13px}.toolbar button,.signout{cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:20px 0}.panel,.metric{background:linear-gradient(145deg,#142139,#101a2c);border:1px solid #263a58;border-radius:16px;padding:20px}.metric strong{display:block;font-size:28px;margin-top:8px;overflow-wrap:anywhere}.metric small{color:#9aabc2}.section{margin-top:26px}.section h2{font-size:18px}.status{padding:13px 15px;border-radius:12px;background:#17243a;border:1px solid #31425e;color:#c8d8ee}.status.error{border-color:#8e4c58;color:#ffc3ca}.currency{display:flex;gap:12px;flex-wrap:wrap}.currency article{flex:1;min-width:220px}.currency dl{display:grid;grid-template-columns:1fr auto;gap:8px;margin:12px 0 0}.currency dt{color:#9aabc2}.currency dd{margin:0;font-variant-numeric:tabular-nums}.foot{margin-top:32px;color:#71839d;font-size:12px}@media(max-width:560px){.shell{padding:22px 15px}.hero{margin-top:28px}}
+</style>
+</head>
+<body><main class="shell">
+<header class="top"><div class="brand">BARKALMO <span class="muted">/ Finance</span></div><button class="signout" id="signout" type="button">Sign out</button></header>
+<section class="hero"><div class="eyebrow">Role-specific workspace</div><h1>Finance operations</h1><p class="muted">Company-owned financial records, budgets and settlement evidence. Merchant funds remain separate from Barkalmo company revenue.</p></section>
+<div class="toolbar"><label for="period" class="muted">Reporting period</label><input id="period" type="month"><button id="refresh" type="button">Refresh data</button></div>
+<p id="status" class="status" role="status" aria-live="polite">Checking your finance access…</p>
+<section class="grid" aria-label="Finance summary">
+<article class="metric"><small>Ledger entries · posted</small><strong id="entries">—</strong><small>Selected period</small></article>
+<article class="metric"><small>Budgets</small><strong id="budgets">—</strong><small>Selected period</small></article>
+<article class="metric"><small>Settlement evidence</small><strong id="settlements">—</strong><small id="settlement-scope">Awaiting verified data</small></article>
+<article class="metric"><small>Financial scope</small><strong id="scope">—</strong><small>Company ledger only</small></article>
+</section>
+<section class="section"><h2>Totals by currency</h2><div id="currency-totals" class="currency"><article class="panel muted">No verified financial data loaded.</article></div></section>
+<section class="section panel"><h2>Control boundary</h2><p class="muted">This workspace records company entries, budgets, approvals and settlement evidence. It does not initiate bank transfers or merchant payouts. Values are shown only after the authenticated finance API authorizes access.</p></section>
+<footer class="foot">Barkalmo Ecosystem · Finance workspace · Data is loaded from the authenticated API; no sample figures are displayed.</footer>
+</main><script type="module" src="/src/finance/dashboard.js"></script></body></html>
