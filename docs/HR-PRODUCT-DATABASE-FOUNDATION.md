@@ -55,3 +55,11 @@ The migration is intentionally not included in Supabase central migrations. The 
 - The PostgreSQL onboarding repository applies department IDs in the SQL query before pagination; it does not fetch global records and filter them in memory.
 - Equipment return operations also resolve the onboarding case and enforce the same department boundary.
 - Added service and repository tests for fail-closed scope handling and SQL-level department filtering.
+
+
+## Phase 84C — Onboarding gateway contract
+
+- Added the authenticated `createEmployeeOnboardingDispatch` HTTP boundary for accepted-hire receipt, HR approval, task assignment/completion, private document references, equipment custody/return, account-activation invitations and scoped case reads.
+- Registered seven non-overlapping, capability-gated HR onboarding route families in the central gateway and added the dedicated `hrEmployeeOnboarding` dispatcher key to the product-adapter allowlist.
+- Added gateway tests for route collision validation, verified actor propagation, strict request fields and query validation.
+- These routes deliberately remain unavailable until an approved HR product adapter supplies the onboarding service. Registering the routes does not claim that the HR database or external Careers/identity/storage integrations are live.
