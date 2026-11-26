@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 import { CheckoutError, createCheckoutService } from "./checkout.js";
 import { createCheckoutDispatch } from "./checkout-http.js";
 import { createPostgresCheckoutRepository } from "./postgres-checkout-repository.js";
+import { createCustomerNotificationPreferencesDispatch } from "./customer-notification-preferences-http.js";
 
 const HEADERS=Object.freeze({"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
@@ -59,6 +60,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
  const checkoutRepository=createPostgresCheckoutRepository({pool,quoteShipping:quoteMerchantShipping,calculateTax:calculateMerchantTax});
  const checkoutService=createCheckoutService({repository:checkoutRepository});
  const checkoutDispatch=createCheckoutDispatch({checkoutService,repository:checkoutRepository});
+ const notificationPreferencesDispatch=createCustomerNotificationPreferencesDispatch({pool});
  return async function dispatch(route,request){
   if(route.productId!=="business-eshops")return reply(404,{error:{code:"PRODUCT_ROUTE_NOT_FOUND",requestId:request.requestId}});
   if(route.id==="checkout-order-create"&&request.method==="POST"){
@@ -110,6 +112,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    }catch(error){return reply(500,{error:{code:error.code||"MERCHANT_REVIEW_FAILED",message:"Merchant review moderation could not be completed.",requestId:request.requestId}});}
   }
   if(route.id==="customer-commerce-api"){
+   const preferencesResponse=await notificationPreferencesDispatch(route,request);if(preferencesResponse)return preferencesResponse;
    const actor=request.identity?.subject;if(!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
    try{
     if(request.pathname==="/v1/customer/notifications"&&request.method==="GET"){
