@@ -135,7 +135,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
      return reply(200,{data:{notification:q.rows[0]}});
     }
     if(request.pathname==="/v1/customer/wishlist"&&request.method==="GET"){
-     const q=await pool.query(`select w.wishlist_item_id as "wishlistItemId",w.tenant_id as "tenantId",w.product_id as "productId",p.name,p.slug,p.image_url as "imageUrl",p.currency,p.base_price_minor as "priceMinor",s.slug as "storefrontSlug",s.name as "storefrontName",w.created_at as "createdAt" from commerce.customer_wishlist_items w join commerce.products p on p.tenant_id=w.tenant_id and p.product_id=w.product_id join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id where w.account_id=$1 order by w.created_at desc limit 200`,[actor]);
+     const q=await pool.query(`select w.wishlist_item_id as "wishlistItemId",w.tenant_id as "tenantId",w.product_id as "productId",p.name,p.slug,p.image_url as "imageUrl",p.currency,p.base_price_minor as "priceMinor",s.slug as "storefrontSlug",s.name as "storefrontName",w.created_at as "createdAt" from commerce.customer_wishlist_items w join commerce.products p on p.tenant_id=w.tenant_id and p.product_id=w.product_id join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where w.account_id=$1 and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1' order by w.created_at desc limit 200`,[actor]);
      return reply(200,{data:{items:q.rows}});
     }
     if(request.pathname==="/v1/customer/wishlist"&&request.method==="POST"){
