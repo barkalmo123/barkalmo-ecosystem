@@ -62,7 +62,7 @@ async function settlePayment({pool,reference,providerData,actor=null}){
   await client.query(`update academy_private.enrollments e set status='active',activated_at=coalesce(e.activated_at,now()),payment_verified_at=coalesce(e.payment_verified_at,now())
    where e.learner_account_id=$1 and e.status='awaiting_payment'
    and (not exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee') or exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee' and activation.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=activation.id),0)))
-   and exists(select 1 from academy_private.billing_items course where course.enrollment_id=e.id and course.item_type='course_fee' and course.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=course.id),0))`,[p.learner_account_id]);
+   and exists(select 1 from academy_private.billing_items course where course.enrollment_id=e.id and course.item_type='course_fee' and (course.amount=0 or coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=course.id),0)>0))`,[p.learner_account_id]);
   await client.query("commit");return {ok:true,paymentId:p.id};
  }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
 }
