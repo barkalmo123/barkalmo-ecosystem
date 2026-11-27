@@ -45,7 +45,7 @@ test("certificate administration candidate list includes certificate IDs and req
  const certificateId="33333333-3333-4333-8333-333333333333";
  const {dispatch,calls}=setup({caps:["admin:academy:courses:manage","admin:academy:learners:read"],query:async(sql)=>sql.includes("from academy_private.enrollments e")?{rowCount:1,rows:[{certificateId,certificateNumber:"BKA-2026-ABCDEF123456"}]}:{rowCount:0,rows:[]}});
  const r=await dispatch({id:"academy-admin-completion-candidates"},req("/api/admin/academy/completion-candidates"));
- const j=await r.json();assert.equal(r.status,200);assert.equal(j.data[0].certificateId,certificateId);assert.ok(calls[0].sql.includes('x.id as "certificateId"'));
+ const j=await r.json();assert.equal(r.status,200);assert.equal(j.data[0].certificateId,certificateId);assert.ok(calls[0].sql.includes('x.id as "certificateId"'));assert.ok(calls[0].sql.includes("academy_private.certificate_events"));assert.ok(calls[0].sql.includes('revoker.display_name as "certificateRevokedBy"'));
 });
 test("certificate administration candidate list rejects accounts without learner-read access",async()=>{
  const {dispatch,calls}=setup({caps:["admin:academy:courses:manage"]});
