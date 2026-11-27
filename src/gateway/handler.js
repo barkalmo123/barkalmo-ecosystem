@@ -64,16 +64,18 @@ export function createGatewayHandler({
     }
 
     let identity = null;
-    if (route.authenticationRequired) {
-      const match = /^Bearer ([^\s]+)$/.exec(request.headers.get("authorization") ?? "");
-      if (!match) {
+    if (route.authenticationRequired || route.optionalAuthentication === true) {
+      const match = /^Bearer ([^\\s]+)$/.exec(request.headers.get("authorization") ?? "");
+      if (!match && route.authenticationRequired) {
         record({ outcome: "denied", routeId: route.id, reason: "authentication_required" });
         return json(401, "AUTHENTICATION_REQUIRED", "A valid access token is required.", requestId, { "www-authenticate": "Bearer" });
       }
-      try { identity = await authenticate(match[1], { audience: "barkalmo-api", requestId }); } catch { identity = null; }
-      if (!identity || typeof identity.subject !== "string" || !identity.subject) {
-        record({ outcome: "denied", routeId: route.id, reason: "invalid_identity" });
-        return json(401, "INVALID_TOKEN", "The access token is invalid or expired.", requestId, { "www-authenticate": "Bearer" });
+      if (match) {
+        try { identity = await authenticate(match[1], { audience: "barkalmo-api", requestId }); } catch { identity = null; }
+        if (!identity || typeof identity.subject !== "string" || !identity.subject) {
+          record({ outcome: "denied", routeId: route.id, reason: "invalid_identity" });
+          return json(401, "INVALID_TOKEN", "The access token is invalid or expired.", requestId, { "www-authenticate": "Bearer" });
+        }
       }
     }
 
