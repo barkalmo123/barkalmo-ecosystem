@@ -33,17 +33,19 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
    to_regclass('hr_private.onboarding_cases') is not null as onboarding_schema,
    to_regclass('hr_private.onboarding_documents') is not null as documents_schema,
    to_regclass('hr_private.onboarding_equipment') is not null as equipment_schema,
-   to_regclass('hr_private.employee_exit_cases') is not null as exit_schema,\n   to_regclass('hr_private.domain_records') is not null as domain_records_schema,
+   to_regclass('hr_private.employee_exit_cases') is not null as exit_schema,
+   to_regclass('hr_private.domain_records') is not null as domain_records_schema,
    pg_has_role(current_user,'barkalmo_hr_app','member') as hr_role_membership,
    has_schema_privilege(current_user,'hr_private','USAGE') as schema_usage,
    has_table_privilege(current_user,'hr_private.employees','SELECT,INSERT,UPDATE,DELETE') as employee_access,
    has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT,INSERT,UPDATE,DELETE') as onboarding_access,
-   has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT,INSERT,UPDATE,DELETE') as exit_access,\n   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,
+   has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT,INSERT,UPDATE,DELETE') as exit_access,
+   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,
    (select bool_and(relrowsecurity) from pg_class where oid in (
     'hr_private.departments'::regclass,'hr_private.employees'::regclass,
     'hr_private.audit_events'::regclass,'hr_private.onboarding_cases'::regclass,
     'hr_private.onboarding_documents'::regclass,'hr_private.onboarding_equipment'::regclass,
-    'hr_private.employee_exit_cases'::regclass
+    'hr_private.employee_exit_cases'::regclass,'hr_private.domain_records'::regclass
    )) as rls_enabled`);
   const health=probe.rows?.[0];
   if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("Shared HR schema, RLS or least-privilege grants are incomplete."),{code:"HR_SCHEMA_NOT_READY"});
@@ -53,7 +55,8 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   await pool.end();
   return Object.freeze({dispatchers:Object.freeze({})});
  }
- const repositories=createPostgresHrRepositories({pool});\n const domainRepositories=createPostgresHrDomainRepositories({pool});
+ const repositories=createPostgresHrRepositories({pool});
+ const domainRepositories=createPostgresHrDomainRepositories({pool});
  const authorization=async({actor,permission})=>{
   const access=await platform.access.resolveAccess({accountId:actor.accountId});
   return Array.isArray(access?.capabilities)&&access.capabilities.includes(permission);
@@ -73,7 +76,15 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
   return employeeDispatch(route,request);
  };
- const dispatchers={hrEmployeeOperations:dispatch};\n const payrollVisibilityService=createPayrollVisibilityService({\n  employeeRepository:repositories.employeeRepository,\n  paymentStatusRepository:domainRepositories.paymentStatusRepository,\n  payrollAmountRepository:domainRepositories.payrollAmountRepository,\n  accessResolver:({actor})=>platform.access.resolveAccess({accountId:actor.accountId}),\n  auditRepository:{append:event=>repositories.auditRepository.append({actorId:event.actorAccountId,action:event.eventType,targetId:event.payPeriod,reason:"Payroll compensation access",occurredAt:event.occurredAt})}\n });\n dispatchers.hrPayrollVisibility=createPayrollVisibilityDispatch({payrollVisibilityService});
+ const dispatchers={hrEmployeeOperations:dispatch};
+ const payrollVisibilityService=createPayrollVisibilityService({
+  employeeRepository:repositories.employeeRepository,
+  paymentStatusRepository:domainRepositories.paymentStatusRepository,
+  payrollAmountRepository:domainRepositories.payrollAmountRepository,
+  accessResolver:({actor})=>platform.access.resolveAccess({accountId:actor.accountId}),
+  auditRepository:{append:event=>repositories.auditRepository.append({actorId:event.actorAccountId,action:event.eventType,targetId:event.payPeriod,reason:"Payroll compensation access",occurredAt:event.occurredAt})}
+ });
+ dispatchers.hrPayrollVisibility=createPayrollVisibilityDispatch({payrollVisibilityService});
  const integrationPath=env.BARKALMO_HR_ONBOARDING_INTEGRATIONS_MODULE;
  if(integrationPath||ecosystemPool){
   let integrationModule;
@@ -92,7 +103,14 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
    departmentScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
    ...integrations
   });
-  dispatchers.hrEmployeeOnboarding=createEmployeeOnboardingDispatch({onboardingService});\n  const workforcePlanning=createWorkforcePlanning({\n   repository:domainRepositories.workforceRepository,departmentRepository:repositories.departmentRepository,\n   employeeRepository:repositories.employeeRepository,authorization,\n   scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),\n   audit,careersAdapter:integrations.careersAdapter\n  });\n  dispatchers.hrWorkforcePlanning=createWorkforcePlanningDispatch({workforcePlanning});
+  dispatchers.hrEmployeeOnboarding=createEmployeeOnboardingDispatch({onboardingService});
+  const workforcePlanning=createWorkforcePlanning({
+   repository:domainRepositories.workforceRepository,departmentRepository:repositories.departmentRepository,
+   employeeRepository:repositories.employeeRepository,authorization,
+   scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+   audit,careersAdapter:integrations.careersAdapter
+  });
+  dispatchers.hrWorkforcePlanning=createWorkforcePlanningDispatch({workforcePlanning});
   if(typeof integrations.identityAdapter.revokeAllSessions==="function"&&typeof integrations.productAccessAdapter?.revokeEmployeeMemberships==="function"){
    const exitRepository=createPostgresEmployeeExitRepository({pool});
    const exitService=createEmployeeExitService({
