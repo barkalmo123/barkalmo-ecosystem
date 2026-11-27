@@ -25,11 +25,11 @@ test("marketplace storefront list reads only published storefront data",async()=
 
 test("storefront detail uses the same published marketplace endpoint",async()=>{
  let count=0;
- const pool={query:async()=>{count++;return count===1?{rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop"}]}:{rows:[{productId:"product-123",name:"Sample Product",priceMinor:120000}]};},connect:()=>({})};
+ const pool={query:async()=>{count++;return count===1?{rows:[{storefrontId:"store-123",slug:"sample-shop",name:"Sample Shop",merchantName:"Acme Traders",legalBusinessName:"Acme Traders Limited",countryCode:"KE",currency:"KES",businessDescription:"Family-owned retailer",businessCity:"Nairobi",businessAddress:"Westlands",businessEmail:"hello@acme.example",businessPhone:"+254700000000",businessWebsite:"https://acme.example",businessLogoUrl:"https://cdn.example/logo.png"}]}:{rows:[{productId:"product-123",name:"Sample Product",priceMinor:120000}]};},connect:()=>({})};
  const dispatch=createCommerceDispatcher({pool});
  const response=await dispatch({id:"marketplace-storefront-list",productId:"business-eshops"},{method:"GET",pathname:"/v1/marketplace/storefronts/sample-shop",search:"",requestId:"request-123456"});
  assert.equal(response.status,200);const body=await response.json();
- assert.equal(body.data.storefront.slug,"sample-shop");assert.equal(body.data.products.length,1);
+ assert.equal(body.data.storefront.slug,"sample-shop");assert.equal(body.data.products.length,1);assert.equal(body.data.storefront.merchantName,"Acme Traders");assert.equal(body.data.storefront.businessEmail,"hello@acme.example");assert.equal(body.data.storefront.businessLogoUrl,"https://cdn.example/logo.png");
 });
 
 test("payment administration reads the three persisted modules without exposing provider secrets",async()=>{
