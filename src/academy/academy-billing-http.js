@@ -71,6 +71,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
  const secret=env.PAYSTACK_SECRET_KEY||"";
  const appUrl=(env.BARKALMO_ACADEMY_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
  async function paystack(path,init={}){if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
+ async function requirePaystackEnabled(){const q=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");if(!q.rows[0]?.enabled)throw Object.assign(new Error("Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings before Academy checkout can begin."),{status:409,code:"PAYSTACK_DISABLED"});if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});}
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
@@ -95,6 +96,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    }
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
+    await requirePaystackEnabled();
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
      const activation=await pool.query("select pricing_mode from billing_private.service_pricing where service_key='academy.activation' and active=true");
      const hasPending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as pending",[actor]);
@@ -119,6 +121,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
      await client.query("commit");
     }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
     try{
+     await requirePaystackEnabled();
      const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
      await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
      return send(201,{data:{paymentId:saved.rows[0].id,reference,amount,currency:"KES",authorizationUrl:checkout.authorization_url,accessCode:checkout.access_code},message:"Paystack checkout is ready. Your fee balance updates after Paystack confirms payment."});
