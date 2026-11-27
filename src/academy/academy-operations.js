@@ -59,10 +59,13 @@ function renderAssessmentManager(host,c){
  const title=field("Assessment title","assessmentTitle"),instructions=field("Learner instructions","assessmentInstructions","","textarea"),pass=field("Pass mark (%)","passMark","50","number"),attempts=field("Allowed attempts","attemptsAllowed","2","number");
  const questions=el("div",{class:"items"});let questionCount=0;
  function addQuestion(){
+  if(questions.children.length>=100){msg("An assessment can contain at most 100 questions.");return}
   questionCount++;const qid="q"+questionCount;const prompt=field("Question "+questionCount,"prompt","","textarea");
   const opts=[1,2,3,4].map(i=>field("Option "+i,"option"+i));
   const correct=el("select",{});opts.forEach((o,i)=>correct.append(el("option",{value:String(i+1),text:"Correct answer: option "+(i+1)})));
-  const card=el("div",{class:"module"},[prompt.wrap,el("div",{class:"formgrid"},opts.map(o=>o.wrap)),el("label",{class:"field"},[el("span",{text:"Answer key"}),correct])]);
+  const remove=el("button",{class:"btn",type:"button",text:"Remove question"});
+  const card=el("div",{class:"module"},[prompt.wrap,el("div",{class:"formgrid"},opts.map(o=>o.wrap)),el("label",{class:"field"},[el("span",{text:"Answer key"}),correct]),el("div",{class:"actions"},[remove])]);
+  remove.addEventListener("click",()=>{if(questions.children.length<=1){msg("Keep at least one question in the assessment.");return}card.remove()});
   card.dataset.questionId=qid;card._get=()=>({id:qid,prompt:prompt.input.value.trim(),options:opts.map((o,i)=>({id:String(i+1),text:o.input.value.trim()})),correctOptionId:correct.value,points:1});
   questions.append(card);
  }
