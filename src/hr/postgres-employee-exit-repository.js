@@ -24,12 +24,12 @@ export function createPostgresEmployeeExitRepository({pool,idFactory=randomUUID,
    return row(q.rows?.[0]);
   },
   async get({exitCaseId}){const q=await pool.query("select * from hr_private.employee_exit_cases where id=$1::uuid",[exitCaseId]);return row(q.rows?.[0]);},
+  async list({limit=50}={}){const q=await pool.query("select * from hr_private.employee_exit_cases order by created_at desc,id limit $1",[limit]);return(q.rows||[]).map(row);},
   async update({exitCaseId,expectedVersion,patch}){
    if(!patch||Object.keys(patch).some(k=>!PATCH.has(k)))throw new TypeError("Unsupported employee exit patch.");
-   // Use explicit boolean/value pairs so null can intentionally clear a field.
    const pairs=[],params=[exitCaseId,expectedVersion];
    for(const key of PATCH){const present=Object.hasOwn(patch,key);params.push(present);let v=patch[key];if(["clearanceItems","finalPayrollReview","revocation","careers"].includes(key)&&present)v=JSON.stringify(v);params.push(present?v:null);const col=({decisionReason:"decision_reason",decidedBy:"decided_by",decidedAt:"decided_at",clearanceItems:"clearance_items",finalPayrollReview:"final_payroll_review",effectiveAt:"effective_at",processedAt:"processed_at"}[key]||key);const cast=["clearance_items","final_payroll_review","revocation","careers"].includes(col)?"::jsonb":(["decided_by"].includes(col)?"::uuid":(["decided_at","effective_at","processed_at"].includes(col)?"::timestamptz":""));pairs.push(`${col}=case when $ ${params.length-1}::boolean then $ ${params.length}${cast} else ${col} end`);}
-   const sql=`update hr_private.employee_exit_cases set ${pairs.join(",")},version=version+1 where id=$1::uuid and version=$2 returning *`.replace(/\$ (\d+)/g,"$$$1");
+   const sql=`update hr_private.employee_exit_cases set ${pairs.join(",")},version=version+1 where id=$1::uuid and version=$2 returning *`.replace(/\\$ (\\d+)/g,"$$$1");
    const q=await pool.query(sql,params);return row(q.rows?.[0]);
   },
   async listDue({at=clock(),limit=100}={}){const q=await pool.query("select * from hr_private.employee_exit_cases where status='approved' and requested_effective_at <= $1::timestamptz order by requested_effective_at,id limit $2",[at,limit]);return(q.rows||[]).map(row);}
