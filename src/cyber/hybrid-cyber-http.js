@@ -14,7 +14,7 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   const adminRoute=route.id.startsWith("hybrid-cyber-admin-")||route.id.startsWith("hybrid-cyber-operations-");
-  const careRoute=route.id.startsWith("hybrid-cyber-care-");
+  const careRoute=route.id==="hybrid-cyber-care-queue"||route.id==="hybrid-cyber-care-update";
   try{
    if(adminRoute||careRoute){
     if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified staff account is required.");
