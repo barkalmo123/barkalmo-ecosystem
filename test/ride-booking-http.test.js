@@ -32,3 +32,14 @@ test("customer cannot cancel a trip that has already started",async()=>{
  const response=await dispatch({},request("/api/rides/"+id+"/cancel","PATCH","customer",{}));
  const body=await response.json();assert.equal(response.status,409);assert.equal(body.error.code,"RIDE_CANNOT_BE_CANCELLED");
 });
+
+test("customer ride history is scoped to the ride owner and omits internal audit reasons",async()=>{
+ const queries=[];const pool={query:async(sql,args)=>{queries.push({sql,args});if(sql.includes("select 1 from ride_private.ride_requests"))return {rows:[{}]};if(sql.includes("select event_type"))return {rows:[{eventType:"status_changed",previousStatus:"requested",nextStatus:"cancelled",createdAt:"2026-11-27T08:00:00Z"}]};return {rows:[]};},connect:async()=>{throw new Error("not used");}};
+ const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]})});
+ const response=await dispatch({},request("/api/rides/"+id+"/events","GET","customer"));const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.data.events.length,1);assert.equal(body.data.events[0].nextStatus,"cancelled");
+ assert.match(queries[0].sql,/customer_account_id=\$2/);assert.doesNotMatch(queries[1].sql,/reason/);
+});
+test("admin ride history requires the ride-management capability",async()=>{
+ const {dispatch}=harness();const response=await dispatch({},request("/api/admin/rides/"+id+"/events","GET","customer"));assert.equal(response.status,403);
+});
