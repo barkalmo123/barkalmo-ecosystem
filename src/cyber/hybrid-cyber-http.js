@@ -34,6 +34,23 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     const q=await pool.query("select display_name as \"displayName\",role_title as \"roleTitle\",email,phone,whatsapp,is_primary as \"isPrimary\" from cyber_private.official_contacts where active=true order by is_primary desc,sort_order,display_name");
     return reply(200,{data:q.rows});
    }
+   if(route.id==="hybrid-cyber-deliverable-download"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!UUID.test(b.requestId)||(!actor&&!text(b.guestTrackingToken)))return fail(400,"DOWNLOAD_ACCESS_REQUIRED","Provide the request and its private guest tracking token where applicable.");
+    const q=await pool.query("select r.id,r.reference,r.customer_account_id,r.guest_token_hash,r.payment_status,r.status,r.output_storage_key,r.output_file_name,o.fulfilment_type from cyber_private.service_requests r join cyber_private.service_options o on o.id=r.service_option_id where r.id=$1",[b.requestId]);
+    if(!q.rowCount)return fail(404,"REQUEST_NOT_FOUND","Cyber request not found.");
+    const x=q.rows[0];if(actor?x.customer_account_id!==actor:(!x.guest_token_hash||x.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"DOWNLOAD_ACCESS_DENIED","You cannot access this deliverable.");
+    if(x.fulfilment_type!=="downloadable_output")return fail(409,"DOWNLOAD_NOT_APPLICABLE","This service is completed through an online application or assisted workflow, not a downloadable file.");
+    if(x.payment_status==="awaiting_payment")return fail(402,"PAYMENT_REQUIRED","Payment is required before this download can be unlocked. Use the Pay now option on your request.");
+    if(x.payment_status!=="paid"&&x.payment_status!=="not_required")return fail(409,"PAYMENT_NOT_VERIFIED","The payment must be verified before downloading.");
+    if(!["ready_for_review","completed"].includes(x.status)||!x.output_storage_key)return fail(409,"DELIVERABLE_NOT_READY","The Cyber team has not uploaded the completed output yet.");
+    const storageUrl=env.SUPABASE_URL||env.VITE_SUPABASE_URL,storageKey=env.SUPABASE_SERVICE_ROLE_KEY;
+    if(!storageUrl||!storageKey)return fail(503,"DOWNLOAD_STORAGE_NOT_CONFIGURED","Secure deliverable storage is not configured on the API.");
+    const key=x.output_storage_key.split("/").map(encodeURIComponent).join("/");
+    const signed=await fetchImpl(storageUrl.replace(/\/$/,"")+"/storage/v1/object/sign/cyber-deliverables/"+key,{method:"POST",headers:{apikey:storageKey,authorization:"Bearer "+storageKey,"content-type":"application/json"},body:JSON.stringify({expiresIn:300,download:x.output_file_name||true})});
+    const payload=await signed.json().catch(()=>null);if(!signed.ok||!payload?.signedURL)return fail(502,"DOWNLOAD_SIGNING_FAILED","Could not create a secure download link.");
+    const url=payload.signedURL.startsWith("http")?payload.signedURL:storageUrl.replace(/\/$/,"")+"/storage/v1"+payload.signedURL;
+    return reply(200,{data:{downloadUrl:url,fileName:x.output_file_name||"Barkalmo-service-output"},message:"Secure download unlocked. This link expires in five minutes."});
+   }
    if(route.id==="hybrid-cyber-payment-initialize"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!UUID.test(b.requestId)||(!actor&&!text(b.guestTrackingToken)))return fail(400,"PAYMENT_REQUEST_REQUIRED","Provide the request and its private guest tracking token where applicable.");
     const owned=await pool.query("select r.id,r.reference,r.customer_account_id,r.guest_email,r.guest_token_hash,r.payment_status,r.payment_amount,r.payment_currency,o.fulfilment_type,o.name as option_name from cyber_private.service_requests r join cyber_private.service_options o on o.id=r.service_option_id where r.id=$1",[b.requestId]);
