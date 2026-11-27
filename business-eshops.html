@@ -35,6 +35,7 @@ const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"curren
 let shops=[],active=null,customerPosition=null,customerArea="";const cart=new Map();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 function empty(node,message){node.replaceChildren(el("div","empty",message));}
+function shopDistance(s){if(!customerPosition||s.businessLatitude==null||s.businessLongitude==null)return null;const rad=x=>x*Math.PI/180,R=6371,lat1=rad(customerPosition.latitude),lat2=rad(Number(s.businessLatitude)),dLat=lat2-lat1,dLon=rad(Number(s.businessLongitude)-customerPosition.longitude),a=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(a));}
 function shopCard(s){
  const card=el("article","card"),cover=el("div","cover","▦"),body=el("div","body"),meta=el("div","meta");
  meta.append(el("span","",s.categoryName||"Business"),el("span","","Published"));
