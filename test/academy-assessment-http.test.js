@@ -80,3 +80,16 @@ test("tutor review history rejects another tutor's course",async()=>{
  const r=await dispatch({id:"academy-tutor-assessment-reviews"},req("/api/tutor/academy/assessment-reviews/history/course/data-analysis"));
  assert.equal(r.status,403);assert.equal(read,false);
 });
+
+test("tutor can edit an unpublished assessment before any learner attempt",async()=>{
+ const calls=[];const pool={query:async(sql,v=[])=>{calls.push({sql,values:v});if(sql.includes("select a.id,a.course_id,a.published"))return {rowCount:1,rows:[{id:assessmentId,course_id:"44444444-4444-4444-8444-444444444444",published:false,tutor_account_id:actor}]};if(sql.includes("select 1 from academy_private.assessment_attempts"))return {rowCount:0,rows:[]};if(sql.includes("update academy_private.assessments set title="))return {rowCount:1,rows:[{id:assessmentId,title:"Updated quiz",published:false}]};return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId+"/edit","PATCH",{title:"Updated quiz",instructions:"Revised instructions",passMark:70,attemptsAllowed:3,questions}));
+ const data=await r.json();assert.equal(r.status,200);assert.equal(data.data.title,"Updated quiz");assert.ok(calls.some(x=>x.sql.includes("update academy_private.assessments set title=")));
+});
+test("assessment editing is blocked when learner attempts already exist",async()=>{
+ let changed=false;const pool={query:async(sql)=>{if(sql.includes("select a.id,a.course_id,a.published"))return {rowCount:1,rows:[{id:assessmentId,course_id:"44444444-4444-4444-8444-444444444444",published:false,tutor_account_id:actor}]};if(sql.includes("select 1 from academy_private.assessment_attempts"))return {rowCount:1,rows:[{"?column?":1}]};if(sql.includes("update academy_private.assessments set title="))changed=true;return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId+"/edit","PATCH",{title:"Updated quiz",questions}));
+ const data=await r.json();assert.equal(r.status,409);assert.equal(data.error.code,"ASSESSMENT_HAS_ATTEMPTS");assert.equal(changed,false);
+});
