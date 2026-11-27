@@ -33,7 +33,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  const attendanceRepository={
   create:({record})=>insert("attendance",record),get:({attendanceId})=>get("attendance",attendanceId),
   async getOpenForEmployee({employeeId}){return (await list("attendance",{employeeId,status:"open",limit:10}))[0]??null;},
-  close:({attendanceId,expectedVersion,...patch})=>update("attendance",attendanceId,expectedVersion,patch),
+  close:({attendanceId,expectedVersion,...patch})=>update("attendance",attendanceId,expectedVersion,{...patch,status:"closed"}),
   async listForEmployee({employeeId,from,to,limit=100}){const rows=await list("attendance",{employeeId,limit});return rows.filter(r=>(!from||r.clockInAt>=from)&&(!to||r.clockInAt<=to));},
   async report({from,to,departmentId,departmentIds,limit=200}){const rows=await list("attendance",{departmentId,departmentIds,limit:500});return rows.filter(r=>(!from||r.clockInAt>=from)&&(!to||r.clockInAt<=to)).slice(0,limit);}
  };
@@ -44,8 +44,8 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  const leaveRepository={
   create:data=>insert("leave_request",data),get:({requestId})=>get("leave_request",requestId),
   async listForDepartments({departmentId,departmentIds,status="pending",limit=100}){const rows=await list("leave_request",{departmentId,departmentIds,status,limit});return rows;},
-  review:({requestId,expectedVersion,...patch})=>update("leave_request",requestId,expectedVersion,{...patch,approvalStatus:patch.decision??patch.status}),
-  async getPayrollImpact({employeeId,payPeriod}){const rows=await list("leave_request",{employeeId,limit:200});const month=String(payPeriod);const relevant=rows.filter(r=>(r.startDate??"").slice(0,7)===month&&(r.status==="approved"||r.approvalStatus==="approved"));return {approvalStatus:relevant.length?"approved":"approved",approvalReference:relevant.map(r=>r.id).join(",")||"no-approved-leave",days:relevant.length};}
+  review:({requestId,expectedVersion,...patch})=>update("leave_request",requestId,expectedVersion,{...patch,status:patch.decision,approvalStatus:patch.decision}),
+  async getPayrollImpact({employeeId,payPeriod}){const rows=await list("payroll_leave_impact",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}
  };
  const leaveBalanceRepository={
   async getForEmployee({employeeId}){return list("leave_balance",{employeeId,limit:100});},
