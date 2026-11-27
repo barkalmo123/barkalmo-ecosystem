@@ -12,7 +12,7 @@ h1,h2,h3,h4,.brand{font-family:Manrope,"DM Sans",sans-serif}
 button,input,select,textarea{font:inherit}
 :where(.layout,.shell){background:transparent}
 :where(.layout,.shell):has(> .sidebar),:where(.layout,.shell):has(> .side){grid-template-columns:264px minmax(0,1fr)!important;gap:0}
-:where(.sidebar,.side){background:rgba(255,255,255,.76)!important;color:#51476f!important;border:1px solid rgba(255,255,255,.9)!important;border-left:0!important;border-radius:0 30px 30px 0!important;box-shadow:12px 0 40px rgba(82,58,148,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);padding:25px 17px!important;min-width:0}
+:where(.sidebar,.side){background:rgba(255,255,255,.76)!important;color:#51476f!important;border:1px solid rgba(255,255,255,.9)!important;border-left:0!important;border-radius:0 30px 30px 0!important;box-shadow:12px 0 40px rgba(82,58,148,.07)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);padding:25px 17px!important;min-width:0;position:sticky;top:0;height:100vh;overflow-y:auto;align-self:start}
 :where(.sidebar,.side) :where(.brand,.side-label,.side small,.sidebar-foot,.side-foot){color:#5a4c82!important}
 :where(.sidebar,.side) :where(.brand i,.brand span){color:var(--bk-purple)!important}
 :where(.sidebar,.side) :where(.nav a,.nav button,nav a,nav button){color:#696181!important;border-radius:12px!important;transition:background .2s,color .2s,transform .2s}
@@ -36,7 +36,7 @@ button,input,select,textarea{font:inherit}
 :where(.empty){color:#827b98!important}
 :where(.modal,.dialog){border-radius:24px!important}
 :where(.modal.open){backdrop-filter:blur(7px)}
-:where(.avatar){background:linear-gradient(135deg,#eee8ff,#d9ceff)!important;color:#6043b5!important}
+:where(.avatar){background:linear-gradient(135deg,#eee8ff,#d9ceff)!important;color:#6043b5!important}\n:where(form){display:grid;gap:11px}\n:where(form label,.field){color:#625b79;font-weight:650}\n:where(.panel-form,.panel-create){border-radius:18px}\n:where(.notice.info,.status){background:#f2edff!important;color:#5b4796!important;border-color:#e4dbff!important}\n:where(.notice.error,.error){background:#fff0f1!important;color:#a52d50!important;border-color:#ffd6dd!important}\n:where(.notice.success,.success){background:#edfbf4!important;color:#23734d!important;border-color:#ccefdc!important}
 @keyframes bk-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 :where(.card,.panel,.stat,.module){animation:bk-rise .42s ease both}
 @media(max-width:900px){:where(.layout,.shell):has(> .sidebar),:where(.layout,.shell):has(> .side){grid-template-columns:1fr!important}:where(.sidebar,.side){border-radius:0 0 24px 24px!important;border:1px solid var(--bk-line)!important;padding:14px!important}:where(.sidebar,.side) .nav{display:flex;overflow-x:auto;gap:6px}:where(.sidebar,.side) .nav a,:where(.sidebar,.side) .nav button{white-space:nowrap}}
