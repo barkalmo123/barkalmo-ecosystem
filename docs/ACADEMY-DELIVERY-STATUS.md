@@ -66,3 +66,8 @@
 - API storage requires the server-only `SUPABASE_SERVICE_ROLE_KEY` environment variable alongside `SUPABASE_URL`. This key must never be exposed to browser code. The key has not been read or configured by this implementation.
 - Upload declarations and Storage metadata are checked against the allowed MIME labels and declared size. This is not a malware scan or cryptographic file-content inspection.
 - Changes remain on `academy-schedules-attendance-certificates`; they have not been deployed or browser-acceptance tested.
+
+- Tutor workspace now exposes a per-lesson private materials manager. Tutors/admins can upload PDF, JPEG, PNG and MP4 files (25 MB maximum) through signed uploads and open existing materials through short-lived signed downloads.
+- Learner lesson payloads now include only available private materials attached to published lessons. The learner workspace renders a download action; the API rechecks active/completed enrolment and that both lesson and module are published before signing the download.
+- Upload finalization now downloads the stored object server-side and checks exact byte count, Storage-reported MIME type, and basic file signatures (PDF/JPEG/PNG/MP4). Invalid objects are removed where possible and metadata is marked quarantined. This is basic file-type validation, not antivirus or malware scanning.
+- The finance receipt flow remains separate from lesson-material access. A finance capability may view payment receipts but cannot thereby access lesson files.
