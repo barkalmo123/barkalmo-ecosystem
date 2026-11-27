@@ -28,7 +28,7 @@ export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null
    if(!fare.ok)return reply(409,{error:{code:fare.code,message:fare.message,missing:fare.missing||[]}});
    return reply(200,{data:{rideId:ride.ride_id,route:{distanceKm:Math.round(route.distanceKm*100)/100,durationMinutes:Math.round(route.durationMinutes*10)/10,provider:route.provider},fareEstimate:fare,estimateOnly:true,paymentEnabled:false}});
   }
-  const customerCancel=/^\\/api\\/rides\\/([0-9a-f-]{36})\\/cancel$/.exec(path);
+  const customerCancel=/^\/api\/rides\/([0-9a-f-]{36})\/cancel$/.exec(path);
   if(customerCancel&&request.method==="PATCH"){
    const client=await pool.connect();let began=false;
    try{
