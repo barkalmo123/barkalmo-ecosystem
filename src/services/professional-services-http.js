@@ -26,7 +26,7 @@ export function createProfessionalServicesDispatch({pool,resolveAccess}={}){
     if(b.preferredDeadline!==undefined&&b.preferredDeadline!==null&&!/^20\d{2}-\d{2}-\d{2}$/.test(b.preferredDeadline))return fail(400,"INVALID_DEADLINE","Preferred deadline must use YYYY-MM-DD.");
     const svc=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode,p.amount,p.currency from professional_services_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='professional.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!svc.rowCount||!svc.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is unavailable.");
-    if(!svc.rows[0].pricing_mode||svc.rows[0].pricing_mode==="unset"||svc.rows[0].pricing_mode==="free"&&!svc.rows[0].amount===0)return fail(409,"PRICING_NOT_CONFIGURED","The administrator must configure this service price or mark it free before requests can proceed.");
+    if(!svc.rows[0].pricing_mode||svc.rows[0].pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","The administrator must configure this service price or mark it free before requests can proceed.");
     const client=await pool.connect();
     try{
      await client.query("begin");
