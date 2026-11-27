@@ -33,6 +33,21 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     const q=await pool.query("update academy_private.assessments a set published=$2,updated_at=now() from academy_private.courses c where a.course_id=c.id and a.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning a.id,a.title,a.published",[m[1],b.published,admin,actor]);
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"ASSESSMENT_NOT_FOUND","Assessment not found or not assigned to your account.");
    }
+   if(route.id==="academy-tutor-assessment-reviews"&&(req.method==="GET"||req.method==="PATCH")){
+    if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
+    if(req.method==="GET"){
+     const m=/^\/api\/tutor\/academy\/assessment-reviews\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+     const c=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
+     if(!c.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+     if(!admin&&c.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only review attempts for your assigned courses.");
+     const q=await pool.query("select x.id as \"attemptId\",a.title as \"assessmentTitle\",e.learner_account_id as \"learnerAccountId\",x.score,x.passed,x.submitted_at as \"submittedAt\",x.ai_use_declaration as \"aiUseDeclaration\",x.integrity_review_status as \"reviewStatus\",x.integrity_review_note as \"reviewNote\",a.ai_use_policy as \"aiUsePolicy\",a.integrity_mode as \"integrityMode\",l.title as \"lessonTitle\" from academy_private.assessment_attempts x join academy_private.assessments a on a.id=x.assessment_id join academy_private.enrollments e on e.id=x.enrollment_id left join academy_private.lessons l on l.id=a.lesson_id where a.course_id=$1 and x.status='submitted' and (x.integrity_review_status in ('pending','flagged') or a.integrity_mode='originality_review' or x.ai_use_declaration='ai_used_not_permitted') order by case x.integrity_review_status when 'pending' then 0 when 'flagged' then 1 else 2 end,x.submitted_at desc limit 200",[c.rows[0].id]);
+     return send(200,{data:q.rows});
+    }
+    const m=/^\/api\/tutor\/academy\/assessment-reviews\/attempt\/([0-9a-f-]{36})$/.exec(req.pathname||""),b=parse(req);
+    if(!m||!UUID.test(m[1])||!b||!["reviewed","flagged"].includes(b.reviewStatus)||!isText(b.reviewNote)||b.reviewNote.trim().length<10||b.reviewNote.trim().length>2000)return fail(400,"INVALID_REVIEW","Choose reviewed or flagged and provide a concise evidence-based note (10–2,000 characters).");
+    const q=await pool.query("update academy_private.assessment_attempts x set integrity_review_status=$2,integrity_review_note=$3 from academy_private.assessments a,academy_private.courses c where x.assessment_id=a.id and a.course_id=c.id and x.id=$1 and x.status='submitted' and ($4::boolean or c.tutor_account_id=$5) returning x.id as \"attemptId\",x.integrity_review_status as \"reviewStatus\",x.integrity_review_note as \"reviewNote\"",[m[1],b.reviewStatus,b.reviewNote.trim(),admin,actor]);
+    return q.rowCount?send(200,{data:q.rows[0],message:"Tutor review saved. This record does not automatically change the learner's grade."}):fail(404,"ATTEMPT_NOT_FOUND","Submitted attempt not found or not assigned to your account.");
+   }
    if(route.id==="academy-learner-assessments"&&req.method==="GET"){
     const m=/^\/api\/academy\/assessments\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
     const e=await pool.query("select e.id,c.id as course_id from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id where e.learner_account_id=$1 and c.course_key=$2 and e.status in ('active','completed') and c.published=true",[actor,m[1]]);
