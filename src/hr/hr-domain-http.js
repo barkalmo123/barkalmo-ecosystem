@@ -1,0 +1,45 @@
+const H=Object.freeze({"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});
+const out=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
+const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("JSON body required."),{code:"INVALID_BODY"});let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON."),{code:"INVALID_BODY"});}if(!obj(v))throw Object.assign(new Error("Body must be an object."),{code:"INVALID_BODY"});return v;}
+const err=(e,id)=>{const map={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DATE_RANGE:400,INVALID_LIMIT:400,EMPLOYEE_PROFILE_NOT_FOUND:404,EMPLOYEE_NOT_FOUND:404,ASSET_NOT_FOUND:404,SHIFT_NOT_AVAILABLE:409,ALREADY_CLOCKED_IN:409,OPEN_ATTENDANCE_NOT_FOUND:404,STALE_ATTENDANCE:409,LEAVE_NOT_PENDING:409,INVALID_VERSION:400};const status=map[e?.code]??500;return out(status,{error:{code:e?.code??"HR_DOMAIN_FAILED",message:status===500?"HR operation temporarily unavailable.":e.message,requestId:id}});};
+/** Thin HTTP boundary; authorization, employee ownership, department scope and audit remain in domain services. */
+export function createHrDomainDispatch({attendance,assets,performance,selfService,records}={}){
+ if(!attendance||!assets||!performance||!selfService||!records)throw new TypeError("All HR domain services are required.");
+ return async (route,req)=>{
+  const accountId=req.identity?.subject;if(!accountId)return out(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:req.requestId}});
+  if(route.id!=="hr-domain-operations"||route.productId!=="hr")return out(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
+  const actor={accountId},path=req.pathname,method=req.method,p=new URLSearchParams(req.search??"");
+  try{
+   if(method==="GET"&&path==="/v1/hr/domain/self")return out(200,{data:{dashboard:await selfService.dashboard({actor}),record:await records.myRecord({actor,payPeriod:p.get("payPeriod")||null})}});
+   if(method==="GET"&&path==="/v1/hr/domain/self/attendance")return out(200,{data:{rows:await selfService.myAttendance({actor,from:p.get("from"),to:p.get("to")})}});
+   if(method==="GET"&&path==="/v1/hr/domain/self/payslips")return out(200,{data:{rows:await selfService.myPayslips({actor})}});
+   if(method==="GET"&&path==="/v1/hr/domain/self/assets")return out(200,{data:{rows:await assets.myAssets({actor})}});
+   if(method==="GET"&&path==="/v1/hr/domain/self/leave-balance")return out(200,{data:{rows:await attendance.leaveBalance({actor})}});
+   if(method==="POST"&&path==="/v1/hr/domain/leave/requests"){const b=await body(req.body);return out(201,{data:{request:await selfService.requestLeave({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/attendance/clock-in"){const b=await body(req.body);return out(201,{data:{attendance:await attendance.clockIn({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/attendance/clock-out"){const b=await body(req.body);return out(200,{data:{attendance:await attendance.clockOut({actor,...b})}});}
+   if(method==="GET"&&path==="/v1/hr/domain/attendance/team")return out(200,{data:{rows:await attendance.teamReport({actor,from:p.get("from"),to:p.get("to"),departmentId:p.get("departmentId")||null,limit:p.has("limit")?Number(p.get("limit")):200})}});
+   if(method==="GET"&&path==="/v1/hr/domain/leave/queue")return out(200,{data:{rows:await attendance.leaveQueue({actor,departmentId:p.get("departmentId")||null,limit:p.has("limit")?Number(p.get("limit")):100})}});
+   let m=path.match(/^\/v1\/hr\/domain\/leave\/requests\/([A-Za-z0-9_-]+)\/review$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:{request:await attendance.reviewLeave({actor,requestId:m[1],...b})}});}
+   m=path.match(/^\/v1\/hr\/domain\/leave\/balances\/([A-Za-z0-9_-]+)$/);if(method==="PATCH"&&m){const b=await body(req.body);return out(200,{data:{balance:await attendance.setLeaveBalance({actor,employeeId:m[1],...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/shifts"){const b=await body(req.body);return out(201,{data:{shift:await attendance.createShift({actor,...b})}});}
+   m=path.match(/^\/v1\/hr\/domain\/shifts\/([A-Za-z0-9_-]+)\/assignments$/);if(method==="POST"&&m){const b=await body(req.body);return out(201,{data:{assignment:await attendance.assignShift({actor,shiftId:m[1],...b})}});}
+   if(method==="GET"&&path==="/v1/hr/domain/assets")return out(200,{data:{rows:await assets.inventory({actor,departmentId:p.get("departmentId")||null,status:p.get("status")||null,limit:p.has("limit")?Number(p.get("limit")):100,includeFinancials:p.get("includeFinancials")==="true"})}});
+   if(method==="POST"&&path==="/v1/hr/domain/assets"){const b=await body(req.body);return out(201,{data:{asset:await assets.registerAsset({actor,...b})}});}
+   m=path.match(/^\/v1\/hr\/domain\/assets\/([A-Za-z0-9_-]+)\/assignments$/);if(method==="POST"&&m){const b=await body(req.body);return out(201,{data:await assets.assignAsset({actor,assetId:m[1],...b})});}
+   m=path.match(/^\/v1\/hr\/domain\/assets\/assignments\/([A-Za-z0-9_-]+)\/return$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:await assets.returnAsset({actor,assignmentId:m[1],...b})});}
+   m=path.match(/^\/v1\/hr\/domain\/assets\/([A-Za-z0-9_-]+)\/incidents$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:{asset:await assets.reportIncident({actor,assetId:m[1],...b})}});}
+   if(method==="GET"&&path==="/v1/hr/domain/records/team")return out(200,{data:{employees:await records.teamRecords({actor,departmentId:p.get("departmentId")||null,limit:p.has("limit")?Number(p.get("limit")):50})}});
+   m=path.match(/^\/v1\/hr\/domain\/records\/employees\/([A-Za-z0-9_-]+)$/);if(method==="GET"&&m)return out(200,{data:{record:await records.employeeRecord({actor,employeeId:m[1]})}});
+   if(method==="GET"&&path==="/v1/hr/domain/performance/objectives")return out(200,{data:{rows:await performance.listObjectives({actor,employeeId:p.get("employeeId")||null,limit:p.has("limit")?Number(p.get("limit")):100})}});
+   if(method==="POST"&&path==="/v1/hr/domain/performance/objectives"){const b=await body(req.body);return out(201,{data:{objective:await performance.createObjective({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/performance/reviews"){const b=await body(req.body);return out(201,{data:{review:await performance.createReview({actor,...b})}});}
+   m=path.match(/^\/v1\/hr\/domain\/performance\/reviews\/([A-Za-z0-9_-]+)\/(submit|acknowledge)$/);if(method==="POST"&&m){const b=await body(req.body);const review=m[2]==="submit"?await performance.submitReview({actor,reviewId:m[1],...b}):await performance.acknowledgeReview({actor,reviewId:m[1],...b});return out(200,{data:{review}});}
+   if(method==="POST"&&path==="/v1/hr/domain/performance/probation"){const b=await body(req.body);return out(201,{data:{probation:await performance.recordProbation({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/performance/development-plans"){const b=await body(req.body);return out(201,{data:{plan:await performance.createDevelopmentPlan({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/performance/promotion-recommendations"){const b=await body(req.body);return out(201,{data:{recommendation:await performance.recommendPromotion({actor,...b})}});}
+   return out(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
+  }catch(e){return err(e,req.requestId);}
+ };
+}
