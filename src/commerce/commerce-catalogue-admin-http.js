@@ -82,6 +82,10 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
     }else{
      const prior=await client.query(`select p.product_id as id,p.status,p.name,p.slug,p.tenant_id as "tenantId",p.storefront_id as "storefrontId" from commerce.products p join commerce.storefronts s on s.storefront_id=p.storefront_id and s.tenant_id=p.tenant_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.product_id=$1 and s.status='published' and t.status='active' for update of p`,[id]);
      before=prior.rows[0];if(!before||before.status!=="review")fail("PRODUCT_NOT_IN_REVIEW","Only a product in a published storefront can be published.",409);
+     const listingPricing=await client.query("select pricing_mode,amount,currency,active from billing_private.service_pricing where service_key='eshop.listing-fee' limit 1");
+     const listingPlan=listingPricing.rows[0];
+     if(!listingPlan||!listingPlan.active||listingPlan.pricing_mode==="unset")fail("PRODUCT_LISTING_FEE_NOT_CONFIGURED","The administrator must configure the product listing fee before publishing products.",409);
+     if(listingPlan.pricing_mode!=="free")fail(listingPlan.pricing_mode==="fixed"?"PRODUCT_LISTING_PAYMENT_REQUIRED":"PRODUCT_LISTING_QUOTE_REQUIRED",listingPlan.pricing_mode==="fixed"?"Product listing has a fee, but merchant billing checkout is not connected yet. No charge has been made.":"Product listing requires an administrator quote or billing rule before publication.",listingPlan.pricing_mode==="fixed"?402:409);
      updated=await client.query("update commerce.products set status='published',updated_at=now() where product_id=$1 and status='review' returning product_id as id,status,name,slug,tenant_id as \"tenantId\"",[id]);
     }
     const after=updated.rows[0];if(!after)fail("PUBLICATION_CONFLICT","The catalogue item changed during review.",409);
