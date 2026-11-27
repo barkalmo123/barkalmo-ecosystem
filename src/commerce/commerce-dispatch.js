@@ -155,6 +155,30 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
      const q=await pool.query(`select o.order_id as "orderId",o.tenant_id as "tenantId",o.customer_reference as "customerReference",o.currency,o.subtotal_minor as "subtotalMinor",o.tax_minor as "taxMinor",o.shipping_minor as "shippingMinor",o.discount_minor as "discountMinor",o.total_minor as "totalMinor",o.payment_status as "paymentStatus",o.fulfilment_status as "fulfilmentStatus",o.delivery_method as "deliveryMethod",o.created_at as "createdAt",s.name as "storefrontName",coalesce(jsonb_agg(jsonb_build_object('productId',oi.product_id,'name',oi.product_name_snapshot,'quantity',oi.quantity,'unitPriceMinor',oi.unit_price_minor,'lineTotalMinor',oi.line_total_minor)) filter(where oi.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.order_items oi on oi.tenant_id=o.tenant_id and oi.order_id=o.order_id left join commerce.storefronts s on s.tenant_id=o.tenant_id and s.storefront_id=o.storefront_id where o.customer_account_id=$1 group by o.order_id,s.name order by o.created_at desc limit 100`,[actor]);
      return reply(200,{data:{items:q.rows}});
     }
+    const customerReturns=/^\/v1\/customer\/orders\/([A-Za-z0-9._:-]{3,128})\/returns$/.exec(request.pathname);
+    if(customerReturns&&(request.method==="GET"||request.method==="POST")){
+     const orderId=customerReturns[1];
+     if(request.method==="GET"){
+      const q=await pool.query(`select r.return_id as "returnId",r.order_item_id as "orderItemId",i.product_name_snapshot as "productName",r.requested_quantity as "requestedQuantity",r.reason_code as "reasonCode",r.reason_note as "reasonNote",r.status,r.inspection_condition as "inspectionCondition",r.inspected_quantity as "inspectedQuantity",r.restocked_quantity as "restockedQuantity",r.merchant_note as "merchantNote",r.created_at as "createdAt",r.updated_at as "updatedAt" from commerce.return_requests r join commerce.order_items i on i.order_item_id=r.order_item_id where r.order_id=$1 and r.customer_account_id=$2 order by r.created_at desc`,[orderId,actor]);
+      return reply(200,{data:{items:q.rows}});
+     }
+     let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
+     const orderItemId=typeof input.orderItemId==="string"?input.orderItemId.trim():"",quantity=Number(input.quantity),reasonCode=typeof input.reasonCode==="string"?input.reasonCode.trim():"",reasonNote=typeof input.reasonNote==="string"?input.reasonNote.trim().slice(0,500):null;
+     if(!orderItemId||!Number.isSafeInteger(quantity)||quantity<1||!["defective","wrong-item","not-as-described","damaged-on-arrival","other"].includes(reasonCode))return reply(400,{error:{code:"INVALID_RETURN_REQUEST",message:"Select an order item, valid quantity and return reason.",requestId:request.requestId}});
+     const client=await pool.connect();let began=false;
+     try{
+      await client.query("begin");began=true;
+      const order=await client.query("select order_id,tenant_id,payment_status,fulfilment_status from commerce.orders where order_id=$1 and customer_account_id=$2 for update",[orderId,actor]);
+      const o=order.rows[0];if(!o)fail("ORDER_NOT_FOUND","Order not found.",404);
+      if(!["paid","partially-refunded"].includes(o.payment_status)||o.fulfilment_status!=="completed")fail("ORDER_NOT_RETURNABLE","Returns can be requested only for paid, completed orders.",409);
+      const line=await client.query("select order_item_id,quantity from commerce.order_items where order_item_id=$1 and order_id=$2 and tenant_id=$3 for update",[orderItemId,orderId,o.tenant_id]);
+      if(!line.rows[0])fail("ORDER_ITEM_NOT_FOUND","Order item not found.",404);
+      const prior=await client.query("select coalesce(sum(requested_quantity),0)::int as quantity from commerce.return_requests where order_item_id=$1 and status not in ('rejected','closed')",[orderItemId]);
+      if(Number(prior.rows[0].quantity)+quantity>Number(line.rows[0].quantity))fail("RETURN_QUANTITY_EXCEEDED","The requested quantity exceeds the quantity purchased and not already returned.",409);
+      const created=await client.query(`insert into commerce.return_requests(return_id,tenant_id,order_id,order_item_id,customer_account_id,requested_quantity,reason_code,reason_note) values($1,$2,$3,$4,$5,$6,$7,$8) returning return_id as "returnId",order_id as "orderId",order_item_id as "orderItemId",requested_quantity as "requestedQuantity",reason_code as "reasonCode",reason_note as "reasonNote",status,created_at as "createdAt"`,[randomUUID(),o.tenant_id,orderId,orderItemId,actor,quantity,reasonCode,reasonNote]);
+      await client.query("commit");began=false;return reply(201,{data:{returnRequest:created.rows[0],message:"Return request submitted. The merchant must approve it before the item is sent back."}});
+     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+    }
     const orderEvents=/^\/v1\/customer\/orders\/([A-Za-z0-9._:-]{3,128})\/events$/.exec(request.pathname);
     if(orderEvents&&request.method==="GET"){
      const q=await pool.query(`select e.event_id as "eventId",e.event_type as "eventType",e.old_status as "oldStatus",e.new_status as "newStatus",e.customer_note as "customerNote",e.created_at as "createdAt" from commerce.order_status_events e where e.order_id=$1 and exists(select 1 from commerce.orders o where o.order_id=e.order_id and o.tenant_id=e.tenant_id and o.customer_account_id=$2) order by e.created_at asc,e.event_id asc`,[orderEvents[1],actor]);
