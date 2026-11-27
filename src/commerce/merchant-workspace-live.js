@@ -201,5 +201,5 @@ async function loadReviews(){
  filter.addEventListener("change",refresh);await refresh();
 }
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".section").forEach(section=>section.classList.toggle("active",section.id===button.dataset.tab));const crumb=$("crumbName");if(crumb)crumb.textContent=button.textContent.trim();}));
-async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadBusinessProfile();await loadAgreement();await loadProducts();await loadOrders();await loadReviews();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
+async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadBusinessProfile();await loadAgreement();await loadProducts();await loadOrders();await loadReviews();if(location.hash==="#agreement")document.querySelector('[data-tab="agreement"]')?.click();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
