@@ -1,0 +1,133 @@
+import {createHmac,timingSafeEqual,randomUUID} from "node:crypto";
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const send=(s,d)=>new Response(JSON.stringify(d),{status:s,headers:H});
+const fail=(s,c,m)=>send(s,{error:{code:c,message:m}});
+const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
+const str=v=>typeof v==="string"&&v.trim().length>0;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function parse(req){if(!(req.body instanceof Uint8Array)||req.body.length>32768)return null;try{const v=JSON.parse(new TextDecoder().decode(req.body));return obj(v)?v:null;}catch{return null;}}
+const cents=v=>Math.round(Number(v)*100);
+async function ensureBilling(pool,actor){
+ const settings=await pool.query("select activation_fee_amount as amount,activation_fee_currency as currency from academy_private.billing_settings where singleton=true");
+ const enrolled=await pool.query("select count(*)::int as count from academy_private.enrollments where learner_account_id=$1 and status not in ('cancelled','refunded')",[actor]);
+ if(!enrolled.rows[0]?.count)return null;
+ const account=await pool.query("insert into academy_private.learner_billing_accounts(learner_account_id,currency) values($1,'KES') on conflict(learner_account_id,currency) do update set updated_at=now() returning id,learner_account_id as \"learnerAccountId\",currency",[actor]);
+ const id=account.rows[0].id;
+ if(settings.rows[0]?.amount!==null&&settings.rows[0]?.amount!==undefined){
+  await pool.query("insert into academy_private.billing_items(billing_account_id,learner_account_id,item_type,description,amount,currency) values($1,$2,'activation_fee','Academy learner activation fee',$3,'KES') on conflict do nothing",[id,actor,settings.rows[0].amount]);
+ }
+ await pool.query(`insert into academy_private.billing_items(billing_account_id,learner_account_id,enrollment_id,item_type,description,amount,currency)
+ select $1,e.learner_account_id,e.id,'course_fee','Course fee · '||c.title,coalesce(e.quoted_amount,e.fee_amount,c.price_amount),coalesce(e.quoted_currency,e.fee_currency,c.currency)
+ from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id
+ where e.learner_account_id=$2 and e.status not in ('cancelled','refunded') and coalesce(e.quoted_amount,e.fee_amount,c.price_amount) is not null
+ on conflict(enrollment_id,item_type) do nothing`,[id,actor]);
+ return account.rows[0];
+}
+async function billingData(pool,actor){
+ const account=await ensureBilling(pool,actor);if(!account)return {account:null,summary:{totalFee:0,paid:0,arrears:0,currency:"KES"},items:[],payments:[]};
+ const items=await pool.query(`select i.id,i.item_type as "itemType",i.description,i.amount,i.currency,i.created_at as "createdAt",i.enrollment_id as "enrollmentId",coalesce(sum(a.amount),0)::numeric(12,2) as paid,(i.amount-coalesce(sum(a.amount),0))::numeric(12,2) as arrears
+ from academy_private.billing_items i left join academy_private.billing_allocations a on a.billing_item_id=i.id
+ where i.billing_account_id=$1 group by i.id order by case when i.item_type='activation_fee' then 0 else 1 end,i.created_at,i.id`,[account.id]);
+ const total=items.rows.reduce((s,x)=>s+Number(x.amount),0),paid=items.rows.reduce((s,x)=>s+Number(x.paid),0);
+ const payments=await pool.query(`select p.id,p.reference,p.amount,p.currency,p.status,p.channel,p.paid_at as "paidAt",p.created_at as "createdAt",
+ coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
+ from academy_private.billing_payments p where p.billing_account_id=$1 order by p.created_at desc limit 100`,[account.id]);
+ return {account,summary:{totalFee:Number(total.toFixed(2)),paid:Number(paid.toFixed(2)),arrears:Number((total-paid).toFixed(2)),currency:account.currency.trim()},items:items.rows,payments:payments.rows};
+}
+async function settlePayment({pool,reference,providerData,actor=null}){
+ const client=await pool.connect();
+ try{
+  await client.query("begin");
+  const q=await client.query("select * from academy_private.billing_payments where reference=$1 for update",[reference]);
+  if(!q.rowCount){await client.query("rollback");return {ok:false,status:404,code:"PAYMENT_NOT_FOUND",message:"Academy payment reference was not found."};}
+  const p=q.rows[0];
+  if(p.status==="paid"){await client.query("commit");return {ok:true,alreadyPaid:true,paymentId:p.id};}
+  if(!providerData||providerData.status!=="success"||String(providerData.reference)!==p.reference||Number(providerData.amount)!==cents(p.amount)||String(providerData.currency).toUpperCase()!==String(p.currency).trim()){
+   await client.query("rollback");return {ok:false,status:409,code:"PAYSTACK_VERIFICATION_MISMATCH",message:"Paystack's verified payment status, reference, amount or currency did not match the Academy invoice."};
+  }
+  const items=await client.query(`select i.id,i.amount-coalesce(sum(a.amount),0) as remaining,i.created_at,i.item_type
+   from academy_private.billing_items i left join academy_private.billing_allocations a on a.billing_item_id=i.id
+   where i.billing_account_id=$1 group by i.id having i.amount-coalesce(sum(a.amount),0)>0
+   order by case when i.item_type='activation_fee' then 0 else 1 end,i.created_at,i.id for update of i`,[p.billing_account_id]);
+  let remaining=Number(p.amount);
+  for(const item of items.rows){
+   if(remaining<=0)break;
+   const allocation=Math.min(remaining,Number(item.remaining));
+   if(allocation>0){await client.query("insert into academy_private.billing_allocations(payment_id,billing_item_id,amount) values($1,$2,$3) on conflict(payment_id,billing_item_id) do nothing",[p.id,item.id,allocation]);remaining=Number((remaining-allocation).toFixed(2));}
+  }
+  if(remaining>0){await client.query("rollback");return {ok:false,status:409,code:"PAYMENT_EXCEEDS_BALANCE",message:"The verified Paystack amount exceeds the learner's outstanding Academy balance. The payment requires finance reconciliation."};}
+  await client.query("update academy_private.billing_payments set status='paid',provider_transaction_id=$2,channel=$3,paid_at=coalesce($4::timestamptz,now()),updated_at=now() where id=$1",[p.id,String(providerData.id??""),String(providerData.channel??""),providerData.paid_at??null]);
+  await client.query("insert into academy_private.billing_events(billing_account_id,payment_id,actor_account_id,event_type,note,metadata) values($1,$2,$3,'payment_verified','Paystack payment verified and allocated to Academy fees.',$4::jsonb)",[p.billing_account_id,actor, "payment_verified",JSON.stringify({reference:p.reference,amount:Number(p.amount),currency:String(p.currency).trim(),channel:providerData.channel??null})]);
+  await client.query(`update academy_private.enrollments e set status='active',activated_at=coalesce(e.activated_at,now()),payment_verified_at=coalesce(e.payment_verified_at,now())
+   where e.learner_account_id=$1 and e.status='awaiting_payment'
+   and exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee' and activation.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=activation.id),0))
+   and exists(select 1 from academy_private.billing_items course where course.enrollment_id=e.id and course.item_type='course_fee' and course.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=course.id),0))`,[p.learner_account_id]);
+  await client.query("commit");return {ok:true,paymentId:p.id};
+ }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
+}
+export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env,fetchImpl=fetch}={}){
+ if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy billing requires the shared database and trusted access resolver.");
+ const secret=env.PAYSTACK_SECRET_KEY||"";
+ const appUrl=(env.BARKALMO_PUBLIC_APP_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
+ async function paystack(path,init={}){if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
+ return async function dispatch(route,req){
+  const actor=req.identity?.subject;
+  try{
+   if(route.id==="academy-admin-billing-settings"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to manage Academy billing settings.");
+    const access=await resolveAccess({accountId:actor}),caps=access?.capabilities||[];
+    if(!caps.includes("admin:academy:courses:manage"))return fail(403,"FORBIDDEN","Academy course-management permission is required.");
+    if(req.method==="GET"){const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0]||{activationFeeAmount:null,currency:"KES"}});}
+    if(req.method==="PATCH"){const b=parse(req);if(!b||!(b.activationFeeAmount===null||Number.isFinite(Number(b.activationFeeAmount))&&Number(b.activationFeeAmount)>=0&&Number(b.activationFeeAmount)<=1000000))return fail(400,"INVALID_ACTIVATION_FEE","Set a non-negative activation fee in KES, or null to leave it unset.");
+     const client=await pool.connect();try{await client.query("begin");await client.query("update academy_private.billing_settings set activation_fee_amount=$1,updated_by_account_id=$2,updated_at=now() where singleton=true",[b.activationFeeAmount===null?null:Number(b.activationFeeAmount),actor]);
+      await client.query("update academy_private.billing_items i set amount=$1 where i.item_type='activation_fee' and i.amount>coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0)",[b.activationFeeAmount===null?0:Number(b.activationFeeAmount)]);
+      await client.query("commit");const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0],message:"Academy activation fee settings saved. Paid amounts remain unchanged."});
+     }catch(e){await client.query("rollback");throw e;}finally{client.release();}
+    }
+   }
+   if(route.id==="academy-learner-billing"&&req.method==="GET"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view your Academy fee account.");
+    return send(200,{data:await billingData(pool,actor)});
+   }
+   if(route.id==="academy-payment-initialize"&&req.method==="POST"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
+    const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
+    const requested=parse(req)?.amount;
+    const amount=requested===undefined?bill.summary.arrears:Number(requested);
+    if(!Number.isFinite(amount)||amount<1||amount>bill.summary.arrears||Math.abs(amount*100-Math.round(amount*100))>0.0001)return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed your outstanding balance.");
+    if(bill.summary.arrears<=0)return fail(409,"NO_BALANCE_DUE","Your Academy fees are fully paid.");
+    const account=await pool.query("select email from identity_private.accounts where id=$1",[actor]);if(!account.rowCount)return fail(404,"LEARNER_ACCOUNT_NOT_FOUND","Learner account email was not found.");
+    const reference="BKAACAD"+randomUUID().replace(/-/g,"").toUpperCase();
+    const saved=await pool.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency) values($1,$2,$3,$4,'KES') returning id",[bill.account.id,actor,reference,amount]);
+    await pool.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_initialized','Academy Paystack instalment initialized.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({amount,currency:"KES"})]);
+    try{
+     const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
+     await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
+     return send(201,{data:{paymentId:saved.rows[0].id,reference,amount,currency:"KES",authorizationUrl:checkout.authorization_url,accessCode:checkout.access_code},message:"Paystack checkout is ready. Your fee balance updates after Paystack confirms payment."});
+    }catch(e){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where id=$1",[saved.rows[0].id]);throw e;}
+   }
+   if(route.id==="academy-payment-verify"&&req.method==="POST"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to verify your Academy payment.");
+    const b=parse(req);if(!b||!str(b.reference)||b.reference.length>120)return fail(400,"INVALID_REFERENCE","Provide your Paystack payment reference.");
+    const own=await pool.query("select id from academy_private.billing_payments where reference=$1 and learner_account_id=$2",[b.reference,actor]);if(!own.rowCount)return fail(404,"PAYMENT_NOT_FOUND","That Academy payment was not found on your account.");
+    const data=await paystack("/transaction/verify/"+encodeURIComponent(b.reference),{method:"GET"});
+    const result=await settlePayment({pool,reference:b.reference,providerData:data,actor});
+    if(!result.ok)return fail(result.status,result.code,result.message);
+    return send(200,{data:{reference:b.reference,verified:true},message:"Paystack payment verified. Your consolidated Academy fee account has been updated."});
+   }
+   if(route.id==="academy-paystack-webhook"&&req.method==="POST"){
+    if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack webhook verification is not configured.");
+    const signature=req.headers?.get?.("x-paystack-signature")||"";
+    const expected=createHmac("sha512",secret).update(req.body||new Uint8Array()).digest("hex");
+    const a=Buffer.from(signature),b=Buffer.from(expected);
+    if(a.length!==b.length||!timingSafeEqual(a,b))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Paystack webhook signature is invalid.");
+    const event=parse(req);if(!event||event.event!=="charge.success"||!str(event.data?.reference))return send(200,{received:true,ignored:true});
+    const result=await settlePayment({pool,reference:event.data.reference,providerData:event.data});
+    if(!result.ok&&result.status!==404)return fail(result.status,result.code,result.message);
+    return send(200,{received:true,processed:result.ok});
+   }
+   if(route.id==="academy-learner-billing"&&req.method==="GET")return fail(405,"METHOD_NOT_ALLOWED","Use GET to view your billing account.");
+   return fail(404,"ROUTE_NOT_FOUND","Academy billing operation not found.");
+  }catch(e){return fail(e.status||503,e.code||"ACADEMY_BILLING_UNAVAILABLE",e.status?e.message:"Academy billing is temporarily unavailable.");}
+ };
+}
