@@ -18,15 +18,16 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     if(!capabilities.includes("cyber:operations:use")&&!capabilities.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Cyber operations permission is required.");
    }
    if(route.id==="hybrid-cyber-public-catalogue"&&req.method==="GET"){
-    const q=await pool.query("select service_key as id,name,description,delivery_modes as modes,estimated_turnaround as turnaround,price_from as \"priceFrom\",currency from cyber_private.service_catalogue where active=true order by sort_order,name");
+    const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.active=true order by s.sort_order,s.name");
     return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-customer-create"&&req.method==="POST"){
     if(!text(actor))return fail(401,"AUTH_REQUIRED","Sign in to submit a service request.");
     const b=bodyOf(req.body);
     if(!b||!text(b.serviceId)||!["remote","onsite"].includes(b.deliveryMode)||!text(b.summary)||b.summary.trim().length<8||b.summary.length>180||!(b.details===undefined||typeof b.details==="string")||(b.details||"").length>5000||!["ecosystem","phone","email"].includes(b.preferredContact||"ecosystem"))return fail(400,"INVALID_REQUEST","Select a service and delivery mode, and provide a short description.");
-    const service=await pool.query("select service_key,delivery_modes from cyber_private.service_catalogue where service_key=$1 and active=true",[b.serviceId]);
+    const service=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode,p.amount,p.currency from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!service.rowCount||!service.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is not currently available.");
+    if(!service.rows[0].pricing_mode||service.rows[0].pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","The administrator must configure this service price or mark it free before requests can proceed.");
     const client=await pool.connect();
     try{
      await client.query("begin");
