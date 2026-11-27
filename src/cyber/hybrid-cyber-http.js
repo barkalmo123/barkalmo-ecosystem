@@ -126,7 +126,7 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     const m=/^\/api\/admin\/hybrid-cyber\/customer-care\/([0-9a-f-]{36})$/.exec(req.pathname),b=bodyOf(req.body);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
     if(!b||!Number.isInteger(b.expectedVersion)||!["open","assigned","waiting_customer","resolved","closed"].includes(b.status)||!(b.internalNote===undefined||typeof b.internalNote==="string"))return fail(400,"INVALID_CASE_UPDATE","Provide a valid status and version.");
     const q=await pool.query("update cyber_private.customer_care_cases set status=$2,assigned_to=$3,internal_note=$4,version=version+1,updated_at=now() where id=$1 and version=$5 returning id,reference,status,version,updated_at as \"updatedAt\"",[m[1],b.status,clean(b.assignedTo,128),clean(b.internalNote,2000),b.expectedVersion]);
-    return q.rowCount?reply(200,{data:q.rows[0]}):fail(409,"STALE_CASE","Case changed or no longer exists. Refresh the queue.");
+    if(!q.rowCount)return fail(409,"STALE_CASE","Case changed or no longer exists. Refresh the queue.");await pool.query("insert into cyber_private.customer_care_events(case_id,actor_account_id,event_type,note) values($1,$2,'case_updated',$3)",[m[1],actor,clean(b.internalNote,2000)||("Status changed to "+b.status)]);return reply(200,{data:q.rows[0]});
    }
    return fail(404,"ROUTE_NOT_FOUND","The requested Hybrid Cyber route was not found.");
   }catch(error){return fail(503,"HYBRID_CYBER_UNAVAILABLE","Hybrid Cyber services are temporarily unavailable.");}
