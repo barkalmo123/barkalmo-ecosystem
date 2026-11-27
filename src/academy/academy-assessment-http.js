@@ -16,7 +16,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace");
    if(route.id==="academy-tutor-question-bank"&&["GET","POST","DELETE"].includes(req.method)){
     if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
-    const m=/^\\/api\\/tutor\\/academy\\/question-bank\\/course\\/([a-z0-9][a-z0-9-]{2,79})(?:\\/([0-9a-f-]{36}))?$/.exec(req.pathname||"");
+    const m=/^\/api\/tutor\/academy\/question-bank\/course\/([a-z0-9][a-z0-9-]{2,79})(?:\/([0-9a-f-]{36}))?$/.exec(req.pathname||"");
     if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
     const course=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
     if(!course.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
