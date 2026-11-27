@@ -39,6 +39,10 @@ export function createCommerceCatalogueAdminDispatch({pool,idFactory=randomUUID}
      await client.query("begin");began=true;
      const q=await client.query("select * from commerce.merchant_applications where application_id=$1 for update",[approve[1]]);
      const app=q.rows[0];if(!app||!["submitted","under-review"].includes(app.status))fail("APPLICATION_NOT_APPROVABLE","Application is not awaiting approval.",409);
+     const storePlan=await client.query("select pricing_mode,amount,currency,active from billing_private.service_pricing where service_key='eshop.store-plan' limit 1");
+     const plan=storePlan.rows[0];
+     if(!plan||!plan.active||plan.pricing_mode==="unset")fail("STORE_PLAN_NOT_CONFIGURED","The administrator must configure the merchant store plan before approving new shops.",409);
+     if(plan.pricing_mode!=="free")fail(plan.pricing_mode==="fixed"?"STORE_PLAN_PAYMENT_REQUIRED":"STORE_PLAN_QUOTE_REQUIRED",plan.pricing_mode==="fixed"?"The merchant store plan has a fee, but merchant billing checkout is not connected yet. No charge has been made.":"The merchant store plan requires an administrator quote or billing rule before approval.",plan.pricing_mode==="fixed"?402:409);
      const base=app.business_name.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18)||"shop";
      const account=await client.query("select email from identity_private.accounts where id=$1 limit 1",[app.applicant_account_id]);
      const emailHandle=String(account.rows[0]?.email||"").split("@")[0].toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,18);
