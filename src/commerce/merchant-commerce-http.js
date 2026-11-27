@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const MARKETPLACE_TERMS_VERSION="2026-11-27-v1",MARKETPLACE_COMMISSION_BPS=200;
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
 const httpsUrl=value=>{try{return new URL(value).protocol==="https:";}catch{return false;}};
@@ -105,6 +106,24 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      await client.query("commit");began=false;return reply(200,{data:{storefront:updated.rows[0]}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/marketplace-agreement"){
+    const q=await pool.query(`select t.tenant_id as "tenantId",t.legal_business_name as "businessName",t.marketplace_terms_version as "termsVersion",t.marketplace_terms_accepted_at as "acceptedAt",t.marketplace_commission_rate_bps as "commissionRateBps",
+      coalesce(c.total_commission_minor,0)::bigint as "commissionAccruedMinor",coalesce(c.total_sales_minor,0)::bigint as "commissionableSalesMinor",coalesce(c.order_count,0)::int as "commissionedOrders",t.default_currency as currency
+      from commerce.merchant_tenants t left join lateral (select sum(commission_minor-reversed_minor) as total_commission_minor,sum(eligible_sales_minor) as total_sales_minor,count(*) as order_count from commerce.order_commissions oc where oc.tenant_id=t.tenant_id and oc.status in ('accrued','partially_reversed')) c on true
+      where t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator'))
+      order by t.created_at desc limit 50`,[accountId]);
+    return reply(200,{data:{terms:{version:MARKETPLACE_TERMS_VERSION,commissionRateBps:MARKETPLACE_COMMISSION_BPS,commissionPercent:2},items:q.rows}});
+   }
+   if(request.method==="POST"&&request.pathname==="/v1/merchant/marketplace-agreement"){
+    const input=body(request.body),tenantId=text(input.tenantId,"Business",128),reason="Merchant explicitly accepted Barkalmo marketplace maintenance commission terms";
+    if(input.accepted!==true||input.termsVersion!==MARKETPLACE_TERMS_VERSION)fail("AGREEMENT_ACCEPTANCE_REQUIRED","Review the current agreement and tick the acceptance box to continue.");
+    const q=await pool.query(`update commerce.merchant_tenants t set marketplace_terms_version=$3,marketplace_terms_accepted_at=now(),marketplace_terms_accepted_by=$2,marketplace_commission_rate_bps=$4,updated_at=now()
+      where t.tenant_id=$1 and t.status='active' and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator')))
+      returning t.tenant_id as "tenantId",t.marketplace_terms_version as "termsVersion",t.marketplace_terms_accepted_at as "acceptedAt",t.marketplace_commission_rate_bps as "commissionRateBps"`,[tenantId,accountId,MARKETPLACE_TERMS_VERSION,MARKETPLACE_COMMISSION_BPS]);
+    if(!q.rows[0])fail("MERCHANT_ACCESS_DENIED","Only the business owner or an authorized administrator can accept this agreement.",403);
+    await pool.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'marketplace-commission-agreement-accepted',$4,$5::jsonb)",[idFactory(),tenantId,accountId,reason,JSON.stringify({termsVersion:MARKETPLACE_TERMS_VERSION,commissionRateBps:MARKETPLACE_COMMISSION_BPS,commissionPercent:2})]);
+    return reply(200,{data:{agreement:q.rows[0],message:"Marketplace agreement accepted. Your storefront can now be submitted for public review."}});
+   }
    if(request.method==="GET"&&request.pathname==="/v1/merchant/business-profile"){
     const q=await pool.query(`select t.tenant_id as "tenantId",t.legal_business_name as "legalBusinessName",t.trading_name as "tradingName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as description,t.business_city as city,t.business_address as address,t.contact_email as "contactEmail",t.contact_phone as "contactPhone",t.website_url as website,t.logo_url as "logoUrl",t.publish_business_address as "publishBusinessAddress",t.publish_contact_email as "publishContactEmail",t.publish_contact_phone as "publishContactPhone",t.publish_website as "publishWebsite"
       from commerce.merchant_tenants t
@@ -160,8 +179,9 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
        from commerce.merchant_tenants t
       where s.storefront_id=$1 and t.tenant_id=s.tenant_id and s.status='draft' and t.status='active'
        and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager')))
+       and t.marketplace_terms_version='2026-11-27-v1' and t.marketplace_terms_accepted_at is not null and t.marketplace_commission_rate_bps=200
       returning s.storefront_id as "storefrontId",s.slug,s.name,s.status`,[storeSubmit[1],accountId]);
-    if(!rows[0])fail("STOREFRONT_NOT_SUBMITTABLE","Storefront is not a draft or you do not have permission.",409);
+    if(!rows[0])fail("STOREFRONT_NOT_SUBMITTABLE","Complete your merchant setup and accept the current 2% marketplace commission agreement before submitting your storefront for public review.",409);
     return reply(200,{data:{storefront:rows[0]}});
    }
    const productSubmit=/^\/v1\/merchant\/products\/([a-zA-Z0-9._:-]{3,128})\/submit$/.exec(request.pathname);
