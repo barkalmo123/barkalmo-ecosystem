@@ -41,6 +41,17 @@ test("administrator completion override cannot restore a revoked certificate",as
  assert.equal(r.status,409);assert.match((await r.json()).error.code,/CERTIFICATE_REVOKED/);assert.ok(log.includes("rollback"));assert.ok(!log.includes("commit"));
 });
 
+test("certificate administration candidate list includes certificate IDs and requires learner-read access",async()=>{
+ const certificateId="33333333-3333-4333-8333-333333333333";
+ const {dispatch,calls}=setup({caps:["admin:academy:courses:manage","admin:academy:learners:read"],query:async(sql)=>sql.includes("from academy_private.enrollments e")?{rowCount:1,rows:[{certificateId,certificateNumber:"BKA-2026-ABCDEF123456"}]}:{rowCount:0,rows:[]}});
+ const r=await dispatch({id:"academy-admin-completion-candidates"},req("/api/admin/academy/completion-candidates"));
+ const j=await r.json();assert.equal(r.status,200);assert.equal(j.data[0].certificateId,certificateId);assert.ok(calls[0].sql.includes('x.id as "certificateId"'));
+});
+test("certificate administration candidate list rejects accounts without learner-read access",async()=>{
+ const {dispatch,calls}=setup({caps:["admin:academy:courses:manage"]});
+ const r=await dispatch({id:"academy-admin-completion-candidates"},req("/api/admin/academy/completion-candidates"));
+ assert.equal(r.status,403);assert.equal(calls.length,0);
+});
 test("certificate revocation requires Academy admin and learner-read permissions",async()=>{
  const {dispatch}=setup({caps:["admin:academy:courses:manage"]});
  const r=await dispatch({id:"academy-admin-certificate-revoke"},req("/api/admin/academy/certificates/33333333-3333-4333-8333-333333333333/revoke","POST",{reason:"Verified duplicate issuance."}));
