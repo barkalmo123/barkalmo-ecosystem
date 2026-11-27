@@ -64,6 +64,15 @@ export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null
    const q=await pool.query("select ride_id as \"rideId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,driver_account_id as \"driverAccountId\",currency,fare_amount as \"fareAmount\",requested_at as \"requestedAt\",updated_at as \"updatedAt\" from ride_private.ride_requests where customer_account_id=$1 order by requested_at desc limit 50",[actor]);
    return reply(200,{data:{rides:q.rows}});
   }
+  if(path==="/api/ride-notifications"&&request.method==="GET"){
+   const q=await pool.query("select notification_id as \"notificationId\",ride_id as \"rideId\",notification_type as \"type\",title,message,created_at as \"createdAt\",read_at as \"readAt\" from ride_private.ride_notifications where recipient_account_id=$1 order by created_at desc limit 50",[actor]);
+   return reply(200,{data:{notifications:q.rows}});
+  }
+  const markNotification=/^\/api\/ride-notifications\/([0-9a-f-]{36})\/read$/.exec(path);
+  if(markNotification&&request.method==="PATCH"){
+   const q=await pool.query("update ride_private.ride_notifications set read_at=coalesce(read_at,now()) where notification_id=$1 and recipient_account_id=$2 returning notification_id as \"notificationId\",read_at as \"readAt\"",[markNotification[1],actor]);
+   return q.rows[0]?reply(200,{data:{notification:q.rows[0]}}):fail(404,"NOTIFICATION_NOT_FOUND","Notification not found.");
+  }
   const customerEvents=/^\/api\/rides\/([0-9a-f-]{36})\/events$/.exec(path);
   const adminEvents=/^\/api\/admin\/rides\/([0-9a-f-]{36})\/events$/.exec(path);
   if((customerEvents||adminEvents)&&request.method==="GET"){
