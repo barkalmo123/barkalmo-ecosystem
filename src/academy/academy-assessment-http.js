@@ -70,7 +70,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
      for(const q of questions){if(b.answers[q.id]!==undefined&&!q.options.some(o=>o.id===b.answers[q.id])){await client.query("rollback");began=false;return fail(400,"INVALID_ANSWER","An answer does not match an available option.");}}
      let earned=0,total=0;for(const q of questions){const points=Number(q.points??1);total+=points;if(b.answers[q.id]===q.correctOptionId)earned+=points}
      const score=Math.round(earned/total*10000)/100,passed=score>=Number(a.pass_mark);
-     const saved=await client.query(\`update academy_private.assessment_attempts set answers=$2::jsonb,score=$3,passed=$4,status='submitted',submitted_at=now() where id=$1 returning id,score,passed,submitted_at as "submittedAt"\`,[b.attemptId,JSON.stringify(b.answers),score,passed]);
+     const saved=await client.query("update academy_private.assessment_attempts set answers=$2::jsonb,score=$3,passed=$4,status='submitted',submitted_at=now() where id=$1 returning id,score,passed,submitted_at",[b.attemptId,JSON.stringify(b.answers),score,passed]);
      await client.query("commit");began=false;
      return send(201,{data:saved.rows[0],message:passed?"Assessment passed.":"Assessment submitted. Review your result and remaining attempts."});
     }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
