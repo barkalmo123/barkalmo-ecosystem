@@ -116,7 +116,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
      const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
      await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
      return send(201,{data:{paymentId:saved.rows[0].id,reference,amount,currency:"KES",authorizationUrl:checkout.authorization_url,accessCode:checkout.access_code},message:"Paystack checkout is ready. Your fee balance updates after Paystack confirms payment."});
-    }catch(e){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where id=$1",[saved.rows[0].id]);throw e;}
+    }catch(e){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where id=$1",[saved.rows[0].id]);await pool.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_failed','Paystack checkout initialization failed.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({reference,code:e.code||"PAYSTACK_UPSTREAM_ERROR"})]);throw e;}
    }
    if(route.id==="academy-payment-verify"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to verify your Academy payment.");
