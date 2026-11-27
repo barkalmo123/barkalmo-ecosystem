@@ -3,10 +3,15 @@ import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 import "../builder.css";
 import { mountLocalMediaLibrary } from "./media-library.js";
+import { createWebsiteAssetClient } from "./asset-client.js";
 
 const root = document.querySelector("#builder-app");
 const STORAGE_KEY = "barkalmo.website-builder.draft.v1";
 const api = createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+// Cloud uploads remain opt-in until private storage and malware scanning are configured on the API.
+const cloudAssetClient = import.meta.env.VITE_BARKALMO_WEBSITE_MEDIA_CLOUD_ENABLED === "true"
+  ? createWebsiteAssetClient({ api })
+  : null;
 const templates = templateCatalogue.templates;
 const PAGE_BUNDLE_PREFIX = "<!--BARKALMO_PAGES_V1-->";
 function decodePages(value, fallback) {
@@ -263,6 +268,8 @@ function render() {
   mountLocalMediaLibrary({
     root,
     assets: state.mediaAssets,
+    cloudClient: cloudAssetClient,
+    projectId: state.projectId,
     onInsert: async ({ name, dataUrl }) => {
       if (state.mode === "code") readCodeFields();
       const alt = escapeHtml(name);
