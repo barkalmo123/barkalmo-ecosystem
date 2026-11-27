@@ -10,9 +10,7 @@ create table if not exists academy_private.assessment_question_bank (
   points numeric(8,2) not null default 1 check (points > 0 and points <= 100),
   tags text[] not null default '{}',
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint assessment_question_bank_correct_option_check
-    check (exists (select 1 from jsonb_array_elements(options) o where o->>'id'=correct_option_id))
+  updated_at timestamptz not null default now() 
 );
 create index if not exists assessment_question_bank_course_idx
   on academy_private.assessment_question_bank(course_id, created_at desc);
