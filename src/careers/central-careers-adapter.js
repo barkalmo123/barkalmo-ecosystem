@@ -21,7 +21,7 @@ export function createCentralCareersDispatcher({pool}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
   if(route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies"){
-   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100");return reply(200,{data:q.rows});}
+   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,is_featured as featured,featured_until as "featuredUntil" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
    catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
   }
   if(route?.id==="careers-admin-api"){
@@ -60,6 +60,25 @@ export function createCentralCareersDispatcher({pool}={}){
      const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
      const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
      if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
+    }
+    const featureRoute=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/(feature|unfeature)$/.exec(req.pathname);
+    if(req.method==="POST"&&featureRoute){
+     const action=featureRoute[2],reason=adminBody.reason,until=adminBody.featuredUntil||null;
+     if(!str(reason)||reason.trim().length<3||reason.trim().length>500)return fail(400,"FEATURE_REASON_REQUIRED","Provide an audit reason between 3 and 500 characters.");
+     if(action==="feature"&&until&&(!Number.isFinite(Date.parse(until))||Date.parse(until)<=Date.now()))return fail(400,"INVALID_FEATURE_EXPIRY","Featured expiry must be a future date.");
+     const client=await pool.connect();let began=false;
+     try{
+      await client.query("begin");began=true;
+      const vacancy=await client.query("select id,status,is_featured,featured_until from careers_private.vacancies where id=$1 for update",[featureRoute[1]]);
+      if(!vacancy.rowCount||vacancy.rows[0].status!=="published"){await client.query("rollback");began=false;return fail(409,"VACANCY_NOT_PUBLISHED","Only published vacancies can be featured.");}
+      const pricing=await client.query("select pricing_mode,amount,currency,active from billing_private.service_pricing where service_key='careers.featured-vacancy'");
+      const price=pricing.rows[0];
+      if(!price||!price.active||price.pricing_mode==="unset"){await client.query("rollback");began=false;return fail(409,"FEATURED_VACANCY_PRICING_NOT_CONFIGURED","Administrator must configure featured-vacancy pricing before this option can be used.");}
+      if(action==="feature"&&price.pricing_mode!=="free"){await client.query("rollback");began=false;return fail(price.pricing_mode==="fixed"?402:409,price.pricing_mode==="fixed"?"FEATURED_VACANCY_PAYMENT_REQUIRED":"FEATURED_VACANCY_QUOTE_REQUIRED","Featured vacancy payment or quotation must be completed before promotion. Checkout is not connected yet.");}
+      const saved=await client.query("update careers_private.vacancies set is_featured=$2,featured_until=$3,featured_by_account_id=$4,featured_updated_at=now(),version=version+1,updated_at=now() where id=$1 returning id,title,status,is_featured as featured,featured_until as \"featuredUntil\",version",[featureRoute[1],action==="feature",action==="feature"?until:null,adminId]);
+      await client.query("insert into careers_private.vacancy_feature_events(vacancy_id,actor_account_id,action,pricing_mode,amount,currency,reason) values($1,$2,$3,$4,$5,$6,$7)",[featureRoute[1],adminId,action,price.pricing_mode,price.amount,price.currency,reason.trim()]);
+      await client.query("commit");began=false;return reply(200,{data:saved.rows[0],message:action==="feature"?"Vacancy featured under the administrator-configured free pricing mode.":"Vacancy removed from featured placement."});
+     }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
     }
     const interviewRoute=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/interviews$/.exec(req.pathname);
     if(req.method==="POST"&&interviewRoute){
