@@ -78,3 +78,19 @@ test("public route may dispatch without user identity", async () => {
   assert.equal((await handler(new Request("https://api.example/v1/careers"))).status, 200);
   assert.equal(calls.dispatch, 1);
 });
+
+test("bearer parser accepts normal JWT characters including the letter s and rejects whitespace", async () => {
+  let received = null;
+  const { handler } = setup({
+    authenticate: async token => { received = token; return token === "access-token-with-s" ? { subject: "user-1" } : null; }
+  });
+  const good = await handler(new Request("https://api.example/v1/academy", {
+    headers: { authorization: "Bearer access-token-with-s" }
+  }));
+  assert.equal(good.status, 200);
+  assert.equal(received, "access-token-with-s");
+  const bad = await handler(new Request("https://api.example/v1/academy", {
+    headers: { authorization: "Bearer token with spaces" }
+  }));
+  assert.equal(bad.status, 401);
+});
