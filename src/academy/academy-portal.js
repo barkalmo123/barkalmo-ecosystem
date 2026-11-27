@@ -2,7 +2,7 @@ import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 const root=document.getElementById("academy-app");
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
-const state={courses:[],enrolments:[],paymentSubmissions:[],billing:null,billingBusy:false,message:"Loading Academy courses…",error:false};
+const state={courses:[],enrolments:[],billing:null,billingBusy:false,message:"Loading Academy courses…",error:false};
 const css=`*{box-sizing:border-box}body{background:radial-gradient(circle at 80% 0,#17385a 0,transparent 36%),#091423;color:#edf3fc}.shell{max-width:1180px;margin:auto;padding:28px 20px 72px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263b55;padding-bottom:18px}.brand{font-weight:900;font-size:23px;color:#fff;text-decoration:none}.brand span{color:#8fb4ff}.muted{color:#9fb2cc;text-decoration:none}.hero{padding:50px 0 30px}.eyebrow{color:#9bbaff;letter-spacing:2px;font-size:11px;font-weight:800}.hero h1{font-size:clamp(36px,6vw,58px);letter-spacing:-2px;line-height:1.02;margin:12px 0}.hero p{max-width:760px;color:#b7c5d9;line-height:1.7}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:24px 0}.toolbar h2{margin:0;font-size:22px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.course,.panel{background:linear-gradient(145deg,#142a43,#0e1e31);border:1px solid #2b4260;border-radius:16px;padding:20px}.course{display:flex;flex-direction:column;min-height:230px}.tag{font-size:10px;letter-spacing:1px;color:#a9c4ff;font-weight:800;text-transform:uppercase}.course h3{font-size:19px;margin:10px 0}.course p{color:#aebfd4;font-size:13px;line-height:1.6;flex:1}.price{font-size:19px;font-weight:900;margin:10px 0}.meta{font-size:11px;color:#9db2ce;line-height:1.6}.btn{border:0;border-radius:9px;background:#a9c4ff;color:#091423;padding:11px 15px;font-weight:800;cursor:pointer;margin-top:14px}.btn:disabled{opacity:.55;cursor:not-allowed}.status{margin:18px 0;color:#b8c7da;font-size:13px;line-height:1.5}.status.error{color:#ffb5b5}.panel{margin-top:26px}.panel h2{margin:0 0 14px;font-size:19px}.list{display:grid;gap:10px}.row{display:flex;justify-content:space-between;gap:16px;align-items:center;border:1px solid #304765;border-radius:10px;padding:13px}.row strong{display:block;margin-bottom:5px}.pill{display:inline-block;border:1px solid #506b8b;border-radius:20px;padding:4px 8px;font-size:10px;color:#c8d8ed}.empty{color:#9db2ce;font-size:13px;line-height:1.6}.notice{font-size:12px;color:#9db2ce;line-height:1.6;margin-top:12px}.payform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin-top:12px}.payform input{min-width:0;background:#091827;border:1px solid #39516f;border-radius:8px;padding:9px;color:#edf3fc}.payform .btn{grid-column:1/-1}.receipt-upload{display:grid;gap:8px;margin-top:9px}.receipt-upload input{max-width:100%;color:#b7c5d9;font-size:12px}.billing-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.billing-stat{background:#091827;border:1px solid #344d6b;border-radius:10px;padding:14px}.billing-stat strong{display:block;font-size:19px;margin-top:5px}.billing-table{width:100%;border-collapse:collapse;font-size:12px}.billing-table th,.billing-table td{text-align:left;padding:10px;border-bottom:1px solid #2d4562}.billing-table th{color:#a9c4ff}.billing-pay{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.billing-pay input{background:#091827;border:1px solid #39516f;border-radius:8px;padding:10px;color:#edf3fc;max-width:220px}.billing-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.billing-history{margin-top:18px}.billing-history article{padding:12px 0;border-top:1px solid #2d4562}.billing-history small{display:block;color:#9db2ce;margin-top:5px}@media(max-width:620px){.billing-summary{grid-template-columns:1fr}}@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.row{align-items:flex-start;flex-direction:column}}`;
 function el(tag,attrs={},children=[]){const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")n.className=v;else if(k==="text")n.textContent=v;else n.setAttribute(k,v);}for(const child of children)n.append(child);return n;}
 function setMessage(value,error=false){state.message=value;state.error=error;const n=root.querySelector("#academy-message");if(n){n.textContent=value;n.className="status"+(error?" error":"");}}
@@ -82,33 +82,9 @@ async function requestEnrolment(course){
  catch(e){setMessage(e.message||"Could not submit your enrolment request.",true);}
  finally{state.busy="";render();}
 }
-async function submitPayment(enrolment,fields){
- const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy.html");return;}
- state.busy="payment:"+enrolment.id;render();
- try{const result=await api.request("/api/academy/payment-submissions",{method:"POST",body:{enrollmentId:enrolment.id,amount:Number(fields.amount.value),currency:fields.currency.value.trim().toUpperCase(),paymentMethod:fields.method.value.trim(),paymentReference:fields.reference.value.trim(),payerPhone:fields.phone.value.trim()||null}});setMessage(result.message||"Payment reference submitted for review.");await loadEnrolments();}
- catch(e){setMessage(e.message||"Could not submit the payment reference.",true);}
- finally{state.busy="";render();}
-}
-async function uploadPaymentReceipt(payment,file){
- const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy.html");return;}
- if(!["application/pdf","image/jpeg","image/png"].includes(file.type)||file.size>25*1024*1024){setMessage("Choose a PDF, JPEG or PNG receipt no larger than 25 MB.",true);return;}
- state.busy="receipt:"+payment.id;render();
- try{
-  const init=await api.request("/api/academy/file-uploads",{method:"POST",body:{purpose:"payment_receipt",paymentSubmissionId:payment.id,filename:file.name,mimeType:file.type,sizeBytes:file.size}});
-  const uploaded=await window.barkalmoSupabase.storage.from(init.data.bucket).uploadToSignedUrl(init.data.path,init.data.token,file,{contentType:file.type,upsert:false});
-  if(uploaded.error)throw uploaded.error;
-  await api.request("/api/academy/files/"+init.data.fileId+"/finalize",{method:"POST",body:{}});
-  setMessage("Private receipt uploaded successfully. Academy staff can now review it.");await loadEnrolments();
- }catch(e){setMessage(e.message||"The receipt could not be uploaded.",true);}
- finally{state.busy="";render();}
-}
 async function loadEnrolments(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){state.enrolments=[];return;}
- try{const [r,p,b]=await Promise.all([api.request("/api/academy/enrollments"),api.request("/api/academy/payment-submissions"),api.request("/api/academy/billing")]);state.enrolments=r.data||[];state.paymentSubmissions=p.data||[];state.billing=b.data||null;}catch{state.enrolments=[];state.paymentSubmissions=[];state.billing=null;}
-}
-async function loadLegacy(){
- try{const [catalogue]=await Promise.all([api.request("/api/public/academy/courses")]);state.courses=catalogue.data||[];await loadEnrolments();state.message="Academy catalogue loaded.";render();}
- catch(e){state.message=e.message||"Academy catalogue is temporarily unavailable.";state.error=true;render();}
+ try{const [r,b]=await Promise.all([api.request("/api/academy/enrollments"),api.request("/api/academy/billing")]);state.enrolments=r.data||[];state.billing=b.data||null;}catch{state.enrolments=[];state.billing=null;}
 }
 async function payAcademyFees(value){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy.html");return;}
@@ -122,7 +98,7 @@ function downloadFeeStatement(){
  for(const i of b.items||[])rows.push([i.description,i.itemType,i.amount,i.paid,i.arrears,i.currency]);
  rows.push([],["Payment reference","Date","Amount","Status","Allocated fee item","Allocated amount"]);
  for(const p of b.payments||[]){if(!(p.allocations||[]).length)rows.push([p.reference,p.paidAt||p.createdAt,p.amount,p.status,"",""]);else for(const a of p.allocations)rows.push([p.reference,p.paidAt||p.createdAt,p.amount,p.status,a.description,a.amount]);}
- const blob=new Blob(["\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="barkalmo-academy-fee-statement.csv";a.click();URL.revokeObjectURL(url);
+ const blob=new Blob(["\uFEFF"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="barkalmo-academy-fee-statement.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function printFeeStatement(){
  const b=state.billing;if(!b?.account)return;const w=window.open("","_blank");if(!w){setMessage("Allow pop-ups to print your fee statement.",true);return;}
