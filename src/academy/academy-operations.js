@@ -50,6 +50,37 @@ lessonRows.append(el("div",{class:"row"},[el("span",{text:"Lesson "+l.lessonNumb
  const form=el("div",{class:"formgrid"},[title.wrap,summary.wrap]);section.append(form,el("div",{class:"actions"},[add]));
  if(state.modules.length){const moduleSelect=el("select",{});for(const m of state.modules)moduleSelect.append(el("option",{value:m.id,text:"Module "+m.moduleNumber+" · "+m.title}));const lt=field("Lesson title","lessonTitle"),minutes=field("Estimated minutes","estimatedMinutes","","number"),bodyText=field("Lesson text / instructions","lessonBody","","textarea"),video=field("Optional HTTPS video URL","lessonVideo"),resource=field("Optional HTTPS reading resource URL","lessonResource");const lesson=el("button",{class:"btn",text:"Save lesson draft",type:"button"});lesson.addEventListener("click",()=>run(async()=>{const blocks=[];if(bodyText.input.value.trim())blocks.push({type:"text",text:bodyText.input.value.trim()});if(video.input.value.trim()){if(video.input.value.trim().slice(0,8).toLowerCase()!=="https://"){msg("Video links must use HTTPS.");return}blocks.push({type:"video",url:video.input.value.trim()})}if(resource.input.value.trim()){if(resource.input.value.trim().slice(0,8).toLowerCase()!=="https://"){msg("Reading resource links must use HTTPS.");return}blocks.push({type:"resource",url:resource.input.value.trim()})}if(!lt.input.value.trim()||!blocks.length){msg("Enter a lesson title and at least one content item.");return}await api.request("/api/tutor/academy/modules/"+moduleSelect.value+"/lessons",{method:"POST",body:{title:lt.input.value.trim(),estimatedMinutes:minutes.input.value?Number(minutes.input.value):null,content:{version:1,blocks}}});msg("Lesson saved as a draft. Review it before publishing.");await loadModules(c);render()}));section.append(el("h3",{text:"Create lesson"}),el("p",{class:"muted small",text:"Build a lesson with written instructions and optional HTTPS video or reading links. Attach private PDF, image or MP4 materials. Files remain private and are only available to enrolled learners and authorized Academy staff."}),el("div",{class:"formgrid"},[el("label",{class:"field"},[el("span",{text:"Module"}),moduleSelect]),lt.wrap,minutes.wrap,el("div",{class:"wide"},[bodyText.wrap]),video.wrap,resource.wrap]),el("div",{class:"actions"},[lesson]))}
  host.append(section);
+ renderAssessmentManager(host,c);
+}
+
+function renderAssessmentManager(host,c){
+ const section=el("section",{class:"section"});
+ section.append(el("h2",{text:"Assessment builder"}),el("p",{class:"muted small",text:"Create multiple-choice assessments, set the pass mark and attempt limit, then publish only after reviewing the answer key."}));
+ const title=field("Assessment title","assessmentTitle"),instructions=field("Learner instructions","assessmentInstructions","","textarea"),pass=field("Pass mark (%)","passMark","50","number"),attempts=field("Allowed attempts","attemptsAllowed","2","number");
+ const questions=el("div",{class:"items"});let questionCount=0;
+ function addQuestion(){
+  questionCount++;const qid="q"+questionCount;const prompt=field("Question "+questionCount,"prompt","","textarea");
+  const opts=[1,2,3,4].map(i=>field("Option "+i,"option"+i));
+  const correct=el("select",{});opts.forEach((o,i)=>correct.append(el("option",{value:String(i+1),text:"Correct answer: option "+(i+1)})));
+  const card=el("div",{class:"module"},[prompt.wrap,el("div",{class:"formgrid"},opts.map(o=>o.wrap)),el("label",{class:"field"},[el("span",{text:"Answer key"}),correct])]);
+  card.dataset.questionId=qid;card._get=()=>({id:qid,prompt:prompt.input.value.trim(),options:opts.map((o,i)=>({id:String(i+1),text:o.input.value.trim()})),correctOptionId:correct.value,points:1});
+  questions.append(card);
+ }
+ addQuestion();
+ const add=el("button",{class:"btn",type:"button",text:"Add another question"});add.addEventListener("click",addQuestion);
+ const save=el("button",{class:"btn",type:"button",text:"Save assessment draft"});save.addEventListener("click",()=>run(async()=>{
+  const qs=[...questions.children].map(x=>x._get());
+  if(!title.input.value.trim()||qs.some(q=>!q.prompt||q.options.some(o=>!o.text))){msg("Complete the assessment title, every question and all four answer options.");return}
+  const pm=Number(pass.input.value),al=Number(attempts.input.value);
+  if(!Number.isFinite(pm)||pm<0||pm>100||!Number.isInteger(al)||al<1||al>20){msg("Pass mark must be 0–100 and attempts must be 1–20.");return}
+  await api.request("/api/tutor/academy/assessments/course/"+encodeURIComponent(c.courseKey),{method:"POST",body:{title:title.input.value.trim(),instructions:instructions.input.value.trim(),passMark:pm,attemptsAllowed:al,questions:qs}});
+  await loadAssessments(c);msg("Assessment saved as a draft. It is not visible to learners until published.");render();
+ }));
+ section.append(el("div",{class:"formgrid"},[title.wrap,pass.wrap,attempts.wrap,el("div",{class:"wide"},[instructions.wrap])]),questions,el("div",{class:"actions"},[add,save]));
+ const existing=el("div",{class:"section"});existing.append(el("h3",{text:"Saved assessments"}));
+ if(!state.assessments.length)existing.append(el("p",{class:"muted small",text:"No assessments have been created for this course yet."}));
+ for(const a of state.assessments){const toggle=el("button",{class:"btn",type:"button",text:a.published?"Unpublish":"Publish assessment"});toggle.addEventListener("click",()=>run(async()=>{await api.request("/api/tutor/academy/assessments/"+a.id,{method:"PATCH",body:{published:!a.published}});await loadAssessments(c);msg(a.published?"Assessment unpublished.":"Assessment published for active learners.");render()}));existing.append(el("div",{class:"module"},[el("strong",{text:a.title}),el("div",{class:"muted small",text:"Pass mark "+a.passMark+"% · "+a.attemptsAllowed+" attempts · "+(a.published?"Published":"Draft")}),el("div",{class:"actions"},[toggle])]));}
+ section.append(existing);host.append(section);
 }
 
 async function showLessonMaterials(lesson,host){
