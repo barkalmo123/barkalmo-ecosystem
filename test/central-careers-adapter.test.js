@@ -68,3 +68,29 @@ test("HR handoff queue is exposed only through the recruiter administration rout
  const response=await dispatch({id:"careers-admin-api"},request({method:"GET",pathname:"/api/admin/careers/hire-handoffs",identity:{subject:id}}));
  assert.equal(response.status,200);assert.match(sql,/careers_private\.hire_handoffs/);
 });
+
+function featureFixture(mode="free"){
+ const statements=[];
+ const client={query:async(sql,values=[])=>{statements.push({sql,values});if(sql.includes("select id,status,is_featured"))return {rowCount:1,rows:[{id:id,status:"published",is_featured:false}]};if(sql.includes("select pricing_mode,amount,currency,active"))return {rowCount:1,rows:[{pricing_mode:mode,amount:mode==="fixed"?500:null,currency:"KES",active:true}]};if(sql.includes("update careers_private.vacancies set is_featured"))return {rowCount:1,rows:[{id,title:"Analyst",status:"published",featured:true,featuredUntil:null,version:2}]};return {rowCount:1,rows:[]};},release(){}};
+ return {statements,pool:{query:async()=>({rowCount:0,rows:[]}),connect:async()=>client}};
+}
+const featureRequest=(action,body={reason:"Recruiter requested featured placement"})=>request({method:"POST",pathname:"/api/admin/careers/vacancies/"+id+"/"+action,body:new TextEncoder().encode(JSON.stringify(body))});
+test("featured vacancy promotion is allowed only when central pricing is explicitly free and is audited",async()=>{
+ const {pool,statements}=featureFixture("free"),dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},featureRequest("feature"));
+ assert.equal(response.status,200);
+ assert.ok(statements.some(x=>x.sql.includes("insert into careers_private.vacancy_feature_events")));
+ assert.ok(statements.some(x=>x.sql==="commit"));
+});
+test("featured vacancy promotion fails closed when pricing is unset",async()=>{
+ const {pool,statements}=featureFixture("unset"),dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},featureRequest("feature"));
+ assert.equal(response.status,409);assert.equal((await response.json()).error.code,"FEATURED_VACANCY_PRICING_NOT_CONFIGURED");
+ assert.ok(statements.some(x=>x.sql==="rollback"));assert.equal(statements.some(x=>x.sql.includes("update careers_private.vacancies set is_featured")),false);
+});
+test("featured vacancy promotion does not bypass fixed-price checkout",async()=>{
+ const {pool,statements}=featureFixture("fixed"),dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},featureRequest("feature"));
+ assert.equal(response.status,402);assert.equal((await response.json()).error.code,"FEATURED_VACANCY_PAYMENT_REQUIRED");
+ assert.equal(statements.some(x=>x.sql.includes("update careers_private.vacancies set is_featured")),false);
+});
