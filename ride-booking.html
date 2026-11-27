@@ -25,7 +25,7 @@
 <div class="notice">Fare estimates and payments are not available yet. Your request will be recorded without charging you. Final pricing must be configured by the Barkalmo administrator before fares or checkout can be enabled.</div>
 </section>
 <section class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Your rides</h2><p class="muted">Your latest ride requests and their current status.</p></div><button class="secondary" id="refreshRides" type="button">Refresh</button></div>
-<div class="ride-list" id="rideList"><div class="empty">Loading your ride history…</div></div><p class="status" id="listStatus" role="status"></p>
+<div id="rideNotifications" class="ride-list" aria-live="polite"></div><div class="ride-list" id="rideList"><div class="empty">Loading your ride history…</div></div><p class="status" id="listStatus" role="status"></p>
 </section>
 </div>
 <footer class="foot">Barkalmo Book a Ride · Driver location is shown only when available and recently updated. GPS access is optional and requires your permission.</footer>
