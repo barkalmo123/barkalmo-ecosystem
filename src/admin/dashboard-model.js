@@ -44,7 +44,10 @@ export function getRoleNavigation(role){
  const permissions=DASHBOARD_ROLE_PRESETS[role]??[];
  return buildAdminNavigation(permissions,ADMIN_MODULES);
 }
-export function filterSurfaces({query="",domain="all",status="all"}={}){
+// "live" items have passed the customer-facing release gate and are not roadmap work.
+export function filterSurfaces({query="",domain="all",status="roadmap"}={}){
  const q=String(query).trim().toLowerCase();
- return ECOSYSTEM_SURFACES.filter(item=>(domain==="all"||item.domain===domain)&&(status==="all"||item.status===status)&&(!q||[item.name,item.domain,item.detail].join(" ").toLowerCase().includes(q)));
+ return ECOSYSTEM_SURFACES.filter(item=>(domain==="all"||item.domain===domain)&&
+  (status==="all"||status==="roadmap"?!["live","complete"].includes(item.status):item.status===status)&&
+  (!q||[item.name,item.domain,item.detail].join(" ").toLowerCase().includes(q)));
 }
