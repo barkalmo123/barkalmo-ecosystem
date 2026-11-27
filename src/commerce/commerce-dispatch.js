@@ -182,7 +182,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
     const limit=Math.min(50,Math.max(1,Number.parseInt(params.get("limit")||"24",10)||24));
     const {rows}=await pool.query(`
       select s.storefront_id as "storefrontId",s.slug,s.name,s.subdomain,s.seo,
-             t.trading_name as "merchantName",t.country_code as "countryCode",t.default_currency as currency,
+             coalesce(nullif(t.trading_name,''),t.legal_business_name) as "merchantName",t.legal_business_name as "legalBusinessName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as "businessDescription",t.business_city as "businessCity",t.business_address as "businessAddress",t.contact_email as "businessEmail",t.contact_phone as "businessPhone",t.website_url as "businessWebsite",t.logo_url as "businessLogoUrl",
              count(distinct p.product_id)::int as "productCount"
         from commerce.storefronts s
         join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
