@@ -12,3 +12,16 @@ test("assessment authoring requires tutor or Academy administrator access",async
 test("assessment scoring is server-side and returns score without answer key",async()=>{const {dispatch,calls}=setup();const r=await dispatch({id:"academy-learner-assessment-attempt"},req("/api/academy/assessments/"+assessmentId+"/attempts","POST",{answers:{q1:"a",q2:"a"}}));assert.equal(r.status,201);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.assessment_attempts")));assert.equal(JSON.parse(calls.find(x=>x.sql.includes("insert into academy_private.assessment_attempts")).values[3]).q1,"a")});
 test("assessment attempt limit is enforced",async()=>{const {dispatch,calls}=setup({attemptCount:2});const r=await dispatch({id:"academy-learner-assessment-attempt"},req("/api/academy/assessments/"+assessmentId+"/attempts","POST",{answers:{q1:"a",q2:"a"}}));assert.equal(r.status,409);assert.equal(calls.some(x=>x.sql.includes("insert into academy_private.assessment_attempts")),false)});
 test("assessment rejects unknown question identifiers",async()=>{const {dispatch,calls}=setup();const r=await dispatch({id:"academy-learner-assessment-attempt"},req("/api/academy/assessments/"+assessmentId+"/attempts","POST",{answers:{q999:"a"}}));assert.equal(r.status,400);assert.equal(calls.some(x=>x.sql.includes("insert into academy_private.assessment_attempts")),false)});
+
+test("assigned tutor can create a valid assessment draft",async()=>{
+ const calls=[];const pool={query:async(sql,values=[])=>{calls.push({sql,values});if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:actor}]};if(sql.includes("insert into academy_private.assessments"))return {rowCount:1,rows:[{id:assessmentId,title:"Data analysis quiz",passMark:60,attemptsAllowed:2,published:false}]};return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessments"},req("/api/tutor/academy/assessments/course/data-analysis", "POST",{title:"Data analysis quiz",passMark:60,attemptsAllowed:2,questions}));
+ assert.equal(r.status,201);assert.equal((await r.json()).data.published,false);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.assessments")));
+});
+test("assigned tutor can publish an assessment for their course",async()=>{
+ let values;const pool={query:async(sql,v=[])=>{if(sql.includes("update academy_private.assessments")){values=v;return {rowCount:1,rows:[{id:assessmentId,title:"Data analysis quiz",published:true}]}}return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId,"PATCH",{published:true}));
+ assert.equal(r.status,200);assert.equal(values[1],true);assert.equal(values[3],actor);
+});
