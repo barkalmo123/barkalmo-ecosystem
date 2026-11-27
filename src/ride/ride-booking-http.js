@@ -28,6 +28,20 @@ export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null
    if(!fare.ok)return reply(409,{error:{code:fare.code,message:fare.message,missing:fare.missing||[]}});
    return reply(200,{data:{rideId:ride.ride_id,route:{distanceKm:Math.round(route.distanceKm*100)/100,durationMinutes:Math.round(route.durationMinutes*10)/10,provider:route.provider},fareEstimate:fare,estimateOnly:true,paymentEnabled:false}});
   }
+  const customerCancel=/^\\/api\\/rides\\/([0-9a-f-]{36})\\/cancel$/.exec(path);
+  if(customerCancel&&request.method==="PATCH"){
+   const client=await pool.connect();let began=false;
+   try{
+    await client.query("begin");began=true;
+    const current=await client.query("select status,driver_account_id from ride_private.ride_requests where ride_id=$1 and customer_account_id=$2 for update",[customerCancel[1],actor]);
+    const ride=current.rows[0];if(!ride){await client.query("rollback");began=false;return fail(404,"RIDE_NOT_FOUND","Ride request not found.");}
+    if(!["requested","assigned"].includes(ride.status)){await client.query("rollback");began=false;return fail(409,"RIDE_CANNOT_BE_CANCELLED","Only a ride that has not started can be cancelled.");}
+    const updated=await client.query("update ride_private.ride_requests set status='cancelled',updated_at=now() where ride_id=$1 returning ride_id as \"rideId\",status,updated_at as \"updatedAt\" ",[customerCancel[1]]);
+    await client.query("insert into ride_private.ride_events(event_id,ride_id,actor_account_id,event_type,previous_status,next_status,reason,metadata) values($1,$2,$3,'customer_cancelled',$4,'cancelled','Customer cancellation','{}'::jsonb)",[idFactory(),customerCancel[1],actor,ride.status]);
+    if(ride.driver_account_id)await client.query("update ride_private.driver_profiles d set availability_status=case when d.verification_status='approved' and not exists(select 1 from ride_private.ride_requests r where r.driver_account_id=d.driver_account_id and r.status in ('assigned','accepted','driver_arriving','in_progress')) then 'available' else d.availability_status end,updated_at=now() where d.driver_account_id=$1",[ride.driver_account_id]);
+    await client.query("commit");began=false;return reply(200,{data:{ride:updated.rows[0],paymentEnabled:false}});
+   }catch(error){if(began){try{await client.query("rollback");}catch{}}return fail(500,"RIDE_CANCELLATION_FAILED","The ride could not be cancelled.");}finally{client.release();}
+  }
   if(path==="/api/rides"&&request.method==="POST"){
    const input=parseBody(request.body);if(!input)return fail(400,"INVALID_JSON","Provide a valid ride request.");
    const pickup=typeof input.pickupLabel==="string"?input.pickupLabel.trim():"";
