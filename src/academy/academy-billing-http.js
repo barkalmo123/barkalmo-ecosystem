@@ -69,7 +69,7 @@ async function settlePayment({pool,reference,providerData,actor=null}){
 export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env,fetchImpl=fetch}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy billing requires the shared database and trusted access resolver.");
  const secret=env.PAYSTACK_SECRET_KEY||"";
- const appUrl=(env.BARKALMO_PUBLIC_APP_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
+ const appUrl=(env.BARKALMO_ACADEMY_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
  async function paystack(path,init={}){if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
