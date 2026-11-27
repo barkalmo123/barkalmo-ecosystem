@@ -63,7 +63,7 @@ async function showLessonMaterials(lesson,host){
   const result=await window.barkalmoSupabase.storage.from(init.data.bucket).uploadToSignedUrl(init.data.path,init.data.token,file,{contentType:file.type,upsert:false});
   if(result.error)throw result.error;
   await api.request("/api/academy/files/"+init.data.fileId+"/finalize",{method:"POST",body:{}});
-  msg("Lesson material uploaded and available to enrolled learners.");await showLessonMaterials(lesson,host);
+  msg("Lesson material uploaded and available to enrolled learners.");panel.remove();await showLessonMaterials(lesson,host);
  }catch(e){msg(e.message||"The lesson material could not be uploaded.");upload.disabled=false;upload.textContent="Upload material";}});
  panel.append(el("div",{class:"actions"},[picker,upload]));host.append(panel);
  try{const r=await api.request("/api/academy/lessons/"+lesson.id+"/files");list.replaceChildren();if(!(r.data||[]).length)list.append(el("span",{class:"muted small",text:"No materials uploaded yet."}));for(const f of r.data||[]){const link=el("button",{class:"btn",type:"button",text:"Open "+f.filename});link.addEventListener("click",async()=>{try{const d=await api.request("/api/academy/files/"+f.id+"/download");window.open(d.data.url,"_blank","noopener,noreferrer");}catch(e){msg(e.message||"Could not open this file.");}});list.append(link);}}
