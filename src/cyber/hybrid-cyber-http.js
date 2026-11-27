@@ -48,7 +48,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     const payment=await pool.query("insert into cyber_private.service_payments(request_id,reference,amount,currency) values($1,$2,$3,$4) returning id",[x.id,reference,x.payment_amount,x.payment_currency||"KES"]);
     const email=x.customer_account_id?(await pool.query("select email from identity_private.accounts where id=$1",[x.customer_account_id])).rows[0]?.email:x.guest_email;
     if(!email)return fail(400,"PAYMENT_EMAIL_REQUIRED","A valid email is required to initialize secure checkout.");
-    const base=(env.BARKALMO_CYBER_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
+    const rawBase=env.BARKALMO_CYBER_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com";const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
     const response=await fetchImpl("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({email,amount:Math.round(Number(x.payment_amount)*100),currency:x.payment_currency||"KES",reference,callback_url:base+"/hybrid-cyber.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_hybrid_cyber",cyber_request_id:x.id,service_reference:x.reference,service_option:x.option_name}})});
     const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.status||!payload.data?.authorization_url){await pool.query("update cyber_private.service_payments set status='failed',updated_at=now() where id=$1",[payment.rows[0].id]);return fail(502,"PAYSTACK_INITIALIZATION_FAILED",payload?.message||"Could not initialize Paystack checkout.");}
     await pool.query("update cyber_private.service_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[payment.rows[0].id,payload.data.authorization_url,payload.data.access_code]);
@@ -86,7 +86,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-admin-options"){
-    const b=bodyOf(req.body),m=/^\\/api\\/admin\\/hybrid-cyber\\/service-options(?:\\/([0-9a-f-]{36}))?$/.exec(req.pathname);
+    const b=bodyOf(req.body),parts=req.pathname.split("/"),m=parts.length===5?[null,null]:parts.length===6&&UUID.test(parts[5])?[null,parts[5]]:null;
     if(!m)return fail(404,"OPTION_NOT_FOUND","Service option not found.");
     if(req.method==="POST"||req.method==="PATCH"){
      if(!b||!text(b.serviceId)||!text(b.optionKey)||!/^[a-z0-9][a-z0-9-]{1,60}$/.test(b.optionKey)||!text(b.name)||b.name.length>120||typeof b.description!=="string"||b.description.length>1200||!["online_application","downloadable_output","assisted_service"].includes(b.fulfilmentType)||!["unset","free","fixed","quote_required"].includes(b.pricingMode)||! /^[A-Z]{3}$/.test(b.currency||"KES")||typeof (b.active??true)!=="boolean")return fail(400,"INVALID_OPTION","Check service, option key, name, fulfilment and pricing fields.");
