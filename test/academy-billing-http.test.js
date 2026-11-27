@@ -63,3 +63,15 @@ test("Paystack webhook accepts a valid signature and ignores unrelated events",a
  const r=await dispatch({id:"academy-paystack-webhook"}, {identity:null,pathname:"/api/webhooks/paystack/academy",method:"POST",body:new TextEncoder().encode(body),headers:new Headers({"x-paystack-signature":signature})});
  assert.equal(r.status,200);assert.equal((await r.json()).ignored,true);
 });
+
+test("Academy activation fee changes write a before-and-after central pricing audit",async()=>{
+ const statements=[];
+ const client={query:async(sql,values=[])=>{statements.push({sql,values});if(sql.includes("select service_key,pricing_mode"))return {rowCount:1,rows:[{service_key:"academy.activation",pricing_mode:"unset",amount:null,currency:"KES",billing_unit:"per learner",active:true,version:1}]};if(sql.includes("returning service_key,pricing_mode"))return {rowCount:1,rows:[{service_key:"academy.activation",pricing_mode:"fixed",amount:500,currency:"KES",billing_unit:"per learner",active:true,version:2,updatedAt:"2026-11-27T10:00:00.000Z"}]};return {rowCount:1,rows:[]};},release(){}};
+ const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
+ const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage"]}),env:{PAYSTACK_SECRET_KEY:secret}});
+ const response=await dispatch({id:"academy-admin-billing-settings"},req("/api/admin/academy/billing-settings","PATCH",{activationFeeAmount:500}));
+ const body=await response.json();assert.equal(response.status,200);assert.equal(body.data.activationFeeAmount,500);
+ const audit=statements.find(x=>x.sql.includes("insert into billing_private.service_pricing_audit"));
+ assert.ok(audit);assert.equal(audit.values[0],actor);assert.match(audit.values[1],/unset/);assert.match(audit.values[2],/fixed/);
+ assert.ok(statements.some(x=>x.sql==="commit"));
+});
