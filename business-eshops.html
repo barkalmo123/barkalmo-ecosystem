@@ -20,7 +20,7 @@
 <main class="wrap market-main">
  <section class="service-strip"><div><b>🛒 Shop direct</b><span>Buy from the merchant</span></div><div><b>🏪 Your own shop</b><span>Independent business stores</span></div><div><b>📦 Order tracking</b><span>Follow your order journey</span></div><div><b>🔒 Secure checkout</b><span>When merchant payments are verified</span></div></section>
  <section class="category-shortcuts"><div class="section-head"><div><h2>Shop by category</h2><p>Explore popular departments and discover something new</p></div></div><div class="category-tiles"><a href="#products"><span>👗</span>Fashion</a><a href="#products"><span>📱</span>Electronics</a><a href="#products"><span>🏠</span>Home</a><a href="#products"><span>🛒</span>Groceries</a><a href="#products"><span>💄</span>Beauty</a><a href="#products"><span>💻</span>Digital</a><a href="#shops"><span>🏬</span>Shops</a></div></section>
- <div class="filters"><label for="sort">Sort by</label><select id="sort" aria-label="Sort marketplace"><option value="featured">Featured shops</option><option value="name">Business name A–Z</option><option value="price-low">Product price: low to high</option><option value="price-high">Product price: high to low</option></select><span class="count" id="count"></span></div>
+ <div class="filters"><label for="sort">Sort by</label><select id="sort" aria-label="Sort marketplace"><option value="featured">Featured shops</option><option value="nearest">Nearest to me</option><option value="name">Business name A–Z</option><option value="price-low">Product price: low to high</option><option value="price-high">Product price: high to low</option></select><span class="count" id="count"></span></div>
  <section><div class="section-head"><div><h2>Featured business shops</h2><p>Approved, active merchants with published storefronts</p></div><a class="section-link" href="/merchant-onboarding.html">Open your shop on Barkalmo →</a></div><div class="grid" id="shops"></div></section>
  <section class="products"><div class="section-head"><div><h2>Recommended for you</h2><p>Explore products from participating Barkalmo merchants</p></div><span class="live-label">LIVE CATALOGUE</span></div><div class="product-grid" id="products"></div></section>
 </main>
@@ -32,13 +32,13 @@ const API_BASE=window.BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onr
 const q=document.querySelector("#q"),cat=document.querySelector("#category"),sort=document.querySelector("#sort");
 const shopsNode=document.querySelector("#shops"),productsNode=document.querySelector("#products"),countNode=document.querySelector("#count");
 const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
-let shops=[],active=null;const cart=new Map();
+let shops=[],active=null,customerPosition=null,customerArea="";const cart=new Map();
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 function empty(node,message){node.replaceChildren(el("div","empty",message));}
 function shopCard(s){
  const card=el("article","card"),cover=el("div","cover","▦"),body=el("div","body"),meta=el("div","meta");
  meta.append(el("span","",s.categoryName||"Business"),el("span","","Published"));
- const name=el("h3","",s.name),desc=el("p","",s.description||"Approved merchant storefront."),foot=el("div","meta"),loc=el("span","",s.countryCode||""),btn=el("button","textbtn","Visit shop →");
+ const km=shopDistance(s),locationLabel=km!==null?km.toFixed(1)+" km away":[s.businessCity,s.countryCode].filter(Boolean).join(", "),name=el("h3","",s.name),desc=el("p","",s.description||"Approved merchant storefront."),foot=el("div","meta"),loc=el("span","",locationLabel||"Location not shared"),btn=el("button","textbtn","Visit shop →");
  btn.type="button";btn.addEventListener("click",()=>{if(s.subdomain){if(location.hostname.endsWith(".onrender.com"))location.assign("/storefront.html?slug="+encodeURIComponent(s.slug));else location.assign("https://"+s.subdomain+".barkalmo.co.ke");}else openShop(s.slug);});foot.append(loc,btn);body.append(meta,name,desc,foot);card.append(cover,body);return card;
 }
 function addToCart(p){
@@ -72,12 +72,12 @@ async function load(){
   const [sr,pr]=await Promise.all([fetch(API_BASE+"/v1/marketplace/storefronts?"+params.toString(),{headers:{accept:"application/json"}}),fetch(API_BASE+"/v1/marketplace/products?"+params.toString(),{headers:{accept:"application/json"}})]);
   if(!sr.ok||!pr.ok)throw new Error("Marketplace API unavailable");
   const [sj,pj]=await Promise.all([sr.json(),pr.json()]);shops=Array.isArray(sj.data?.items)?sj.data.items:[];let products=Array.isArray(pj.data?.items)?pj.data.items:[];const selectedCategory=cat.value;cat.replaceChildren(el("option","","All categories"));cat.options[0].value="";for(const value of (sj.data?.categories||[])){const option=el("option","",value);option.value=value;cat.append(option);}if([...cat.options].some(x=>x.value===selectedCategory))cat.value=selectedCategory;
-  if(sort.value==="name")shops.sort((a,b)=>a.name.localeCompare(b.name));
+  customerArea=document.querySelector("#customerArea").value.trim().toLowerCase();if(customerArea)shops=shops.filter(s=>(s.businessCity||"").toLowerCase().includes(customerArea));if(customerPosition){const radius=Number(document.querySelector("#nearbyRadius").value);shops=shops.filter(s=>shopDistance(s)!==null&&(radius===0||shopDistance(s)<=radius));}if(sort.value==="name")shops.sort((a,b)=>a.name.localeCompare(b.name));if(sort.value==="nearest"&&customerPosition)shops.sort((a,b)=>(shopDistance(a)??Infinity)-(shopDistance(b)??Infinity));
   if(sort.value==="price-low")products.sort((a,b)=>Number(a.priceMinor)-Number(b.priceMinor));
   if(sort.value==="price-high")products.sort((a,b)=>Number(b.priceMinor)-Number(a.priceMinor));
   shopsNode.replaceChildren();if(!shops.length)empty(shopsNode,"No approved storefronts are published yet. Merchant listings will appear here after approval and publication.");else shops.forEach(s=>shopsNode.append(shopCard(s)));
   productsNode.replaceChildren();if(!products.length)empty(productsNode,"No published products are available yet.");else products.forEach(p=>productsNode.append(productCard(p)));
-  countNode.textContent=shops.length+" published shops";
+  countNode.textContent=shops.length+" published shops"+(customerPosition?" · sorted by distance":customerArea?" · area filtered":"");
  }catch(error){empty(shopsNode,"Marketplace is temporarily unavailable. Please try again shortly.");empty(productsNode,"Product catalogue could not be loaded.");countNode.textContent="Catalogue unavailable";}
 }
 async function openShop(slug){
@@ -100,6 +100,8 @@ document.querySelector("#close").addEventListener("click",close);
 document.querySelector("#modal").addEventListener("click",e=>{if(e.target.id==="modal")close();});
 [q,cat,sort].forEach(node=>node.addEventListener("input",load));
 document.querySelector("#searchBtn").addEventListener("click",load);
+document.querySelector("#useMyLocation").addEventListener("click",()=>{const status=document.querySelector("#locationStatus");if(!navigator.geolocation){status.textContent="This browser does not support location. Enter your town or area instead.";return;}status.textContent="Requesting permission to use your location…";navigator.geolocation.getCurrentPosition(pos=>{customerPosition={latitude:pos.coords.latitude,longitude:pos.coords.longitude};status.textContent="Nearby search enabled. Your location is used only in this browser to calculate shop distances; it is not sent to merchants.";sort.value="nearest";load();},err=>{status.textContent=err.code===1?"Location permission was denied. Enter your town or area to discover nearby businesses.":"Could not determine your location. Enter your town or area instead.";},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});});
+document.querySelector("#customerArea").addEventListener("input",load);document.querySelector("#nearbyRadius").addEventListener("change",load);
 q.addEventListener("keydown",e=>{if(e.key==="Enter")load();});
 load();
 </script></body></html>
