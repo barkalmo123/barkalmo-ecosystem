@@ -6,7 +6,7 @@ function fixture(){
  const calls=[];
  const pool={
   calls,
-  query:async(sql)=>{calls.push(sql);if(sql.includes("from cyber_private.service_catalogue where service_key"))return {rowCount:1,rows:[{service_key:"document-support",delivery_modes:["remote","onsite"],pricing_mode:"free"}]};if(sql.includes("from cyber_private.service_catalogue where active"))return {rowCount:1,rows:[{id:"document-support"}]};return {rowCount:0,rows:[]};},
+  query:async(sql)=>{calls.push(sql);if(sql.includes("from cyber_private.service_catalogue s")&&sql.includes("where s.service_key"))return {rowCount:1,rows:[{service_key:"document-support",delivery_modes:["remote","onsite"],pricing_mode:"free"}]};if(sql.includes("from cyber_private.service_catalogue where active"))return {rowCount:1,rows:[{id:"document-support"}]};return {rowCount:0,rows:[]};},
   connect:async()=>({query:async(sql)=>{calls.push(sql);if(sql.startsWith("insert into cyber_private.service_requests"))return {rowCount:1,rows:[{id:"7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",reference:"HC-261127-ABCDEF12",status:"received",version:1}]};if(sql.startsWith("select status,version"))return {rowCount:1,rows:[{status:"received",version:1}]};if(sql.startsWith("update cyber_private.service_requests"))return {rowCount:1,rows:[{id:"7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",status:"triaged",version:2}]};return {rowCount:1,rows:[]};},release(){}})
  };
  return pool;
