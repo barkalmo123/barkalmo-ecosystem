@@ -18,6 +18,15 @@ function decodePages(value, fallback) {
 function encodePages() { return PAGE_BUNDLE_PREFIX + JSON.stringify(state.pages); }
 function syncPage() { if (state.mode === "code") readCodeFields(); const page = state.pages.find(item => item.id === state.currentPageId); if (page) { page.html = state.html; page.content = { ...state.content }; } }
 function activatePage(id) { syncPage(); const page = state.pages.find(item => item.id === id); if (!page) return; state.currentPageId = id; state.html = page.html; state.content = { ...page.content }; state.notice = "Editing " + page.name + "."; render(); }
+function uniquePagePath(name, exceptId = null) {
+  const base = String(name || "page").toLowerCase().normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "").slice(0, 48) || "page";
+  const used = new Set(state.pages.filter(page => page.id !== exceptId).map(page => page.path));
+  let candidate = base, suffix = 2;
+  while (used.has(candidate)) candidate = `${base}-${suffix++}`;
+  return candidate;
+}
 
 const state = {
   projectName: "My Barkalmo Website",
@@ -59,7 +68,7 @@ function buildPreviewDocument() {
 
 function renderPreview() {
   const frame = root.querySelector("#site-preview");
-  if (frame) frame.srcdoc = buildPreviewDocument();
+  if (frame) frame.srcdoc = buildMultiPageExport();
 }
 
 function renderPageMarkup(page) {
@@ -110,16 +119,14 @@ function buildMultiPageExport() {
      if(i===index) link.setAttribute("aria-current","page");
      else link.removeAttribute("aria-current");
    });
-   const old=document.getElementById("barkalmo-custom-site-script");
-   if(old) old.remove();
-   const script=document.createElement("script");
-   script.id="barkalmo-custom-site-script";
-   script.textContent=${JSON.stringify(safeJs)};
-   document.body.appendChild(script);
  }
  window.addEventListener("hashchange",showPage);
  if(!location.hash) location.hash="#/"+encodeURIComponent(paths[0]);
  showPage();
+ const script=document.createElement("script");
+ script.id="barkalmo-custom-site-script";
+ script.textContent=${JSON.stringify(safeJs)};
+ document.body.appendChild(script);
 })();
 </script></body></html>`;
 }
@@ -193,8 +200,8 @@ function render() {
 
   root.querySelector("#project-name").addEventListener("input", event => { state.projectName = event.target.value; });
   root.querySelectorAll("[data-page-id]").forEach(button => button.addEventListener("click", () => activatePage(button.dataset.pageId)));
-  root.querySelector("#add-page").addEventListener("click", () => { syncPage(); if (state.pages.length >= 30) { state.notice = "A website can contain up to 30 pages."; render(); return; } const name = window.prompt("Name this page", "New page"); if (!name || !name.trim()) return; const clean = name.trim().slice(0,60); const path = clean.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "page"; const page = {id:crypto.randomUUID(),name:clean,path,html:"<main><h1>"+escapeHtml(clean)+"</h1><p>Start building this page.</p></main>",content:{}}; if (state.pages.some(item=>item.path===path)) page.path += "-"+(state.pages.length+1); state.pages.push(page); state.currentPageId=page.id; state.html=page.html; state.content={}; state.notice=clean+" page added. Save draft to keep it."; render(); });
-  root.querySelector("#rename-page").addEventListener("click", () => { const page=state.pages.find(item=>item.id===state.currentPageId); if(!page)return; const name=window.prompt("Rename page",page.name); if(!name||!name.trim())return; page.name=name.trim().slice(0,60); page.path=page.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"page"; state.notice="Page renamed. Save draft to keep the change."; render(); });
+  root.querySelector("#add-page").addEventListener("click", () => { syncPage(); if (state.pages.length >= 30) { state.notice = "A website can contain up to 30 pages."; render(); return; } const name = window.prompt("Name this page", "New page"); if (!name || !name.trim()) return; const clean = name.trim().slice(0,60); const path = uniquePagePath(clean); const page = {id:crypto.randomUUID(),name:clean,path,html:"<main><h1>"+escapeHtml(clean)+"</h1><p>Start building this page.</p></main>",content:{}}; state.pages.push(page); state.currentPageId=page.id; state.html=page.html; state.content={}; state.notice=clean+" page added. Save draft to keep it."; render(); });
+  root.querySelector("#rename-page").addEventListener("click", () => { const page=state.pages.find(item=>item.id===state.currentPageId); if(!page)return; const name=window.prompt("Rename page",page.name); if(!name||!name.trim())return; page.name=name.trim().slice(0,60); page.path=uniquePagePath(page.name,page.id); state.notice="Page renamed. Save draft to keep the change."; render(); });
   root.querySelector("#delete-page").addEventListener("click", () => { if(state.pages.length<=1)return; const page=state.pages.find(item=>item.id===state.currentPageId); if(!page||!window.confirm("Delete "+page.name+"? This cannot be undone after saving."))return; state.pages=state.pages.filter(item=>item.id!==page.id); const next=state.pages[0]; state.currentPageId=next.id; state.html=next.html; state.content={...next.content}; state.notice=page.name+" deleted from this draft."; render(); });
   root.querySelector("#template-select").addEventListener("change", event => {
     const selected = templates.find(template => template.id === event.target.value);
