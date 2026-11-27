@@ -2,8 +2,8 @@ import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 const root=document.getElementById("academy-enrolments");
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
-const state={items:[],busy:"",message:"Loading Academy enrolments…"};
-const css=`*{box-sizing:border-box}body{margin:0;background:#081321;color:#edf3fc;font:15px Inter,system-ui,sans-serif}.shell{max-width:1150px;margin:auto;padding:28px 20px 70px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #29405d;padding-bottom:18px}.brand{font-size:23px;font-weight:900;color:#fff;text-decoration:none}.brand b{color:#9dbbff}.muted{color:#9fb2ca}.hero{padding:38px 0 24px}.hero h1{font-size:clamp(32px,5vw,48px);margin:8px 0}.hero p{color:#aebed2;line-height:1.6}.toolbar{display:flex;justify-content:space-between;align-items:center;margin:18px 0}.grid{display:grid;gap:14px}.card{background:#11243a;border:1px solid #2d4563;border-radius:15px;padding:18px}.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.head h2{font-size:19px;margin:0 0 7px}.pill{border:1px solid #597493;color:#c7d8ee;border-radius:20px;padding:5px 9px;font-size:10px;white-space:nowrap}.meta{font-size:12px;color:#a7bad0;line-height:1.7}.payment{background:#0a1b2d;border:1px solid #344c6a;border-radius:10px;padding:14px;margin-top:14px}.payment h3{font-size:15px;margin:0 0 8px}.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}.form input,.form textarea{width:100%;min-width:0;background:#081727;border:1px solid #3a5474;border-radius:8px;padding:10px;color:#edf3fc;font:inherit}.form textarea{grid-column:1/-1;min-height:65px}.btn{border:0;border-radius:8px;padding:10px 14px;background:#a9c4ff;color:#081321;font-weight:800;cursor:pointer}.btn.secondary{background:#314965;color:#edf3fc}.btn.reject{background:#542d3b;color:#ffd6de}.btn:disabled{opacity:.5}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.status{color:#b8c9dc;margin:16px 0;line-height:1.5}.empty{background:#11243a;border:1px solid #2d4563;border-radius:14px;padding:24px;color:#aebed2}@media(max-width:700px){.head{flex-direction:column}.form{grid-template-columns:1fr}.form textarea{grid-column:auto}.top{align-items:flex-start;flex-direction:column}}`;
+const state={items:[],completionItems:[],busy:"",message:"Loading Academy enrolments…"};
+const css=`*{box-sizing:border-box}body{margin:0;background:#081321;color:#edf3fc;font:15px Inter,system-ui,sans-serif}.shell{max-width:1150px;margin:auto;padding:28px 20px 70px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #29405d;padding-bottom:18px}.brand{font-size:23px;font-weight:900;color:#fff;text-decoration:none}.brand b{color:#9dbbff}.muted{color:#9fb2ca}.hero{padding:38px 0 24px}.hero h1{font-size:clamp(32px,5vw,48px);margin:8px 0}.hero p{color:#aebed2;line-height:1.6}.toolbar{display:flex;justify-content:space-between;align-items:center;margin:18px 0}.grid{display:grid;gap:14px}.card{background:#11243a;border:1px solid #2d4563;border-radius:15px;padding:18px}.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.head h2{font-size:19px;margin:0 0 7px}.pill{border:1px solid #597493;color:#c7d8ee;border-radius:20px;padding:5px 9px;font-size:10px;white-space:nowrap}.meta{font-size:12px;color:#a7bad0;line-height:1.7}.payment{background:#0a1b2d;border:1px solid #344c6a;border-radius:10px;padding:14px;margin-top:14px}.payment h3{font-size:15px;margin:0 0 8px}.form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:10px}.form input,.form textarea{width:100%;min-width:0;background:#081727;border:1px solid #3a5474;border-radius:8px;padding:10px;color:#edf3fc;font:inherit}.form textarea{grid-column:1/-1;min-height:65px}.btn{border:0;border-radius:8px;padding:10px 14px;background:#a9c4ff;color:#081321;font-weight:800;cursor:pointer}.btn.secondary{background:#314965;color:#edf3fc}.btn.reject{background:#542d3b;color:#ffd6de}.btn:disabled{opacity:.5}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.status{color:#b8c9dc;margin:16px 0;line-height:1.5}.completion{margin-top:30px}.completion h2{font-size:20px}.completion textarea{width:100%;min-height:65px;background:#081727;border:1px solid #3a5474;border-radius:8px;padding:10px;color:#edf3fc;font:inherit;margin-top:10px}.empty{background:#11243a;border:1px solid #2d4563;border-radius:14px;padding:24px;color:#aebed2}@media(max-width:700px){.head{flex-direction:column}.form{grid-template-columns:1fr}.form textarea{grid-column:auto}.top{align-items:flex-start;flex-direction:column}}`;
 function el(tag,attrs={},children=[]){const n=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==="class")n.className=v;else if(k==="text")n.textContent=v;else n.setAttribute(k,v)}for(const c of children)n.append(c);return n}
 function setMessage(v){state.message=v;const n=root.querySelector("#msg");if(n)n.textContent=v}
 function money(amount,currency){return amount===null||amount===undefined?"Not quoted":new Intl.NumberFormat("en-KE",{style:"currency",currency:String(currency||"KES").trim()}).format(Number(amount))}
@@ -28,6 +28,12 @@ function render(){
   }
   if(item.latestPaymentId){
    const payment=el("section",{class:"payment"},[el("h3",{text:"Latest payment submission · "+String(item.paymentStatus||"").replaceAll("_"," ")}),el("div",{class:"meta",text:"Method: "+item.paymentMethod+" · Amount: "+money(item.submittedAmount,item.submittedCurrency)}),el("div",{class:"meta",text:"Reference: "+item.paymentReference}),el("div",{class:"meta",text:"Payer phone: "+(item.payerPhone||"Not supplied")})]);
+   if(item.receiptFileId&&item.receiptFileStatus==="available"){
+    const view=el("button",{class:"btn secondary",type:"button",text:"View private receipt"});
+    view.addEventListener("click",async()=>{try{const result=await api.request("/api/academy/files/"+item.receiptFileId+"/download");window.open(result.data.url,"_blank","noopener,noreferrer");}catch(e){setMessage(e.message||"Could not open the private receipt.");}});
+    payment.append(view);
+   }else payment.append(el("div",{class:"meta",text:"Receipt attachment: "+(item.receiptFileStatus||"not uploaded")}));
+
    if(item.paymentStatus==="pending_review"){
     const note=el("textarea",{placeholder:"Verification note or reason for rejection"});
     const verify=el("button",{class:"btn",type:"button",text:"Verify payment & activate access"}),reject=el("button",{class:"btn reject",type:"button",text:"Reject reference"});
@@ -40,11 +46,32 @@ function render(){
   }else if(item.status==="awaiting_payment")card.append(el("div",{class:"payment"},[el("div",{class:"meta",text:"No payment reference has been submitted yet."})]));
   grid.append(card);
  }
- shell.append(grid,el("p",{id:"msg",class:"status",text:state.message}));root.append(shell);
+ shell.append(grid);
+ const completion=el("section",{class:"completion"});
+ completion.append(el("h2",{text:"Course completion & certificates"}),el("p",{class:"meta",text:"Review active and completed enrolments, see issued certificate status, and record an audited completion override where authorized."}));
+ const completionGrid=el("div",{class:"grid"});
+ if(!state.completionItems.length)completionGrid.append(el("div",{class:"empty",text:"No active or completed enrolments are available for certificate administration, or your account lacks the required permissions."}));
+ for(const item of state.completionItems){
+  const card=el("article",{class:"card"});
+  card.append(el("div",{class:"head"},[el("div",{},[el("h2",{text:item.courseTitle}),el("div",{class:"meta",text:(item.learnerName||"Learner")+" · "+item.courseKey}),el("div",{class:"meta",text:"Enrolment "+item.enrollmentId})]),el("span",{class:"pill",text:item.status.replaceAll("_"," ").toUpperCase()})]));
+  if(item.certificateNumber){
+   card.append(el("div",{class:"meta",text:"Certificate "+item.certificateNumber+" · "+(item.certificateRevokedAt?"REVOKED":"VALID")}));
+   if(!item.certificateRevokedAt)card.append(el("a",{class:"btn secondary",href:"/academy-certificate.html?number="+encodeURIComponent(item.certificateNumber),text:"View certificate verification"}));
+   else card.append(el("p",{class:"meta",text:"Learner and completion override actions cannot restore a revoked certificate."}));
+  }else{
+   const note=el("textarea",{placeholder:"Required audit note: explain the evidence and reason for this completion override."});
+   const issue=el("button",{class:"btn",type:"button",text:"Record override & issue certificate"});
+   issue.disabled=!!state.busy;
+   issue.addEventListener("click",()=>run(item.enrollmentId,async()=>{if(note.value.trim().length<8)throw new Error("Enter an audit note of at least eight characters.");await api.request("/api/admin/academy/enrollments/"+item.enrollmentId+"/completion-override",{method:"POST",body:{note:note.value.trim()}});setMessage("Completion override recorded and certificate issued.");await load()}));
+   card.append(el("div",{class:"meta",text:"No certificate has been issued for this enrolment."}),note,el("div",{class:"actions"},[issue]));
+  }
+  completionGrid.append(card);
+ }
+ completion.append(completionGrid);shell.append(completion,el("p",{id:"msg",class:"status",text:state.message}));root.append(shell);
 }
 async function run(key,fn){if(state.busy)return;state.busy=key;render();try{await fn()}catch(e){setMessage(e.message||"The operation failed.")}finally{state.busy="";render()}}
 async function load(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.href="/account.html?mode=signin&returnTo="+encodeURIComponent("/academy-enrolments.html");return}
- try{const r=await api.request("/api/admin/academy/enrollments");state.items=r.data||[];state.message="Enrolment queue loaded."}catch(e){state.items=[];state.message=e.message||"You need Academy learner-read permission to view this queue."}render();
+ try{const r=await api.request("/api/admin/academy/enrollments");state.items=r.data||[];state.completionItems=[];try{const c=await api.request("/api/admin/academy/completion-candidates");state.completionItems=c.data||[]}catch{}state.message="Enrolment and certificate queues loaded."}catch(e){state.items=[];state.message=e.message||"You need Academy learner-read permission to view this queue."}render();
 }
 load();
