@@ -25,3 +25,17 @@ test("assigned tutor can publish an assessment for their course",async()=>{
  const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId,"PATCH",{published:true}));
  assert.equal(r.status,200);assert.equal(values[1],true);assert.equal(values[3],actor);
 });
+
+
+test("assessment publication rejects accounts without Academy staff capability",async()=>{
+ let updated=false;const pool={query:async(sql)=>{if(sql.includes("update academy_private.assessments"))updated=true;return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:[]})});
+ const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId,"PATCH",{published:true}));
+ assert.equal(r.status,403);assert.equal(updated,false);
+});
+test("Academy administrator can publish an assessment without tutor assignment",async()=>{
+ let values;const pool={query:async(sql,v=[])=>{if(sql.includes("update academy_private.assessments")){values=v;return {rowCount:1,rows:[{id:assessmentId,title:"Data analysis quiz",published:true}]}}return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId,"PATCH",{published:true}));
+ assert.equal(r.status,200);assert.equal(values[2],true);
+});
