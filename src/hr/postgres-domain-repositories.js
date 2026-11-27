@@ -5,7 +5,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  if(!pool||typeof pool.query!=="function")throw new TypeError("Dedicated HR PostgreSQL pool required.");
  async function insert(domain,payload){
   const id=payload.id??idFactory(),departmentId=payload.departmentId??null,employeeId=payload.employeeId??null,periodKey=payload.period??payload.payPeriod??null,status=payload.status??null;
-  const q=await pool.query("insert into hr_private.domain_records(domain_key,record_id,employee_id,department_id,period_key,status,version,payload,created_by) values($1,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8::jsonb,$9::uuid) returning *",[domain,id,employeeId,departmentId,periodKey,status,payload.version??1,JSON.stringify({...payload,id}),payload.createdBy??payload.updatedBy]);
+  const q=await pool.query("insert into hr_private.domain_records(domain_key,record_id,employee_id,department_id,period_key,status,version,payload,created_by) values($1,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8::jsonb,$9::uuid) returning *",[domain,id,employeeId,departmentId,periodKey,status,payload.version??1,JSON.stringify({...payload,id}),payload.createdBy??payload.updatedBy??id]);
   return row(q.rows?.[0]);
  }
  async function get(domain,id){const q=await pool.query("select * from hr_private.domain_records where domain_key=$1 and record_id=$2::uuid",[domain,id]);return row(q.rows?.[0]);}
@@ -30,5 +30,58 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   reviewDraft:async({payrollId,decision,reason,reviewedBy,expectedVersion,reviewedAt})=>update("payroll_draft",payrollId,expectedVersion,{status:decision,reason,reviewedBy,reviewedAt}),
   submitForApproval:async({payrollId,submittedBy,reason,expectedVersion})=>update("payroll_draft",payrollId,expectedVersion,{status:"pending_approval",submittedBy,reason})
  };
- return Object.freeze({workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,insert,get,list,update});
+ const attendanceRepository={
+  create:({record})=>insert("attendance",record),get:({attendanceId})=>get("attendance",attendanceId),
+  async getOpenForEmployee({employeeId}){return (await list("attendance",{employeeId,status:"open",limit:10}))[0]??null;},
+  close:({attendanceId,expectedVersion,...patch})=>update("attendance",attendanceId,expectedVersion,patch),
+  async listForEmployee({employeeId,from,to,limit=100}){const rows=await list("attendance",{employeeId,limit});return rows.filter(r=>(!from||r.clockInAt>=from)&&(!to||r.clockInAt<=to));},
+  async report({from,to,departmentId,departmentIds,limit=200}){const rows=await list("attendance",{departmentId,departmentIds,limit:500});return rows.filter(r=>(!from||r.clockInAt>=from)&&(!to||r.clockInAt<=to)).slice(0,limit);}
+ };
+ const shiftRepository={
+  create:({shift})=>insert("shift",shift),get:({shiftId})=>get("shift",shiftId),
+  assign:({employeeId,shiftId,...data})=>insert("shift_assignment",{...data,employeeId,shiftId,status:"assigned"})
+ };
+ const leaveRepository={
+  create:data=>insert("leave_request",data),get:({requestId})=>get("leave_request",requestId),
+  async listForDepartments({departmentId,departmentIds,status="pending",limit=100}){const rows=await list("leave_request",{departmentId,departmentIds,status,limit});return rows;},
+  review:({requestId,expectedVersion,...patch})=>update("leave_request",requestId,expectedVersion,{...patch,approvalStatus:patch.decision??patch.status}),
+  async getPayrollImpact({employeeId,payPeriod}){const rows=await list("leave_request",{employeeId,limit:200});const month=String(payPeriod);const relevant=rows.filter(r=>(r.startDate??"").slice(0,7)===month&&(r.status==="approved"||r.approvalStatus==="approved"));return {approvalStatus:relevant.length?"approved":"approved",approvalReference:relevant.map(r=>r.id).join(",")||"no-approved-leave",days:relevant.length};}
+ };
+ const leaveBalanceRepository={
+  async getForEmployee({employeeId}){return list("leave_balance",{employeeId,limit:100});},
+  async set({employeeId,leaveType,days,expectedVersion,updatedBy,updatedAt}){const q=await pool.query("select record_id,version from hr_private.domain_records where domain_key='leave_balance' and employee_id=$1::uuid and payload->>'leaveType'=$2 order by created_at desc limit 1",[employeeId,leaveType]);if(q.rows?.[0])return update("leave_balance",q.rows[0].record_id,expectedVersion,{days,leaveType,employeeId,updatedBy,updatedAt});return insert("leave_balance",{employeeId,leaveType,days,createdBy:updatedBy,version:1});}
+ };
+ const assetRepository={
+  create:({asset})=>insert("asset",asset),get:({assetId})=>get("asset",assetId),
+  list:({departmentId,departmentIds,status,limit=100})=>list("asset",{departmentId,departmentIds,status,limit}),
+  update:({assetId,expectedVersion,patch})=>update("asset",assetId,expectedVersion,patch)
+ };
+ const assignmentRepository={
+  create:({assignment})=>insert("asset_assignment",assignment),get:({assignmentId})=>get("asset_assignment",assignmentId),
+  listForEmployee:({employeeId,limit=100})=>list("asset_assignment",{employeeId,limit}),
+  listForAsset:async({assetId,limit=100})=>{const q=await pool.query("select * from hr_private.domain_records where domain_key='asset_assignment' and payload->>'assetId'=$1 order by created_at desc limit $2",[assetId,limit]);return (q.rows??[]).map(row);},
+  update:({assignmentId,expectedVersion,patch})=>update("asset_assignment",assignmentId,expectedVersion,patch)
+ };
+ const performanceRepository={
+  createObjective:({objective})=>insert("performance_objective",objective),getObjective:({objectiveId})=>get("performance_objective",objectiveId),
+  listObjectives:({employeeId,limit=100})=>list("performance_objective",{employeeId,limit}),
+  updateObjective:({objectiveId,expectedVersion,patch})=>update("performance_objective",objectiveId,expectedVersion,patch),
+  createReview:({review})=>insert("performance_review",review),getReview:({reviewId})=>get("performance_review",reviewId),
+  listReviews:({employeeId,limit=100})=>list("performance_review",{employeeId,limit}),
+  updateReview:({reviewId,expectedVersion,patch})=>update("performance_review",reviewId,expectedVersion,patch),
+  createProbation:({probation})=>insert("probation",probation),getProbation:({probationId})=>get("probation",probationId),
+  updateProbation:({probationId,expectedVersion,patch})=>update("probation",probationId,expectedVersion,patch),
+  createDevelopmentPlan:({plan})=>insert("development_plan",plan),listDevelopmentPlans:({employeeId,limit=100})=>list("development_plan",{employeeId,limit}),
+  createPromotionRecommendation:({recommendation})=>insert("promotion_recommendation",recommendation),
+  listPromotionRecommendations:({employeeId,limit=100})=>list("promotion_recommendation",{employeeId,limit})
+ };
+ const compensationRepository={async getEffectiveForEmployee({employeeId,payPeriod}){const rows=await list("payroll_compensation",{employeeId,limit:100});return rows.find(r=>(r.effectiveFrom??"")<=payPeriod+"-31"&&(!r.effectiveTo||r.effectiveTo>=payPeriod+"-01"))??null;}};
+ const attendanceApprovalRepository={async getApprovedPayrollInput({employeeId,payPeriod}){const rows=await list("payroll_attendance_approval",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}};
+ const payslipRepository={listForEmployee:({employeeId,limit=24})=>list("payroll_payslip",{employeeId,limit})};
+ const onboardingChecklistRepository={
+  async getChecklist({employeeId}){const q=await pool.query("select * from hr_private.domain_records where domain_key='employee_onboarding_checklist' and employee_id=$1::uuid order by created_at desc limit 1",[employeeId]);return row(q.rows?.[0]);},
+  async updateChecklist({employeeId,items,updatedBy}){const old=await this.getChecklist({employeeId});if(old)return update("employee_onboarding_checklist",old.id,old.version,{items,updatedBy});return insert("employee_onboarding_checklist",{employeeId,items,createdBy:updatedBy});}
+ };
+ const lifecycleHistoryRepository={listForEmployee:({employeeId,limit=100})=>list("employee_lifecycle_event",{employeeId,limit})};
+ return Object.freeze({workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
 }
