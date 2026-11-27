@@ -6,7 +6,7 @@ const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
 function parseBody(body){try{const value=JSON.parse(new TextDecoder().decode(body||new Uint8Array()));return isRecord(value)?value:null;}catch{return null;}}
 function coordinate(value,min,max){if(value===undefined||value===null||value==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:NaN;}
-const transitions={assigned:["accepted","cancelled"],accepted:["driver_arriving","cancelled"],driver_arriving:["in_progress","cancelled"],in_progress:["completed"]};
+const transitions={requested:["cancelled"],assigned:["accepted","cancelled"],accepted:["driver_arriving","cancelled"],driver_arriving:["in_progress","cancelled"],in_progress:["completed"]};
 export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null,idFactory=randomUUID}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("The central Ecosystem database pool is required.");
  if(typeof resolveAccess!=="function")throw new TypeError("An access resolver is required.");
