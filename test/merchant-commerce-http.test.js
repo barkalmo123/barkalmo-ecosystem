@@ -215,7 +215,7 @@ test("merchant product inventory response separates on-hand, reserved and availa
  assert.equal(result.data.items[0].stockOnHand,10);
  assert.equal(result.data.items[0].reservedQuantity,3);
  assert.equal(result.data.items[0].availableQuantity,7);
- assert.match(statements[1],/sale-reserved/);
+ assert.match(statements[1],/quantity_on_hand,0\)\+coalesce/);
  assert.match(statements[1],/inventory_reservation_lines/);
  assert.match(statements[1],/expires_at>now\(\)/);
 });
