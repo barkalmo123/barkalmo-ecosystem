@@ -40,6 +40,8 @@ export default defineConfig({
         "candidate-workspace.html",
         "builder.html",
         "service-request.html",
+        "hybrid-cyber-admin.html",
+        "hybrid-cyber-operations.html",
         "academy.html",
         "academy-operations.html",
         "academy-enrolments.html",
