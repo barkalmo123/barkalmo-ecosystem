@@ -1,13 +1,14 @@
 import {randomUUID} from "node:crypto";
 import {createWebsiteProjectService} from "./project-service.js";
 import {createPostgresWebsiteProjectStore} from "./postgres-project-store.js";
+import {createWebsiteAssetHandlers} from "./asset-handlers.js";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const isObject=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 function parseBody(bytes){if(!(bytes instanceof Uint8Array))return null;try{const value=JSON.parse(new TextDecoder().decode(bytes));return isObject(value)?value:null;}catch{return null;}}
 function parseLimit(search){const raw=new URLSearchParams((search||"").replace(/^\?/,"")).get("limit");if(raw===null)return 20;const n=Number(raw);return Number.isInteger(n)&&n>=1&&n<=100?n:null;}
-export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={}){
+export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now,assetService}={}){
  const store=createPostgresWebsiteProjectStore({pool});
  const service=createWebsiteProjectService({store,idFactory,now});
  return async function dispatch(route,req){
@@ -15,6 +16,18 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
   if(typeof subject!=="string"||!subject)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to access your website projects.");
   const identity={authenticated:true,subject};
   const path=req.pathname||"";
+  const isProjectAssetRoute=/^\/api\/v1\/builder\/projects\/[^/]+\/assets\/?$/.test(path);
+  const isAssetItemRoute=path.startsWith("/api/v1/builder/assets/");
+  if(isProjectAssetRoute||isAssetItemRoute){
+   if(!assetService)return fail(503,"WEBSITE_MEDIA_STORAGE_NOT_CONFIGURED","Cloud media storage is not configured yet. Your local media library remains available.");
+   try{
+    const handlers=createWebsiteAssetHandlers({service:assetService,verifyAccessToken:async()=>identity});
+    const requestUrl="https://builder.internal"+path+(req.search||"");
+    const init={method:req.method,headers:{"authorization":"Bearer gateway-verified"}};
+    if(req.method!=="GET"&&req.method!=="HEAD")init.body=req.body instanceof Uint8Array?req.body:new Uint8Array();
+    return await handlers.handle(new Request(requestUrl,init));
+   }catch(error){return fail(500,"WEBSITE_MEDIA_ERROR","The media library operation could not be completed.");}
+  }
   const prefix="/api/v1/builder/projects";
   if(!path.startsWith(prefix))return fail(404,"NOT_FOUND","The requested builder resource was not found.");
   const suffix=path.slice(prefix.length).replace(/\/$/,"");
