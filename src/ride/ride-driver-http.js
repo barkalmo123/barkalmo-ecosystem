@@ -37,7 +37,7 @@ export function createRideDriverDispatch({pool,resolveAccess,idFactory=randomUUI
   if(tripEvents&&request.method==="GET"){
    const owned=await pool.query("select 1 from ride_private.ride_requests where ride_id=$1 and driver_account_id=$2",[tripEvents[1],actor]);
    if(!owned.rows[0])return err(404,"RIDE_NOT_FOUND","Assigned ride not found.");
-   const q=await pool.query("select event_type as \"eventType\",previous_status as \"previousStatus\",next_status as \"nextStatus\",reason,created_at as \"createdAt\" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[tripEvents[1]]);
+   const q=await pool.query("select event_type as \"eventType\",previous_status as \"previousStatus\",next_status as \"nextStatus\",created_at as \"createdAt\" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[tripEvents[1]]);
    return out(200,{data:{events:q.rows}});
   }
   if(path==="/api/driver/rides"&&request.method==="GET"){
