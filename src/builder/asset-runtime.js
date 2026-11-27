@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { createPostgresWebsiteAssetStore } from "./postgres-asset-store.js";
 import { createWebsiteAssetService } from "./asset-service.js";
 import { createS3CompatibleWebsiteAssetStorage } from "./s3-compatible-asset-storage.js";
+import { createBouncerWebsiteAssetScanner } from "./bouncer-website-asset-scanner.js";
 
 const required = [
   "BARKALMO_WEBSITE_ASSET_S3_ENDPOINT",
@@ -18,43 +19,6 @@ function httpsUrl(value, label) {
   try { parsed = new URL(value); } catch { throw new Error(label + " must be a valid HTTPS URL."); }
   if (parsed.protocol !== "https:") throw new Error(label + " must use HTTPS.");
   return parsed;
-}
-
-function createScanner({ endpoint, token, objectStorage, fetchImpl }) {
-  return Object.freeze({
-    async scan({ objectKey, contentType, sizeBytes }) {
-      const signed = await objectStorage.createReadUrl({
-        objectKey,
-        fileName: "asset-to-scan",
-        contentType,
-        expiresInSeconds: 300
-      });
-      const response = await fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "authorization": "Bearer " + token,
-          "content-type": "application/json",
-          "accept": "application/json"
-        },
-        body: JSON.stringify({
-          downloadUrl: signed.url,
-          objectKey,
-          contentType,
-          sizeBytes
-        }),
-        signal: AbortSignal.timeout(30_000)
-      });
-      if (!response.ok) throw new Error("Website asset scanner returned HTTP " + response.status + ".");
-      const result = await response.json();
-      if (!result || typeof result.clean !== "boolean") {
-        throw new Error("Website asset scanner returned an invalid result.");
-      }
-      return {
-        clean: result.clean,
-        ...(typeof result.reason === "string" ? { reason: result.reason.slice(0, 120) } : {})
-      };
-    }
-  });
 }
 
 export async function createWebsiteAssetRuntime({ pool, env = process.env, fetchImpl = fetch } = {}) {
@@ -86,9 +50,9 @@ export async function createWebsiteAssetRuntime({ pool, env = process.env, fetch
     commands: { PutObjectCommand, HeadObjectCommand, DeleteObjectCommand, GetObjectCommand },
     getSignedUrl
   });
-  const scanner = createScanner({
+  const scanner = createBouncerWebsiteAssetScanner({
     endpoint: scannerUrl.href,
-    token: env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN,
+    apiKey: env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN,
     objectStorage: storage,
     fetchImpl
   });
