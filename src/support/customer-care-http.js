@@ -13,6 +13,19 @@ export function createCustomerCareDispatch({pool,resolveAccess}={}){
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
+   if(route.id==="customer-care-public-settings"&&req.method==="GET"){
+    const q=await pool.query("select support_email as \"email\",support_phone as \"phone\",support_whatsapp as \"whatsapp\" from support_private.settings where singleton=true");
+    return reply(200,{data:q.rows[0]||{email:"cyber@barkalmo.co.ke",phone:null,whatsapp:null}});
+   }
+   if(route.id==="customer-care-admin-settings"&&req.method==="GET"){
+    const q=await pool.query("select support_email as \"email\",support_phone as \"phone\",support_whatsapp as \"whatsapp\",updated_at as \"updatedAt\" from support_private.settings where singleton=true");
+    return reply(200,{data:q.rows[0]||{email:"cyber@barkalmo.co.ke",phone:null,whatsapp:null}});
+   }
+   if(route.id==="customer-care-admin-settings"&&req.method==="PUT"){
+    const b=bodyOf(req.body);if(!b||!text(b.email)||b.email.trim().length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email.trim()))return fail(400,"INVALID_CONTACT","Provide a valid support email address.");
+    const q=await pool.query("insert into support_private.settings(singleton,support_email,support_phone,support_whatsapp,updated_by,updated_at) values(true,$1,$2,$3,$4,now()) on conflict(singleton) do update set support_email=excluded.support_email,support_phone=excluded.support_phone,support_whatsapp=excluded.support_whatsapp,updated_by=excluded.updated_by,updated_at=now() returning support_email as \"email\",support_phone as \"phone\",support_whatsapp as \"whatsapp\",updated_at as \"updatedAt\"",[b.email.trim(),clean(b.phone,30),clean(b.whatsapp,30),actor]);
+    return reply(200,{data:q.rows[0]});
+   }
    if(route.id==="customer-care-case-create"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!text(b.subject)||!text(b.message)||b.subject.trim().length>160||b.message.trim().length>4000)return fail(400,"INVALID_CASE","Provide a subject and message.");
     if(!actor&&(!text(b.customerName)||b.customerName.trim().length>120||(!text(b.email)&&!text(b.phone))))return fail(400,"CONTACT_REQUIRED","Guests must provide a name and an email address or phone number.");
