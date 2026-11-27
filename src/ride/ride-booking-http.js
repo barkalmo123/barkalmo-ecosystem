@@ -79,8 +79,8 @@ export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null
    if(adminEvents&&!await admin(actor))return fail(403,"FORBIDDEN","You do not have permission to view ride history.");
    const ownership=await pool.query(adminEvents?"select 1 from ride_private.ride_requests where ride_id=$1":"select 1 from ride_private.ride_requests where ride_id=$1 and customer_account_id=$2",adminEvents?[adminEvents[1]]:[customerEvents[1],actor]);
    if(!ownership.rows[0])return fail(404,"RIDE_NOT_FOUND","Ride request not found.");
-   const eventColumns=adminEvents?"event_type as \\"eventType\\",previous_status as \\"previousStatus\\",next_status as \\"nextStatus\\",reason,created_at as \\"createdAt\\"":"event_type as \\"eventType\\",previous_status as \\"previousStatus\\",next_status as \\"nextStatus\\",created_at as \\"createdAt\\"";const q=await pool.query("select "+eventColumns+" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[(customerEvents||adminEvents)[1]]);
-   return reply(200,{data:{events:q.rows}});
+   const eventColumns=adminEvents?"event_type,previous_status,next_status,reason,created_at":"event_type,previous_status,next_status,created_at";const q=await pool.query("select "+eventColumns+" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[(customerEvents||adminEvents)[1]]);const events=q.rows.map(row=>({eventType:row.event_type,previousStatus:row.previous_status,nextStatus:row.next_status,...(adminEvents?{reason:row.reason}:{}),createdAt:row.created_at}));
+   return reply(200,{data:{events}});
   }
   const own=/^\/api\/rides\/([0-9a-f-]{36})$/.exec(path);
   if(own&&request.method==="GET"){
