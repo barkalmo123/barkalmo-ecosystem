@@ -43,3 +43,16 @@ test("customer ride history is scoped to the ride owner and omits internal audit
 test("admin ride history requires the ride-management capability",async()=>{
  const {dispatch}=harness();const response=await dispatch({},request("/api/admin/rides/"+id+"/events","GET","customer"));assert.equal(response.status,403);
 });
+
+test("ride notification inbox is scoped to the signed-in recipient",async()=>{
+ const calls=[];const pool={query:async(sql,args)=>{calls.push({sql,args});return {rows:[{notificationId:id,rideId:id,type:"driver_assigned",title:"Driver assigned",message:"A verified driver has been assigned.",createdAt:"2026-11-27T08:00:00Z",readAt:null}]};},connect:async()=>{throw new Error("not used");}};
+ const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]})});
+ const response=await dispatch({},request("/api/ride-notifications","GET","customer"));const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.data.notifications[0].notificationId,id);assert.match(calls[0].sql,/recipient_account_id=\$1/);assert.deepEqual(calls[0].args,["customer"]);
+});
+test("notification read action cannot modify another recipient's notification",async()=>{
+ const calls=[];const pool={query:async(sql,args)=>{calls.push({sql,args});return {rows:[]};},connect:async()=>{throw new Error("not used");}};
+ const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]})});
+ const response=await dispatch({},request("/api/ride-notifications/"+id+"/read","PATCH","customer",{}));const body=await response.json();
+ assert.equal(response.status,404);assert.equal(body.error.code,"NOTIFICATION_NOT_FOUND");assert.match(calls[0].sql,/notification_id=\$1 and recipient_account_id=\$2/);
+});
