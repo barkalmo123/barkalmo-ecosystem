@@ -82,7 +82,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    const tenantId=(params.get("tenantId")||"").trim(),productId=(params.get("productId")||"").trim();
    if(!tenantId||!productId)return reply(400,{error:{code:"PRODUCT_REQUIRED",message:"Provide tenantId and productId.",requestId:request.requestId}});
    try{
-    const product=await pool.query(`select p.product_id as "productId",p.tenant_id as "tenantId",p.name as "productName",p.slug,s.slug as "storefrontSlug" from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$1 and p.product_id=$2 and p.status='published' and s.status='published' and t.status='active' limit 1`,[tenantId,productId]);
+    const product=await pool.query(`select p.product_id as "productId",p.tenant_id as "tenantId",p.name as "productName",p.slug,s.slug as "storefrontSlug" from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$1 and p.product_id=$2 and p.status='published' and s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1' limit 1`,[tenantId,productId]);
     if(!product.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
     const [summary,reviews]=await Promise.all([
      pool.query(`select count(*)::int as "reviewCount",coalesce(round(avg(rating)::numeric,2),0)::numeric as "averageRating",count(*) filter(where rating=5)::int as "fiveStar",count(*) filter(where rating=4)::int as "fourStar",count(*) filter(where rating=3)::int as "threeStar",count(*) filter(where rating=2)::int as "twoStar",count(*) filter(where rating=1)::int as "oneStar" from commerce.product_reviews where tenant_id=$1 and product_id=$2 and status='published'`,[tenantId,productId]),
@@ -142,7 +142,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
      let input;try{input=JSON.parse(new TextDecoder().decode(request.body));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
      const tenantId=typeof input.tenantId==="string"?input.tenantId.trim():"",productId=typeof input.productId==="string"?input.productId.trim():"";
      if(!tenantId||!productId)return reply(400,{error:{code:"PRODUCT_REQUIRED",requestId:request.requestId}});
-     const q=await pool.query(`insert into commerce.customer_wishlist_items(wishlist_item_id,account_id,tenant_id,product_id) select $1,$2,p.tenant_id,p.product_id from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$3 and p.product_id=$4 and p.status='published' and s.status='published' and t.status='active' on conflict(account_id,tenant_id,product_id) do update set product_id=excluded.product_id returning wishlist_item_id as "wishlistItemId",tenant_id as "tenantId",product_id as "productId",created_at as "createdAt"`,[randomUUID(),actor,tenantId,productId]);
+     const q=await pool.query(`insert into commerce.customer_wishlist_items(wishlist_item_id,account_id,tenant_id,product_id) select $1,$2,p.tenant_id,p.product_id from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id join commerce.merchant_tenants t on t.tenant_id=p.tenant_id where p.tenant_id=$3 and p.product_id=$4 and p.status='published' and s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1' on conflict(account_id,tenant_id,product_id) do update set product_id=excluded.product_id returning wishlist_item_id as "wishlistItemId",tenant_id as "tenantId",product_id as "productId",created_at as "createdAt"`,[randomUUID(),actor,tenantId,productId]);
      if(!q.rows[0])return reply(404,{error:{code:"PUBLISHED_PRODUCT_NOT_FOUND",requestId:request.requestId}});
      return reply(201,{data:{item:q.rows[0]}});
     }
@@ -187,7 +187,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
         from commerce.storefronts s
         join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
         left join commerce.products p on p.tenant_id=s.tenant_id and p.storefront_id=s.storefront_id and p.status='published'
-       where s.status='published' and t.status='active'
+       where s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1'
          and ($1='' or s.name ilike '%'||$1||'%' or coalesce(t.trading_name,'') ilike '%'||$1||'%')
          and ($2='' or exists(select 1 from commerce.products cp join commerce.product_categories c on c.tenant_id=cp.tenant_id and c.category_id=cp.category_id where cp.tenant_id=s.tenant_id and cp.storefront_id=s.storefront_id and cp.status='published' and c.status='active' and c.name ilike $2))
        group by s.storefront_id,t.tenant_id
@@ -202,7 +202,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
       select s.storefront_id as "storefrontId",s.slug,s.name,s.subdomain,s.seo,s.theme_id as "themeId",s.content,
              t.trading_name as "merchantName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as "businessDescription",t.business_city as "businessCity",case when t.publish_business_address then t.business_address else null end as "businessAddress",case when t.publish_contact_email then t.contact_email else null end as "businessEmail",case when t.publish_contact_phone then t.contact_phone else null end as "businessPhone",case when t.publish_website then t.website_url else null end as "businessWebsite",t.logo_url as "businessLogoUrl"
         from commerce.storefronts s join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
-       where s.slug=$1 and s.status='published' and t.status='active' limit 1`,[match[1]]);
+       where s.slug=$1 and s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1' limit 1`,[match[1]]);
     const store=rows[0];if(!store)return reply(404,{error:{code:"STOREFRONT_NOT_FOUND",requestId:request.requestId}});
     const products=await pool.query(`
       select p.product_id as "productId",p.slug,p.name,p.description,p.sku,
@@ -223,7 +223,7 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
              p.base_price_minor as "priceMinor",p.image_url as "imageUrl",c.name as "categoryName",coalesce((select array_agg(tag.name order by tag.name) from commerce.product_tag_assignments a join commerce.product_tags tag on tag.tenant_id=a.tenant_id and tag.tag_id=a.tag_id where a.tenant_id=p.tenant_id and a.product_id=p.product_id),'{}'::text[]) as tags,s.slug as "storefrontSlug",s.name as "storefrontName",v.variant_id as "variantId",coalesce(v.track_inventory,false) as "trackInventory",coalesce(v.quantity_on_hand,0)::bigint as "stockOnHand"
         from commerce.products p join commerce.storefronts s on s.tenant_id=p.tenant_id and s.storefront_id=p.storefront_id left join commerce.product_categories c on c.tenant_id=p.tenant_id and c.category_id=p.category_id left join lateral (select pv.variant_id,pv.track_inventory,b.quantity_on_hand from commerce.product_variants pv left join commerce.variant_stock_balances b on b.tenant_id=pv.tenant_id and b.variant_id=pv.variant_id where pv.tenant_id=p.tenant_id and pv.product_id=p.product_id and pv.status='active' order by pv.created_at asc limit 1) v on true
         join commerce.merchant_tenants t on t.tenant_id=p.tenant_id
-       where p.status='published' and s.status='published' and t.status='active'
+       where p.status='published' and s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1'
          and ($1='' or p.name ilike '%'||$1||'%' or p.description ilike '%'||$1||'%' or coalesce(c.name,'') ilike '%'||$1||'%' or exists(select 1 from commerce.product_tag_assignments a join commerce.product_tags tag on tag.tenant_id=a.tenant_id and tag.tag_id=a.tag_id where a.tenant_id=p.tenant_id and a.product_id=p.product_id and tag.name ilike '%'||$1||'%'))
          and ($3='' or coalesce(c.name,'') ilike '%'||$3||'%')
        order by p.updated_at desc limit $2`,[query,limit,category]);
