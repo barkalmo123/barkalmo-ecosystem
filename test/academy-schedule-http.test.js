@@ -40,3 +40,28 @@ test("administrator completion override cannot restore a revoked certificate",as
  const r=await dispatch({id:"academy-admin-completion-override"},req("/api/admin/academy/enrollments/"+enrollment+"/completion-override","POST",{note:"Verified supporting completion records."}));
  assert.equal(r.status,409);assert.match((await r.json()).error.code,/CERTIFICATE_REVOKED/);assert.ok(log.includes("rollback"));assert.ok(!log.includes("commit"));
 });
+
+test("certificate revocation requires Academy admin and learner-read permissions",async()=>{
+ const {dispatch}=setup({caps:["admin:academy:courses:manage"]});
+ const r=await dispatch({id:"academy-admin-certificate-revoke"},req("/api/admin/academy/certificates/33333333-3333-4333-8333-333333333333/revoke","POST",{reason:"Verified duplicate issuance."}));
+ assert.equal(r.status,403);
+});
+test("administrator revokes a certificate with an immutable audit reason",async()=>{
+ const certId="33333333-3333-4333-8333-333333333333",enrollmentId="44444444-4444-4444-8444-444444444444",log=[];
+ const client={query:async(sql,values=[])=>{log.push({sql,values});if(sql.includes("select id,enrollment_id,certificate_number,revoked_at"))return {rowCount:1,rows:[{id:certId,enrollment_id:enrollmentId,certificate_number:"BKA-2026-ABCDEF123456",revoked_at:null}]};if(sql.includes("insert into academy_private.certificate_events"))return {rowCount:1,rows:[{id:"event-id"}]};return {rowCount:1,rows:[]};},release(){}};
+ const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
+ const dispatch=createAcademyScheduleDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage","admin:academy:learners:read"]})});
+ const r=await dispatch({id:"academy-admin-certificate-revoke"},req("/api/admin/academy/certificates/"+certId+"/revoke","POST",{reason:"Duplicate record confirmed by registrar."}));
+ assert.equal(r.status,200);assert.equal((await r.json()).data.revoked,true);
+ assert.ok(log.some(x=>x.sql.includes("update academy_private.certificates set revoked_at=now()")));
+ const audit=log.find(x=>x.sql.includes("insert into academy_private.certificate_events"));
+ assert.ok(audit);assert.equal(audit.values[2],actor);assert.equal(audit.values[3],"Duplicate record confirmed by registrar.");
+ assert.ok(log.some(x=>x.sql==="commit"));
+});
+test("already revoked certificates cannot be revoked again",async()=>{
+ const client={query:async(sql)=>sql.includes("select id,enrollment_id,certificate_number,revoked_at")?{rowCount:1,rows:[{id:"33333333-3333-4333-8333-333333333333",enrollment_id:"44444444-4444-4444-8444-444444444444",certificate_number:"BKA-2026-ABCDEF123456",revoked_at:"2026-11-26T00:00:00Z"}]}:{rowCount:0,rows:[]},release(){}};
+ const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
+ const dispatch=createAcademyScheduleDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage","admin:academy:learners:read"]})});
+ const r=await dispatch({id:"academy-admin-certificate-revoke"},req("/api/admin/academy/certificates/33333333-3333-4333-8333-333333333333/revoke","POST",{reason:"Duplicate record confirmed by registrar."}));
+ assert.equal(r.status,409);
+});
