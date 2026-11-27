@@ -93,3 +93,23 @@ test("assessment editing is blocked when learner attempts already exist",async()
  const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId+"/edit","PATCH",{title:"Updated quiz",questions}));
  const data=await r.json();assert.equal(r.status,409);assert.equal(data.error.code,"ASSESSMENT_HAS_ATTEMPTS");assert.equal(changed,false);
 });
+
+test("assigned tutor can list reusable course questions with private answer keys",async()=>{
+ const calls=[];const saved={id:"77777777-7777-4777-8777-777777777777",prompt:"What is 2 + 2?",options:[{id:"a",text:"4"},{id:"b",text:"5"}],correctOptionId:"a",points:1,tags:["arithmetic"]};
+ const pool={query:async(sql,values=[])=>{calls.push({sql,values});if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:actor}]};if(sql.includes("from academy_private.assessment_question_bank"))return {rowCount:1,rows:[saved]};return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-question-bank"},req("/api/tutor/academy/question-bank/course/data-analysis"));
+ const data=await r.json();assert.equal(r.status,200);assert.equal(data.data[0].correctOptionId,"a");assert.match(calls[1].sql,/academy_private\.assessment_question_bank/);
+});
+test("assigned tutor can save a valid reusable question to the course bank",async()=>{
+ const calls=[];const pool={query:async(sql,values=[])=>{calls.push({sql,values});if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:actor}]};if(sql.includes("insert into academy_private.assessment_question_bank"))return {rowCount:1,rows:[{id:"77777777-7777-4777-8777-777777777777",prompt:questions[0].prompt}]};return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-question-bank"},req("/api/tutor/academy/question-bank/course/data-analysis","POST",{question:questions[0],tags:["algebra"]}));
+ const data=await r.json();assert.equal(r.status,201);assert.equal(data.data.prompt,questions[0].prompt);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.assessment_question_bank")));
+});
+test("question bank access is denied to tutors not assigned to the course",async()=>{
+ let bankRead=false;const pool={query:async(sql)=>{if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:"55555555-5555-4555-8555-555555555555"}]};if(sql.includes("academy_private.assessment_question_bank"))bankRead=true;return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-question-bank"},req("/api/tutor/academy/question-bank/course/data-analysis"));
+ assert.equal(r.status,403);assert.equal(bankRead,false);
+});
