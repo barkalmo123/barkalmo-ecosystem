@@ -48,7 +48,7 @@ function render(){
   list.append(row);
  }
  panel.append(list);shell.append(panel);
- const billingPanel=el("section",{class:"panel"},[el("h2",{text:"My consolidated Academy fees"}),el("p",{class:"notice",text:"All your course fees and your one-time learner activation fee appear in one account. You can pay in instalments; verified Paystack payments are allocated to the fee items and update your balance automatically."})]);
+ const billingPanel=el("section",{class:"panel"},[el("h2",{text:"My consolidated Academy fees"}),el("p",{class:"notice",text:"All your course fees and your one-time learner activation fee appear in one account. You can pay in instalments. Payments are allocated to the activation fee first, then course fees in enrolment order; each course opens after the activation fee and its first instalment are paid. Your statement shows the exact split."})]);
  if(!state.billing?.account)billingPanel.append(el("p",{class:"empty",text:"Your consolidated fee account will appear after you request your first course."}));
  else{
   const b=state.billing,s=b.summary||{totalFee:0,paid:0,arrears:0,currency:"KES"},fmt=n=>new Intl.NumberFormat("en-KE",{style:"currency",currency:s.currency||"KES"}).format(Number(n||0));
