@@ -205,7 +205,7 @@ async function loadOrders(){
      const inspect=el("button","btn","Save inspection");inspect.type="button";inspect.addEventListener("click",()=>update("inspected",{inspectionCondition:condition.value,inspectedQuantity:Number(qty.value)}));action.append(condition,qty,inspect);
     }
     if(item.status==="inspected"){
-     if(item.inspectionCondition==="resellable"){const qty=el("input","reason");qty.type="number";qty.min="1";qty.max=String(item.inspectedQuantity);qty.value=String(item.inspectedQuantity);qty.placeholder="Quantity to restock";const restock=el("button","btn","Restock inspected goods");restock.type="button";restock.addEventListener("click",()=>update("restocked",{restockQuantity:Number(qty.value)}));action.append(qty,restock);}
+     if(item.inspectionCondition==="resellable"&&item.trackInventory===true){const qty=el("input","reason");qty.type="number";qty.min="1";qty.max=String(item.inspectedQuantity);qty.value=String(item.inspectedQuantity);qty.placeholder="Quantity to restock";const restock=el("button","btn","Restock inspected goods");restock.type="button";restock.addEventListener("click",()=>update("restocked",{restockQuantity:Number(qty.value)}));action.append(qty,restock);}
      add("closed","Close without restocking");
     }
     card.append(reason,action);returnHost.append(card);
