@@ -78,7 +78,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
    }
    if(route.id==="academy-learner-assessment-attempt"&&req.method==="POST"){
-    const m=/^\/api\/academy\/assessments\/([0-9a-f-]{36})\/attempts$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||!UUID.test(b.attemptId||"")||!b.answers||typeof b.answers!=="object"||Array.isArray(b.answers)||!["no_ai_used","ai_used_disclosed","ai_used_not_permitted"].includes(b.aiUseDeclaration))return fail(400,"INVALID_ATTEMPT","Start the assessment and submit its attempt ID with your answers.");
+    const m=/^\/api\/academy\/assessments\/([0-9a-f-]{36})\/attempts$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||!UUID.test(b.attemptId||"")||!b.answers||typeof b.answers!=="object"||Array.isArray(b.answers)||!["no_ai_used","ai_used_disclosed","ai_used_not_permitted","not_applicable"].includes(b.aiUseDeclaration))return fail(400,"INVALID_ATTEMPT","Start the assessment and submit its attempt ID with your answers.");
     const client=await pool.connect();let began=false;
     try{
      await client.query("begin");began=true;
