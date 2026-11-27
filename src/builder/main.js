@@ -8,6 +8,16 @@ const root = document.querySelector("#builder-app");
 const STORAGE_KEY = "barkalmo.website-builder.draft.v1";
 const api = createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const templates = templateCatalogue.templates;
+const PAGE_BUNDLE_PREFIX = "<!--BARKALMO_PAGES_V1-->";
+function decodePages(value, fallback) {
+  if (typeof value === "string" && value.startsWith(PAGE_BUNDLE_PREFIX)) {
+    try { const pages = JSON.parse(value.slice(PAGE_BUNDLE_PREFIX.length)); if (Array.isArray(pages) && pages.length && pages.length <= 30) return pages; } catch {}
+  }
+  return [{ id: crypto.randomUUID(), name: "Home", path: "index", html: value || "", content: { ...(fallback || {}) } }];
+}
+function encodePages() { return PAGE_BUNDLE_PREFIX + JSON.stringify(state.pages); }
+function syncPage() { const page = state.pages.find(item => item.id === state.currentPageId); if (page) { page.html = state.html; page.content = { ...state.content }; } }
+function activatePage(id) { syncPage(); const page = state.pages.find(item => item.id === id); if (!page) return; state.currentPageId = id; state.html = page.html; state.content = { ...page.content }; state.notice = "Editing " + page.name + "."; render(); }
 
 const state = {
   projectName: "My Barkalmo Website",
@@ -19,6 +29,8 @@ const state = {
   content: { ...templates[0].contentFields },
   previewWidth: "desktop",
   mediaAssets: [],
+  pages: [],
+  currentPageId: null,
   projectId: null,
   currentVersion: null,
   cloudProjects: [],
@@ -79,6 +91,7 @@ function render() {
           <a class="builder-back-link" href="/">← Back to ecosystem</a>
         </aside>
         <section class="builder-workspace">
+          <div class="page-manager" aria-label="Website pages"><div class="page-tabs">${state.pages.map(page => `<button type="button" data-page-id="${escapeHtml(page.id)}" class="page-tab ${page.id===state.currentPageId?"active":""}">${escapeHtml(page.name)}</button>`).join("")}</div><div class="page-actions"><button id="add-page" type="button">＋ Add page</button><button id="rename-page" type="button">Rename</button><button id="delete-page" type="button" ${state.pages.length<=1?"disabled":""}>Delete</button></div></div>
           <div class="workspace-toolbar">
             <div><strong>${state.mode==="visual"?"Page preview":"Custom code editor"}</strong><span>${state.mode==="visual"?"Edit your project and see the result":"HTML · CSS · JavaScript"}</span></div>
             <div class="preview-controls"><button id="open-media-library" class="media-open-button" type="button">Media library</button><button data-width="desktop" class="${state.previewWidth==="desktop"?"active":""}">Desktop</button><button data-width="mobile" class="${state.previewWidth==="mobile"?"active":""}">Mobile</button></div>
@@ -117,14 +130,20 @@ function render() {
   `;
 
   root.querySelector("#project-name").addEventListener("input", event => { state.projectName = event.target.value; });
+  root.querySelectorAll("[data-page-id]").forEach(button => button.addEventListener("click", () => activatePage(button.dataset.pageId)));
+  root.querySelector("#add-page").addEventListener("click", () => { syncPage(); if (state.pages.length >= 30) { state.notice = "A website can contain up to 30 pages."; render(); return; } const name = window.prompt("Name this page", "New page"); if (!name || !name.trim()) return; const clean = name.trim().slice(0,60); const path = clean.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "page"; const page = {id:crypto.randomUUID(),name:clean,path,html:"<main><h1>"+escapeHtml(clean)+"</h1><p>Start building this page.</p></main>",content:{}}; if (state.pages.some(item=>item.path===path)) page.path += "-"+(state.pages.length+1); state.pages.push(page); state.currentPageId=page.id; state.html=page.html; state.content={}; state.notice=clean+" page added. Save draft to keep it."; render(); });
+  root.querySelector("#rename-page").addEventListener("click", () => { const page=state.pages.find(item=>item.id===state.currentPageId); if(!page)return; const name=window.prompt("Rename page",page.name); if(!name||!name.trim())return; page.name=name.trim().slice(0,60); page.path=page.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"page"; state.notice="Page renamed. Save draft to keep the change."; render(); });
+  root.querySelector("#delete-page").addEventListener("click", () => { if(state.pages.length<=1)return; const page=state.pages.find(item=>item.id===state.currentPageId); if(!page||!window.confirm("Delete "+page.name+"? This cannot be undone after saving."))return; state.pages=state.pages.filter(item=>item.id!==page.id); const next=state.pages[0]; state.currentPageId=next.id; state.html=next.html; state.content={...next.content}; state.notice=page.name+" deleted from this draft."; render(); });
   root.querySelector("#template-select").addEventListener("change", event => {
     const selected = templates.find(template => template.id === event.target.value);
     if (!selected) return;
+    syncPage();
     state.templateId = selected.id;
     state.html = selected.html;
     state.css = selected.css;
     state.js = selected.js;
     state.content = { ...selected.contentFields };
+    state.pages = [{id:crypto.randomUUID(),name:"Home",path:"index",html:selected.html,content:{...selected.contentFields}}]; state.currentPageId=state.pages[0].id;
     state.notice = `Loaded ${selected.name}. You can customize it now.`;
     render();
   });
@@ -143,6 +162,7 @@ function render() {
     state.projectId = null; state.currentVersion = null; state.projectName = "My Barkalmo Website";
     state.templateId = templates[0].id; state.mode = "visual"; state.html = templates[0].html;
     state.css = templates[0].css; state.js = templates[0].js; state.content = {...templates[0].contentFields};
+    state.pages=[{id:crypto.randomUUID(),name:"Home",path:"index",html:state.html,content:{...state.content}}]; state.currentPageId=state.pages[0].id;
     state.notice = "New project ready. Save draft to create it in your account cloud."; render();
   });
   root.querySelector("#export-site").addEventListener("click", exportSite);
@@ -194,8 +214,8 @@ function readCodeFields() {
 async function saveDraft() {
   if (state.mode === "code") readCodeFields();
   const draft = {
-    projectName: state.projectName, templateId: state.templateId, html: state.html,
-    css: state.css, js: state.js, content: state.content, savedAt: new Date().toISOString()
+    projectName: state.projectName, templateId: state.templateId, html: encodePages(),
+    css: state.css, js: state.js, content: state.content, pages: state.pages, savedAt: new Date().toISOString()
   };
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(draft)); } catch {}
   const button = root.querySelector("#save-draft");
@@ -203,7 +223,8 @@ async function saveDraft() {
   try {
     const token = await window.barkalmoAuth?.getAccessToken?.();
     if (!token) { state.notice = "Draft saved in this browser. Sign in to sync projects to your Barkalmo account."; return; }
-    const snapshot = {templateId:state.templateId,mode:state.mode==="code"?"custom-code":state.mode,html:state.html,css:state.css,js:state.js,contentFields:state.content,customCodeEnabled:true};
+    syncPage();
+    const snapshot = {templateId:state.templateId,mode:state.mode==="code"?"custom-code":state.mode,html:encodePages(),css:state.css,js:state.js,contentFields:state.content,customCodeEnabled:true};
     const result = state.projectId
       ? await api.request("/api/v1/builder/projects/"+encodeURIComponent(state.projectId),{method:"PUT",body:{name:state.projectName,expectedVersion:state.currentVersion,snapshot}})
       : await api.request("/api/v1/builder/projects",{method:"POST",body:{name:state.projectName,snapshot}});
@@ -237,8 +258,9 @@ async function openCloudProject(projectId) {
     state.projectId = project.projectId; state.currentVersion = project.currentVersion;
     state.projectName = project.name; state.templateId = project.templateId;
     state.mode = project.mode==="custom-code"?"code":"visual";
-    state.html = project.html; state.css = project.css; state.js = project.js;
-    state.content = {...project.contentFields};
+    state.pages = decodePages(project.html, project.contentFields); state.currentPageId=state.pages[0].id;
+    state.html = state.pages[0].html; state.css = project.css; state.js = project.js;
+    state.content = {...state.pages[0].content};
     state.notice = "Loaded "+project.name+" · version "+project.currentVersion+".";
   } catch(error) { state.notice = error.message||"The selected project could not be loaded."; }
   render();
@@ -263,10 +285,11 @@ function restoreDraft() {
     if (!saved || !templates.some(template => template.id === saved.templateId)) return;
     state.projectName = saved.projectName || state.projectName;
     state.templateId = saved.templateId;
-    state.html = saved.html || "";
+    state.pages = Array.isArray(saved.pages) && saved.pages.length ? saved.pages : decodePages(saved.html, saved.content); state.currentPageId=state.pages[0].id;
+    state.html = state.pages[0].html || "";
     state.css = saved.css || "";
     state.js = saved.js || "";
-    state.content = saved.content && typeof saved.content === "object" ? saved.content : { ...templates.find(t => t.id === saved.templateId).contentFields };
+    state.content = { ...state.pages[0].content };
     state.notice = "Restored the draft saved in this browser.";
   } catch {
     state.notice = "A saved draft could not be read; starting with a template.";
@@ -274,5 +297,6 @@ function restoreDraft() {
 }
 
 restoreDraft();
+if (!state.pages.length) { state.pages=[{id:crypto.randomUUID(),name:"Home",path:"index",html:state.html,content:{...state.content}}]; state.currentPageId=state.pages[0].id; }
 render();
 loadCloudProjects();
