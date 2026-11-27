@@ -8,7 +8,7 @@ const secret="sk_test_academy_fixture";
 function req(path,method="GET",body,headers=new Headers()){return {identity:{subject:actor},pathname:path,method,body:body===undefined?undefined:new TextEncoder().encode(JSON.stringify(body)),headers};}
 function setup({caps=[],fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/example",access_code:"access-example"}}),{status:200}),items=[{id:"33333333-3333-4333-8333-333333333333",itemType:"course_fee",description:"Course fee · Data Analysis",amount:"3000.00",currency:"KES",paid:"0.00",arrears:"3000.00"}]}={}){
  const calls=[];
- const client={query:async(sql,values=[])=>{calls.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};return {rowCount:1,rows:[]};},release(){}};
+ const client={query:async(sql,values=[])=>{calls.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};if(sql.includes("select coalesce(sum(i.amount)"))return {rowCount:1,rows:[{total:"3000.00",paid:"0.00"}]};if(sql.includes("select coalesce(sum(amount),0)::numeric(12,2) as amount"))return {rowCount:1,rows:[{amount:"0.00"}]};if(sql.includes("insert into academy_private.billing_payments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444"}]};return {rowCount:1,rows:[]};},release(){}};
  const pool={query:async(sql,values=[])=>{calls.push({sql,values});
   if(sql.includes("select activation_fee_amount"))return {rowCount:1,rows:[{amount:"500.00",currency:"KES"}]};
   if(sql.includes("select count(*)::int as count"))return {rowCount:1,rows:[{count:1}]};
