@@ -1,93 +1,134 @@
+import {randomBytes,createHash} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const hash=v=>createHash("sha256").update(v).digest("hex");
 function bodyOf(bytes){if(!(bytes instanceof Uint8Array))return null;try{const v=JSON.parse(new TextDecoder().decode(bytes));return object(v)?v:null;}catch{return null;}}
+function clean(v,max){return text(v)?v.trim().slice(0,max):null;}
 export function createHybridCyberDispatch({pool,resolveAccess}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Hybrid Cyber requires a transaction-capable database pool.");
  if(typeof resolveAccess!=="function")throw new TypeError("Hybrid Cyber requires the trusted access resolver.");
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
+  const adminRoute=route.id.startsWith("hybrid-cyber-admin-")||route.id.startsWith("hybrid-cyber-operations-");
+  const careRoute=route.id.startsWith("hybrid-cyber-care-");
   try{
-   if(route.id==="hybrid-cyber-operations-queue"||route.id==="hybrid-cyber-operations-update"){
-    if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified operator account is required.");
-    const access=await resolveAccess({accountId:actor});
-    const capabilities=Array.isArray(access?.capabilities)?access.capabilities:[];
-    if(!capabilities.includes("cyber:operations:use")&&!capabilities.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Cyber operations permission is required.");
-   }
-   if(route.id==="hybrid-cyber-admin-catalogue"&&req.method==="GET"){
-    const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,s.active,s.sort_order,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\",p.version as \"pricingVersion\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key order by s.sort_order,s.name");
-    return reply(200,{data:q.rows});
-   }
-   if(route.id==="hybrid-cyber-admin-catalogue-update"&&req.method==="PATCH"){
-    const match=new RegExp("^/api/admin/hybrid-cyber/services/([a-z][a-z0-9-]{2,60})$").exec(req.pathname);
-    if(!match)return fail(404,"SERVICE_NOT_FOUND","The service was not found.");
-    const b=bodyOf(req.body);
-    if(!b||!text(b.name)||b.name.trim().length<2||b.name.trim().length>120||!(b.description===undefined||typeof b.description==="string")||(b.description||"").length>1200||!Array.isArray(b.modes)||!b.modes.length||b.modes.some(x=>!["remote","onsite"].includes(x))||new Set(b.modes).size!==b.modes.length||typeof b.active!=="boolean"||!["unset","free","fixed","quote_required","usage_based","rule_based"].includes(b.pricingMode)||! /^[A-Z]{3}$/.test(b.currency||"KES")||!(b.turnaround===undefined||typeof b.turnaround==="string")||(b.turnaround||"").length>120)return fail(400,"INVALID_SERVICE","Check the service details, delivery modes, currency and pricing mode.");
-    const amount=b.pricingMode==="fixed"?Number(b.priceAmount):null;
-    if(b.pricingMode==="fixed"&&(!Number.isFinite(amount)||amount<0))return fail(400,"INVALID_PRICE","A fixed price must be a non-negative amount.");
-    const client=await pool.connect();
-    try{
-     await client.query("begin");
-     const current=await client.query("select service_key from cyber_private.service_catalogue where service_key=$1 for update",[match[1]]);
-     if(!current.rowCount){await client.query("rollback");return fail(404,"SERVICE_NOT_FOUND","The service was not found.");}
-     await client.query("update cyber_private.service_catalogue set name=$2,description=$3,delivery_modes=$4,estimated_turnaround=$5,active=$6,updated_at=now() where service_key=$1",[match[1],b.name.trim(),(b.description||"").trim(),b.modes,b.turnaround?.trim()||"To be confirmed",b.active]);
-     await client.query("insert into billing_private.service_pricing(service_key,product_area,service_name,description,pricing_mode,amount,currency,billing_unit,active,updated_by_account_id) values($1,'cyber',$2,$3,$4,$5,$6,$7,true,$8) on conflict(service_key) do update set service_name=excluded.service_name,description=excluded.description,pricing_mode=excluded.pricing_mode,amount=excluded.amount,currency=excluded.currency,billing_unit=excluded.billing_unit,active=true,version=billing_private.service_pricing.version+1,updated_by_account_id=excluded.updated_by_account_id,updated_at=now()",["cyber."+match[1],b.name.trim(),(b.description||"").trim(),b.pricingMode,amount,b.currency,b.billingUnit?.trim()||null,actor]);
-     await client.query("commit");
-     return reply(200,{data:{id:match[1],updated:true}});
-    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+   if(adminRoute||careRoute){
+    if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified staff account is required.");
+    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
+    const needed=careRoute?"cyber:care:manage":"cyber:operations:use";
+    if(!caps.includes(needed)&&!caps.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","You do not have permission to use this Hybrid Cyber workspace.");
    }
    if(route.id==="hybrid-cyber-public-catalogue"&&req.method==="GET"){
     const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.active=true order by s.sort_order,s.name");
     return reply(200,{data:q.rows});
    }
+   if(route.id==="hybrid-cyber-public-updates"&&req.method==="GET"){
+    const q=await pool.query("select id,title,body,category,starts_at as \"startsAt\",ends_at as \"endsAt\",created_at as \"createdAt\" from cyber_private.public_updates where status='published' and (starts_at is null or starts_at<=now()) and (ends_at is null or ends_at>now()) order by created_at desc limit 30");
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-public-contacts"&&req.method==="GET"){
+    const q=await pool.query("select display_name as \"displayName\",role_title as \"roleTitle\",email,phone,whatsapp,is_primary as \"isPrimary\" from cyber_private.official_contacts where active=true order by is_primary desc,sort_order,display_name");
+    return reply(200,{data:q.rows});
+   }
    if(route.id==="hybrid-cyber-customer-create"&&req.method==="POST"){
-    if(!text(actor))return fail(401,"AUTH_REQUIRED","Sign in to submit a service request.");
     const b=bodyOf(req.body);
-    if(!b||!text(b.serviceId)||!["remote","onsite"].includes(b.deliveryMode)||!text(b.summary)||b.summary.trim().length<8||b.summary.length>180||!(b.details===undefined||typeof b.details==="string")||(b.details||"").length>5000||!["ecosystem","phone","email"].includes(b.preferredContact||"ecosystem"))return fail(400,"INVALID_REQUEST","Select a service and delivery mode, and provide a short description.");
-    const service=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode,p.amount,p.currency from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
+    if(!b||!text(b.serviceId)||!["remote","onsite"].includes(b.deliveryMode)||!text(b.summary)||b.summary.trim().length<8||b.summary.length>180||!(b.details===undefined||typeof b.details==="string")||(b.details||"").length>5000||!["ecosystem","phone","email"].includes(b.preferredContact||"ecosystem"))return fail(400,"INVALID_REQUEST","Select a service, delivery mode and provide a request summary.");
+    if(!actor&&(!text(b.customerName)||b.customerName.trim().length>120||!text(b.contactEmail)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.contactEmail)||b.contactEmail.length>254))return fail(400,"GUEST_CONTACT_REQUIRED","Guest applications require your name and a valid email address.");
+    if(!actor&&!text(b.contactPhone))return fail(400,"GUEST_PHONE_REQUIRED","Please provide a phone number so the service team can reach you.");
+    if(actor){const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("cyber:request:create")&&!access?.capabilities?.includes("cyber:operations:use")&&!access?.capabilities?.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Your account cannot submit Hybrid Cyber requests.");}
+    const service=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!service.rowCount||!service.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is not currently available.");
-    if(!service.rows[0].pricing_mode||service.rows[0].pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","The administrator must configure this service price or mark it free before requests can proceed.");
-    const client=await pool.connect();
+    if(!service.rows[0].pricing_mode||service.rows[0].pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","This service is not accepting requests until its administrator configures pricing or marks it free.");
+    const guestToken=actor?null:randomBytes(32).toString("base64url"),client=await pool.connect();
     try{
      await client.query("begin");
-     const q=await client.query("insert into cyber_private.service_requests(customer_account_id,service_key,delivery_mode,contact_phone,preferred_contact,preferred_time,summary,details) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,reference,service_key as \"serviceId\",delivery_mode as \"deliveryMode\",status,version,created_at as \"createdAt\"",[actor,b.serviceId,b.deliveryMode,text(b.contactPhone)?b.contactPhone.trim().slice(0,30):null,b.preferredContact||"ecosystem",text(b.preferredTime)?b.preferredTime.trim().slice(0,120):null,b.summary.trim(),text(b.details)?b.details.trim():""]);
-     await client.query("insert into cyber_private.service_request_events(request_id,actor_account_id,event_type,to_status,note) values($1,$2,'request_created','received','Customer submitted a service request.')",[q.rows[0].id,actor]);
-     await client.query("commit");return reply(201,{data:q.rows[0]});
+     const q=await client.query("insert into cyber_private.service_requests(customer_account_id,service_key,delivery_mode,contact_phone,preferred_contact,preferred_time,summary,details,guest_name,guest_email,guest_token_hash,guest_token_expires_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,case when $11::text is null then null else now()+interval '30 days' end) returning id,reference,service_key as \"serviceId\",delivery_mode as \"deliveryMode\",status,version,created_at as \"createdAt\"",[actor||null,b.serviceId,b.deliveryMode,clean(b.contactPhone,30),b.preferredContact||"ecosystem",clean(b.preferredTime,120),b.summary.trim(),clean(b.details,5000)||"",actor?null:b.customerName.trim(),actor?null:b.contactEmail.trim().toLowerCase(),guestToken?hash(guestToken):null]);
+     await client.query("insert into cyber_private.service_request_events(request_id,actor_account_id,event_type,to_status,note) values($1,$2,'request_created','received',$3)",[q.rows[0].id,actor||null,actor?"Customer submitted a service request.":"Guest submitted a service request."]);
+     await client.query("commit");return reply(201,{data:{...q.rows[0],guestTrackingToken:guestToken||undefined}});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-customer-list"&&req.method==="GET"){
-    if(!text(actor))return fail(401,"AUTH_REQUIRED","Sign in to view your requests.");
+    if(!text(actor))return fail(401,"AUTH_REQUIRED","Sign in to view requests linked to your account.");
     const q=await pool.query("select r.id,r.reference,r.service_key as \"serviceId\",s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.version,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.customer_account_id=$1 order by r.created_at desc limit 100",[actor]);
     return reply(200,{data:q.rows});
    }
+   if(route.id==="hybrid-cyber-guest-track"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!text(b.reference)||!text(b.token))return fail(400,"INVALID_TRACKING_DETAILS","Enter your request reference and private tracking token.");
+    const q=await pool.query("select r.reference,s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.reference=$1 and r.guest_token_hash=$2 and r.guest_token_expires_at>now() and r.customer_account_id is null",[b.reference.trim().toUpperCase(),hash(b.token)]);
+    if(!q.rowCount)return fail(404,"TRACKING_NOT_FOUND","No matching guest request was found. Check the reference and token.");
+    return reply(200,{data:q.rows[0]});
+   }
+   if(route.id==="hybrid-cyber-admin-catalogue"&&req.method==="GET"){
+    const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,s.active,s.sort_order,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\",p.version as \"pricingVersion\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key order by s.sort_order,s.name");return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-admin-catalogue-update"&&req.method==="PATCH"){
+    const m=/^\/api\/admin\/hybrid-cyber\/services\/([a-z][a-z0-9-]{2,60})$/.exec(req.pathname),b=bodyOf(req.body);
+    if(!m)return fail(404,"SERVICE_NOT_FOUND","The service was not found.");
+    if(!b||!text(b.name)||b.name.trim().length<2||b.name.trim().length>120||typeof b.description!=="string"||b.description.length>1200||!Array.isArray(b.modes)||!b.modes.length||b.modes.some(x=>!["remote","onsite"].includes(x))||new Set(b.modes).size!==b.modes.length||typeof b.active!=="boolean"||!["unset","free","fixed","quote_required","usage_based","rule_based"].includes(b.pricingMode)||! /^[A-Z]{3}$/.test(b.currency||"KES")||!Number.isInteger(b.sortOrder??100))return fail(400,"INVALID_SERVICE","Check the service name, description, delivery, pricing and display order.");
+    const amount=b.pricingMode==="fixed"?Number(b.priceAmount):null;if(b.pricingMode==="fixed"&&(!Number.isFinite(amount)||amount<0))return fail(400,"INVALID_PRICE","A fixed price must be a non-negative amount.");
+    const c=await pool.connect();try{await c.query("begin");const current=await c.query("select service_key from cyber_private.service_catalogue where service_key=$1 for update",[m[1]]);if(!current.rowCount){await c.query("rollback");return fail(404,"SERVICE_NOT_FOUND","The service was not found.");}
+     await c.query("update cyber_private.service_catalogue set name=$2,description=$3,delivery_modes=$4,estimated_turnaround=$5,active=$6,sort_order=$7,updated_at=now() where service_key=$1",[m[1],b.name.trim(),b.description.trim(),b.modes,clean(b.turnaround,120)||"To be confirmed",b.active,b.sortOrder??100]);
+     await c.query("insert into billing_private.service_pricing(service_key,product_area,service_name,description,pricing_mode,amount,currency,billing_unit,active,updated_by_account_id) values($1,'cyber',$2,$3,$4,$5,$6,$7,true,$8) on conflict(service_key) do update set service_name=excluded.service_name,description=excluded.description,pricing_mode=excluded.pricing_mode,amount=excluded.amount,currency=excluded.currency,billing_unit=excluded.billing_unit,active=true,version=billing_private.service_pricing.version+1,updated_by_account_id=excluded.updated_by_account_id,updated_at=now()",["cyber."+m[1],b.name.trim(),b.description.trim(),b.pricingMode,amount,b.currency,clean(b.billingUnit,80),actor]);await c.query("commit");return reply(200,{data:{id:m[1],updated:true}});
+    }catch(e){await c.query("rollback").catch(()=>{});throw e;}finally{c.release();}
+   }
    if(route.id==="hybrid-cyber-operations-queue"&&req.method==="GET"){
-    const q=await pool.query("select r.id,r.reference,r.customer_account_id as \"customerAccountId\",r.service_key as \"serviceId\",s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.contact_phone as \"contactPhone\",r.preferred_contact as \"preferredContact\",r.summary,r.details,r.status,r.assigned_operator_id as \"assignedOperatorId\",r.quoted_amount as \"quotedAmount\",r.quote_currency as \"quoteCurrency\",r.version,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key order by case when r.status in ('received','triaged','awaiting_customer','quoted','in_progress','ready_for_review') then 0 else 1 end,r.created_at asc limit 250");
-    return reply(200,{data:q.rows});
+    const q=await pool.query("select r.id,r.reference,r.customer_account_id as \"customerAccountId\",r.guest_name as \"guestName\",r.guest_email as \"guestEmail\",r.service_key as \"serviceId\",s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.contact_phone as \"contactPhone\",r.preferred_contact as \"preferredContact\",r.summary,r.details,r.status,r.assigned_operator_id as \"assignedOperatorId\",r.quoted_amount as \"quotedAmount\",r.quote_currency as \"quoteCurrency\",r.version,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key order by case when r.status in ('received','triaged','awaiting_customer','quoted','in_progress','ready_for_review') then 0 else 1 end,r.created_at asc limit 250");return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-operations-update"&&req.method==="PATCH"){
-    const match=new RegExp("^/api/admin/hybrid-cyber/requests/([0-9a-f-]{36})$").exec(req.pathname);
-    if(!match||!UUID.test(match[1]))return fail(404,"REQUEST_NOT_FOUND","The service request was not found.");
-    const b=bodyOf(req.body),allowed=new Set(["received","triaged","awaiting_customer","quoted","in_progress","ready_for_review","completed","cancelled"]);
-    if(!b||!Number.isSafeInteger(b.expectedVersion)||!allowed.has(b.status)||!(b.note===undefined||typeof b.note==="string")||(b.note||"").length>2000)return fail(400,"INVALID_UPDATE","Provide the next status, current version and an optional note.");
-    const client=await pool.connect();
-    try{
-     await client.query("begin");
-     const current=await client.query("select status,version from cyber_private.service_requests where id=$1 for update",[match[1]]);
-     if(!current.rowCount){await client.query("rollback");return fail(404,"REQUEST_NOT_FOUND","The service request was not found.");}
-     if(current.rows[0].version!==b.expectedVersion){await client.query("rollback");return fail(409,"STALE_REQUEST","The request changed. Reload the queue before updating.");}
-     const from=current.rows[0].status,transitions={received:["triaged","cancelled"],triaged:["awaiting_customer","quoted","in_progress","cancelled"],awaiting_customer:["triaged","quoted","cancelled"],quoted:["in_progress","cancelled"],in_progress:["awaiting_customer","ready_for_review","completed","cancelled"],ready_for_review:["in_progress","completed"],completed:[],cancelled:[]};
-     if(!transitions[from]?.includes(b.status)){await client.query("rollback");return fail(409,"INVALID_STATUS_TRANSITION","That status change is not allowed.");}
-     const amount=b.quotedAmount===undefined?null:Number(b.quotedAmount);
-     if(b.status==="quoted"&&(!Number.isFinite(amount)||amount<0)){await client.query("rollback");return fail(400,"INVALID_QUOTE","A valid non-negative quote amount is required.");}
-     const q=await client.query("update cyber_private.service_requests set status=$2,assigned_operator_id=coalesce($3,assigned_operator_id),quoted_amount=case when $4::numeric is null then quoted_amount else $4::numeric end,version=version+1,updated_at=now() where id=$1 and version=$5 returning id,reference,status,version,assigned_operator_id as \"assignedOperatorId\",quoted_amount as \"quotedAmount\",quote_currency as \"quoteCurrency\",updated_at as \"updatedAt\"",[match[1],b.status,text(b.assignedOperatorId)?b.assignedOperatorId.trim().slice(0,128):actor,b.quotedAmount===undefined?null:amount,b.expectedVersion]);
-     await client.query("insert into cyber_private.service_request_events(request_id,actor_account_id,event_type,from_status,to_status,note) values($1,$2,'status_changed',$3,$4,$5)",[match[1],actor,from,b.status,text(b.note)?b.note.trim():null]);
-     await client.query("commit");return reply(200,{data:q.rows[0]});
-    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+    const m=/^\/api\/admin\/hybrid-cyber\/requests\/([0-9a-f-]{36})$/.exec(req.pathname),b=bodyOf(req.body),allowed=new Set(["received","triaged","awaiting_customer","quoted","in_progress","ready_for_review","completed","cancelled"]);
+    if(!m||!UUID.test(m[1]))return fail(404,"REQUEST_NOT_FOUND","The service request was not found.");
+    if(!b||!Number.isSafeInteger(b.expectedVersion)||!allowed.has(b.status)||!(b.note===undefined||typeof b.note==="string")||(b.note||"").length>2000)return fail(400,"INVALID_UPDATE","Provide the next status, current version and optional note.");
+    const c=await pool.connect();try{await c.query("begin");const current=await c.query("select status,version from cyber_private.service_requests where id=$1 for update",[m[1]]);if(!current.rowCount){await c.query("rollback");return fail(404,"REQUEST_NOT_FOUND","The service request was not found.");}if(current.rows[0].version!==b.expectedVersion){await c.query("rollback");return fail(409,"STALE_REQUEST","The request changed. Reload the queue before updating.");}
+     const from=current.rows[0].status,transitions={received:["triaged","cancelled"],triaged:["awaiting_customer","quoted","in_progress","cancelled"],awaiting_customer:["triaged","quoted","cancelled"],quoted:["in_progress","cancelled"],in_progress:["awaiting_customer","ready_for_review","completed","cancelled"],ready_for_review:["in_progress","completed"],completed:[],cancelled:[]};if(!transitions[from]?.includes(b.status)){await c.query("rollback");return fail(409,"INVALID_STATUS_TRANSITION","That status change is not allowed.");}
+     const amount=b.quotedAmount===undefined?null:Number(b.quotedAmount);if(b.status==="quoted"&&(!Number.isFinite(amount)||amount<0)){await c.query("rollback");return fail(400,"INVALID_QUOTE","A valid quote amount is required.");}
+     const q=await c.query("update cyber_private.service_requests set status=$2,assigned_operator_id=coalesce($3,assigned_operator_id),quoted_amount=case when $4::numeric is null then quoted_amount else $4::numeric end,version=version+1,updated_at=now() where id=$1 and version=$5 returning id,reference,status,version,assigned_operator_id as \"assignedOperatorId\",quoted_amount as \"quotedAmount\",quote_currency as \"quoteCurrency\",updated_at as \"updatedAt\"",[m[1],b.status,clean(b.assignedOperatorId,128)||actor,b.quotedAmount===undefined?null:amount,b.expectedVersion]);
+     await c.query("insert into cyber_private.service_request_events(request_id,actor_account_id,event_type,from_status,to_status,note) values($1,$2,'status_changed',$3,$4,$5)",[m[1],actor,from,b.status,clean(b.note,2000)]);await c.query("commit");return reply(200,{data:q.rows[0]});
+    }catch(e){await c.query("rollback").catch(()=>{});throw e;}finally{c.release();}
+   }
+   if(route.id==="hybrid-cyber-admin-updates"){
+    if(req.method==="GET"){const q=await pool.query("select id,title,body,category,status,starts_at as \"startsAt\",ends_at as \"endsAt\",created_at as \"createdAt\" from cyber_private.public_updates order by created_at desc limit 100");return reply(200,{data:q.rows});}
+    const b=bodyOf(req.body),m=/^\/api\/admin\/hybrid-cyber\/updates(?:\/([0-9a-f-]{36}))?$/.exec(req.pathname);
+    if(!m)return fail(404,"UPDATE_NOT_FOUND","Update not found.");
+    if(req.method==="POST"||req.method==="PATCH"){
+     if(!b||!text(b.title)||b.title.length>140||!text(b.body)||b.body.length>3000||!["announcement","offer","service_change","notice"].includes(b.category||"announcement")||!["draft","published","archived"].includes(b.status||"draft"))return fail(400,"INVALID_UPDATE","Enter a title, update text, category and publication status.");
+     const values=[b.title.trim(),b.body.trim(),b.category||"announcement",b.status||"draft",b.startsAt||null,b.endsAt||null,actor];
+     if(req.method==="POST"){const q=await pool.query("insert into cyber_private.public_updates(title,body,category,status,starts_at,ends_at,created_by) values($1,$2,$3,$4,$5,$6,$7) returning id,title,status",[...values]);return reply(201,{data:q.rows[0]});}
+     if(!m[1]||!UUID.test(m[1]))return fail(404,"UPDATE_NOT_FOUND","Update not found.");const q=await pool.query("update cyber_private.public_updates set title=$2,body=$3,category=$4,status=$5,starts_at=$6,ends_at=$7,updated_at=now() where id=$1 returning id,title,status",[m[1],...values.slice(0,6)]);return q.rowCount?reply(200,{data:q.rows[0]}):fail(404,"UPDATE_NOT_FOUND","Update not found.");
+    }
+    if(req.method==="DELETE"){if(!m[1]||!UUID.test(m[1]))return fail(404,"UPDATE_NOT_FOUND","Update not found.");const q=await pool.query("delete from cyber_private.public_updates where id=$1 returning id",[m[1]]);return q.rowCount?reply(200,{data:{deleted:true}}):fail(404,"UPDATE_NOT_FOUND","Update not found.");}
+   }
+   if(route.id==="hybrid-cyber-admin-contacts"){
+    if(req.method==="GET"){const q=await pool.query("select id,display_name as \"displayName\",role_title as \"roleTitle\",email,phone,whatsapp,is_primary as \"isPrimary\",active,sort_order as \"sortOrder\" from cyber_private.official_contacts order by active desc,is_primary desc,sort_order");return reply(200,{data:q.rows});}
+    const b=bodyOf(req.body),m=/^\/api\/admin\/hybrid-cyber\/contacts(?:\/([0-9a-f-]{36}))?$/.exec(req.pathname);
+    if(!m)return fail(404,"CONTACT_NOT_FOUND","Contact not found.");
+    if(req.method==="POST"||req.method==="PATCH"){
+     if(!b||!text(b.displayName)||b.displayName.length>120||!text(b.roleTitle)||b.roleTitle.length>120||![b.email,b.phone,b.whatsapp].some(text)||!(b.email===undefined||b.email===null||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))||typeof (b.active??true)!=="boolean")return fail(400,"INVALID_CONTACT","Provide a name, role and at least one valid contact method.");
+     const v=[b.displayName.trim(),b.roleTitle.trim(),clean(b.email,254),clean(b.phone,30),clean(b.whatsapp,30),b.isPrimary===true,b.active??true,Number.isInteger(b.sortOrder)?b.sortOrder:100,actor];
+     if(req.method==="POST"){const q=await pool.query("insert into cyber_private.official_contacts(display_name,role_title,email,phone,whatsapp,is_primary,active,sort_order,updated_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id,display_name as \"displayName\"",[...v]);return reply(201,{data:q.rows[0]});}
+     if(!m[1]||!UUID.test(m[1]))return fail(404,"CONTACT_NOT_FOUND","Contact not found.");const q=await pool.query("update cyber_private.official_contacts set display_name=$2,role_title=$3,email=$4,phone=$5,whatsapp=$6,is_primary=$7,active=$8,sort_order=$9,updated_by=$10,updated_at=now() where id=$1 returning id,display_name as \"displayName\"",[m[1],...v]);return q.rowCount?reply(200,{data:q.rows[0]}):fail(404,"CONTACT_NOT_FOUND","Contact not found.");
+    }
+    if(req.method==="DELETE"){if(!m[1]||!UUID.test(m[1]))return fail(404,"CONTACT_NOT_FOUND","Contact not found.");const q=await pool.query("update cyber_private.official_contacts set active=false,updated_by=$2,updated_at=now() where id=$1 returning id",[m[1],actor]);return q.rowCount?reply(200,{data:{deactivated:true}}):fail(404,"CONTACT_NOT_FOUND","Contact not found.");}
+   }
+   if(route.id==="hybrid-cyber-care-create"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!text(b.subject)||b.subject.length>160||!text(b.message)||b.message.length>4000||!["chat","call","email","web"].includes(b.channel||"web"))return fail(400,"INVALID_CASE","Provide a subject and message.");
+    if(!actor&&(!text(b.customerName)||b.customerName.length>120||(!text(b.email)&&!text(b.phone))))return fail(400,"GUEST_CONTACT_REQUIRED","Please provide your name and an email address or phone number.");
+    const q=await pool.query("insert into cyber_private.customer_care_cases(customer_account_id,guest_name,guest_email,guest_phone,channel,subject,message) values($1,$2,$3,$4,$5,$6,$7) returning id,reference,status,created_at as \"createdAt\"",[actor||null,actor?null:b.customerName.trim(),actor?null:clean(b.email,254),actor?null:clean(b.phone,30),b.channel||"web",b.subject.trim(),b.message.trim()]);
+    await pool.query("insert into cyber_private.customer_care_events(case_id,actor_account_id,event_type,note) values($1,$2,'case_created','Customer care enquiry received.')",[q.rows[0].id,actor||null]);return reply(201,{data:q.rows[0]});
+   }
+   if(route.id==="hybrid-cyber-care-queue"&&req.method==="GET"){
+    const q=await pool.query("select id,reference,customer_account_id as \"customerAccountId\",guest_name as \"guestName\",guest_email as \"guestEmail\",guest_phone as \"guestPhone\",channel,subject,message,status,assigned_to as \"assignedTo\",internal_note as \"internalNote\",version,created_at as \"createdAt\",updated_at as \"updatedAt\" from cyber_private.customer_care_cases order by case when status in ('open','assigned','waiting_customer') then 0 else 1 end,created_at asc limit 300");return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-care-update"&&req.method==="PATCH"){
+    const m=/^\/api\/admin\/hybrid-cyber\/customer-care\/([0-9a-f-]{36})$/.exec(req.pathname),b=bodyOf(req.body);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    if(!b||!Number.isInteger(b.expectedVersion)||!["open","assigned","waiting_customer","resolved","closed"].includes(b.status)||!(b.internalNote===undefined||typeof b.internalNote==="string"))return fail(400,"INVALID_CASE_UPDATE","Provide a valid status and version.");
+    const q=await pool.query("update cyber_private.customer_care_cases set status=$2,assigned_to=$3,internal_note=$4,version=version+1,updated_at=now() where id=$1 and version=$5 returning id,reference,status,version,updated_at as \"updatedAt\"",[m[1],b.status,clean(b.assignedTo,128),clean(b.internalNote,2000),b.expectedVersion]);
+    return q.rowCount?reply(200,{data:q.rows[0]}):fail(409,"STALE_CASE","Case changed or no longer exists. Refresh the queue.");
    }
    return fail(404,"ROUTE_NOT_FOUND","The requested Hybrid Cyber route was not found.");
-  }catch{return fail(503,"HYBRID_CYBER_UNAVAILABLE","Hybrid Cyber services are temporarily unavailable.");}
+  }catch(error){return fail(503,"HYBRID_CYBER_UNAVAILABLE","Hybrid Cyber services are temporarily unavailable.");}
  };
 }
