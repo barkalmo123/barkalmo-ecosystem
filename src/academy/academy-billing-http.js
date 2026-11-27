@@ -107,12 +107,11 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
       coalesce(sum(coalesce(paid.amount,0)),0)::numeric(12,2) as "paidAmount",
       greatest(coalesce(sum(i.amount),0)-coalesce(sum(coalesce(paid.amount,0)),0),0)::numeric(12,2) as balance,
       count(distinct i.enrollment_id)::int as "courseCount",
-      max(coalesce(pay.created_at,a.created_at)) as "lastActivity"
+      (select max(p.created_at) from academy_private.billing_payments p where p.billing_account_id=a.id) as "lastActivity"
      from academy_private.learner_billing_accounts a
      left join identity_private.accounts x on x.id=a.learner_account_id
      left join academy_private.billing_items i on i.billing_account_id=a.id
      left join (select billing_item_id,sum(amount) as amount from academy_private.billing_allocations group by billing_item_id) paid on paid.billing_item_id=i.id
-     left join academy_private.billing_payments pay on pay.billing_account_id=a.id
      group by a.id,a.learner_account_id,a.currency,x.email order by balance desc,a.created_at desc limit 500`);
     return send(200,{data:{payments:rows.rows,learners:learners.rows,summary:totals.rows[0]||{paymentCount:0,pendingCount:0,paidCount:0,failedCount:0,paidAmount:0}},message:"Academy payment reconciliation and learner balances loaded. Balances are derived from invoice items and verified allocations."});
    }
