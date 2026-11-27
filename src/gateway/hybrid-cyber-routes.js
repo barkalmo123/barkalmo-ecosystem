@@ -5,6 +5,7 @@ export const hybridCyberRoutes = Object.freeze([
  Object.freeze({id:"hybrid-cyber-public-updates",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/updates",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-public-contacts",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/contacts",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-customer-create",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/requests",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-deliverable-download",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/requests/download",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-payment-initialize",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/payments/initialize",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-payment-verify",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/payments/verify",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-paystack-webhook",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/paystack-webhook",methods:["POST"],authenticationRequired:false,requiredCapabilities:[]}),
