@@ -61,3 +61,9 @@ test("tutor integrity review is evidence-based and does not alter the grade",asy
  const r=await dispatch({id:"academy-tutor-assessment-reviews"},req("/api/tutor/academy/assessment-reviews/attempt/66666666-6666-4666-8666-666666666666","PATCH",{reviewStatus:"flagged",reviewNote:"Learner declaration requires a follow-up conversation."}));
  assert.equal(r.status,200);assert.equal(values[1],"flagged");assert.match(values[2],/follow-up/);
 });
+
+test("learner starts a server-timed assessment attempt",async()=>{
+ const {dispatch,calls}=setup();
+ const r=await dispatch({id:"academy-learner-assessment-attempt"},req("/api/academy/assessments/"+assessmentId+"/attempts/start","POST",{}));
+ const data=await r.json();assert.equal(r.status,201);assert.equal(data.data.attemptId,"attempt-id");assert.ok(data.data.deadlineAt);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.assessment_attempts")));
+});
