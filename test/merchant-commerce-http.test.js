@@ -203,3 +203,19 @@ test("merchant must record a full refund before cancelling a paid order",async()
  assert.ok(!statements.some(sql=>sql.includes("update commerce.orders set fulfilment_status")));
  assert.ok(statements.includes("rollback"));
 });
+
+
+test("merchant product inventory response separates on-hand, reserved and available stock",async()=>{
+ const statements=[];let call=0;
+ const pool={query:async(sql,values)=>{statements.push(sql);call++;return call===1?{rows:[]}:{rows:[{productId:"product-1",stockQuantity:7,availableQuantity:7,stockOnHand:10,reservedQuantity:3,trackInventory:true}]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("GET","/v1/merchant/stores/store-1/products"));
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(result.data.items[0].stockOnHand,10);
+ assert.equal(result.data.items[0].reservedQuantity,3);
+ assert.equal(result.data.items[0].availableQuantity,7);
+ assert.match(statements[1],/sale-reserved/);
+ assert.match(statements[1],/inventory_reservation_lines/);
+ assert.match(statements[1],/expires_at>now\(\)/);
+});
