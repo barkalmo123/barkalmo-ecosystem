@@ -65,7 +65,7 @@ export function validateEcosystemRoutes(routes = ecosystemRoutes) {
 const routeDispatcherIds = Object.freeze({
   "hr-employee-directory":"hrEmployeeOperations","hr-employee-create":"hrEmployeeOperations","hr-employee-item-write":"hrEmployeeOperations",
   "hr-departments-list":"hrEmployeeOperations","hr-departments-create":"hrEmployeeOperations","hr-departments-update":"hrEmployeeOperations","hr-departments-archive":"hrEmployeeOperations",
-  "hr-payroll-workflow":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
+  "hr-payroll-draft-create":"hrEmployeeOperations","hr-payroll-draft-list":"hrEmployeeOperations","hr-payroll-draft-actions":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
   "hr-workforce-positions":"hrWorkforcePlanning","hr-workforce-position-write":"hrWorkforcePlanning","hr-workforce-budgets":"hrWorkforcePlanning",
   "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",

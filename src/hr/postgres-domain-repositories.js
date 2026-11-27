@@ -27,6 +27,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  const payrollRepository={
   createDraft:async({payPeriod,entries,createdBy,reason,source})=>insert("payroll_draft",{payPeriod,period:payPeriod,entries,createdBy,reason,source,status:"draft",version:1}),
   get:({payrollId})=>get("payroll_draft",payrollId),
+  listDrafts:({payPeriod,limit=50})=>list("payroll_draft",{period:payPeriod,limit}),
   reviewDraft:async({payrollId,decision,reason,reviewedBy,expectedVersion,reviewedAt})=>update("payroll_draft",payrollId,expectedVersion,{status:decision,reason,reviewedBy,reviewedAt}),
   submitForApproval:async({payrollId,submittedBy,reason,expectedVersion})=>update("payroll_draft",payrollId,expectedVersion,{status:"pending_approval",submittedBy,reason})
  };
