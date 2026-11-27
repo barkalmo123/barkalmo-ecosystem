@@ -112,7 +112,9 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
       from commerce.merchant_tenants t left join lateral (select sum(commission_minor-reversed_minor) as total_commission_minor,sum(eligible_sales_minor) as total_sales_minor,count(*) as order_count from commerce.order_commissions oc where oc.tenant_id=t.tenant_id and oc.status in ('accrued','partially_reversed')) c on true
       where t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator'))
       order by t.created_at desc limit 50`,[accountId]);
-    return reply(200,{data:{terms:{version:MARKETPLACE_TERMS_VERSION,commissionRateBps:MARKETPLACE_COMMISSION_BPS,commissionPercent:2},items:q.rows}});
+    const commissions=await pool.query(`select tenant_id as "tenantId",order_id as "orderId",currency,eligible_sales_minor as "eligibleSalesMinor",rate_basis_points as "rateBasisPoints",commission_minor as "commissionMinor",reversed_minor as "reversedMinor",status,agreement_version as "agreementVersion",created_at as "createdAt" from commerce.order_commissions where tenant_id=any($1::text[]) order by created_at desc limit 200`,[q.rows.map(x=>x.tenantId)]);
+    const byTenant=new Map();for(const item of commissions.rows){const list=byTenant.get(item.tenantId)||[];list.push(item);byTenant.set(item.tenantId,list);}
+    return reply(200,{data:{terms:{version:MARKETPLACE_TERMS_VERSION,commissionRateBps:MARKETPLACE_COMMISSION_BPS,commissionPercent:2},items:q.rows.map(item=>({...item,commissions:byTenant.get(item.tenantId)||[]}))}});
    }
    if(request.method==="POST"&&request.pathname==="/v1/merchant/marketplace-agreement"){
     const input=body(request.body),tenantId=text(input.tenantId,"Business",128),reason="Merchant explicitly accepted Barkalmo marketplace maintenance commission terms";
