@@ -28,7 +28,7 @@ Configure the Paystack webhook URL as:
 
 `https://barkalmo-ecosystem-api.onrender.com/api/webhooks/paystack/academy`
 
-Set `BARKALMO_PUBLIC_APP_URL` on the API service to the actual public Academy/Ecosystem frontend origin. The callback returns learners to `/academy.html?payment=<reference>`; the callback is followed by server-side verification and is not itself treated as proof of payment.
+Set `BARKALMO_ACADEMY_PUBLIC_URL` on the API service to the actual public Academy/Ecosystem frontend origin. The callback returns learners to `/academy.html?payment=<reference>`; the callback is followed by server-side verification and is not itself treated as proof of payment.
 
 ## Payment integrity
 
