@@ -16,7 +16,7 @@ export function createProfessionalServicesDispatch({pool,resolveAccess}={}){
     if(!caps.includes("admin:products:manage"))return fail(403,"FORBIDDEN","Professional Services management permission is required.");
    }
    if(route.id==="professional-services-public-catalogue"&&req.method==="GET"){
-    const q=await pool.query("select service_key as id,name,category,description,delivery_modes as modes,estimated_turnaround as turnaround from professional_services_private.service_catalogue where active=true order by sort_order,name");
+    const q=await pool.query("select s.service_key as id,s.name,s.category,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\" from professional_services_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='professional.'||s.service_key where s.active=true order by s.sort_order,s.name");
     return reply(200,{data:q.rows});
    }
    if(route.id==="professional-services-customer-create"&&req.method==="POST"){
@@ -24,8 +24,9 @@ export function createProfessionalServicesDispatch({pool,resolveAccess}={}){
     const b=bodyOf(req.body);
     if(!b||!text(b.serviceId)||!text(b.title)||b.title.trim().length<5||b.title.length>140||!text(b.brief)||b.brief.trim().length<20||b.brief.length>1200||!(b.scopeDetails===undefined||typeof b.scopeDetails==="string")||(b.scopeDetails||"").length>6000||!["remote","onsite"].includes(b.deliveryMode)||!(b.budgetBand===undefined||b.budgetBand===null||["under-5k","5k-15k","15k-50k","50k-150k","150k-plus","discuss"].includes(b.budgetBand)))return fail(400,"INVALID_REQUEST","Complete the service, title, project brief and delivery mode.");
     if(b.preferredDeadline!==undefined&&b.preferredDeadline!==null&&!/^20\d{2}-\d{2}-\d{2}$/.test(b.preferredDeadline))return fail(400,"INVALID_DEADLINE","Preferred deadline must use YYYY-MM-DD.");
-    const svc=await pool.query("select service_key,delivery_modes from professional_services_private.service_catalogue where service_key=$1 and active=true",[b.serviceId]);
+    const svc=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode,p.amount,p.currency from professional_services_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='professional.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!svc.rowCount||!svc.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is unavailable.");
+    if(!svc.rows[0].pricing_mode||svc.rows[0].pricing_mode==="unset"||svc.rows[0].pricing_mode==="free"&&!svc.rows[0].amount===0)return fail(409,"PRICING_NOT_CONFIGURED","The administrator must configure this service price or mark it free before requests can proceed.");
     const client=await pool.connect();
     try{
      await client.query("begin");
