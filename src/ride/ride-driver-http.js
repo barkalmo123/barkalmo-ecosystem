@@ -33,6 +33,13 @@ export function createRideDriverDispatch({pool,resolveAccess,idFactory=randomUUI
    const q=await pool.query("update ride_private.driver_profiles set availability_status=$2,updated_at=now() where driver_account_id=$1 and verification_status='approved' and availability_status<>'busy' returning availability_status as \"availabilityStatus\"",[actor,v.status]);
    return q.rows[0]?out(200,{data:q.rows[0]}):err(409,"DRIVER_NOT_ELIGIBLE","An approved driver profile is required. Finish your active trip before changing availability.");
   }
+  const tripEvents=/^\/api\/driver\/rides\/([0-9a-f-]{36})\/events$/.exec(path);
+  if(tripEvents&&request.method==="GET"){
+   const owned=await pool.query("select 1 from ride_private.ride_requests where ride_id=$1 and driver_account_id=$2",[tripEvents[1],actor]);
+   if(!owned.rows[0])return err(404,"RIDE_NOT_FOUND","Assigned ride not found.");
+   const q=await pool.query("select event_type as \"eventType\",previous_status as \"previousStatus\",next_status as \"nextStatus\",reason,created_at as \"createdAt\" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[tripEvents[1]]);
+   return out(200,{data:{events:q.rows}});
+  }
   if(path==="/api/driver/rides"&&request.method==="GET"){
    const q=await pool.query("select ride_id as \"rideId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,requested_at as \"requestedAt\",updated_at as \"updatedAt\" from ride_private.ride_requests where driver_account_id=$1 and status not in ('completed','cancelled') order by requested_at desc limit 50",[actor]);return out(200,{data:{rides:q.rows}});
   }
