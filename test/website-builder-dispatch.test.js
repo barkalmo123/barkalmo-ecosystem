@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createWebsiteBuilderDispatch} from "../src/builder/website-builder-dispatch.js";
 import {validateEcosystemRoutes,ecosystemRoutes,createEcosystemDispatch} from "../src/gateway/ecosystem-routes.js";
-function fixture(){
+function fixture(pricingMode="free"){
  const projects=new Map(),versions=[];
  const toRow=p=>({project_id:p.projectId,owner_account_id:p.ownerAccountId,name:p.name,template_id:p.templateId,editor_mode:p.mode,html_source:p.html,css_source:p.css,js_source:p.js,content_fields:p.contentFields,custom_code_enabled:p.customCodeEnabled,status:p.status,current_version:p.currentVersion,created_at:new Date(p.createdAt),updated_at:new Date(p.updatedAt)});
  const pool={
   projects,versions,
   async query(sql,params=[]){
+   if(sql.includes("billing_private.service_pricing"))return {rows:[{pricing_mode:pricingMode,amount:pricingMode==="fixed"?100:null,active:true,currency:"KES"}]};
    if(sql.includes("from builder.website_projects")&&sql.includes("owner_account_id = $1")&&sql.includes("order by"))return {rows:[...projects.values()].filter(p=>p.ownerAccountId===params[0]).map(toRow).slice(0,params[3])};
    if(sql.includes("from builder.website_projects")&&sql.includes("project_id = $1")){const p=projects.get(params[0]);return {rows:p&&p.ownerAccountId===params[1]?[toRow(p)]:[]};}
    if(sql.includes("from builder.website_project_versions"))return {rows:versions.filter(v=>v.projectId===params[0]&&v.ownerAccountId===params[1]).map(v=>({project_id:v.projectId,owner_account_id:v.ownerAccountId,version_number:v.versionNumber,snapshot:v.snapshot,created_at:new Date(v.createdAt)}))};
@@ -31,3 +32,6 @@ test("creates account-owned project and immutable first version",async()=>{const
 test("project list and reads are scoped to the signed-in account",async()=>{const pool=fixture(),dispatch=createWebsiteBuilderDispatch({pool,idFactory:()=>"project_identifier_002"});await dispatch({},req("owner-a","POST","/api/v1/builder/projects",{name:"A",snapshot}));let r=await dispatch({},req("owner-b","GET","/api/v1/builder/projects"));assert.equal((await r.json()).data.items.length,0);r=await dispatch({},req("owner-a","GET","/api/v1/builder/projects"));assert.equal((await r.json()).data.items.length,1);r=await dispatch({},req("owner-b","GET","/api/v1/builder/projects/project_identifier_002"));assert.equal(r.status,404);});
 test("version history endpoint returns only owner project history",async()=>{const pool=fixture(),dispatch=createWebsiteBuilderDispatch({pool,idFactory:()=>"project_identifier_003"});await dispatch({},req("owner-a","POST","/api/v1/builder/projects",{name:"A",snapshot}));const r=await dispatch({},req("owner-a","GET","/api/v1/builder/projects/project_identifier_003/versions"));assert.equal(r.status,200);assert.equal((await r.json()).data.length,1);});
 test("gateway dispatcher maps builder API to its dedicated adapter",async()=>{let called=0;const dispatch=createEcosystemDispatch({dispatchers:{websiteBuilder:async()=>{called++;return new Response("ok");}}});await dispatch({id:"website-builder-projects"},{});assert.equal(called,1);});
+
+test("website builder blocks project creation when administrator pricing is unset",async()=>{const dispatch=createWebsiteBuilderDispatch({pool:fixture("unset")});const r=await dispatch({},req("account-1","POST","/api/v1/builder/projects",{name:"Website",snapshot}));assert.equal(r.status,409);assert.equal((await r.json()).error.code,"WEBSITE_PLAN_NOT_CONFIGURED");});
+test("website builder blocks paid plan until checkout is connected",async()=>{const dispatch=createWebsiteBuilderDispatch({pool:fixture("fixed")});const r=await dispatch({},req("account-1","POST","/api/v1/builder/projects",{name:"Website",snapshot}));assert.equal(r.status,402);assert.equal((await r.json()).error.code,"WEBSITE_PLAN_NOT_AVAILABLE");});
