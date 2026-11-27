@@ -4,7 +4,7 @@ alter table cyber_private.service_requests add column if not exists guest_name t
 alter table cyber_private.service_requests add column if not exists guest_email text;
 alter table cyber_private.service_requests add column if not exists guest_token_hash text;
 alter table cyber_private.service_requests add column if not exists guest_token_expires_at timestamptz;
-alter table cyber_private.service_requests add constraint cyber_guest_identity_check check(customer_account_id is not null or (guest_name is not null and guest_email is not null and guest_token_hash is not null)) not valid;
+do $ begin if not exists(select 1 from pg_constraint where conname='cyber_guest_identity_check') then alter table cyber_private.service_requests add constraint cyber_guest_identity_check check(customer_account_id is not null or (guest_name is not null and guest_email is not null and guest_token_hash is not null)) not valid; end if; end $;
 alter table cyber_private.service_requests validate constraint cyber_guest_identity_check;
 create unique index if not exists cyber_guest_token_hash_idx on cyber_private.service_requests(guest_token_hash) where guest_token_hash is not null;
 create table if not exists cyber_private.public_updates(
@@ -54,10 +54,14 @@ grant select,insert,update,delete on cyber_private.public_updates to barkalmo_ba
 grant select,insert,update,delete on cyber_private.official_contacts to barkalmo_backend;
 grant select,insert,update on cyber_private.customer_care_cases to barkalmo_backend;
 grant select,insert on cyber_private.customer_care_events to barkalmo_backend;
-drop policy if exists cyber_updates_backend on cyber_private.public_updates;\ncreate policy cyber_updates_backend on cyber_private.public_updates for all to barkalmo_backend using(true) with check(true);
-drop policy if exists cyber_contacts_backend on cyber_private.official_contacts;\ncreate policy cyber_contacts_backend on cyber_private.official_contacts for all to barkalmo_backend using(true) with check(true);
-drop policy if exists cyber_care_backend on cyber_private.customer_care_cases;\ncreate policy cyber_care_backend on cyber_private.customer_care_cases for all to barkalmo_backend using(true) with check(true);
-drop policy if exists cyber_care_events_backend on cyber_private.customer_care_events;\ncreate policy cyber_care_events_backend on cyber_private.customer_care_events for all to barkalmo_backend using(true) with check(true);
+drop policy if exists cyber_updates_backend on cyber_private.public_updates;\ndrop policy if exists cyber_updates_backend on cyber_private.public_updates;
+create policy cyber_updates_backend on cyber_private.public_updates for all to barkalmo_backend using(true) with check(true);
+drop policy if exists cyber_contacts_backend on cyber_private.official_contacts;\ndrop policy if exists cyber_contacts_backend on cyber_private.official_contacts;
+create policy cyber_contacts_backend on cyber_private.official_contacts for all to barkalmo_backend using(true) with check(true);
+drop policy if exists cyber_care_backend on cyber_private.customer_care_cases;\ndrop policy if exists cyber_care_backend on cyber_private.customer_care_cases;
+create policy cyber_care_backend on cyber_private.customer_care_cases for all to barkalmo_backend using(true) with check(true);
+drop policy if exists cyber_care_events_backend on cyber_private.customer_care_events;\ndrop policy if exists cyber_care_events_backend on cyber_private.customer_care_events;
+create policy cyber_care_events_backend on cyber_private.customer_care_events for all to barkalmo_backend using(true) with check(true);
 insert into cyber_private.official_contacts(display_name,role_title,email,is_primary,active,sort_order,updated_by)
 select 'Barkalmo Cyber Customer Care','Customer Care','cyber@barkalmo.co.ke',true,true,1,'system'
 where not exists(select 1 from cyber_private.official_contacts where email='cyber@barkalmo.co.ke');
