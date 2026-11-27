@@ -45,9 +45,9 @@ async function settlePayment({pool,reference,providerData,actor=null}){
   if(!providerData||providerData.status!=="success"||String(providerData.reference)!==p.reference||Number(providerData.amount)!==cents(p.amount)||String(providerData.currency).toUpperCase()!==String(p.currency).trim()){
    await client.query("rollback");return {ok:false,status:409,code:"PAYSTACK_VERIFICATION_MISMATCH",message:"Paystack's verified payment status, reference, amount or currency did not match the Academy invoice."};
   }
-  const items=await client.query(`select i.id,i.amount-coalesce(sum(a.amount),0) as remaining,i.created_at,i.item_type
-   from academy_private.billing_items i left join academy_private.billing_allocations a on a.billing_item_id=i.id
-   where i.billing_account_id=$1 group by i.id having i.amount-coalesce(sum(a.amount),0)>0
+  const items=await client.query(`select i.id,i.amount-coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0) as remaining,i.created_at,i.item_type
+   from academy_private.billing_items i
+   where i.billing_account_id=$1 and i.amount>coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0)
    order by case when i.item_type='activation_fee' then 0 else 1 end,i.created_at,i.id for update of i`,[p.billing_account_id]);
   let remaining=Number(p.amount);
   for(const item of items.rows){
@@ -60,7 +60,7 @@ async function settlePayment({pool,reference,providerData,actor=null}){
   await client.query("insert into academy_private.billing_events(billing_account_id,payment_id,actor_account_id,event_type,note,metadata) values($1,$2,$3,'payment_verified','Paystack payment verified and allocated to Academy fees.',$4::jsonb)",[p.billing_account_id,actor, "payment_verified",JSON.stringify({reference:p.reference,amount:Number(p.amount),currency:String(p.currency).trim(),channel:providerData.channel??null})]);
   await client.query(`update academy_private.enrollments e set status='active',activated_at=coalesce(e.activated_at,now()),payment_verified_at=coalesce(e.payment_verified_at,now())
    where e.learner_account_id=$1 and e.status='awaiting_payment'
-   and exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee' and activation.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=activation.id),0))
+   and (not exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee') or exists(select 1 from academy_private.billing_items activation where activation.learner_account_id=e.learner_account_id and activation.item_type='activation_fee' and activation.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=activation.id),0)))
    and exists(select 1 from academy_private.billing_items course where course.enrollment_id=e.id and course.item_type='course_fee' and course.amount<=coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=course.id),0))`,[p.learner_account_id]);
   await client.query("commit");return {ok:true,paymentId:p.id};
  }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
@@ -80,7 +80,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
     if(req.method==="GET"){const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0]||{activationFeeAmount:null,currency:"KES"}});}
     if(req.method==="PATCH"){const b=parse(req);if(!b||!(b.activationFeeAmount===null||Number.isFinite(Number(b.activationFeeAmount))&&Number(b.activationFeeAmount)>=0&&Number(b.activationFeeAmount)<=1000000))return fail(400,"INVALID_ACTIVATION_FEE","Set a non-negative activation fee in KES, or null to leave it unset.");
      const client=await pool.connect();try{await client.query("begin");await client.query("update academy_private.billing_settings set activation_fee_amount=$1,updated_by_account_id=$2,updated_at=now() where singleton=true",[b.activationFeeAmount===null?null:Number(b.activationFeeAmount),actor]);
-      await client.query("update academy_private.billing_items i set amount=$1 where i.item_type='activation_fee' and i.amount>coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0)",[b.activationFeeAmount===null?0:Number(b.activationFeeAmount)]);
+      await client.query("update academy_private.billing_items i set amount=greatest($1,coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0)) where i.item_type='activation_fee'",[b.activationFeeAmount===null?0:Number(b.activationFeeAmount)]);
       await client.query("commit");const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0],message:"Academy activation fee settings saved. Paid amounts remain unchanged."});
      }catch(e){await client.query("rollback");throw e;}finally{client.release();}
     }
