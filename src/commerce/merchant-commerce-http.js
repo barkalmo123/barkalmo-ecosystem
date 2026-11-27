@@ -324,6 +324,6 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     return reply(200,{data:{product:rows[0]}});
    }
    return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
-  }catch(error){const status=error.status|| (error.code==="23505"?409:error.code==="23503"?400:500);return reply(status,{error:{code:error.code||"MERCHANT_API_FAILED",message:status===500?"Merchant operation could not be completed.":error.message,requestId:request.requestId}});}
+  }catch(error){const inventoryConflict=error.code==="23514"||error.code==="P0002";const status=error.status||(inventoryConflict||error.code==="23505"?409:error.code==="23503"?400:500);const message=String(error.message||"");const safeMessage=message.includes("ACTIVE_RESERVATION_NOT_FOUND")?"Payment cannot be confirmed because this order's stock reservation has expired or been released. Please contact the merchant.":message.includes("ORDER_NOT_PAYABLE")?"A cancelled or returned order cannot be paid.":status===500?"Merchant operation could not be completed.":error.message;return reply(status,{error:{code:inventoryConflict?"INVENTORY_RESERVATION_CONFLICT":error.code||"MERCHANT_API_FAILED",message:safeMessage,requestId:request.requestId}});}
  };
 }
