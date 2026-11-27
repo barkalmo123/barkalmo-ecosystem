@@ -32,9 +32,10 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env}={
      courseId=q.rows[0].course_id;lessonId=b.lessonId;
     }else{
      if(!UUID.test(b.paymentSubmissionId||""))return fail(400,"INVALID_PAYMENT_SUBMISSION","A valid payment submission is required.");
-     const q=await pool.query("select ps.id,ps.enrollment_id,e.learner_account_id from academy_private.payment_submissions ps join academy_private.enrollments e on e.id=ps.enrollment_id where ps.id=$1",[b.paymentSubmissionId]);
+     const q=await pool.query("select ps.id,ps.enrollment_id,ps.status,e.learner_account_id from academy_private.payment_submissions ps join academy_private.enrollments e on e.id=ps.enrollment_id where ps.id=$1",[b.paymentSubmissionId]);
      if(!q.rowCount)return fail(404,"PAYMENT_SUBMISSION_NOT_FOUND","The payment submission was not found.");
      if(q.rows[0].learner_account_id!==actor)return fail(403,"NOT_PAYMENT_OWNER","Only the learner who submitted the payment can attach its receipt.");
+     if(q.rows[0].status!=="pending_review")return fail(409,"RECEIPT_UPLOAD_CLOSED","A receipt can only be attached while the payment is awaiting review.");
      paymentSubmissionId=q.rows[0].id;enrollmentId=q.rows[0].enrollment_id;
     }
     const id=randomUUID(),path=(b.purpose==="lesson_material"?"lessons":"receipts")+"/"+id+"/"+safeName(b.filename);
