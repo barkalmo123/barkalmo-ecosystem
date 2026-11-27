@@ -75,7 +75,7 @@ function render() {
             <button data-mode="code" class="${state.mode==="code"?"active":""}">Custom code</button>
           </div>
           <div class="builder-divider"></div>
-          <div class="builder-help"><strong>What's included</strong><p>Start with a template, then use custom HTML, CSS and JavaScript to shape your website.</p><p>Your draft is stored only in this browser in this prototype. Cloud projects and publishing are not connected yet.</p></div>
+          <div class="builder-help"><strong>What's included</strong><p>Start with a template, then use custom HTML, CSS and JavaScript to shape your website.</p><p>Save account-owned cloud projects with version history, or keep a local recovery draft. Online publishing and custom-domain hosting are still being developed.</p></div>
           <a class="builder-back-link" href="/">← Back to ecosystem</a>
         </aside>
         <section class="builder-workspace">
