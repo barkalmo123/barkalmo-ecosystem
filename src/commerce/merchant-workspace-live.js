@@ -186,6 +186,31 @@ async function loadOrders(){
    }
   }catch(e){receiptHost.append(el("p","muted",e.message||"Payment receipt queue unavailable."));}
 
+  const returnCard=el("div","card");returnCard.style.marginTop="18px";returnCard.append(el("h2","","Merchandise returns"),el("p","muted","Approve requests before accepting goods. Restock only after physical receipt and inspection; damaged, incomplete or otherwise non-resellable goods never increase sellable stock."));
+  const returnHost=el("div","tablewrap");returnCard.append(returnHost);section.append(returnCard);
+  try{
+   const returned=await api.request("/v1/merchant/returns"),requests=returned.data?.items||[];returnHost.replaceChildren();
+   if(!requests.length)returnHost.append(el("p","muted","No return requests have been submitted."));
+   for(const item of requests){
+    const card=el("div","card");card.style.margin="10px 0";card.append(el("h3","",item.productName+" · Order "+item.orderId),el("p","muted","Requested: "+item.requestedQuantity+" · Reason: "+item.reasonCode+(item.reasonNote?" · "+item.reasonNote:"")),el("p","muted","Status: "+item.status+(item.inspectionCondition?" · Inspection: "+item.inspectionCondition:"")+(item.restockedQuantity?" · Restocked: "+item.restockedQuantity:"")));
+    const reason=el("input","reason");reason.placeholder="Internal decision / inspection note (12+ characters)";
+    const action=el("div","");action.style.display="flex";action.style.flexWrap="wrap";action.style.gap="8px";
+    const update=async(status,extra={})=>{if(reason.value.trim().length<12){notice("Enter an internal reason of at least 12 characters.");return;}try{await api.request("/v1/merchant/returns/"+encodeURIComponent(item.returnId),{method:"PATCH",body:{status,reason:reason.value.trim(),merchantNote:reason.value.trim(),...extra}});notice("Return request updated.");await loadOrders();}catch(e){notice(e.message||"Return update failed.");}};
+    const add=(status,label,extra={})=>{const b=el("button","btn",label);b.type="button";b.addEventListener("click",()=>update(status,extra));action.append(b);};
+    if(item.status==="requested"){add("approved","Approve return");add("rejected","Reject request");}
+    if(item.status==="approved")add("received","Confirm goods received");
+    if(item.status==="received"){
+     const condition=document.createElement("select");for(const [value,label] of [["resellable","Resellable / good condition"],["damaged","Damaged"],["incomplete","Incomplete"],["wrong-item","Wrong item"],["other","Other / non-resellable"]]){const option=document.createElement("option");option.value=value;option.textContent=label;condition.append(option);}
+     const qty=el("input","reason");qty.type="number";qty.min="0";qty.max=String(item.requestedQuantity);qty.value=String(item.requestedQuantity);qty.placeholder="Inspected quantity";
+     const inspect=el("button","btn","Save inspection");inspect.type="button";inspect.addEventListener("click",()=>update("inspected",{inspectionCondition:condition.value,inspectedQuantity:Number(qty.value)}));action.append(condition,qty,inspect);
+    }
+    if(item.status==="inspected"){
+     if(item.inspectionCondition==="resellable"){const qty=el("input","reason");qty.type="number";qty.min="1";qty.max=String(item.inspectedQuantity);qty.value=String(item.inspectedQuantity);qty.placeholder="Quantity to restock";const restock=el("button","btn","Restock inspected goods");restock.type="button";restock.addEventListener("click",()=>update("restocked",{restockQuantity:Number(qty.value)}));action.append(qty,restock);}
+     add("closed","Close without restocking");
+    }
+    card.append(reason,action);returnHost.append(card);
+   }
+  }catch(e){returnCard.append(el("p","muted",e.message||"Return queue could not be loaded."));}
  }catch(e){rows.replaceChildren(el("p","muted",e.message||"Orders could not be loaded."));}
 }
 
