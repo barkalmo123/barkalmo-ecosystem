@@ -44,7 +44,7 @@ export function createCustomerCareDispatch({pool,resolveAccess}={}){
     return reply(201,{data:saved.rows[0]});
    }
    if(route.id==="customer-care-admin-cases"&&req.method==="GET"){
-    const b=new URL(req.url||"https://barkalmo.invalid"+req.pathname).searchParams,filter=clean(b.get("module"),64);
+    const filter=clean(new URLSearchParams(req.search||"").get("module"),64);
     const q=await pool.query("select id,reference,customer_account_id as \"customerAccountId\",guest_name as \"guestName\",guest_email as \"guestEmail\",guest_phone as \"guestPhone\",module_key as \"moduleKey\",category,channel,subject,initial_message as message,status,assigned_to as \"assignedTo\",internal_note as \"internalNote\",version,created_at as \"createdAt\" from support_private.cases where ($1::text is null or module_key=$1) order by created_at desc limit 300",[filter]);
     return reply(200,{data:q.rows});
    }
