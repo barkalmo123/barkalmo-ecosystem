@@ -10,13 +10,15 @@ function setMessage(message,error=false){const n=$(".preview");n.textContent=mes
 async function start(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token)throw new Error("Sign in to your Barkalmo account to open your employee workspace.");
  const now=new Date(),from=new Date(now.getFullYear(),now.getMonth(),1).toISOString(),to=now.toISOString();
- const [home,attendance,payslips,assets,leaveBalance]=await Promise.all([
-  api.request("/v1/hr/domain/self"),
+ const home=await api.request("/v1/hr/domain/self");
+ const results=await Promise.allSettled([
   api.request("/v1/hr/domain/self/attendance?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)),
   api.request("/v1/hr/domain/self/payslips"),
   api.request("/v1/hr/domain/self/assets"),
   api.request("/v1/hr/domain/self/leave-balance")
  ]);
+ const value=i=>results[i]?.status==="fulfilled"?results[i].value:{data:{rows:[]}};
+ const attendance=value(0),payslips=value(1),assets=value(2),leaveBalance=value(3);
  const dash=home.data?.dashboard||{},record=home.data?.record||{},employee=record.employee||dash.employee||{};
  setMessage("Connected to your authenticated Barkalmo HR account. Only your own employee information is displayed.");
  const cards=[...document.querySelectorAll(".cards .card strong")];
