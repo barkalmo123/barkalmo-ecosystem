@@ -39,3 +39,17 @@ test("Academy administrator can publish an assessment without tutor assignment",
  const r=await dispatch({id:"academy-tutor-assessment-publish"},req("/api/tutor/academy/assessments/"+assessmentId,"PATCH",{published:true}));
  assert.equal(r.status,200);assert.equal(values[2],true);
 });
+
+
+test("assigned tutor cannot create an assessment for another tutor's course",async()=>{
+ let inserted=false;const pool={query:async(sql)=>{if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:"55555555-5555-4555-8555-555555555555"}]};if(sql.includes("insert into academy_private.assessments"))inserted=true;return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessments"},req("/api/tutor/academy/assessments/course/data-analysis","POST",{title:"Data analysis quiz",questions}));
+ assert.equal(r.status,403);assert.equal(inserted,false);
+});
+test("Academy administrator can create an assessment draft without tutor assignment",async()=>{
+ let inserted=false;const pool={query:async(sql)=>{if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:null}]};if(sql.includes("insert into academy_private.assessments")){inserted=true;return {rowCount:1,rows:[{id:assessmentId,title:"Admin quiz",published:false}]}}return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage"]})});
+ const r=await dispatch({id:"academy-tutor-assessments"},req("/api/tutor/academy/assessments/course/data-analysis","POST",{title:"Admin quiz",questions}));
+ assert.equal(r.status,201);assert.equal(inserted,true);
+});
