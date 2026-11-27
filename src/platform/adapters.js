@@ -37,6 +37,7 @@ import {createAcademyOperationsDispatch} from "../academy/academy-operations-htt
 import {createAcademyEnrollmentOperationsDispatch} from "../academy/academy-enrollment-operations-http.js";
 import {createAcademyAssessmentDispatch} from "../academy/academy-assessment-http.js";
 import {createAcademyScheduleDispatch} from "../academy/academy-schedule-http.js";
+import {createAcademyFileDispatch} from "../academy/academy-file-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -80,5 +81,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const academyEnrollmentOperations=createAcademyEnrollmentOperationsDispatch({pool,resolveAccess:access.resolveAccess});
  const academyAssessments=createAcademyAssessmentDispatch({pool,resolveAccess:access.resolveAccess});
  const academySchedules=createAcademyScheduleDispatch({pool,resolveAccess:access.resolveAccess});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,academy,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,adminAccountAdministration:identityAdministration,identityAdministration})});
+ const academyFiles=createAcademyFileDispatch({pool,resolveAccess:access.resolveAccess,env});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,academy,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
