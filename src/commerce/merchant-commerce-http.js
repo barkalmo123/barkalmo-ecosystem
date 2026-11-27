@@ -249,6 +249,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    }
    const productPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/products$/.exec(request.pathname);
    if(productPath&&request.method==="GET"){
+    await pool.query("select commerce.release_expired_inventory_reservations(1000)");
     const {rows}=await pool.query(`
       select p.product_id as "productId",p.storefront_id as "storefrontId",p.name,p.slug,p.description,p.sku,p.currency,p.base_price_minor as "priceMinor",p.image_url as "imageUrl",c.name as "categoryName",coalesce((select array_agg(tag.name order by tag.name) from commerce.product_tag_assignments a join commerce.product_tags tag on tag.tenant_id=a.tenant_id and tag.tag_id=a.tag_id where a.tenant_id=p.tenant_id and a.product_id=p.product_id),'{}'::text[]) as tags,v.variant_id as "variantId",coalesce(v.quantity_on_hand,0) as "stockQuantity",coalesce(v.track_inventory,false) as "trackInventory",p.status,p.seo,p.updated_at as "updatedAt"
        from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id left join commerce.product_categories c on c.tenant_id=p.tenant_id and c.category_id=p.category_id left join lateral (select pv.variant_id,pv.track_inventory,b.quantity_on_hand from commerce.product_variants pv left join commerce.variant_stock_balances b on b.tenant_id=pv.tenant_id and b.variant_id=pv.variant_id where pv.product_id=p.product_id and pv.tenant_id=p.tenant_id and pv.status='active' order by pv.created_at asc limit 1) v on true
@@ -292,6 +293,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     const client=await pool.connect();let began=false;
     try{
      await client.query("begin");began=true;
+     await client.query("select commerce.release_expired_inventory_reservations(1000)");
      const q=await client.query("select p.tenant_id as \"tenantId\",v.variant_id as \"variantId\",coalesce(b.quantity_on_hand,0) as \"stockQuantity\" from commerce.products p join commerce.merchant_tenants t on t.tenant_id=p.tenant_id join commerce.product_variants v on v.product_id=p.product_id and v.tenant_id=p.tenant_id and v.status='active' left join commerce.variant_stock_balances b on b.variant_id=v.variant_id and b.tenant_id=v.tenant_id where p.product_id=$1 and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','inventory-manager'))) order by v.created_at asc limit 1 for update of v",[stockPath[1],accountId]);
      const item=q.rows[0];if(!item)fail("PRODUCT_NOT_FOUND","Product or inventory permission not found.",404);
      if(item.stockQuantity+delta<0)fail("INSUFFICIENT_STOCK","This adjustment would make stock negative.",409);
