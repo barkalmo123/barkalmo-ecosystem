@@ -5,6 +5,7 @@ import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
 import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
 import { careersGatewayRoutes } from "./careers-routes.js";
 import { hybridCyberRoutes } from "./hybrid-cyber-routes.js";
+import { customerCareRoutes } from "./customer-care-routes.js";
 import { websiteBuilderRoutes } from "./website-builder-routes.js";
 import { professionalServicesRoutes } from "./professional-services-routes.js";
 import { academyRoutes } from "./academy-routes.js";
@@ -44,7 +45,7 @@ import { rideDriverRoutes } from "./ride-driver-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -89,6 +90,7 @@ const routeDispatcherIds = Object.freeze({
   "ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
   "ride-driver-profile":"rideDriver","ride-driver-location":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
+  "customer-care-case-create":"customerCare","customer-care-conversation-access":"customerCare","customer-care-conversation-reply":"customerCare","customer-care-admin-cases":"customerCare","customer-care-admin-conversation":"customerCare",
   "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-public-updates":"hybridCyber","hybrid-cyber-public-contacts":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-guest-track":"hybridCyber","hybrid-cyber-admin-catalogue":"hybridCyber","hybrid-cyber-admin-catalogue-update":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber","hybrid-cyber-admin-updates":"hybridCyber","hybrid-cyber-admin-contacts":"hybridCyber","hybrid-cyber-care-create":"hybridCyber","hybrid-cyber-care-thread":"hybridCyber","hybrid-cyber-care-message":"hybridCyber","hybrid-cyber-care-admin-thread":"hybridCyber","hybrid-cyber-care-admin-message":"hybridCyber","hybrid-cyber-care-queue":"hybridCyber","hybrid-cyber-care-update":"hybridCyber"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
