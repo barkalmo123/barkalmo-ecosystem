@@ -5,8 +5,8 @@
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const STATUS=new Set(["draft","pending_approval","approved","processing","paid","failed"]);
-const GLOBAL_AMOUNT_ROLES=new Set(["finance_manager","ceo","director","administrator"]);
-const DEPARTMENT_AMOUNT_ROLES=new Set(["department_manager"]);
+const GLOBAL_AMOUNT_ROLES=new Set(["finance_manager","finance-manager","ceo","director","administrator","super-admin"]);
+const DEPARTMENT_AMOUNT_ROLES=new Set(["department_manager","department-manager"]);
 const RIGHTS=Object.freeze({status:"hr:payroll:payment-status:read",amounts:"hr:payroll:amounts:read"});
 
 export function createPayrollVisibilityService({employeeRepository,paymentStatusRepository,payrollAmountRepository,accessResolver,auditRepository,clock=()=>new Date()}={}){
