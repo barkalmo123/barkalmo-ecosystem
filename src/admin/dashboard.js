@@ -83,4 +83,17 @@ async function refreshLive(){
 ["search","domain","status"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderRows));
 $("refresh-live").addEventListener("click",refreshLive);
 $("mobile-menu").addEventListener("click",()=>{const nav=$("role-nav");nav.style.display=nav.style.display==="block"?"none":"block";});
+const customerExperience=$("customer-experience");
+customerExperience?.addEventListener("click",async()=>{
+ customerExperience.disabled=true;customerExperience.textContent="Signing out…";
+ try{
+  const result=await window.barkalmoAuth?.signOut?.();
+  if(result?.error)throw result.error;
+  const returnTo=encodeURIComponent("/customer-dashboard.html");
+  window.location.replace("/account.html?mode=signin&returnTo="+returnTo);
+ }catch(error){
+  customerExperience.disabled=false;customerExperience.textContent="Could not switch account";
+  customerExperience.title=error?.message||"Sign out failed";
+ }
+});
 renderRows();renderCounts();refreshWorkspace();refreshLive();
