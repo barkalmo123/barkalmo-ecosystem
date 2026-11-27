@@ -199,7 +199,8 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
    }catch(error){
     if(error.code==="23505")return reply(409,{error:{code:"REVIEW_ALREADY_EXISTS",message:"You have already reviewed this product.",requestId:request.requestId}});
     if(error.code==="23514"&&String(error.message).includes("VERIFIED_PURCHASE_REQUIRED"))return reply(403,{error:{code:"VERIFIED_PURCHASE_REQUIRED",message:"Only customers with a paid order containing this product can review it.",requestId:request.requestId}});
-    return reply(error.code==="23514"?400:500,{error:{code:error.code||"CUSTOMER_COMMERCE_FAILED",message:"The customer commerce request could not be completed.",requestId:request.requestId}});
+    const status=error.status||(error.code==="23514"?400:500);
+    return reply(status,{error:{code:error.code||"CUSTOMER_COMMERCE_FAILED",message:error.status?error.message:"The customer commerce request could not be completed.",requestId:request.requestId}});
    }
   }
   if(request.method!=="GET")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
