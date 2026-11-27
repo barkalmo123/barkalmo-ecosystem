@@ -172,3 +172,21 @@ test("merchant refund recording requires an external provider reference and reas
  const result=await response.json();
  assert.equal(response.status,400);assert.equal(result.error.code,"INVALID_INPUT");
 });
+
+
+test("merchant payment review returns a clear conflict when the stock reservation has expired",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);
+  if(sql.includes("select s.payment_submission_id,s.tenant_id,s.order_id"))return {rows:[{payment_submission_id:"submission-1",tenant_id:"tenant-1",order_id:"order-1",provider_reference:"QWE123",amount_minor:1000,currency:"KES",status:"pending",payment_status:"pending",total_minor:1000}]};
+  if(sql.includes("update commerce.orders set payment_status='paid'"))throw Object.assign(new Error("ACTIVE_RESERVATION_NOT_FOUND"),{code:"P0002"});
+  return {rows:[]};
+ },release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/payment-submissions/submission-1",{status:"accepted",reason:"Receipt checked against order total"}));
+ const result=await response.json();
+ assert.equal(response.status,409);
+ assert.equal(result.error.code,"INVENTORY_RESERVATION_CONFLICT");
+ assert.match(result.error.message,/stock reservation has expired or been released/);
+ assert.ok(statements.includes("rollback"));
+ assert.ok(!statements.includes("commit"));
+});
