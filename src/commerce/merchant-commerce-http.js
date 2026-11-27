@@ -59,6 +59,40 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     const {rows}=await pool.query("select o.order_id as \"orderId\",o.customer_reference as \"customerReference\",o.currency,o.subtotal_minor as \"subtotalMinor\",o.tax_minor as \"taxMinor\",o.shipping_minor as \"shippingMinor\",o.total_minor as \"totalMinor\",o.payment_status as \"paymentStatus\",o.fulfilment_status as \"fulfilmentStatus\",o.delivery_method as \"deliveryMethod\",o.delivery_address_snapshot as \"deliveryAddress\",o.delivery_instructions as \"deliveryInstructions\",o.created_at as \"createdAt\",c.display_name as \"customerName\",c.email as \"customerEmail\",c.phone as \"customerPhone\",coalesce(jsonb_agg(jsonb_build_object('productName',i.product_name_snapshot,'sku',i.sku_snapshot,'quantity',i.quantity,'unitPriceMinor',i.unit_price_minor,'lineTotalMinor',i.line_total_minor,'currency',i.currency)) filter(where i.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.customers c on c.tenant_id=o.tenant_id and c.customer_id=o.customer_id left join commerce.order_items i on i.order_id=o.order_id and i.tenant_id=o.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) group by o.order_id,c.display_name,c.email,c.phone order by o.created_at desc limit 100",[accountId]);
     return reply(200,{data:{items:rows}});
    }
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/returns"){
+    const q=await pool.query(`select r.return_id as "returnId",r.order_id as "orderId",r.order_item_id as "orderItemId",i.product_name_snapshot as "productName",i.sku_snapshot as sku,i.variant_id as "variantId",r.customer_account_id as "customerAccountId",r.requested_quantity as "requestedQuantity",r.reason_code as "reasonCode",r.reason_note as "reasonNote",r.status,r.inspection_condition as "inspectionCondition",r.inspected_quantity as "inspectedQuantity",r.restocked_quantity as "restockedQuantity",r.merchant_note as "merchantNote",r.created_at as "createdAt",r.updated_at as "updatedAt" from commerce.return_requests r join commerce.order_items i on i.order_item_id=r.order_item_id and i.tenant_id=r.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=r.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) order by r.created_at desc limit 200`,[accountId]);
+    return reply(200,{data:{items:q.rows}});
+   }
+   const returnReview=/^\/v1\/merchant\/returns\/([A-Za-z0-9._:-]{3,128})$/.exec(request.pathname);
+   if(returnReview&&request.method==="PATCH"){
+    const input=body(request.body),next=input.status,reason=text(input.reason,"Return review reason",500);
+    if(reason.length<12)fail("CHANGE_REASON_REQUIRED","Explain the return decision in at least 12 characters.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const prior=await client.query(`select r.*,o.payment_status,o.fulfilment_status,i.variant_id,i.product_name_snapshot from commerce.return_requests r join commerce.orders o on o.order_id=r.order_id and o.tenant_id=r.tenant_id join commerce.order_items i on i.order_item_id=r.order_item_id where r.return_id=$1 and exists(select 1 from commerce.merchant_tenants t where t.tenant_id=r.tenant_id and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) for update of r,o`,[returnReview[1],accountId]);
+     const item=prior.rows[0];if(!item)fail("RETURN_NOT_FOUND","Return request not found for your business.",404);
+     const transitions={requested:["approved","rejected"],approved:["received"],received:["inspected"],inspected:["restocked","closed"]};
+     if(!(transitions[item.status]||[]).includes(next))fail("INVALID_RETURN_TRANSITION","That return status transition is not allowed.",409);
+     const note=typeof input.merchantNote==="string"?input.merchantNote.trim().slice(0,500):null;
+     let condition=item.inspection_condition,inspected=Number(item.inspected_quantity),restocked=Number(item.restocked_quantity);
+     if(next==="inspected"){
+      condition=input.inspectionCondition;
+      inspected=Number(input.inspectedQuantity);
+      if(!["resellable","damaged","incomplete","wrong-item","other"].includes(condition)||!Number.isSafeInteger(inspected)||inspected<0||inspected>Number(item.requested_quantity))fail("INVALID_RETURN_INSPECTION","Select an inspection condition and valid inspected quantity.");
+      if(condition!=="resellable"&&inspected!==0)fail("NON_RESELLABLE_STOCK","Only items marked resellable can be counted for restocking.");
+     }
+     if(next==="restocked"){
+      const qty=Number(input.restockQuantity);
+      if(item.inspection_condition!=="resellable"||!Number.isSafeInteger(qty)||qty<1||qty>Number(item.inspected_quantity)||!item.variant_id)fail("RETURN_NOT_RESTOCKABLE","Only inspected, resellable stock with a tracked product variant can be restocked.");
+      restocked=qty;
+      await client.query("insert into commerce.inventory_movements(movement_id,tenant_id,variant_id,movement_type,quantity_delta,source_reference,note,actor_account_id,occurred_at) values($1,$2,$3,'return-restocked',$4,$5,$6,$7,now())",[idFactory(),item.tenant_id,item.variant_id,qty,"return:"+item.return_id,note||"Inspected customer return approved for resale",accountId]);
+     }
+     const updated=await client.query(`update commerce.return_requests set status=$2,inspection_condition=$3,inspected_quantity=$4,restocked_quantity=$5,merchant_note=$6,reviewed_by_account_id=$7,reviewed_at=case when $2 in ('approved','rejected') then now() else reviewed_at end,received_at=case when $2='received' then now() else received_at end,inspected_at=case when $2='inspected' then now() else inspected_at end,restocked_at=case when $2='restocked' then now() else restocked_at end,updated_at=now() where return_id=$1 returning return_id as "returnId",order_id as "orderId",status,inspection_condition as "inspectionCondition",inspected_quantity as "inspectedQuantity",restocked_quantity as "restockedQuantity",merchant_note as "merchantNote",updated_at as "updatedAt"`,[item.return_id,next,condition,inspected,restocked,note,accountId]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'merchandise-return-updated',$4,$5::jsonb)",[idFactory(),item.tenant_id,accountId,reason,JSON.stringify({returnId:item.return_id,orderId:item.order_id,from:item.status,to:next,inspectionCondition:condition,inspectedQuantity:inspected,restockedQuantity:restocked})]);
+     await client.query("commit");began=false;return reply(200,{data:{returnRequest:updated.rows[0],message:next==="restocked"?"Inspected resellable items have been added back to inventory.":"Return request updated."}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    const refundPath=/^\/v1\/merchant\/orders\/([a-zA-Z0-9._:-]{3,128})\/refunds$/.exec(request.pathname);
    if(refundPath&&(request.method==="GET"||request.method==="POST")){
     const orderId=refundPath[1];
