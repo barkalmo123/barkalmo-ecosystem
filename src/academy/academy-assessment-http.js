@@ -36,7 +36,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
    if(route.id==="academy-tutor-assessment-reviews"&&(req.method==="GET"||req.method==="PATCH")){
     if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
     if(req.method==="GET"){
-     const m=/^\/api\/tutor\/academy\/assessment-reviews\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+     const m=/^\/api\/tutor\/academy\/assessment-reviews\/(history\/)?course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");const history=!!m[1];
      const c=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
      if(!c.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
      if(!admin&&c.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only review attempts for your assigned courses.");
