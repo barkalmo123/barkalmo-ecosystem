@@ -11,7 +11,7 @@ create table if not exists careers_private.vacancy_feature_events (
  vacancy_id uuid not null references careers_private.vacancies(id) on delete restrict,
  actor_account_id text not null,
  action text not null check(action in ('feature','unfeature')),
- pricing_mode text not null check(pricing_mode in ('free','fixed','quote_required','usage_based','rule_based')),
+ pricing_mode text not null check(pricing_mode in ('unset','free','fixed','quote_required','usage_based','rule_based')),
  amount numeric(14,2),
  currency char(3) not null default 'KES',
  reason text not null check(length(trim(reason)) between 3 and 500),
