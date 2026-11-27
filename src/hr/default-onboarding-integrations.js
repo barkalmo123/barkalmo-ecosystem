@@ -4,7 +4,7 @@ import {createHash} from "node:crypto";
  * In-process, server-only Careers -> HR bridge.
  * Careers records stay in the central pool; HR records stay in the dedicated HR pool.
  */
-export function createHrOnboardingIntegrations({centralPool,platform,env=process.env,fetchImpl=fetch}={}){
+export function createHrOnboardingIntegrations({pool,centralPool,platform,env=process.env,fetchImpl=fetch}={}){
  if(!centralPool||typeof centralPool.query!=="function")throw new TypeError("Central Ecosystem pool is required for Careers verification.");
  if(!platform?.access?.resolveAccess)throw new TypeError("Trusted platform access is required.");
  const careersAdapter=Object.freeze({
@@ -73,7 +73,7 @@ export function createHrOnboardingIntegrations({centralPool,platform,env=process
    return {invitationId:result.invitation?.id||null,deliveryStatus:result.invitation?.deliveryStatus||"queued"};
   },
   async revokeAllSessions({employeeId,actorId}={}){
-   if(typeof employeeId!=="string"||typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw Object.assign(new Error("A verified employee and HR actor are required."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
+   if(!pool||typeof pool.query!=="function"||typeof employeeId!=="string"||typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw Object.assign(new Error("The dedicated HR pool, employee and verified HR actor are required."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
    const employee=await pool.query("select account_id from hr_private.employees where id=$1::uuid and account_id is not null limit 1",[employeeId]);
    const accountId=employee.rows?.[0]?.account_id;
    if(!accountId)return {revokedSessions:0,accountLinked:false};
@@ -83,7 +83,7 @@ export function createHrOnboardingIntegrations({centralPool,platform,env=process
  });
  const productAccessAdapter=Object.freeze({
   async revokeEmployeeMemberships({employeeId,actorId}={}){
-   if(typeof employeeId!=="string"||typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw Object.assign(new Error("A verified employee and HR actor are required."),{code:"PRODUCT_ACCESS_REVOCATION_UNAVAILABLE"});
+   if(!pool||typeof pool.query!=="function"||typeof employeeId!=="string"||typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw Object.assign(new Error("The dedicated HR pool, employee and verified HR actor are required."),{code:"PRODUCT_ACCESS_REVOCATION_UNAVAILABLE"});
    const employee=await pool.query("select account_id from hr_private.employees where id=$1::uuid and account_id is not null limit 1",[employeeId]);
    const accountId=employee.rows?.[0]?.account_id;if(!accountId)return {revokedMemberships:0,accountLinked:false};
    const reasonHash=createHash("sha256").update("employment_exit:"+employeeId).digest("hex");
