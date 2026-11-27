@@ -65,7 +65,7 @@ export function createGatewayHandler({
 
     let identity = null;
     if (route.authenticationRequired || route.optionalAuthentication === true) {
-      const match = /^Bearer ([^\\s]+)$/.exec(request.headers.get("authorization") ?? "");
+      const match = /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "");
       if (!match && route.authenticationRequired) {
         record({ outcome: "denied", routeId: route.id, reason: "authentication_required" });
         return json(401, "AUTHENTICATION_REQUIRED", "A valid access token is required.", requestId, { "www-authenticate": "Bearer" });
