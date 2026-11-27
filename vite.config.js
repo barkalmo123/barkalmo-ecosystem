@@ -22,6 +22,7 @@ export default defineConfig({
         "admin-ai.html",
         "admin-payments.html",
         "admin-pricing.html",
+        "admin-payment-settings.html",
         "admin-commerce.html",
         "ai-assistant/index.html",
         "admin-accounts.html",
