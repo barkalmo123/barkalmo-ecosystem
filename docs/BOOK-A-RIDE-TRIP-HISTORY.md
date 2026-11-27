@@ -10,11 +10,15 @@ Ride lifecycle events are stored in `ride_private.ride_events` in the same trans
 
 All endpoints return events in chronological order with event type, previous/next status, and timestamp. Customer and driver projections deliberately omit administrator audit reasons and actor account identifiers. The admin projection includes the recorded reason for operational review.
 
+## In-app notifications
+
+The live database has a notification trigger on ride events. It enqueues notifications for the customer and, where relevant, the assigned driver. The authenticated inbox API is `GET /api/ride-notifications`; `PATCH /api/ride-notifications/:notificationId/read` marks only the signed-in recipient's notification as read. Notifications are durable in-app records; no SMS, email, WhatsApp, or external push provider is configured or invoked.
+
 ## User interfaces
 
 - Customer trip details show the chronological lifecycle.
 - Driver workspace provides a trip-history expander.
-- Administrator dispatch centre provides operational history including audit reasons.
+- Administrator dispatch centre provides operational history including audit reasons. Customer and driver workspaces show their own notification inboxes and allow marking notifications as read.
 
 ## Scope and limitations
 
