@@ -12,6 +12,10 @@ export const hybridCyberRoutes = Object.freeze([
  Object.freeze({id:"hybrid-cyber-admin-updates",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/updates",methods:["GET","POST","PATCH","DELETE"],authenticationRequired:true,requiredCapabilities:["cyber:operations:use"]}),
  Object.freeze({id:"hybrid-cyber-admin-contacts",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/contacts",methods:["GET","POST","PATCH","DELETE"],authenticationRequired:true,requiredCapabilities:["cyber:operations:use"]}),
  Object.freeze({id:"hybrid-cyber-care-create",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/customer-care",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-care-thread",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/customer-care/thread",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-care-message",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/customer-care/message",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-care-admin-thread",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/customer-care-cases",methods:["GET"],authenticationRequired:true,requiredCapabilities:["cyber:care:manage"]}),
+ Object.freeze({id:"hybrid-cyber-care-admin-message",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/customer-care-cases",methods:["POST"],authenticationRequired:true,requiredCapabilities:["cyber:care:manage"]}),
  Object.freeze({id:"hybrid-cyber-care-queue",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/customer-care",methods:["GET"],authenticationRequired:true,requiredCapabilities:["cyber:care:manage"]}),
  Object.freeze({id:"hybrid-cyber-care-update",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/customer-care",methods:["PATCH"],authenticationRequired:true,requiredCapabilities:["cyber:care:manage"]})
 ]);
