@@ -57,6 +57,10 @@ function renderAssessmentManager(host,c){
  const section=el("section",{class:"section"});
  section.append(el("h2",{text:"Assessment builder"}),el("p",{class:"muted small",text:"Create multiple-choice assessments, set the pass mark and attempt limit, then publish only after reviewing the answer key."}));
  const title=field("Assessment title","assessmentTitle"),instructions=field("Learner instructions","assessmentInstructions","","textarea"),pass=field("Pass mark (%)","passMark","50","number"),attempts=field("Allowed attempts","attemptsAllowed","2","number");
+ const lessonSelect=el("select",{});lessonSelect.append(el("option",{value:"",text:"Course-level assessment (not tied to a lesson)"}));for(const m of state.modules)for(const l of (m.lessons||[]))lessonSelect.append(el("option",{value:l.id,text:"Week "+m.moduleNumber+" · "+l.title}));
+ const duration=field("Time limit in minutes (blank = untimed)","durationMinutes","","number");
+ const aiPolicy=el("select",{});for(const [v,t] of [["allowed_with_disclosure","AI allowed with disclosure"],["prohibited","AI prohibited"],["permitted_for_brainstorming","AI allowed for brainstorming only"],["not_applicable","AI policy not applicable"]])aiPolicy.append(el("option",{value:v,text:t}));aiPolicy.value="allowed_with_disclosure";
+ const integrity=el("select",{});for(const [v,t] of [["standard","Standard"],["open_book","Open book"],["supervised","Supervised"],["originality_review","Tutor originality review"]])integrity.append(el("option",{value:v,text:t}));
  const questions=el("div",{class:"items"});let questionCount=0;
  function addQuestion(){
   if(questions.children.length>=100){msg("An assessment can contain at most 100 questions.");return}
@@ -76,13 +80,13 @@ function renderAssessmentManager(host,c){
   if(!title.input.value.trim()||qs.some(q=>!q.prompt||q.options.some(o=>!o.text))){msg("Complete the assessment title, every question and all four answer options.");return}
   const pm=Number(pass.input.value),al=Number(attempts.input.value);
   if(!Number.isFinite(pm)||pm<0||pm>100||!Number.isInteger(al)||al<1||al>20){msg("Pass mark must be 0–100 and attempts must be 1–20.");return}
-  await api.request("/api/tutor/academy/assessments/course/"+encodeURIComponent(c.courseKey),{method:"POST",body:{title:title.input.value.trim(),instructions:instructions.input.value.trim(),passMark:pm,attemptsAllowed:al,questions:qs}});
+  const dm=duration.input.value.trim()===""?null:Number(duration.input.value);if(dm!==null&&(!Number.isInteger(dm)||dm<1||dm>360)){msg("Time limit must be between 1 and 360 minutes, or left blank.");return}await api.request("/api/tutor/academy/assessments/course/"+encodeURIComponent(c.courseKey),{method:"POST",body:{title:title.input.value.trim(),instructions:instructions.input.value.trim(),passMark:pm,attemptsAllowed:al,questions:qs,lessonId:lessonSelect.value||null,durationMinutes:dm,aiUsePolicy:aiPolicy.value,integrityMode:integrity.value}});
   await loadAssessments(c);msg("Assessment saved as a draft. It is not visible to learners until published.");render();
  }));
- section.append(el("div",{class:"formgrid"},[title.wrap,pass.wrap,attempts.wrap,el("div",{class:"wide"},[instructions.wrap])]),questions,el("div",{class:"actions"},[add,save]));
+ section.append(el("div",{class:"formgrid"},[title.wrap,pass.wrap,attempts.wrap,el("label",{class:"field"},[el("span",{text:"Link to lesson (optional)"}),lessonSelect]),duration.wrap,el("label",{class:"field"},[el("span",{text:"AI-use policy"}),aiPolicy]),el("label",{class:"field"},[el("span",{text:"Integrity mode"}),integrity]),el("div",{class:"wide"},[instructions.wrap])]),questions,el("div",{class:"actions"},[add,save]));
  const existing=el("div",{class:"section"});existing.append(el("h3",{text:"Saved assessments"}));
  if(!state.assessments.length)existing.append(el("p",{class:"muted small",text:"No assessments have been created for this course yet."}));
- for(const a of state.assessments){const toggle=el("button",{class:"btn",type:"button",text:a.published?"Unpublish":"Publish assessment"});toggle.addEventListener("click",()=>run(async()=>{await api.request("/api/tutor/academy/assessments/"+a.id,{method:"PATCH",body:{published:!a.published}});await loadAssessments(c);msg(a.published?"Assessment unpublished.":"Assessment published for active learners.");render()}));existing.append(el("div",{class:"module"},[el("strong",{text:a.title}),el("div",{class:"muted small",text:"Pass mark "+a.passMark+"% · "+a.attemptsAllowed+" attempts · "+(a.published?"Published":"Draft")}),el("div",{class:"actions"},[toggle])]));}
+ for(const a of state.assessments){const toggle=el("button",{class:"btn",type:"button",text:a.published?"Unpublish":"Publish assessment"});toggle.addEventListener("click",()=>run(async()=>{await api.request("/api/tutor/academy/assessments/"+a.id,{method:"PATCH",body:{published:!a.published}});await loadAssessments(c);msg(a.published?"Assessment unpublished.":"Assessment published for active learners.");render()}));existing.append(el("div",{class:"module"},[el("strong",{text:a.title}),el("div",{class:"muted small",text:"Pass mark "+a.passMark+"% · "+a.attemptsAllowed+" attempts · "+(a.durationMinutes?a.durationMinutes+" min":"Untimed")+" · "+(a.lessonId?"Lesson-linked":"Course-level")+" · AI: "+(a.aiUsePolicy||"allowed_with_disclosure").replaceAll("_"," ")+" · Integrity: "+(a.integrityMode||"standard").replaceAll("_"," ")+" · "+(a.published?"Published":"Draft")}),el("div",{class:"actions"},[toggle])]));}
  section.append(existing);host.append(section);
 }
 
