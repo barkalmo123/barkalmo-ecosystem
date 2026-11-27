@@ -14,7 +14,7 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   const adminRoute=route.id.startsWith("hybrid-cyber-admin-")||route.id.startsWith("hybrid-cyber-operations-");
-  const careRoute=route.id==="hybrid-cyber-care-queue"||route.id==="hybrid-cyber-care-update";
+  const careRoute=route.id==="hybrid-cyber-care-queue"||route.id==="hybrid-cyber-care-update"||route.id==="hybrid-cyber-care-admin-thread"||route.id==="hybrid-cyber-care-admin-message";
   try{
    if(adminRoute||careRoute){
     if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified staff account is required.");
@@ -115,8 +115,44 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
    if(route.id==="hybrid-cyber-care-create"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!text(b.subject)||b.subject.length>160||!text(b.message)||b.message.length>4000||!["chat","call","email","web"].includes(b.channel||"web"))return fail(400,"INVALID_CASE","Provide a subject and message.");
     if(!actor&&(!text(b.customerName)||b.customerName.length>120||(!text(b.email)&&!text(b.phone))))return fail(400,"GUEST_CONTACT_REQUIRED","Please provide your name and an email address or phone number.");
-    const q=await pool.query("insert into cyber_private.customer_care_cases(customer_account_id,guest_name,guest_email,guest_phone,channel,subject,message) values($1,$2,$3,$4,$5,$6,$7) returning id,reference,status,created_at as \"createdAt\"",[actor||null,actor?null:b.customerName.trim(),actor?null:clean(b.email,254),actor?null:clean(b.phone,30),b.channel||"web",b.subject.trim(),b.message.trim()]);
-    await pool.query("insert into cyber_private.customer_care_events(case_id,actor_account_id,event_type,note) values($1,$2,'case_created','Customer care enquiry received.')",[q.rows[0].id,actor||null]);return reply(201,{data:q.rows[0]});
+    const guestToken=actor?null:randomBytes(32).toString("base64url");
+    const q=await pool.query("insert into cyber_private.customer_care_cases(customer_account_id,guest_name,guest_email,guest_phone,guest_token_hash,guest_token_expires_at,channel,subject,message) values($1,$2,$3,$4,$5,case when $5::text is null then null else now()+interval '30 days' end,$6,$7,$8) returning id,reference,status,created_at as \"createdAt\"",[actor||null,actor?null:b.customerName.trim(),actor?null:clean(b.email,254),actor?null:clean(b.phone,30),guestToken?hash(guestToken):null,b.channel||"web",b.subject.trim(),b.message.trim()]);
+    await pool.query("insert into cyber_private.customer_care_messages(case_id,author_type,author_account_id,message) values($1,'customer',$2,$3)",[q.rows[0].id,actor||null,b.message.trim()]);
+    await pool.query("insert into cyber_private.customer_care_events(case_id,actor_account_id,event_type,note) values($1,$2,'case_created','Customer care enquiry received.')",[q.rows[0].id,actor||null]);return reply(201,{data:{...q.rows[0],guestTrackingToken:guestToken||undefined}});
+   }
+   if(route.id==="hybrid-cyber-care-thread"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b)return fail(400,"INVALID_THREAD_REQUEST","Provide a case reference and guest token, or sign in to view your case.");
+    let q;if(actor&&text(b.caseId)&&UUID.test(b.caseId))q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where id=$1 and customer_account_id=$2",[b.caseId,actor]);
+    else if(text(b.reference)&&text(b.token))q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where reference=$1 and guest_token_hash=$2 and guest_token_expires_at>now() and customer_account_id is null",[b.reference.trim().toUpperCase(),hash(b.token)]);
+    else return fail(400,"THREAD_ACCESS_REQUIRED","A valid guest token or linked account is required.");
+    if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    const messages=await pool.query("select id,author_type as \"authorType\",message,created_at as \"createdAt\" from cyber_private.customer_care_messages where case_id=$1 order by created_at asc limit 300",[q.rows[0].id]);
+    return reply(200,{data:{case:q.rows[0],messages:messages.rows}});
+   }
+   if(route.id==="hybrid-cyber-care-message"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!text(b.message)||b.message.trim().length>4000)return fail(400,"INVALID_MESSAGE","Enter a message of up to 4,000 characters.");
+    let q;if(actor&&text(b.caseId)&&UUID.test(b.caseId))q=await pool.query("select id from cyber_private.customer_care_cases where id=$1 and customer_account_id=$2 and status not in ('closed','resolved')",[b.caseId,actor]);
+    else if(text(b.reference)&&text(b.token))q=await pool.query("select id from cyber_private.customer_care_cases where reference=$1 and guest_token_hash=$2 and guest_token_expires_at>now() and customer_account_id is null and status not in ('closed','resolved')",[b.reference.trim().toUpperCase(),hash(b.token)]);
+    else return fail(400,"THREAD_ACCESS_REQUIRED","A valid guest token or linked account is required.");
+    if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Open customer care case not found.");
+    const saved=await pool.query("insert into cyber_private.customer_care_messages(case_id,author_type,author_account_id,message) values($1,'customer',$2,$3) returning id,author_type as \"authorType\",message,created_at as \"createdAt\"",[q.rows[0].id,actor||null,b.message.trim()]);
+    await pool.query("update cyber_private.customer_care_cases set status='open',version=version+1,updated_at=now() where id=$1",[q.rows[0].id]);
+    return reply(201,{data:saved.rows[0]});
+   }
+   if(route.id==="hybrid-cyber-care-admin-thread"&&req.method==="GET"){
+    const m=/^\\/api\\/admin\\/hybrid-cyber\\/customer-care-cases\\/([0-9a-f-]{36})\\/messages$/.exec(req.pathname);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    const q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where id=$1",[m[1]]);if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    const messages=await pool.query("select id,author_type as \"authorType\",author_account_id as \"authorAccountId\",message,created_at as \"createdAt\" from cyber_private.customer_care_messages where case_id=$1 order by created_at asc limit 300",[m[1]]);
+    return reply(200,{data:{case:q.rows[0],messages:messages.rows}});
+   }
+   if(route.id==="hybrid-cyber-care-admin-message"&&req.method==="POST"){
+    const m=/^\\/api\\/admin\\/hybrid-cyber\\/customer-care-cases\\/([0-9a-f-]{36})\\/messages$/.exec(req.pathname),b=bodyOf(req.body);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    if(!b||!text(b.message)||b.message.trim().length>4000)return fail(400,"INVALID_MESSAGE","Enter a message of up to 4,000 characters.");
+    const q=await pool.query("select id from cyber_private.customer_care_cases where id=$1 and status<>'closed'",[m[1]]);if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Open customer care case not found.");
+    const saved=await pool.query("insert into cyber_private.customer_care_messages(case_id,author_type,author_account_id,message) values($1,'staff',$2,$3) returning id,author_type as \"authorType\",author_account_id as \"authorAccountId\",message,created_at as \"createdAt\"",[m[1],actor,b.message.trim()]);
+    await pool.query("update cyber_private.customer_care_cases set status='assigned',version=version+1,updated_at=now() where id=$1",[m[1]]);
+    await pool.query("insert into cyber_private.customer_care_events(case_id,actor_account_id,event_type,note) values($1,$2,'staff_reply','Staff replied to customer care conversation.')",[m[1],actor]);
+    return reply(201,{data:saved.rows[0]});
    }
    if(route.id==="hybrid-cyber-care-queue"&&req.method==="GET"){
     const q=await pool.query("select id,reference,customer_account_id as \"customerAccountId\",guest_name as \"guestName\",guest_email as \"guestEmail\",guest_phone as \"guestPhone\",channel,subject,message,status,assigned_to as \"assignedTo\",internal_note as \"internalNote\",version,created_at as \"createdAt\",updated_at as \"updatedAt\" from cyber_private.customer_care_cases order by case when status in ('open','assigned','waiting_customer') then 0 else 1 end,created_at asc limit 300");return reply(200,{data:q.rows});
