@@ -245,6 +245,7 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
 
   renderAssets();
   if (cloudClient && projectId) void loadCloudAssets();
+  else if (cloudClient) status.textContent = "Save or open a cloud project to use its private media library.";
   else {
     void mediaStore("readonly", store => store.getAll()).then(records => {
       for (const record of records || []) {
