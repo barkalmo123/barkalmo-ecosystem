@@ -29,6 +29,7 @@ export function createHrDomainDispatch({attendance,assets,performance,selfServic
    if(method==="POST"&&path==="/v1/hr/domain/assets"){const b=await body(req.body);return out(201,{data:{asset:await assets.registerAsset({actor,...b})}});}
    m=path.match(/^\/v1\/hr\/domain\/assets\/([A-Za-z0-9_-]+)\/assignments$/);if(method==="POST"&&m){const b=await body(req.body);return out(201,{data:await assets.assignAsset({actor,assetId:m[1],...b})});}
    m=path.match(/^\/v1\/hr\/domain\/assets\/assignments\/([A-Za-z0-9_-]+)\/return$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:await assets.returnAsset({actor,assignmentId:m[1],...b})});}
+   m=path.match(/^\/v1\/hr\/domain\/assets\/exit-clearance\/([A-Za-z0-9_-]+)$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:{clearance:await assets.exitClearance({actor,exitCaseId:m[1],reason:b.reason})}});}
    m=path.match(/^\/v1\/hr\/domain\/assets\/([A-Za-z0-9_-]+)\/incidents$/);if(method==="POST"&&m){const b=await body(req.body);return out(200,{data:{asset:await assets.reportIncident({actor,assetId:m[1],...b})}});}
    if(method==="GET"&&path==="/v1/hr/domain/records/team")return out(200,{data:{employees:await records.teamRecords({actor,departmentId:p.get("departmentId")||null,limit:p.has("limit")?Number(p.get("limit")):50})}});
    m=path.match(/^\/v1\/hr\/domain\/records\/employees\/([A-Za-z0-9_-]+)$/);if(method==="GET"&&m)return out(200,{data:{record:await records.employeeRecord({actor,employeeId:m[1]})}});
