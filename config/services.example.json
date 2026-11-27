@@ -6,7 +6,7 @@
       "name": "Hybrid Cyber Services",
       "category": "cyber",
       "description": "Online and physical cyber-centre service requests, tracking and customer support.",
-      "status": "in-progress",
+      "status": "available",
       "integrationMode": "link",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_HYBRID_CYBER"
@@ -116,7 +116,7 @@
       "name": "Building with Barkalmo",
       "category": "technology",
       "description": "Website builder with templates, visual editing, custom code, free hosted subdomains and custom-domain registration/connection.",
-      "status": "planned",
+      "status": "available",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_WEBSITE_BUILDER"
@@ -146,7 +146,7 @@
       "name": "E-commerce Store Builder",
       "category": "business",
       "description": "Build branded online stores with product catalogues, carts, checkout and order management.",
-      "status": "planned",
+      "status": "available",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_ECOMMERCE_BUILDER"
@@ -166,7 +166,7 @@
       "name": "Business E-shops",
       "category": "business",
       "description": "Hosted business storefronts with merchant onboarding, product listings, orders, customer discovery and merchant workspaces.",
-      "status": "planned",
+      "status": "available",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_BUSINESS_ESHOPS"
@@ -176,7 +176,7 @@
       "name": "Merchant Business Portal",
       "category": "business",
       "description": "Approved merchants manage their stores, staff, products, orders, payments, balances, settlements and business reports.",
-      "status": "planned",
+      "status": "available",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_MERCHANT_PORTAL"
