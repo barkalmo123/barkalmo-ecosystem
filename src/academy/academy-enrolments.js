@@ -56,8 +56,14 @@ function render(){
   card.append(el("div",{class:"head"},[el("div",{},[el("h2",{text:item.courseTitle}),el("div",{class:"meta",text:(item.learnerName||"Learner")+" · "+item.courseKey}),el("div",{class:"meta",text:"Enrolment "+item.enrollmentId})]),el("span",{class:"pill",text:item.status.replaceAll("_"," ").toUpperCase()})]));
   if(item.certificateNumber){
    card.append(el("div",{class:"meta",text:"Certificate "+item.certificateNumber+" · "+(item.certificateRevokedAt?"REVOKED":"VALID")}));
-   if(!item.certificateRevokedAt)card.append(el("a",{class:"btn secondary",href:"/academy-certificate.html?number="+encodeURIComponent(item.certificateNumber),text:"View certificate verification"}));
-   else card.append(el("p",{class:"meta",text:"Learner and completion override actions cannot restore a revoked certificate."}));
+   if(!item.certificateRevokedAt){
+    card.append(el("a",{class:"btn secondary",href:"/academy-certificate.html?number="+encodeURIComponent(item.certificateNumber),text:"View certificate verification"}));
+    const reason=el("textarea",{placeholder:"Required audit reason (minimum 8 characters) for certificate revocation."});
+    const revoke=el("button",{class:"btn reject",type:"button",text:"Revoke certificate"});
+    revoke.disabled=!!state.busy;
+    revoke.addEventListener("click",()=>run(item.certificateId,async()=>{if(reason.value.trim().length<8)throw new Error("Enter an audit reason of at least eight characters.");if(!window.confirm("Revoke certificate "+item.certificateNumber+"? This cannot be undone."))return;await api.request("/api/admin/academy/certificates/"+encodeURIComponent(item.certificateId)+"/revoke",{method:"POST",body:{reason:reason.value.trim()}});setMessage("Certificate revoked and the reason recorded in the audit trail.");await load()}));
+    card.append(reason,el("div",{class:"actions"},[revoke]));
+   }else card.append(el("p",{class:"meta",text:"Learner and completion override actions cannot restore a revoked certificate."}));
   }else{
    const note=el("textarea",{placeholder:"Required audit note: explain the evidence and reason for this completion override."});
    const issue=el("button",{class:"btn",type:"button",text:"Record override & issue certificate"});
