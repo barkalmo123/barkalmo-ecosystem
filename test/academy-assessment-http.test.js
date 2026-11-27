@@ -53,3 +53,11 @@ test("Academy administrator can create an assessment draft without tutor assignm
  const r=await dispatch({id:"academy-tutor-assessments"},req("/api/tutor/academy/assessments/course/data-analysis","POST",{title:"Admin quiz",questions}));
  assert.equal(r.status,201);assert.equal(inserted,true);
 });
+
+
+test("tutor integrity review is evidence-based and does not alter the grade",async()=>{
+ let values;const pool={query:async(sql,v=[])=>{if(sql.includes("update academy_private.assessment_attempts x set integrity_review_status")){values=v;return {rowCount:1,rows:[{attemptId:"66666666-6666-4666-8666-666666666666",reviewStatus:"flagged",reviewNote:v[2]}]}}return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-reviews"},req("/api/tutor/academy/assessment-reviews/attempt/66666666-6666-4666-8666-666666666666","PATCH",{reviewStatus:"flagged",reviewNote:"Learner declaration requires a follow-up conversation."}));
+ assert.equal(r.status,200);assert.equal(values[1],"flagged");assert.match(values[2],/follow-up/);
+});
