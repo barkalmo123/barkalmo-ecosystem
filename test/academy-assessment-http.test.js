@@ -67,3 +67,16 @@ test("learner starts a server-timed assessment attempt",async()=>{
  const r=await dispatch({id:"academy-learner-assessment-attempt"},req("/api/academy/assessments/"+assessmentId+"/attempts/start","POST",{}));
  const data=await r.json();assert.equal(r.status,201);assert.equal(data.data.attemptId,"attempt-id");assert.ok(data.data.deadlineAt);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.assessment_attempts")));
 });
+
+test("assigned tutor can read completed assessment review history",async()=>{
+ const calls=[];const pool={query:async(sql,v=[])=>{calls.push({sql,values:v});if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:actor}]};if(sql.includes("from academy_private.assessment_attempts x join"))return {rowCount:1,rows:[{attemptId:"66666666-6666-4666-8666-666666666666",reviewStatus:"reviewed",reviewNote:"Evidence reviewed with learner."}]};return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-reviews"},req("/api/tutor/academy/assessment-reviews/history/course/data-analysis"));
+ const data=await r.json();assert.equal(r.status,200);assert.equal(data.data[0].reviewStatus,"reviewed");assert.match(calls[1].sql,/integrity_review_status in \('reviewed','flagged'\)/);assert.equal(calls[0].values[0],"data-analysis");
+});
+test("tutor review history rejects another tutor's course",async()=>{
+ let read=false;const pool={query:async(sql)=>{if(sql.includes("select id,tutor_account_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",tutor_account_id:"55555555-5555-4555-8555-555555555555"}]};if(sql.includes("from academy_private.assessment_attempts x join"))read=true;return {rowCount:0,rows:[]}}};
+ const dispatch=createAcademyAssessmentDispatch({pool,resolveAccess:async()=>({capabilities:["academy:tutor:workspace"]})});
+ const r=await dispatch({id:"academy-tutor-assessment-reviews"},req("/api/tutor/academy/assessment-reviews/history/course/data-analysis"));
+ assert.equal(r.status,403);assert.equal(read,false);
+});
