@@ -30,6 +30,7 @@ import {createMerchantFulfilmentDispatch} from "../commerce/merchant-fulfilment-
 import {createMerchantPaymentReviewDispatch} from "../commerce/merchant-payment-review-http.js";
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
 import {createHybridCyberDispatch} from "../cyber/hybrid-cyber-http.js";
+import {createCustomerCareDispatch} from "../support/customer-care-http.js";
 import {createWebsiteBuilderDispatch} from "../builder/website-builder-dispatch.js";
 import {createProfessionalServicesDispatch} from "../services/professional-services-http.js";
 import {createAcademyDispatch} from "../academy/academy-http.js";
@@ -80,6 +81,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
  const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
+ const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
  const academy=createAcademyDispatch({pool});
@@ -94,5 +96,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const routeProvider=createOsrmRouteProvider({baseUrl:env.BARKALMO_ROUTING_API_URL,accessToken:env.BARKALMO_ROUTING_API_TOKEN,fetchImpl});
  const rideBooking=createRideBookingDispatch({pool,resolveAccess:access.resolveAccess,routeProvider});
  const rideDriver=createRideDriverDispatch({pool,resolveAccess:access.resolveAccess});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,professionalServices,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
