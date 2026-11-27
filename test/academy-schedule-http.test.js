@@ -13,7 +13,8 @@ function completionHarness({revokedAt=null,certificateNumber="BKA-2026-ABCDEF123
  const log=[];
  const client={query:async(sql,values=[])=>{log.push(sql);
   if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};
-  if(sql.includes("select e.id,e.status,c.id as course_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",status:"active",course_id:courseId}]};\n  if(sql.includes("select id,status from academy_private.enrollments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",status:"active"}]};
+  if(sql.includes("select e.id,e.status,c.id as course_id"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",status:"active",course_id:courseId}]};
+  if(sql.includes("select id,status from academy_private.enrollments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",status:"active"}]};
   if(sql.includes("select count(*)::int as total"))return {rowCount:1,rows:[{total:2,completed:2}]};
   if(sql.includes("select count(*)::int as total,count(*) filter(where exists"))return {rowCount:1,rows:[{total:1,passed:1}]};
   if(sql.includes("select certificate_number as"))return {rowCount:1,rows:[{certificateNumber,issuedAt:"2026-11-27T00:00:00Z",revokedAt}]};
