@@ -16,7 +16,7 @@
       "name": "Barkalmo Academy",
       "category": "education",
       "description": "Course catalogue, enrolment, learning and certification.",
-      "status": "planned",
+      "status": "available",
       "integrationMode": "link",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_ACADEMY"
