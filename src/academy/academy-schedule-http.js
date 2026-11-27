@@ -88,6 +88,21 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
      await client.query("commit");return send(200,{data:{eligible:true,...cert.rows[0],verificationPath:"/academy-certificate.html?number="+encodeURIComponent(cert.rows[0].certificateNumber)},message:"Congratulations. Your Academy certificate has been issued."});
     }catch(e){await client.query("rollback");throw e}finally{client.release()}
    }
+   if(route.id==="academy-admin-certificate-revoke"&&req.method==="POST"){
+    if(!admin||!caps.includes("admin:academy:learners:read"))return fail(403,"FORBIDDEN","Academy course-management and learner-read permissions are required to revoke certificates.");
+    const m=/^\\/api\\/admin\\/academy\\/certificates\\/([0-9a-f-]{36})\\/revoke$/.exec(req.pathname||""),b=parse(req);
+    if(!m||!UUID.test(m[1])||!b||!isText(b.reason)||b.reason.trim().length<8||b.reason.length>1000)return fail(400,"INVALID_REVOCATION","Provide a certificate ID and an audit reason of at least eight characters.");
+    const client=await pool.connect();try{
+     await client.query("begin");
+     const cert=await client.query("select id,enrollment_id,certificate_number,revoked_at from academy_private.certificates where id=$1 for update",[m[1]]);
+     if(!cert.rowCount){await client.query("rollback");return fail(404,"CERTIFICATE_NOT_FOUND","Certificate not found.");}
+     if(cert.rows[0].revoked_at){await client.query("rollback");return fail(409,"CERTIFICATE_ALREADY_REVOKED","This certificate has already been revoked.");}
+     await client.query("update academy_private.certificates set revoked_at=now() where id=$1",[m[1]]);
+     await client.query("insert into academy_private.certificate_events(certificate_id,enrollment_id,actor_account_id,event_type,reason) values($1,$2,$3,'revoked',$4)",[m[1],cert.rows[0].enrollment_id,actor,b.reason.trim()]);
+     await client.query("commit");
+     return send(200,{data:{certificateNumber:cert.rows[0].certificate_number,revoked:true},message:"Certificate revoked and the action recorded in the Academy audit trail."});
+    }catch(e){await client.query("rollback");throw e}finally{client.release()}
+   }
    if(route.id==="academy-admin-completion-override"&&req.method==="POST"){
     if(!admin)return fail(403,"FORBIDDEN","Academy administrator permission is required.");
     const m=/^\/api\/admin\/academy\/enrollments\/([0-9a-f-]{36})\/completion-override$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||!isText(b.note)||b.note.trim().length<8||b.note.length>1000)return fail(400,"INVALID_OVERRIDE","Provide an enrolment and an audit note of at least eight characters.");
