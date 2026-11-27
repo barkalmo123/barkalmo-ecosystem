@@ -62,13 +62,75 @@ function renderPreview() {
   if (frame) frame.srcdoc = buildPreviewDocument();
 }
 
+function renderPageMarkup(page) {
+  return Object.entries(page.content || {}).reduce(
+    (html, [key, value]) => html.replaceAll(`{{${key}}}`, escapeHtml(value)),
+    page.html || ""
+  );
+}
+
+function buildMultiPageExport() {
+  syncPage();
+  const pages = state.pages.length ? state.pages : [{
+    id: "home", name: "Home", path: "index", html: state.html, content: state.content
+  }];
+  const safePages = pages.map((page, index) => ({
+    id: String(page.id || index),
+    name: String(page.name || `Page ${index + 1}`),
+    path: String(page.path || `page-${index + 1}`),
+    html: renderPageMarkup(page)
+  }));
+  const nav = safePages.map((page, index) =>
+    `<a href="#/${encodeURIComponent(page.path)}" data-site-page="${index}">${escapeHtml(page.name)}</a>`
+  ).join("");
+  const sections = safePages.map((page, index) =>
+    `<section class="barkalmo-site-page" data-site-section="${index}" ${index ? "hidden" : ""}>${page.html}</section>`
+  ).join("");
+  const pageData = JSON.stringify(safePages.map(page => page.path)).replace(/</g, "\\u003c");
+  const safeJs = state.js.replace(/<\\/script/gi, "<\\\\/script");
+  const csp = "default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<title>${escapeHtml(state.projectName)}</title><style>${state.css}
+[hidden]{display:none!important}.barkalmo-site-navigation{display:flex;flex-wrap:wrap;gap:12px;padding:12px 18px}.barkalmo-site-navigation a{color:inherit;text-decoration:none}
+</style></head><body>
+<nav class="barkalmo-site-navigation" aria-label="Website navigation">${nav}</nav>
+<main id="barkalmo-site-pages">${sections}</main>
+<script>
+(function(){
+ const paths=${pageData};
+ const sections=[...document.querySelectorAll("[data-site-section]")];
+ function showPage(){
+   const raw=decodeURIComponent(location.hash.replace(/^#\\//,""));
+   let index=paths.indexOf(raw);
+   if(index<0) index=0;
+   sections.forEach((section,i)=>{section.hidden=i!==index;});
+   document.querySelectorAll("[data-site-page]").forEach((link,i)=>{
+     if(i===index) link.setAttribute("aria-current","page");
+     else link.removeAttribute("aria-current");
+   });
+   const old=document.getElementById("barkalmo-custom-site-script");
+   if(old) old.remove();
+   const script=document.createElement("script");
+   script.id="barkalmo-custom-site-script";
+   script.textContent=${JSON.stringify(safeJs)};
+   document.body.appendChild(script);
+ }
+ window.addEventListener("hashchange",showPage);
+ if(!location.hash) location.hash="#/"+encodeURIComponent(paths[0]);
+ showPage();
+})();
+</script></body></html>`;
+}
+
 function render() {
   root.innerHTML = `
     <div class="builder-shell">
       <header class="builder-topbar">
         <a class="builder-brand" href="/"><span class="builder-mark">b</span><span>barkalmo<span>.</span></span></a>
         <div class="builder-project"><span class="builder-status-dot"></span><input id="project-name" aria-label="Website project name" value="${escapeHtml(state.projectName)}"></div>
-        <div class="builder-actions"><span class="builder-local-note">Account cloud + local recovery</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export website</button></div>
+        <div class="builder-actions"><span class="builder-local-note">Account cloud + local recovery</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export multi-page site</button></div>
       </header>
       <main class="builder-layout">
         <aside class="builder-sidebar">
@@ -121,7 +183,7 @@ function render() {
               <span>JPEG · PNG · WebP · GIF · AVIF · up to 8 MiB each</span>
             </div>
             <div id="media-library-list" class="media-library-list"></div>
-            <p id="media-library-status" class="media-library-status" role="status">Images stay in this browser session. Cloud asset uploads will be enabled after account sign-in and cloud project storage are connected.</p>
+            <p id="media-library-status" class="media-library-status" role="status">Images are stored on this device. Cloud media storage is not enabled yet.</p>
           </section>
           <div class="builder-notice" role="status">${escapeHtml(state.notice)}</div>
         </section>
@@ -269,14 +331,17 @@ async function openCloudProject(projectId) {
 
 function exportSite() {
   if (state.mode === "code") readCodeFields();
-  const blob = new Blob([buildPreviewDocument()], { type: "text/html;charset=utf-8" });
+  syncPage();
+  const blob = new Blob([buildMultiPageExport()], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = `${(state.projectName || "barkalmo-website").trim().replace(/[^a-z0-9-_]+/gi, "-").toLowerCase() || "barkalmo-website"}.html`;
+  document.body.append(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
-  state.notice = "Website HTML exported. Hosting, custom domains and online publishing are not connected yet.";
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  state.notice = `Exported ${state.pages.length} website page${state.pages.length === 1 ? "" : "s"} into one navigable HTML file. Online hosting and custom domains are still under development.`;
   render();
 }
 
