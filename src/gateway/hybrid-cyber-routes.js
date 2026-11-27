@@ -1,5 +1,7 @@
 export const hybridCyberRoutes = Object.freeze([
  Object.freeze({id:"hybrid-cyber-public-catalogue",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/services",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-public-options",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/service-options",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
+ Object.freeze({id:"hybrid-cyber-admin-options",productId:"hybrid-cyber",pathPrefix:"/api/admin/hybrid-cyber/service-options",methods:["GET","POST","PATCH","DELETE"],authenticationRequired:true,requiredCapabilities:["cyber:operations:use"]}),
  Object.freeze({id:"hybrid-cyber-public-updates",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/updates",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-public-contacts",productId:"hybrid-cyber",pathPrefix:"/api/public/hybrid-cyber/contacts",methods:["GET"],authenticationRequired:false,requiredCapabilities:[]}),
  Object.freeze({id:"hybrid-cyber-customer-create",productId:"hybrid-cyber",pathPrefix:"/api/hybrid-cyber/requests",methods:["POST"],authenticationRequired:false,optionalAuthentication:true,requiredCapabilities:[]}),
