@@ -1,11 +1,60 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Academy Certificate Verification | Barkalmo</title><meta name="description" content="Verify and print a Barkalmo Academy certificate."><style>
-:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#081321;color:#edf4ff}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 15% 15%,#183b59,#081321 55%)}main{width:min(760px,100%);padding:32px;border:1px solid #294762;border-radius:22px;background:#10243a;box-shadow:0 24px 80px #0005}a{color:#b9d0ff}.eyebrow{letter-spacing:.14em;color:#9ebbe0;font-size:12px;font-weight:800}h1{font-size:clamp(30px,5vw,44px);margin:12px 0}.muted{color:#aabbd0;line-height:1.6}.row{display:flex;gap:10px;margin:24px 0}.row input{min-width:0;flex:1;background:#081727;border:1px solid #34516f;border-radius:10px;color:white;padding:13px;font:inherit}.row button,.print{background:#b8d0ff;border:0;border-radius:10px;padding:12px 18px;font-weight:800;cursor:pointer}.result{padding:18px;border:1px solid #34516f;border-radius:14px;margin-top:18px;line-height:1.7}.ok{color:#8de0b0}.bad{color:#ffb1b1}.certificate{margin-top:18px;padding:34px;border:5px double #9dbbff;border-radius:8px;background:#f8f5eb;color:#17243a;text-align:center}.certificate h2{font-family:Georgia,serif;font-size:30px}.certificate .name{font:bold 26px Georgia,serif;border-bottom:1px solid #8794a4;padding:12px}.certificate .meta{font-size:13px;color:#536173}.print{margin-top:14px}@media print{body{background:white;padding:0}main{box-shadow:none;border:0;width:100%;background:white;color:#17243a}.eyebrow,.hero,.row,.muted,.result>strong,.result>br{display:none!important}.certificate{display:block!important;page-break-inside:avoid;margin:25mm 8mm;padding:25mm 18mm}.print{display:none!important}}
-</style></head><body><main><div class="eyebrow">BARKALMO ACADEMY</div><h1 class="hero">Certificate verification</h1><p class="muted hero">Enter a certificate number to verify its authenticity. Valid certificates can be printed.</p><form class="row" id="verify"><input id="number" name="number" autocomplete="off" placeholder="BKA-2026-XXXXXXXXXXXX" required><button>Verify</button></form><section id="result" class="result" hidden aria-live="polite"></section><p class="muted"><a href="/academy.html">Return to Academy</a></p></main><script type="module">
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Verify and print a Barkalmo Academy certificate.">
+<meta name="theme-color" content="#081321">
+<title>Academy Certificate | Barkalmo</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#edf4ff;background:#081321;color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(ellipse at 15% 10%,#1c4261 0,transparent 48%),#081321}
+main{width:min(980px,100%);margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;padding:8px 2px 22px;border-bottom:1px solid #294762}
+.brand{font-size:19px;font-weight:900;letter-spacing:.02em;color:#fff;text-decoration:none}.brand span{color:#a9c5ff}.top a:last-child{color:#b9d0ff}
+.intro{padding:28px 0 18px}.eyebrow{font-size:11px;letter-spacing:.18em;font-weight:900;color:#a9c5ff}.intro h1{font-size:clamp(30px,5vw,44px);margin:9px 0}.muted{color:#aabbd0;line-height:1.65}
+.form{display:flex;gap:10px;margin:20px 0 24px}.form input{min-width:0;flex:1;background:#0b1b2d;border:1px solid #3b5674;border-radius:10px;color:#fff;padding:13px;font:inherit}.form button,.print{background:#b8d0ff;border:0;border-radius:10px;padding:12px 18px;font-weight:850;color:#091523;cursor:pointer}
+.result{border:1px solid #34516f;border-radius:18px;background:#10243a;padding:18px;margin:18px 0}.status{font-weight:900;letter-spacing:.08em}.ok{color:#8de0b0}.bad{color:#ffb1b1}
+.certificate{position:relative;overflow:hidden;margin:22px auto 8px;padding:clamp(26px,6vw,64px);background:#f7f2e6;color:#1b2b42;text-align:center;border:1px solid #c9b98d;outline:5px double #b49b60;outline-offset:-13px;box-shadow:0 16px 44px #0003;max-width:900px}
+.certificate:before{content:"B";position:absolute;inset:0;display:grid;place-items:center;font:300 320px Georgia,serif;color:#b49b60;opacity:.055;pointer-events:none}
+.cert-inner{position:relative}.seal{width:72px;height:72px;margin:0 auto 18px;border:2px solid #b49b60;border-radius:50%;display:grid;place-items:center;color:#8e733d;font:700 28px Georgia,serif}
+.cert-brand{font-size:13px;letter-spacing:.28em;font-weight:900;color:#776034}.certificate h2{font:normal clamp(30px,5vw,48px) Georgia,serif;letter-spacing:.015em;margin:15px 0 10px;color:#172942}
+.cert-sub{font:italic 17px Georgia,serif;color:#687487}.learner{font: bold clamp(27px,4vw,38px) Georgia,serif;color:#172942;padding:12px 10px 9px;margin:8px auto 12px;max-width:680px;border-bottom:1px solid #b49b60}
+.course{font: bold 22px Georgia,serif;color:#8a6b34;margin:8px 0 16px}.cert-copy{font:16px/1.7 Georgia,serif;color:#435064}.cert-meta{font:12px/1.8 Inter,system-ui,sans-serif;color:#58677b;margin-top:24px}
+.signatures{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin:36px auto 8px;max-width:650px}.signature{border-top:1px solid #9b8a68;padding-top:8px;font-size:11px;color:#536173}.signature strong{display:block;font:14px Georgia,serif;color:#24354b;margin-bottom:4px}
+.verify-url{font-size:10px;color:#69768a;overflow-wrap:anywhere;margin-top:14px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.print{display:inline-block}.return{color:#b9d0ff;text-decoration:none}
+@media(max-width:600px){.top{align-items:flex-start;gap:10px;flex-direction:column}.form{flex-direction:column}.signatures{gap:18px}.certificate{outline-offset:-9px}.seal{width:58px;height:58px}}
+@page{size:A4 landscape;margin:12mm}
+@media print{ :root{color-scheme:light}body{background:#fff!important;color:#172942;padding:0}.top,.intro,.form,.muted,.status,.actions,.result>p{display:none!important}main{width:100%;margin:0}.result{display:block!important;border:0;background:#fff;padding:0;margin:0}.certificate{display:block!important;max-width:none;width:100%;min-height:175mm;margin:0;padding:18mm 20mm;box-shadow:none;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.certificate:before{display:grid}.signatures{margin-top:25mm}.cert-meta{margin-top:14mm}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><a class="brand" href="/academy.html">barkalmo<span>.</span> Academy</a><a href="/academy.html">Return to Academy →</a></header>
+<section class="intro"><div class="eyebrow">ACADEMIC CREDENTIALS</div><h1>Certificate verification</h1><p class="muted">Enter the certificate number to verify its status against the Barkalmo Academy records. Valid certificates can be printed or saved as PDF.</p></section>
+<form class="form" id="verify"><input id="number" name="number" autocomplete="off" placeholder="BKA-2026-XXXXXXXXXXXX" aria-label="Certificate number" required><button type="submit">Verify certificate</button></form>
+<section id="result" class="result" hidden aria-live="polite"></section>
+</main>
+<script type="module">
 const form=document.querySelector("#verify"),input=document.querySelector("#number"),out=document.querySelector("#result");
 const api=import.meta.env?.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com";
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function verify(value){out.hidden=false;out.replaceChildren();out.textContent="Checking certificate…";try{const r=await fetch(api+"/api/public/academy/certificates/verify/"+encodeURIComponent(value));const j=await r.json();if(!r.ok)throw new Error(j.error?.message||"Certificate not found.");const d=j.data;const status=document.createElement("strong");status.className=d.valid?"ok":"bad";status.textContent=d.valid?"VALID CERTIFICATE":"REVOKED CERTIFICATE";out.append(status,document.createElement("br"),document.createTextNode("Certificate: "+d.certificateNumber+" · "+(d.valid?"Valid":"Revoked")));if(d.valid){const cert=document.createElement("article");cert.className="certificate";cert.innerHTML="<div>BARKALMO ACADEMY</div><h2>Certificate of Completion</h2><p>This certifies that</p><div class='name'>"+esc(d.learnerName||"Learner")+"</div><p>has successfully completed</p><h3>"+esc(d.courseTitle)+"</h3><p class='meta'>Certificate No. "+esc(d.certificateNumber)+" · Issued "+new Date(d.issuedAt).toLocaleDateString()+"</p><p class='meta'>Official verification available through Barkalmo Academy</p>";out.append(cert);const print=document.createElement("button");print.className="print";print.textContent="Print certificate";print.addEventListener("click",()=>window.print());out.append(print)}else{out.append(document.createTextNode(" · This certificate has been revoked."))}}catch(e){out.textContent=e.message;out.className="result bad"}}
+function date(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleDateString("en-KE",{day:"numeric",month:"long",year:"numeric"})}
+async function verify(value){
+ out.hidden=false;out.className="result";out.replaceChildren();const pending=document.createElement("p");pending.className="muted";pending.textContent="Checking certificate records…";out.append(pending);
+ try{
+  const r=await fetch(api+"/api/public/academy/certificates/verify/"+encodeURIComponent(value),{headers:{"accept":"application/json"}});
+  const j=await r.json();if(!r.ok)throw new Error(j.error?.message||"Certificate not found.");
+  const d=j.data,status=document.createElement("div");status.className="status "+(d.valid?"ok":"bad");status.textContent=d.valid?"✓ VALID CERTIFICATE":"! REVOKED CERTIFICATE";
+  out.replaceChildren(status);
+  const summary=document.createElement("p");summary.className="muted";summary.textContent="Certificate number "+d.certificateNumber+(d.valid?" is valid in the Barkalmo Academy records.":" is revoked and must not be used as proof of current certification.");out.append(summary);
+  if(!d.valid)return;
+  const cert=document.createElement("article");cert.className="certificate";
+  cert.innerHTML="<div class='cert-inner'><div class='seal'>B</div><div class='cert-brand'>BARKALMO ACADEMY</div><h2>Certificate of Completion</h2><p class='cert-sub'>This certificate is proudly presented to</p><div class='learner'>"+esc(d.learnerName||"Learner")+"</div><p class='cert-copy'>for successfully completing the learning requirements for</p><div class='course'>"+esc(d.courseTitle||"Academy Course")+"</div><p class='cert-copy'>and demonstrating commitment to learning, practical development and professional growth.</p><div class='cert-meta'>CERTIFICATE NO. "+esc(d.certificateNumber)+"<br>DATE ISSUED · "+esc(date(d.issuedAt))+"</div><div class='signatures'><div class='signature'><strong>Authorized Registrar</strong>Barkalmo Academy</div><div class='signature'><strong>Academic Record</strong>Official certificate record</div></div><div class='verify-url'>Verify this credential at "+esc(location.origin+"/academy-certificate.html?number="+encodeURIComponent(d.certificateNumber))+"</div></div>";
+  out.append(cert);const actions=document.createElement("div");actions.className="actions";const print=document.createElement("button");print.className="print";print.textContent="Print / Save as PDF";print.addEventListener("click",()=>window.print());actions.append(print);out.append(actions);
+ }catch(e){out.replaceChildren();const error=document.createElement("p");error.className="status bad";error.textContent=e.message||"Certificate verification is unavailable.";out.append(error)}
+}
 form.addEventListener("submit",e=>{e.preventDefault();verify(input.value.trim().toUpperCase())});
-const initial=new URLSearchParams(location.search).get("number");if(initial){input.value=initial;verify(initial)}
-</script></body></html>
+const initial=new URLSearchParams(location.search).get("number");if(initial){input.value=initial;verify(initial.toUpperCase())}
+</script>
+</body>
+</html>
