@@ -39,6 +39,21 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     const q=await pool.query("select a.id,a.title,a.instructions,a.pass_mark as \"passMark\",a.attempts_allowed as \"attemptsAllowed\",jsonb_agg(jsonb_build_object('id',q.value->>'id','prompt',q.value->>'prompt','options',q.value->'options','points',coalesce((q.value->>'points')::numeric,1)) order by q.ordinality) as questions,(select count(*) from academy_private.assessment_attempts x where x.assessment_id=a.id and x.enrollment_id=$2) as \"attemptsUsed\" from academy_private.assessments a cross join lateral jsonb_array_elements(a.questions) with ordinality q(value,ordinality) where a.course_id=$1 and a.published=true group by a.id order by a.created_at",[e.rows[0].course_id,e.rows[0].id]);
     return send(200,{data:q.rows});
    }
+   if(route.id==="academy-learner-assessment-attempt"&&req.method==="POST"&&(req.pathname||"").endsWith("/attempts/start")){
+    const m=/^\/api\/academy\/assessments\/([0-9a-f-]{36})\/attempts\/start$/.exec(req.pathname||"");if(!m||!UUID.test(m[1]))return fail(400,"INVALID_ASSESSMENT","Select a valid assessment.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const a=await client.query("select a.id,a.attempts_allowed,a.duration_minutes,e.id as enrollment_id from academy_private.assessments a join academy_private.courses c on c.id=a.course_id join academy_private.enrollments e on e.course_id=c.id where a.id=$1 and a.published=true and c.published=true and e.learner_account_id=$2 and e.status in ('active','completed') order by e.enrolled_at desc limit 1 for update of a",[m[1],actor]);
+     if(!a.rowCount){await client.query("rollback");began=false;return fail(403,"ASSESSMENT_ACCESS_DENIED","An active enrolment and published assessment are required.");}
+     const row=a.rows[0],count=await client.query("select count(*)::int as used from academy_private.assessment_attempts where assessment_id=$1 and enrollment_id=$2",[row.id,row.enrollment_id]);
+     if(count.rows[0].used>=row.attempts_allowed){await client.query("rollback");began=false;return fail(409,"ATTEMPTS_EXHAUSTED","You have used all attempts for this assessment.");}
+     const active=await client.query("select id,started_at as startedAt,deadline_at as deadlineAt from academy_private.assessment_attempts where assessment_id=$1 and enrollment_id=$2 and status='active' order by started_at desc limit 1 for update",[row.id,row.enrollment_id]);
+     if(active.rowCount){await client.query("commit");began=false;return send(200,{data:active.rows[0],message:"Your existing attempt is still active."});}
+     const saved=await client.query("insert into academy_private.assessment_attempts(assessment_id,enrollment_id,learner_account_id,answers,status,started_at,deadline_at) values($1,$2,$3,'{}'::jsonb,'active',now(),case when $4::integer is null then null else now()+make_interval(mins=>$4) end) returning id as attemptId,started_at as startedAt,deadline_at as deadlineAt",[row.id,row.enrollment_id,actor,row.duration_minutes]);
+     await client.query("commit");began=false;return send(201,{data:saved.rows[0],message:"Assessment started. The server deadline is authoritative."});
+    }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+   }
    if(route.id==="academy-learner-assessment-attempt"&&req.method==="POST"){
     const m=/^\/api\/academy\/assessments\/([0-9a-f-]{36})\/attempts$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||!b.answers||typeof b.answers!=="object"||Array.isArray(b.answers))return fail(400,"INVALID_ATTEMPT","Submit an answer map for the assessment.");
     const client=await pool.connect();let began=false;
