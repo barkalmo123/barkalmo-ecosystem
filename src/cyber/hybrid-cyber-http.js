@@ -1,4 +1,4 @@
-import {randomBytes,createHash} from "node:crypto";
+import {randomBytes,createHash,randomUUID,createHmac,timingSafeEqual} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
@@ -8,7 +8,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const hash=v=>createHash("sha256").update(v).digest("hex");
 function bodyOf(bytes){if(!(bytes instanceof Uint8Array))return null;try{const v=JSON.parse(new TextDecoder().decode(bytes));return object(v)?v:null;}catch{return null;}}
 function clean(v,max){return text(v)?v.trim().slice(0,max):null;}
-export function createHybridCyberDispatch({pool,resolveAccess}={}){
+export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fetchImpl=fetch}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Hybrid Cyber requires a transaction-capable database pool.");
  if(typeof resolveAccess!=="function")throw new TypeError("Hybrid Cyber requires the trusted access resolver.");
  return async function dispatch(route,req){
@@ -33,6 +33,48 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
    if(route.id==="hybrid-cyber-public-contacts"&&req.method==="GET"){
     const q=await pool.query("select display_name as \"displayName\",role_title as \"roleTitle\",email,phone,whatsapp,is_primary as \"isPrimary\" from cyber_private.official_contacts where active=true order by is_primary desc,sort_order,display_name");
     return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-payment-initialize"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!UUID.test(b.requestId)||(!actor&&!text(b.guestTrackingToken)))return fail(400,"PAYMENT_REQUEST_REQUIRED","Provide the request and its private guest tracking token where applicable.");
+    const owned=await pool.query("select r.id,r.reference,r.customer_account_id,r.guest_email,r.guest_token_hash,r.payment_status,r.payment_amount,r.payment_currency,o.fulfilment_type,o.name as option_name from cyber_private.service_requests r join cyber_private.service_options o on o.id=r.service_option_id where r.id=$1",[b.requestId]);
+    if(!owned.rowCount)return fail(404,"REQUEST_NOT_FOUND","Cyber service request not found.");
+    const x=owned.rows[0];if(actor?x.customer_account_id!==actor:(!x.guest_token_hash||x.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"REQUEST_ACCESS_DENIED","You cannot pay for this service request.");
+    if(x.payment_status==="paid")return reply(200,{data:{alreadyPaid:true,reference:x.reference},message:"This service is already paid."});
+    if(x.payment_status!=="awaiting_payment"||!Number(x.payment_amount)||Number(x.payment_amount)<=0)return fail(409,"PAYMENT_NOT_REQUIRED","This service does not currently have an outstanding fixed fee.");
+    const enabled=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");
+    if(!enabled.rows[0]?.enabled)return fail(409,"PAYSTACK_DISABLED","Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings.");
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack server credentials are not configured. No payment has been taken.");
+    const reference="BKCYB"+randomUUID().replace(/-/g,"").toUpperCase();
+    const payment=await pool.query("insert into cyber_private.service_payments(request_id,reference,amount,currency) values($1,$2,$3,$4) returning id",[x.id,reference,x.payment_amount,x.payment_currency||"KES"]);
+    const email=x.customer_account_id?(await pool.query("select email from identity_private.accounts where id=$1",[x.customer_account_id])).rows[0]?.email:x.guest_email;
+    if(!email)return fail(400,"PAYMENT_EMAIL_REQUIRED","A valid email is required to initialize secure checkout.");
+    const base=(env.BARKALMO_CYBER_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\\/$/,"");
+    const response=await fetchImpl("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({email,amount:Math.round(Number(x.payment_amount)*100),currency:x.payment_currency||"KES",reference,callback_url:base+"/hybrid-cyber.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_hybrid_cyber",cyber_request_id:x.id,service_reference:x.reference,service_option:x.option_name}})});
+    const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.status||!payload.data?.authorization_url){await pool.query("update cyber_private.service_payments set status='failed',updated_at=now() where id=$1",[payment.rows[0].id]);return fail(502,"PAYSTACK_INITIALIZATION_FAILED",payload?.message||"Could not initialize Paystack checkout.");}
+    await pool.query("update cyber_private.service_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[payment.rows[0].id,payload.data.authorization_url,payload.data.access_code]);
+    return reply(201,{data:{reference,authorizationUrl:payload.data.authorization_url,amount:x.payment_amount,currency:x.payment_currency||"KES"},message:"Secure checkout is ready. Your service will proceed only after payment verification."});
+   }
+   if(route.id==="hybrid-cyber-payment-verify"&&req.method==="POST"){
+    const b=bodyOf(req.body);if(!b||!text(b.reference))return fail(400,"PAYMENT_REFERENCE_REQUIRED","Provide your Paystack reference.");
+    const q=await pool.query("select p.id,p.request_id,p.amount,p.currency,p.status,r.customer_account_id,r.guest_token_hash,r.payment_status from cyber_private.service_payments p join cyber_private.service_requests r on r.id=p.request_id where p.reference=$1",[b.reference]);
+    if(!q.rowCount)return fail(404,"PAYMENT_NOT_FOUND","Payment reference not found.");
+    const p=q.rows[0];if(actor?p.customer_account_id!==actor:(!text(b.guestTrackingToken)||p.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"PAYMENT_ACCESS_DENIED","You cannot verify this payment.");
+    if(p.status==="paid")return reply(200,{data:{verified:true,reference:b.reference},message:"Payment already verified."});
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack verification is unavailable until server credentials are configured.");
+    const response=await fetchImpl("https://api.paystack.co/transaction/verify/"+encodeURIComponent(b.reference),{headers:{authorization:"Bearer "+secret}});
+    const payload=await response.json().catch(()=>null),d=payload?.data;
+    if(!response.ok||!payload?.status||!d)return fail(502,"PAYSTACK_VERIFICATION_FAILED","Could not verify this payment with Paystack.");
+    if(d.status!=="success"||d.reference!==b.reference||Number(d.amount)!==Math.round(Number(p.amount)*100)||String(d.currency).toUpperCase()!==String(p.currency).trim())return fail(409,"PAYMENT_NOT_CONFIRMED","Paystack has not confirmed the exact expected amount and currency.");
+    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.id,String(d.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.request_id]);await client.query("commit");return reply(200,{data:{verified:true,reference:b.reference},message:"Payment verified. The Cyber team can now proceed or release the paid deliverable."});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
+   }
+   if(route.id==="hybrid-cyber-paystack-webhook"&&req.method==="POST"){
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack webhook verification is not configured.");
+    const signature=req.headers?.get?.("x-paystack-signature")||"",expected=createHmac("sha512",secret).update(req.body||new Uint8Array()).digest("hex"),a=Buffer.from(signature),z=Buffer.from(expected);
+    if(a.length!==z.length||!timingSafeEqual(a,z))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Invalid Paystack signature.");
+    const event=bodyOf(req.body);if(event?.event!=="charge.success"||!text(event.data?.reference))return reply(200,{received:true,ignored:true});
+    const p=await pool.query("select id,request_id,amount,currency from cyber_private.service_payments where reference=$1",[event.data.reference]);if(!p.rowCount)return reply(200,{received:true,processed:false});
+    if(event.data.status!=="success"||Number(event.data.amount)!==Math.round(Number(p.rows[0].amount)*100)||String(event.data.currency).toUpperCase()!==String(p.rows[0].currency).trim())return fail(409,"PAYMENT_MISMATCH","Payment webhook amount or currency did not match.");
+    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.rows[0].id,String(event.data.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.rows[0].request_id]);await client.query("commit");return reply(200,{received:true,processed:true});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-public-options"&&req.method==="GET"){
     const serviceKey=clean(new URLSearchParams(req.search||"").get("service"),64);
