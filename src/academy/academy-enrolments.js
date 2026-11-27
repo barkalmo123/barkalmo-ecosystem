@@ -28,6 +28,12 @@ function render(){
   }
   if(item.latestPaymentId){
    const payment=el("section",{class:"payment"},[el("h3",{text:"Latest payment submission · "+String(item.paymentStatus||"").replaceAll("_"," ")}),el("div",{class:"meta",text:"Method: "+item.paymentMethod+" · Amount: "+money(item.submittedAmount,item.submittedCurrency)}),el("div",{class:"meta",text:"Reference: "+item.paymentReference}),el("div",{class:"meta",text:"Payer phone: "+(item.payerPhone||"Not supplied")})]);
+   if(item.receiptFileId&&item.receiptFileStatus==="available"){
+    const view=el("button",{class:"btn secondary",type:"button",text:"View private receipt"});
+    view.addEventListener("click",async()=>{try{const result=await api.request("/api/academy/files/"+item.receiptFileId+"/download");window.open(result.data.url,"_blank","noopener,noreferrer");}catch(e){setMessage(e.message||"Could not open the private receipt.");}});
+    payment.append(view);
+   }else payment.append(el("div",{class:"meta",text:"Receipt attachment: "+(item.receiptFileStatus||"not uploaded")}));
+
    if(item.paymentStatus==="pending_review"){
     const note=el("textarea",{placeholder:"Verification note or reason for rejection"});
     const verify=el("button",{class:"btn",type:"button",text:"Verify payment & activate access"}),reject=el("button",{class:"btn reject",type:"button",text:"Reject reference"});
