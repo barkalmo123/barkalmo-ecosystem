@@ -34,9 +34,14 @@ test("catalogue remains visible while feature activation stays opt-in", () => {
   assert.equal(isServiceEnabled(registry.services[0], { SERVICE_ACADEMY: true }), true);
 });
 
-test("new creation products remain opt-in until integration is approved", async () => {
+test("completed cyber, website and commerce modules are enabled while future creative tools remain opt-in", async () => {
   const { DEFAULT_FLAGS } = await import("../src/config/feature-flags.js");
-  assert.equal(DEFAULT_FLAGS.SERVICE_WEBSITE_BUILDER, false);
+  assert.equal(DEFAULT_FLAGS.SERVICE_HYBRID_CYBER, true);
+  assert.equal(DEFAULT_FLAGS.SERVICE_ACADEMY, true);
+  assert.equal(DEFAULT_FLAGS.SERVICE_WEBSITE_BUILDER, true);
+  assert.equal(DEFAULT_FLAGS.SERVICE_ECOMMERCE_BUILDER, true);
+  assert.equal(DEFAULT_FLAGS.SERVICE_BUSINESS_ESHOPS, true);
+  assert.equal(DEFAULT_FLAGS.SERVICE_MERCHANT_PORTAL, true);
   assert.equal(DEFAULT_FLAGS.SERVICE_CREATIVE_STUDIO, false);
 });
 
