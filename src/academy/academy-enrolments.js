@@ -63,7 +63,7 @@ function render(){
     revoke.disabled=!!state.busy;
     revoke.addEventListener("click",()=>run(item.certificateId,async()=>{if(reason.value.trim().length<8)throw new Error("Enter an audit reason of at least eight characters.");if(!window.confirm("Revoke certificate "+item.certificateNumber+"? This cannot be undone."))return;await api.request("/api/admin/academy/certificates/"+encodeURIComponent(item.certificateId)+"/revoke",{method:"POST",body:{reason:reason.value.trim()}});setMessage("Certificate revoked and the reason recorded in the audit trail.");await load()}));
     card.append(reason,el("div",{class:"actions"},[revoke]));
-   }else card.append(el("p",{class:"meta",text:"Learner and completion override actions cannot restore a revoked certificate."}));
+   }else card.append(el("p",{class:"meta",text:"Revocation reason: "+(item.certificateRevocationReason||"Audit reason unavailable")+(item.certificateRevokedBy?" · Recorded by "+item.certificateRevokedBy:"")+(item.certificateRevocationRecordedAt?" · "+new Date(item.certificateRevocationRecordedAt).toLocaleString():"")}),el("p",{class:"meta",text:"Learner and completion override actions cannot restore a revoked certificate."}));
   }else{
    const note=el("textarea",{placeholder:"Required audit note: explain the evidence and reason for this completion override."});
    const issue=el("button",{class:"btn",type:"button",text:"Record override & issue certificate"});
