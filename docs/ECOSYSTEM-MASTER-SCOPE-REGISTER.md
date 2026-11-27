@@ -640,3 +640,24 @@ For remaining work, group related modules into coherent implementation batches a
 - Supabase migrations applied and RLS/forced-RLS verified for the new tables. Platform tests and production build passed on commit `bf17d69b2cad88673482af0ab08ddd93526c570d`; the full suite still reports unrelated existing legacy failures.
 - Render API and static services are live on commit `bf17d69b2cad88673482af0ab08ddd93526c570d`. Browser-level acceptance and custom-domain verification remain outstanding.
 - Current payment handling is manual receipt-reference review; automated M-Pesa/Paystack/bank gateway integration and secure proof uploads are not yet enabled.
+
+
+## Module completion, public release and roadmap exit gate
+
+A module is not complete merely because an HTML page, preview, navigation card or administrator screen exists. A module may be marked `live` and removed from the active roadmap only after all applicable checks below have passed:
+
+1. **Customer access:** the public service page is published in the Ecosystem portal, opens without a 404, is mobile-usable and provides the actual customer journey (discovery, registration/sign-in where required, request/order/enrolment, status tracking and support).
+2. **Feature completeness:** every customer-facing feature promised for that module works end-to-end; no placeholder buttons, fake success states or dead links.
+3. **Integration:** customer UI, authenticated APIs, persistence, notifications, pricing/billing and payment flows are connected to the correct product-owned data store and provider configuration. Unconfigured payment methods remain unavailable and must never simulate payment success.
+4. **Operations:** the relevant administrator, staff, tutor, merchant or operator workspaces are connected and can fulfil the customer journey, with role-scoped access and audit events.
+5. **Security:** server-side authorization, ownership checks, input validation, rate limits and private-data boundaries are verified. A super-admin's privileges must not leak into a normal customer or other role session.
+6. **Verification:** automated tests, production build, migration checks and deployed route checks pass; the production page and APIs are reachable. Any external provider requiring credentials is either verified end-to-end or explicitly shown as unavailable—not described as complete.
+7. **Acceptance:** the module's release checklist records the deployed customer URL, admin URL, API coverage, tests and deployment revision.
+
+Only after this gate is satisfied:
+- change the module status to `live` in the public module catalogue;
+- remove it from the active roadmap view (retain it in the live/audit register and public directory);
+- expose it in the appropriate customer, staff and administrator navigation;
+- continue monitoring it as a live product, and return it to the roadmap if a material feature or integration regresses.
+
+A page being created is an implementation milestone, not a completion milestone. The active roadmap should contain unfinished work only. Family System and Barkalmo DB remain separate from this Ecosystem.
