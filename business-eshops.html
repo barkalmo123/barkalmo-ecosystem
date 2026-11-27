@@ -46,7 +46,7 @@ function shopCard(s){
 }
 function addToCart(p){
  if(cart.size&&[...cart.values()].some(item=>item.storefrontSlug!==p.storefrontSlug)){if(!confirm("Checkout is processed one merchant shop at a time. Clear the current basket and start a basket for "+(p.storefrontName||"this shop")+"?"))return;cart.clear();}
- const key=p.productId,item=cart.get(key)||{...p,quantity:0};item.quantity++;cart.set(key,item);renderCart();
+ const key=p.productId,item=cart.get(key)||{...p,quantity:0};if(p.trackInventory&&Number.isFinite(Number(p.stockOnHand))&&item.quantity>=Number(p.stockOnHand)){alert("Only "+Math.max(0,Number(p.stockOnHand))+" unit(s) are currently available. Your cart has not been increased.");return;}item.quantity++;cart.set(key,item);renderCart();
 }
 function openProduct(p){
  document.querySelector("#modal .eyebrow").textContent="PRODUCT DETAILS";
