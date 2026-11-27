@@ -17,6 +17,28 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     const capabilities=Array.isArray(access?.capabilities)?access.capabilities:[];
     if(!capabilities.includes("cyber:operations:use")&&!capabilities.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Cyber operations permission is required.");
    }
+   if(route.id==="hybrid-cyber-admin-catalogue"&&req.method==="GET"){
+    const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,s.active,s.sort_order,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\",p.version as \"pricingVersion\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key order by s.sort_order,s.name");
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-admin-catalogue-update"&&req.method==="PATCH"){
+    const match=new RegExp("^/api/admin/hybrid-cyber/services/([a-z][a-z0-9-]{2,60})$").exec(req.pathname);
+    if(!match)return fail(404,"SERVICE_NOT_FOUND","The service was not found.");
+    const b=bodyOf(req.body);
+    if(!b||!text(b.name)||b.name.trim().length<2||b.name.trim().length>120||!(b.description===undefined||typeof b.description==="string")||(b.description||"").length>1200||!Array.isArray(b.modes)||!b.modes.length||b.modes.some(x=>!["remote","onsite"].includes(x))||new Set(b.modes).size!==b.modes.length||typeof b.active!=="boolean"||!["unset","free","fixed","quote_required","usage_based","rule_based"].includes(b.pricingMode)||! /^[A-Z]{3}$/.test(b.currency||"KES")||!(b.turnaround===undefined||typeof b.turnaround==="string")||(b.turnaround||"").length>120)return fail(400,"INVALID_SERVICE","Check the service details, delivery modes, currency and pricing mode.");
+    const amount=b.pricingMode==="fixed"?Number(b.priceAmount):null;
+    if(b.pricingMode==="fixed"&&(!Number.isFinite(amount)||amount<0))return fail(400,"INVALID_PRICE","A fixed price must be a non-negative amount.");
+    const client=await pool.connect();
+    try{
+     await client.query("begin");
+     const current=await client.query("select service_key from cyber_private.service_catalogue where service_key=$1 for update",[match[1]]);
+     if(!current.rowCount){await client.query("rollback");return fail(404,"SERVICE_NOT_FOUND","The service was not found.");}
+     await client.query("update cyber_private.service_catalogue set name=$2,description=$3,delivery_modes=$4,estimated_turnaround=$5,active=$6,updated_at=now() where service_key=$1",[match[1],b.name.trim(),(b.description||"").trim(),b.modes,b.turnaround?.trim()||"To be confirmed",b.active]);
+     await client.query("insert into billing_private.service_pricing(service_key,product_area,service_name,description,pricing_mode,amount,currency,billing_unit,active,updated_by_account_id) values($1,'cyber',$2,$3,$4,$5,$6,$7,true,$8) on conflict(service_key) do update set service_name=excluded.service_name,description=excluded.description,pricing_mode=excluded.pricing_mode,amount=excluded.amount,currency=excluded.currency,billing_unit=excluded.billing_unit,active=true,version=billing_private.service_pricing.version+1,updated_by_account_id=excluded.updated_by_account_id,updated_at=now()",["cyber."+match[1],b.name.trim(),(b.description||"").trim(),b.pricingMode,amount,b.currency,b.billingUnit?.trim()||null,actor]);
+     await client.query("commit");
+     return reply(200,{data:{id:match[1],updated:true}});
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+   }
    if(route.id==="hybrid-cyber-public-catalogue"&&req.method==="GET"){
     const q=await pool.query("select s.service_key as id,s.name,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\" from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.active=true order by s.sort_order,s.name");
     return reply(200,{data:q.rows});
