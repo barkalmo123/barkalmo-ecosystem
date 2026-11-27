@@ -27,6 +27,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
     return send(201,{data:q.rows[0],message:"Assessment saved as a draft. Publish it when reviewed."});
    }
    if(route.id==="academy-tutor-assessment-publish"&&req.method==="PATCH"){
+    if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor or Academy administrator account is required.");
     const m=/^\/api\/tutor\/academy\/assessments\/([0-9a-f-]{36})$/.exec(req.pathname||""),b=parse(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_ASSESSMENT_UPDATE","Provide an assessment and publication state.");
     const q=await pool.query("update academy_private.assessments a set published=$2,updated_at=now() from academy_private.courses c where a.course_id=c.id and a.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning a.id,a.title,a.published",[m[1],b.published,admin,actor]);
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"ASSESSMENT_NOT_FOUND","Assessment not found or not assigned to your account.");
