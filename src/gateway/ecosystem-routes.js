@@ -86,7 +86,7 @@ const routeDispatcherIds = Object.freeze({
   "admin-service-pricing":"servicePricing",
   "admin-payment-provider-settings":"paymentProviderSettings",
   "ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
-  "ride-driver-profile":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
+  "ride-driver-profile":"rideDriver","ride-driver-location":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
   "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber"
 });
