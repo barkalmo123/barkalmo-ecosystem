@@ -459,7 +459,8 @@
     "connected": "Connected foundation",
     "foundation": "Workspace foundation",
     "catalogue": "Public catalogue",
-    "planned": "Integration pending"
+    "planned": "Integration pending",
+    "live": "Live · customer-ready"
   },
   "security": {
     "publicSignup": "customer-and-business-client",
