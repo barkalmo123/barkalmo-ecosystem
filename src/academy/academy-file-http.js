@@ -52,10 +52,16 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
    if(match[2]==="finalize"&&req.method==="POST"){
     if(f.owner_account_id!==actor&&!admin)return fail(403,"FORBIDDEN","Only the uploader or an Academy administrator can finalize this upload.");
     if(f.status==="available")return send(200,{data:{fileId:f.id,status:f.status}});
-    const info=await storage.storage.from(BUCKET).info(f.object_path);
-    if(info.error||!info.data)return fail(409,"UPLOAD_NOT_FOUND","The uploaded object is not available yet.");
-    const meta=info.data.metadata||{},actualSize=Number(meta.size??info.data.size??0),actualType=meta.mimetype??meta.contentType??info.data.mimetype;
-    if(actualSize!==Number(f.size_bytes)||actualType!==f.mime_type){await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(422,"FILE_VALIDATION_FAILED","The uploaded file does not match its declared size and type; it has been quarantined.");}
+    const downloaded=await storage.storage.from(BUCKET).download(f.object_path);
+    if(downloaded.error||!downloaded.data)return fail(409,"UPLOAD_NOT_FOUND","The uploaded object is not available yet.");
+    const bytes=new Uint8Array(await downloaded.data.arrayBuffer()),actualType=downloaded.data.type;
+    const signatures={
+     "application/pdf":bytes.length>=5&&String.fromCharCode(...bytes.slice(0,5))==="%PDF-",
+     "image/jpeg":bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff,
+     "image/png":bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v),
+     "video/mp4":bytes.length>=12&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"
+    };
+    if(bytes.length!==Number(f.size_bytes)||actualType!==f.mime_type||!signatures[f.mime_type]){await storage.storage.from(BUCKET).remove([f.object_path]);await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(422,"FILE_VALIDATION_FAILED","The uploaded file failed size, MIME or file-signature validation and was quarantined.");}
     await pool.query("update academy_private.file_assets set status='available',updated_at=now() where id=$1",[f.id]);
     return send(200,{data:{fileId:f.id,status:"available"}});
    }
@@ -63,7 +69,7 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
     if(f.status!=="available")return fail(409,"FILE_NOT_READY","This file is not available for download.");
     let permitted=f.owner_account_id===actor||admin||(f.purpose==="payment_receipt"&&finance);
     if(!permitted&&f.purpose==="lesson_material"){
-     const q=await pool.query("select 1 from academy_private.enrollments where learner_account_id=$1 and course_id=$2 and status in ('active','completed')",[actor,f.course_id]);permitted=q.rowCount>0;
+     const q=await pool.query("select 1 from academy_private.enrollments e join academy_private.lessons l on l.id=$3 join academy_private.course_modules m on m.id=l.module_id where e.learner_account_id=$1 and e.course_id=$2 and e.status in ('active','completed') and l.published=true and m.published=true",[actor,f.course_id,f.lesson_id]);permitted=q.rowCount>0;
     }
     if(!permitted)return fail(403,"FORBIDDEN","You do not have access to this Academy file.");
     const signed=await storage.storage.from(BUCKET).createSignedUrl(f.object_path,300,{download:f.original_filename});
