@@ -35,13 +35,14 @@
       "name": "Barkalmo Academy",
       "group": "Learning",
       "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
-      "status": "catalogue",
+      "status": "live",
       "publicPath": "/services/academy/",
       "keywords": [
         "online courses Kenya",
         "digital skills training",
         "Barkalmo Academy"
-      ]
+      ],
+      "path": "/academy.html"
     },
     {
       "id": "lms-school",
