@@ -76,3 +76,12 @@
 .media-card-actions button.media-remove{background:#fff7f7;border-color:#f0dada;color:#a15c66}
 @media(max-width:800px){.builder-layout{padding:12px;gap:12px}.builder-sidebar,.builder-workspace{border-radius:15px}}
 @media(max-width:600px){.builder-layout{padding:10px}.builder-sidebar,.builder-workspace{border-radius:14px}.builder-workspace{padding:16px}}
+
+/* Multi-page website controls */
+.page-manager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;background:rgba(255,255,255,.72);border:1px solid #e8e0f2;border-radius:14px;box-shadow:0 8px 22px rgba(58,35,99,.04)}
+.page-tabs,.page-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.page-tab,.page-actions button{border:1px solid #e3daf0;background:#fff;color:#6e5b8b;border-radius:9px;padding:8px 11px;font-size:10px;font-weight:700;cursor:pointer}
+.page-tab.active{background:linear-gradient(120deg,#8d65e6,#6e43cc);border-color:#7950d2;color:#fff;box-shadow:0 5px 12px #7045c52b}
+.page-actions button{background:#f7f3ff;color:#6545a0}
+.page-actions button:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:600px){.page-manager{align-items:flex-start;flex-direction:column}.page-tabs,.page-actions{width:100%}.page-tab{flex:1}}

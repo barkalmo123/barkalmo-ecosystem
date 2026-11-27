@@ -16,7 +16,7 @@ function decodePages(value, fallback) {
   return [{ id: crypto.randomUUID(), name: "Home", path: "index", html: value || "", content: { ...(fallback || {}) } }];
 }
 function encodePages() { return PAGE_BUNDLE_PREFIX + JSON.stringify(state.pages); }
-function syncPage() { const page = state.pages.find(item => item.id === state.currentPageId); if (page) { page.html = state.html; page.content = { ...state.content }; } }
+function syncPage() { if (state.mode === "code") readCodeFields(); const page = state.pages.find(item => item.id === state.currentPageId); if (page) { page.html = state.html; page.content = { ...state.content }; } }
 function activatePage(id) { syncPage(); const page = state.pages.find(item => item.id === id); if (!page) return; state.currentPageId = id; state.html = page.html; state.content = { ...page.content }; state.notice = "Editing " + page.name + "."; render(); }
 
 const state = {
@@ -213,6 +213,7 @@ function readCodeFields() {
 
 async function saveDraft() {
   if (state.mode === "code") readCodeFields();
+  syncPage();
   const draft = {
     projectName: state.projectName, templateId: state.templateId, html: encodePages(),
     css: state.css, js: state.js, content: state.content, pages: state.pages, savedAt: new Date().toISOString()
