@@ -120,9 +120,9 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     if(!/^[A-Z]{2}$/.test(country))fail("INVALID_COUNTRY","Use a two-letter country code.");
     if(!/^[A-Z]{3}$/.test(currency))fail("INVALID_CURRENCY","Use a three-letter currency code.");
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))fail("INVALID_EMAIL","Enter a valid business email.");
-    const website=input.website?String(input.website).trim():"";if(website&&!/^https:\/\//i.test(website))fail("INVALID_WEBSITE","Website must begin with https://.");
+    const website=input.website?String(input.website).trim():"";if(website&&!httpsUrl(website))fail("INVALID_WEBSITE","Website must begin with https://.");
     const description=String(input.description||"").trim().slice(0,3000),city=String(input.city||"").trim().slice(0,120),address=String(input.address||"").trim().slice(0,300),logo=String(input.logoUrl||"").trim();
-    if(logo&&!/^https:\/\//i.test(logo))fail("INVALID_LOGO_URL","Logo URL must begin with https://.");
+    if(logo&&!httpsUrl(logo))fail("INVALID_LOGO_URL","Logo URL must begin with https://.");
     const q=await pool.query(`update commerce.merchant_tenants t set legal_business_name=$3,trading_name=$4,country_code=$5,default_currency=$6,business_description=$7,business_city=$8,business_address=$9,contact_email=$10,contact_phone=$11,website_url=nullif($12,''),logo_url=nullif($13,''),updated_at=now()
       where t.tenant_id=$1 and t.status='active' and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator')))
       returning t.tenant_id as "tenantId",t.legal_business_name as "legalBusinessName",t.trading_name as "tradingName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as description,t.business_city as city,t.business_address as address,t.contact_email as "contactEmail",t.contact_phone as "contactPhone",t.website_url as website,t.logo_url as "logoUrl"`,[tenantId,accountId,legal,trading,country,currency,description,city,address,email,phone,website,logo]);
