@@ -141,12 +141,12 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
    }
    if(route.id==="hybrid-cyber-customer-list"&&req.method==="GET"){
     if(!text(actor))return fail(401,"AUTH_REQUIRED","Sign in to view requests linked to your account.");
-    const q=await pool.query("select r.id,r.reference,r.service_key as \"serviceId\",s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.version,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.customer_account_id=$1 order by r.created_at desc limit 100",[actor]);
+    const q=await pool.query("select r.id,r.reference,r.service_key as \"serviceId\",s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.payment_status as \"paymentStatus\",r.payment_amount as \"paymentAmount\",r.payment_currency as \"paymentCurrency\",r.version,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.customer_account_id=$1 order by r.created_at desc limit 100",[actor]);
     return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-guest-track"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!text(b.reference)||!text(b.token))return fail(400,"INVALID_TRACKING_DETAILS","Enter your request reference and private tracking token.");
-    const q=await pool.query("select r.reference,s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.reference=$1 and r.guest_token_hash=$2 and r.guest_token_expires_at>now() and r.customer_account_id is null",[b.reference.trim().toUpperCase(),hash(b.token)]);
+    const q=await pool.query("select r.id,r.reference,s.name as \"serviceName\",r.delivery_mode as \"deliveryMode\",r.summary,r.status,r.payment_status as \"paymentStatus\",r.payment_amount as \"paymentAmount\",r.payment_currency as \"paymentCurrency\",r.created_at as \"createdAt\",r.updated_at as \"updatedAt\" from cyber_private.service_requests r join cyber_private.service_catalogue s on s.service_key=r.service_key where r.reference=$1 and r.guest_token_hash=$2 and r.guest_token_expires_at>now() and r.customer_account_id is null",[b.reference.trim().toUpperCase(),hash(b.token)]);
     if(!q.rowCount)return fail(404,"TRACKING_NOT_FOUND","No matching guest request was found. Check the reference and token.");
     return reply(200,{data:q.rows[0]});
    }
