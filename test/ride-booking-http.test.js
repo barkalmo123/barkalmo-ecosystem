@@ -16,3 +16,19 @@ test("ride request is persisted without trusting client fare or distance",async(
 test("ride management is capability protected",async()=>{const {dispatch}=harness();const response=await dispatch({},request("/api/admin/rides","GET","customer"));assert.equal(response.status,403);});
 
 test("customer GPS projection is limited to active assigned trips",async()=>{const {dispatch,calls}=harness();await dispatch({},request("/api/rides/"+id,"GET","customer"));const query=calls.find(x=>x.sql.includes("from ride_private.ride_requests r left join ride_private.driver_profiles"));assert.ok(query);assert.match(query.sql,/r\.status in \(\x27assigned\x27,\x27accepted\x27,\x27driver_arriving\x27,\x27in_progress\x27\)/);assert.match(query.sql,/location_updated_at > now\(\)-interval \x272 minutes\x27/);});
+
+test("customer can cancel an assigned ride and the driver is released",async()=>{
+ const calls=[];
+ const pool={query:async()=>({rows:[]}),connect:async()=>({query:async(sql,args)=>{calls.push({sql,args});if(sql.includes("select status,driver_account_id from ride_private.ride_requests"))return {rows:[{status:"assigned",driver_account_id:"driver-1"}]};if(sql.includes("update ride_private.ride_requests set status='cancelled'"))return {rows:[{rideId:id,status:"cancelled"}]};return {rows:[]};},release(){}})};
+ const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]}),idFactory:()=>id});
+ const response=await dispatch({},request("/api/rides/"+id+"/cancel","PATCH","customer",{}));
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.data.ride.status,"cancelled");
+ assert.ok(calls.some(x=>x.sql.includes("customer_cancelled")));assert.ok(calls.some(x=>x.sql.includes("update ride_private.driver_profiles")));
+});
+test("customer cannot cancel a trip that has already started",async()=>{
+ const pool={query:async()=>({rows:[]}),connect:async()=>({query:async(sql)=>sql.includes("select status,driver_account_id from ride_private.ride_requests")?{rows:[{status:"in_progress",driver_account_id:"driver-1"}]}:{rows:[]},release(){}})};
+ const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]}),idFactory:()=>id});
+ const response=await dispatch({},request("/api/rides/"+id+"/cancel","PATCH","customer",{}));
+ const body=await response.json();assert.equal(response.status,409);assert.equal(body.error.code,"RIDE_CANNOT_BE_CANCELLED");
+});
