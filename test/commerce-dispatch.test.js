@@ -18,7 +18,7 @@ test("marketplace storefront list reads only published storefront data",async()=
  const response=await dispatch({id:"marketplace-storefront-list",productId:"business-eshops"},{method:"GET",pathname:"/v1/marketplace/storefronts",search:"?q=sample",requestId:"request-123456"});
  assert.equal(response.status,200);
  assert.match(captured.sql,/s.status='published'/);
- assert.match(captured.sql,/t.status='active'/);
+ assert.match(captured.sql,/t.status='active'/);assert.match(captured.sql,/case when t\.publish_business_address then t\.business_address else null end/);assert.match(captured.sql,/case when t\.publish_contact_email then t\.contact_email else null end/);assert.match(captured.sql,/case when t\.publish_contact_phone then t\.contact_phone else null end/);assert.match(captured.sql,/case when t\.publish_website then t\.website_url else null end/);
  assert.equal(captured.values[0],"sample");
  assert.equal((await response.json()).data.items[0].slug,"sample-shop");
 });
