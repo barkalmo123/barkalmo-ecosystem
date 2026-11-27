@@ -70,7 +70,7 @@ async function loadBusinessProfile(){
  const reason=field("Reason for profile update","businessProfileReason","text","Update contact details or correct business information");
  grid.append(legal,trading,country,currency,city,address,latitude,longitude,email,phone,website,logo,descriptionWrap);
  const privacyTitle=el("h3","","Public storefront visibility");
- const privacyNote=el("p","muted","Your address and contact channels stay private unless you switch on the relevant option. These controls affect only what visitors can see.");
+ const privacyNote=el("p","muted","Your address and contact channels stay private unless you switch on the relevant option. These controls affect only what visitors can see.");card.append(grid,privacyTitle,privacyNote);
  const visibility={publishBusinessAddress:["Show business address publicly","Allow the business address to appear on your shop"],publishBusinessLocation:["Show business location on nearby map","Let customers see the business pin and calculate distance from their own location"],publishContactEmail:["Show contact email publicly","Allow visitors to email the business"],publishContactPhone:["Show contact phone publicly","Allow visitors to call the business"],publishWebsite:["Show website publicly","Display a link to your business website"]};
  const visibilityControls={};
  for(const [key,labels] of Object.entries(visibility)){const row=el("label","field"),check=el("input","");check.type="checkbox";check.id=key;const title=el("strong","",labels[0]),hint=el("small","muted",labels[1]);row.append(check,title,hint);visibilityControls[key]=check;card.append(row);}
