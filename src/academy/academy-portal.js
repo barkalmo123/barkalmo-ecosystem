@@ -32,17 +32,7 @@ function render(){
   if(e.quotedAmount!==null&&e.quotedAmount!==undefined)details.append(el("div",{class:"meta",text:"Quotation: "+new Intl.NumberFormat("en-KE",{style:"currency",currency:e.quotedCurrency||"KES"}).format(Number(e.quotedAmount))+(e.quoteNotes?" · "+e.quoteNotes:"")}));
   if(e.status==="active"||e.status==="completed")details.append(el("a",{class:"meta",href:"/academy-learning.html?course="+encodeURIComponent(e.courseKey),text:"Open learning space →"}));
   const row=el("div",{class:"row"},[details,el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]);
-  if(e.status==="awaiting_payment"){
-   const amount=el("input",{type:"number",min:"0.01",step:"0.01",placeholder:"Amount",value:e.quotedAmount??e.priceAmount??""});
-   const currency=el("input",{value:e.quotedCurrency||e.currency||"KES",maxLength:"3",placeholder:"KES"});
-   const method=el("input",{placeholder:"Payment method"});
-   const reference=el("input",{placeholder:"Receipt / transaction reference"});
-   const phone=el("input",{placeholder:"Payer phone (optional)"});
-   const submit=el("button",{class:"btn",type:"button",text:state.busy==="payment:"+e.id?"Submitting…":"Submit payment reference"});
-   submit.disabled=state.busy==="payment:"+e.id;
-   submit.addEventListener("click",()=>submitPayment(e,{amount,currency,method,reference,phone}));
-   const form=el("div",{class:"payform"},[el("div",{class:"meta",text:"Submit your payment details for staff verification. This does not unlock lessons automatically."}),amount,currency,method,reference,phone,submit]);row.append(form);
-  }
+  if(e.status==="awaiting_payment")row.append(el("div",{class:"meta",text:"Pay this course through your consolidated Academy billing account below. Instalments are supported."}));
   const payments=state.paymentSubmissions.filter(p=>p.enrollmentId===e.id);
   for(const payment of payments){
    const paymentBox=el("div",{class:"meta",text:"Payment "+payment.status.replaceAll("_"," ")+": "+payment.paymentReference});
