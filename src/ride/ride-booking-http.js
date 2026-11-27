@@ -60,11 +60,11 @@ export function createRideBookingDispatch({pool,resolveAccess,idFactory=randomUU
     let nextStatus,driver=ride.driver_account_id,eventType="status_changed";
     if(assign){
      driver=typeof input.driverAccountId==="string"?input.driverAccountId.trim():"";
-     if(!driver||driver.length>128||ride.status!=="requested")return fail(409,"RIDE_NOT_ASSIGNABLE","Only unassigned ride requests can receive a driver.");
+     if(!driver||driver.length>128||ride.status!=="requested"){await client.query("rollback");began=false;return fail(409,"RIDE_NOT_ASSIGNABLE","Only unassigned ride requests can receive a driver.");}
      nextStatus="assigned";eventType="assigned";
     }else{
      nextStatus=typeof input.status==="string"?input.status:"";
-     if(!(transitions[ride.status]||[]).includes(nextStatus))return fail(409,"INVALID_RIDE_TRANSITION","This ride cannot move to the requested status.");
+     if(!(transitions[ride.status]||[]).includes(nextStatus)){await client.query("rollback");began=false;return fail(409,"INVALID_RIDE_TRANSITION","This ride cannot move to the requested status.");}
     }
     const updated=await client.query("update ride_private.ride_requests set driver_account_id=$2,status=$3,assigned_at=case when $3='assigned' then now() else assigned_at end,completed_at=case when $3='completed' then now() else completed_at end,updated_at=now() where ride_id=$1 returning ride_id as \"rideId\",status,driver_account_id as \"driverAccountId\",updated_at as \"updatedAt\" ",[(assign||update)[1],driver,nextStatus]);
     await client.query("insert into ride_private.ride_events(event_id,ride_id,actor_account_id,event_type,previous_status,next_status,reason,metadata) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",[idFactory(),(assign||update)[1],actor,eventType,ride.status,nextStatus,reason,JSON.stringify({driverAccountId:driver})]);
