@@ -56,6 +56,7 @@ export default defineConfig({
         "finance-dashboard.html",
         "customer-checkout.html",
         "ride-booking.html",
+        "driver-portal.html",
         "studio.html"
       ]
     }
