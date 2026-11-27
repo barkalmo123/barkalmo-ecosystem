@@ -1,4 +1,4 @@
-const coordinate=(value,min,max)=>Number.isFinite(Number(value))&&Number(value)>=min&&Number(value)<=max?Number(value):null;
+const coordinate=(value,min,max)=>value===null||value===undefined||value===""?null:Number.isFinite(Number(value))&&Number(value)>=min&&Number(value)<=max?Number(value):null;
 export function createOsrmRouteProvider({baseUrl,accessToken,fetchImpl=fetch,timeoutMs=8000}={}){
  let root=null;
  if(typeof baseUrl==="string"&&baseUrl.trim()){
