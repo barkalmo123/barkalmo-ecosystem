@@ -46,9 +46,9 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     const storageUrl=env.SUPABASE_URL||env.VITE_SUPABASE_URL,storageKey=env.SUPABASE_SERVICE_ROLE_KEY;
     if(!storageUrl||!storageKey)return fail(503,"DOWNLOAD_STORAGE_NOT_CONFIGURED","Secure deliverable storage is not configured on the API.");
     const key=x.output_storage_key.split("/").map(encodeURIComponent).join("/");
-    const signed=await fetchImpl(storageUrl.replace(/\/$/,"")+"/storage/v1/object/sign/cyber-deliverables/"+key,{method:"POST",headers:{apikey:storageKey,authorization:"Bearer "+storageKey,"content-type":"application/json"},body:JSON.stringify({expiresIn:300,download:x.output_file_name||true})});
+    const storageBase=storageUrl.endsWith("/")?storageUrl.slice(0,-1):storageUrl;const signed=await fetchImpl(storageBase+"/storage/v1/object/sign/cyber-deliverables/"+key,{method:"POST",headers:{apikey:storageKey,authorization:"Bearer "+storageKey,"content-type":"application/json"},body:JSON.stringify({expiresIn:300,download:x.output_file_name||true})});
     const payload=await signed.json().catch(()=>null);if(!signed.ok||!payload?.signedURL)return fail(502,"DOWNLOAD_SIGNING_FAILED","Could not create a secure download link.");
-    const url=payload.signedURL.startsWith("http")?payload.signedURL:storageUrl.replace(/\/$/,"")+"/storage/v1"+payload.signedURL;
+    const url=payload.signedURL.startsWith("http")?payload.signedURL:storageBase+"/storage/v1"+payload.signedURL;
     return reply(200,{data:{downloadUrl:url,fileName:x.output_file_name||"Barkalmo-service-output"},message:"Secure download unlocked. This link expires in five minutes."});
    }
    if(route.id==="hybrid-cyber-payment-initialize"&&req.method==="POST"){
