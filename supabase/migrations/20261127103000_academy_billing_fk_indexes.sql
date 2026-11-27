@@ -1,0 +1,2 @@
+create index if not exists academy_billing_payments_account_idx on academy_private.billing_payments(billing_account_id);
+create index if not exists academy_billing_events_payment_idx on academy_private.billing_events(payment_id) where payment_id is not null;
