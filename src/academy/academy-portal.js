@@ -33,18 +33,6 @@ function render(){
   if(e.status==="active"||e.status==="completed")details.append(el("a",{class:"meta",href:"/academy-learning.html?course="+encodeURIComponent(e.courseKey),text:"Open learning space →"}));
   const row=el("div",{class:"row"},[details,el("span",{class:"pill",text:e.status.replaceAll("_"," ").toUpperCase()})]);
   if(e.status==="awaiting_payment")row.append(el("div",{class:"meta",text:"Pay this course through your consolidated Academy billing account below. Instalments are supported."}));
-  const payments=state.paymentSubmissions.filter(p=>p.enrollmentId===e.id);
-  for(const payment of payments){
-   const paymentBox=el("div",{class:"meta",text:"Payment "+payment.status.replaceAll("_"," ")+": "+payment.paymentReference});
-   if(payment.status==="pending_review"){
-    const picker=el("input",{type:"file",accept:"application/pdf,image/jpeg,image/png"});
-    const upload=el("button",{class:"btn",type:"button",text:"Upload payment receipt"});
-    upload.addEventListener("click",()=>picker.click());
-    picker.addEventListener("change",()=>{const file=picker.files?.[0];if(file)uploadPaymentReceipt(payment,file);});
-    paymentBox.append(el("div",{class:"receipt-upload"},[picker,upload]));
-   }
-   row.append(paymentBox);
-  }
   list.append(row);
  }
  panel.append(list);shell.append(panel);
