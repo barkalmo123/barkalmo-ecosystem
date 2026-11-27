@@ -26,6 +26,28 @@ function formatBytes(bytes) {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+
+const MEDIA_DB = "barkalmo-builder-media";
+function openMediaDb() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(MEDIA_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("assets", { keyPath: "id" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function mediaStore(mode, action) {
+  const db = await openMediaDb();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("assets", mode);
+      const request = action(tx.objectStore("assets"));
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  } finally { db.close(); }
+}
+
 function readBlobAsDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -55,7 +77,7 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
     if (!assets.length) {
       const empty = document.createElement("p");
       empty.className = "media-empty";
-      empty.textContent = "No images added in this session yet.";
+      empty.textContent = "No images in this website media library yet.";
       list.append(empty);
       return;
     }
@@ -73,7 +95,7 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
       const name = document.createElement("strong");
       name.textContent = asset.name;
       const size = document.createElement("span");
-      size.textContent = formatBytes(asset.size);
+      size.textContent = formatBytes(asset.size) + (asset.persistent ? " · saved on this device" : "");
       const actions = document.createElement("div");
       actions.className = "media-card-actions";
       const insert = document.createElement("button");
@@ -85,8 +107,8 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
         status.textContent = "Preparing image for your page…";
         try {
           let dataUrl;
-          if (asset.file) {
-            dataUrl = await readAsDataUrl(asset.file);
+          if (asset.blob || asset.file) {
+            dataUrl = await readBlobAsDataUrl(asset.blob || asset.file);
           } else if (cloudClient && asset.assetId) {
             const preview = await cloudClient.preview(asset.assetId);
             const response = await fetch(preview.url, { credentials: "omit", redirect: "error" });
@@ -96,7 +118,7 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
             throw new Error("This media item is not available for insertion.");
           }
           await onInsert({ name: asset.name, dataUrl });
-          status.textContent = "Image inserted into your website HTML. Save or export your draft to keep it.";
+          status.textContent = "Image inserted into this page. Save the website draft to keep the edit.";
         } catch (error) {
           status.textContent = error.message || "Could not insert this image.";
         } finally {
@@ -113,6 +135,7 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
           if (cloudClient && asset.assetId) {
             await cloudClient.remove(asset.assetId);
           } else {
+            await mediaStore("readwrite", store => store.delete(asset.id));
             URL.revokeObjectURL(asset.previewUrl);
           }
           assets.splice(assets.indexOf(asset), 1);
@@ -161,14 +184,29 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
         }
       } else {
         if (assets.some(asset => asset.name === file.name && asset.size === file.size)) continue;
-        assets.push({
-          id: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        const asset = {
+          id: `local-${crypto.randomUUID()}`,
           name: file.name,
           size: file.size,
-          file,
-          previewUrl: URL.createObjectURL(file)
-        });
-        added += 1;
+          type: file.type,
+          blob: file,
+          previewUrl: URL.createObjectURL(file),
+          persistent: true,
+          createdAt: new Date().toISOString()
+        };
+        try {
+          await mediaStore("readwrite", store => store.put({
+            id: asset.id, name: asset.name, size: asset.size, type: asset.type,
+            blob: asset.blob, createdAt: asset.createdAt
+          }));
+          assets.push(asset);
+          added += 1;
+        } catch (error) {
+          URL.revokeObjectURL(asset.previewUrl);
+          status.textContent = error.name === "QuotaExceededError"
+            ? "This device is low on browser storage. Remove unused images or choose a smaller file."
+            : "Could not save this image on this device.";
+        }
       }
     }
     if (cloudClient) await loadCloudAssets();
@@ -207,5 +245,21 @@ export function mountLocalMediaLibrary({ root, assets, onInsert, cloudClient, pr
 
   renderAssets();
   if (cloudClient && projectId) void loadCloudAssets();
+  else {
+    void mediaStore("readonly", store => store.getAll()).then(records => {
+      for (const record of records || []) {
+        if (assets.some(asset => asset.id === record.id)) continue;
+        assets.push({
+          id: record.id, name: record.name, size: record.size, type: record.type,
+          blob: record.blob, previewUrl: URL.createObjectURL(record.blob),
+          persistent: true, createdAt: record.createdAt
+        });
+      }
+      renderAssets();
+      status.textContent = "Images are saved in this browser and can be reused across pages on this device. Cloud media storage is not enabled yet.";
+    }).catch(() => {
+      status.textContent = "Persistent media storage is unavailable. Images added now may not survive browser cleanup.";
+    });
+  }
   return Object.freeze({ render: renderAssets, refresh: loadCloudAssets });
 }
