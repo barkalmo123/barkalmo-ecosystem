@@ -5,7 +5,7 @@ create table if not exists academy_private.assessment_question_bank (
   course_id uuid not null references academy_private.courses(id) on delete cascade,
   created_by_account_id uuid not null,
   prompt text not null check (length(btrim(prompt)) between 1 and 1200),
-  options jsonb not null check (jsonb_typeof(options) = 'array' and jsonb_array_length(options) between 2 and 8),
+  options jsonb not null check (case when jsonb_typeof(options) = 'array' then jsonb_array_length(options) between 2 and 8 else false end),
   correct_option_id text not null,
   points numeric(8,2) not null default 1 check (points > 0 and points <= 100),
   tags text[] not null default '{}',
