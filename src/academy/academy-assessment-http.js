@@ -14,6 +14,27 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
   try{
    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace");
+   if(route.id==="academy-tutor-question-bank"&&["GET","POST","DELETE"].includes(req.method)){
+    if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
+    const m=/^\\/api\\/tutor\\/academy\\/question-bank\\/course\\/([a-z0-9][a-z0-9-]{2,79})(?:\\/([0-9a-f-]{36}))?$/.exec(req.pathname||"");
+    if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    const course=await pool.query("select id,tutor_account_id from academy_private.courses where course_key=$1",[m[1]]);
+    if(!course.rowCount)return fail(404,"COURSE_NOT_FOUND","Course not found.");
+    if(!admin&&course.rows[0].tutor_account_id!==actor)return fail(403,"COURSE_NOT_ASSIGNED","You can only manage the question bank for your assigned courses.");
+    if(req.method==="GET"){
+     const q=await pool.query('select id,prompt,options,correct_option_id as "correctOptionId",points,tags,created_at as "createdAt" from academy_private.assessment_question_bank where course_id=$1 order by created_at desc limit 300',[course.rows[0].id]);
+     return send(200,{data:q.rows});
+    }
+    if(req.method==="POST"){
+     const b=parse(req),question=b?.question,tags=Array.isArray(b?.tags)?b.tags:[];
+     if(!question||!validQuestions([question])||tags.length>10||!tags.every(t=>isText(t)&&t.trim().length<=40))return fail(400,"INVALID_QUESTION","Provide one valid question and up to 10 short tags.");
+     const q=await pool.query('insert into academy_private.assessment_question_bank(course_id,created_by_account_id,prompt,options,correct_option_id,points,tags) values($1,$2,$3,$4::jsonb,$5,$6,$7) returning id,prompt,options,correct_option_id as "correctOptionId",points,tags,created_at as "createdAt"',[course.rows[0].id,actor,question.prompt.trim(),JSON.stringify(question.options),question.correctOptionId,Number(question.points??1),tags.map(t=>t.trim().toLowerCase())]);
+     return send(201,{data:q.rows[0],message:"Question saved to this course's private question bank."});
+    }
+    if(!m[2]||!UUID.test(m[2]))return fail(400,"QUESTION_ID_REQUIRED","Provide a valid question-bank item ID.");
+    const q=await pool.query("delete from academy_private.assessment_question_bank where id=$1 and course_id=$2 and ($3::boolean or created_by_account_id=$4) returning id",[m[2],course.rows[0].id,admin,actor]);
+    return q.rowCount?send(200,{data:{id:q.rows[0].id},message:"Question removed from the course question bank."}):fail(404,"QUESTION_NOT_FOUND","Question not found or you do not have permission to remove it.");
+   }
    if(route.id==="academy-tutor-assessments"&&(req.method==="GET"||req.method==="POST")){
     if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
     const m=/^\/api\/tutor\/academy\/assessments\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
