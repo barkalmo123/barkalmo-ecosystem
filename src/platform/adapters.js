@@ -33,6 +33,7 @@ import {createHybridCyberDispatch} from "../cyber/hybrid-cyber-http.js";
 import {createWebsiteBuilderDispatch} from "../builder/website-builder-dispatch.js";
 import {createProfessionalServicesDispatch} from "../services/professional-services-http.js";
 import {createAcademyDispatch} from "../academy/academy-http.js";
+import {createAcademyBillingDispatch} from "../academy/academy-billing-http.js";
 import {createAcademyOperationsDispatch} from "../academy/academy-operations-http.js";
 import {createAcademyEnrollmentOperationsDispatch} from "../academy/academy-enrollment-operations-http.js";
 import {createAcademyAssessmentDispatch} from "../academy/academy-assessment-http.js";
@@ -77,10 +78,11 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const websiteBuilder=createWebsiteBuilderDispatch({pool});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
  const academy=createAcademyDispatch({pool});
+ const academyBilling=createAcademyBillingDispatch({pool,resolveAccess:access.resolveAccess,env,fetchImpl});
  const academyOperations=createAcademyOperationsDispatch({pool,resolveAccess:access.resolveAccess});
  const academyEnrollmentOperations=createAcademyEnrollmentOperationsDispatch({pool,resolveAccess:access.resolveAccess});
  const academyAssessments=createAcademyAssessmentDispatch({pool,resolveAccess:access.resolveAccess});
  const academySchedules=createAcademyScheduleDispatch({pool,resolveAccess:access.resolveAccess});
  const academyFiles=createAcademyFileDispatch({pool,resolveAccess:access.resolveAccess,env});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,academy,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,websiteBuilder,professionalServices,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
