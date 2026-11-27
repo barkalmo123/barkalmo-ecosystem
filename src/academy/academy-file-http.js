@@ -11,10 +11,10 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 function body(req){if(!(req.body instanceof Uint8Array)||req.body.length>12000)return null;try{const v=JSON.parse(new TextDecoder().decode(req.body));return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}}
 function safeName(value){return value.trim().replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(0,120)||"file";}
 
-export function createAcademyFileDispatch({pool,resolveAccess,env=process.env}={}){
+export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,storageClient=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy file storage requires the shared database and trusted access resolver.");
  const configured=Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY);
- const storage=configured?createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null;
+ const storage=storageClient||(configured?createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null);
  return async function dispatch(route,req){
   const actor=req.identity?.subject;if(!text(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to manage Academy files.");
   if(!storage)return fail(503,"ACADEMY_STORAGE_UNAVAILABLE","Private Academy storage is not configured on the API service.");
