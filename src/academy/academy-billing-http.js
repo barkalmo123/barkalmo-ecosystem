@@ -8,13 +8,13 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 function parse(req){if(!(req.body instanceof Uint8Array)||req.body.length>32768)return null;try{const v=JSON.parse(new TextDecoder().decode(req.body));return obj(v)?v:null;}catch{return null;}}
 const cents=v=>Math.round(Number(v)*100);
 async function ensureBilling(pool,actor){
- const settings=await pool.query("select activation_fee_amount as amount,activation_fee_currency as currency from academy_private.billing_settings where singleton=true");
+ const settings=await pool.query("select amount,currency,pricing_mode from billing_private.service_pricing where service_key='academy.activation' and active=true");
  const enrolled=await pool.query("select count(*)::int as count from academy_private.enrollments where learner_account_id=$1 and status not in ('cancelled','refunded')",[actor]);
  if(!enrolled.rows[0]?.count)return null;
  const pending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as has_pending",[actor]);
  const account=await pool.query("insert into academy_private.learner_billing_accounts(learner_account_id,currency) values($1,'KES') on conflict(learner_account_id,currency) do update set updated_at=now() returning id,learner_account_id as \"learnerAccountId\",currency",[actor]);
  const id=account.rows[0].id;
- if(pending.rows[0]?.has_pending&&settings.rows[0]?.amount!==null&&settings.rows[0]?.amount!==undefined){
+ if(pending.rows[0]?.has_pending&&settings.rows[0]?.pricing_mode==="fixed"&&settings.rows[0]?.amount!==null&&settings.rows[0]?.amount!==undefined){
   await pool.query("insert into academy_private.billing_items(billing_account_id,learner_account_id,item_type,description,amount,currency) values($1,$2,'activation_fee','Academy learner activation fee',$3,'KES') on conflict do nothing",[id,actor,settings.rows[0].amount]);
  }
  await pool.query(`insert into academy_private.billing_items(billing_account_id,learner_account_id,enrollment_id,item_type,description,amount,currency)
@@ -78,11 +78,11 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to manage Academy billing settings.");
     const access=await resolveAccess({accountId:actor}),caps=access?.capabilities||[];
     if(!caps.includes("admin:academy:courses:manage"))return fail(403,"FORBIDDEN","Academy course-management permission is required.");
-    if(req.method==="GET"){const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0]||{activationFeeAmount:null,currency:"KES"}});}
+    if(req.method==="GET"){const q=await pool.query("select amount as \"activationFeeAmount\",currency,pricing_mode as \"pricingMode\",updated_at as \"updatedAt\" from billing_private.service_pricing where service_key='academy.activation'");return send(200,{data:q.rows[0]||{activationFeeAmount:null,currency:"KES",pricingMode:"unset"}});}
     if(req.method==="PATCH"){const b=parse(req);if(!b||!(b.activationFeeAmount===null||Number.isFinite(Number(b.activationFeeAmount))&&Number(b.activationFeeAmount)>=0&&Number(b.activationFeeAmount)<=1000000))return fail(400,"INVALID_ACTIVATION_FEE","Set a non-negative activation fee in KES, or null to leave it unset.");
-     const client=await pool.connect();try{await client.query("begin");await client.query("update academy_private.billing_settings set activation_fee_amount=$1,updated_by_account_id=$2,updated_at=now() where singleton=true",[b.activationFeeAmount===null?null:Number(b.activationFeeAmount),actor]);
+     const client=await pool.connect();try{await client.query("begin");await client.query("update billing_private.service_pricing set pricing_mode=$1,amount=$2,updated_by_account_id=$3,updated_at=now(),version=version+1 where service_key='academy.activation'",[b.activationFeeAmount===null?"unset":"fixed",b.activationFeeAmount===null?null:Number(b.activationFeeAmount),actor]);
       await client.query("update academy_private.billing_items i set amount=greatest($1,coalesce((select sum(a.amount) from academy_private.billing_allocations a where a.billing_item_id=i.id),0)) where i.item_type='activation_fee'",[b.activationFeeAmount===null?0:Number(b.activationFeeAmount)]);
-      await client.query("commit");const q=await pool.query("select activation_fee_amount as \"activationFeeAmount\",activation_fee_currency as \"currency\",updated_at as \"updatedAt\" from academy_private.billing_settings where singleton=true");return send(200,{data:q.rows[0],message:"Academy activation fee settings saved. Paid amounts remain unchanged."});
+      await client.query("commit");const q=await pool.query("select amount as \"activationFeeAmount\",currency,pricing_mode as \"pricingMode\",updated_at as \"updatedAt\" from billing_private.service_pricing where service_key='academy.activation'");return send(200,{data:q.rows[0],message:"Academy activation fee saved in central service pricing. Existing invoices and paid amounts remain unchanged."});
      }catch(e){await client.query("rollback");throw e;}finally{client.release();}
     }
    }
@@ -93,6 +93,9 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
+     const activation=await pool.query("select pricing_mode from billing_private.service_pricing where service_key='academy.activation' and active=true");
+     const hasPending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as pending",[actor]);
+     if(hasPending.rows[0]?.pending&&(!activation.rowCount||activation.rows[0].pricing_mode==="unset"))return fail(409,"ACTIVATION_PRICING_NOT_CONFIGURED","The Academy administrator must configure the learner activation fee as fixed or free before checkout.");
     const account=await pool.query("select email from identity_private.accounts where id=$1",[actor]);if(!account.rowCount)return fail(404,"LEARNER_ACCOUNT_NOT_FOUND","Learner account email was not found.");
     const requested=parse(req)?.amount,reference="BKAACAD"+randomUUID().replace(/-/g,"").toUpperCase();
     const client=await pool.connect();let saved,amount;
