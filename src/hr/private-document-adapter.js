@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
 
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const text=value=>typeof value==="string"&&value.trim().length>0;
@@ -15,8 +16,8 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  const base=String(env.BARKALMO_HR_STORAGE_URL||"https://lelhitonszdahndwibai.supabase.co").replace(/\/+$/,"");
  const serviceKey=env.BARKALMO_HR_STORAGE_SERVICE_ROLE_KEY;
  const bucket=env.BARKALMO_HR_STORAGE_BUCKET||"hr-private-documents";
- const scanner=String(env.BARKALMO_HR_MALWARE_SCAN_URL||"").replace(/\/+$/,"");
- const scannerKey=env.BARKALMO_HR_MALWARE_SCAN_KEY;
+ const scanner=String(env.BARKALMO_HR_MALWARE_SCAN_URL||env.BARKALMO_WEBSITE_ASSET_SCANNER_URL||"").replace(/\/+$/,"");
+ const scannerKey=env.BARKALMO_HR_MALWARE_SCAN_KEY||env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN;
  let storageUrl=null,scannerUrl=null;
  if(base){try{storageUrl=new URL(base);}catch{throw fail("HR_DOCUMENT_CONFIG_INVALID","HR private storage URL is invalid.");}}
  if(scanner){try{scannerUrl=new URL(scanner);}catch{throw fail("HR_DOCUMENT_CONFIG_INVALID","HR malware scanner URL is invalid.");}}
@@ -24,6 +25,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  if(scannerUrl&&scannerUrl.protocol!=="https:"&&scannerUrl.hostname!=="localhost")throw fail("HR_DOCUMENT_CONFIG_INVALID","HR malware scanner must use HTTPS.");
  if(!/^[a-z0-9][a-z0-9_-]{1,62}$/.test(bucket))throw fail("HR_DOCUMENT_CONFIG_INVALID","HR storage bucket name is invalid.");
  const configured=!!(storageUrl&&text(serviceKey)&&scannerUrl&&text(scannerKey));
+ const bouncerScanner=scannerUrl?.hostname==="api.usebouncer.dev"&&text(scannerKey)?createBouncerWebsiteAssetScanner({endpoint:scannerUrl.href,apiKey:scannerKey,objectStorage:{async createReadUrl({objectKey,expiresInSeconds=300}){const response=await fetchImpl(storageUrl.toString()+"/storage/v1/object/sign/"+encodeURIComponent(bucket)+"/"+encodedPath(objectKey),{method:"POST",headers:{apikey:serviceKey,authorization:"Bearer "+serviceKey,"content-type":"application/json"},body:JSON.stringify({expiresIn:expiresInSeconds}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error("Private HR file could not be signed for malware scanning.");const data=await response.json().catch(()=>null),signed=data?.signedURL||data?.signedUrl;if(!text(signed))throw new Error("Storage did not return a scanner read URL.");const url=new URL(signed,storageUrl);if(url.origin!==storageUrl.origin)throw new Error("Storage returned an untrusted scanner URL.");return {url:url.toString()};}},fetchImpl}):null;
  async function createUploadTicket({ownerId,onboardingId,filename,contentType,sizeBytes}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
   if(!text(ownerId)||!safePath(onboardingId)||onboardingId.includes("/")||!text(filename)||filename.length>180||!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>MAX_BYTES)throw fail("INVALID_DOCUMENT_UPLOAD","Valid candidate, onboarding ID, filename and file size up to 10 MB are required.");
@@ -70,17 +72,14 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   if(!bytes.length||bytes.length>MAX_BYTES)throw fail("DOCUMENT_TOO_LARGE","Employment documents must be non-empty and 10 MB or smaller.");
   const signature=ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))==="%PDF-":bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
   if(!signature)throw fail("DOCUMENT_CONTENT_INVALID","The uploaded file does not match its permitted document type.");
-  let scanned;
-  try{
-   scanned=await fetchImpl(scannerUrl.toString()+"/v1/scan",{
-    method:"POST",headers:{"content-type":"application/octet-stream","x-api-key":scannerKey,"x-file-name":fileId.split("/").pop(),"x-file-sha256":await digest(bytes)},
-    body:bytes,signal:AbortSignal.timeout(60000)
-   });
-  }catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable; the document remains blocked.");}
-  if(!scanned.ok)throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning did not complete; the document remains blocked.");
-  const result=await scanned.json().catch(()=>null);
-  if(result?.status==="infected"||result?.status==="malicious")throw fail("DOCUMENT_MALWARE_DETECTED","The document was blocked by malware scanning.");
-  if(result?.status!=="clean")throw fail("DOCUMENT_SCAN_UNAVAILABLE","The malware scanner did not return a clean verdict.");
+  if(bouncerScanner){
+   let verdict;try{verdict=await bouncerScanner.scan({objectKey:fileId,contentType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});}catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable or the file exceeds the scanner limit; the document remains blocked.");}
+   if(verdict?.clean!==true)throw fail("DOCUMENT_MALWARE_DETECTED","The document was blocked by malware scanning.");
+  }else{
+   let scanned;try{scanned=await fetchImpl(scannerUrl.toString()+"/v1/scan",{method:"POST",headers:{"content-type":"application/octet-stream","x-api-key":scannerKey,"x-file-name":fileId.split("/").pop(),"x-file-sha256":await digest(bytes)},body:bytes,signal:AbortSignal.timeout(60000)});}catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable; the document remains blocked.");}
+   if(!scanned.ok)throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning did not complete; the document remains blocked.");
+   const result=await scanned.json().catch(()=>null);if(result?.status==="infected"||result?.status==="malicious")throw fail("DOCUMENT_MALWARE_DETECTED","The document was blocked by malware scanning.");if(result?.status!=="clean")throw fail("DOCUMENT_SCAN_UNAVAILABLE","The malware scanner did not return a clean verdict.");
+  }
   return Object.freeze({status:"scanned_clean",visibility:"private",mimeType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});
  }
  async function createDownloadTicket({fileId,ownerId,onboardingId}={}){

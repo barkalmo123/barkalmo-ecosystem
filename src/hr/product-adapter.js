@@ -115,6 +115,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   }else integrationModule=await import("./default-onboarding-integrations.js");
   if(typeof integrationModule.createHrOnboardingIntegrations!=="function")throw new Error("HR onboarding integration module must export createHrOnboardingIntegrations({env,platform,pool,centralPool}).");
   const integrations=validateHrOnboardingIntegrations(await integrationModule.createHrOnboardingIntegrations({env,platform,pool,centralPool:ecosystemPool}));
+  console.info("HR private document readiness",{configured:integrations.documentAdapter?.configured===true,storageCredentialConfigured:Boolean(env.BARKALMO_HR_STORAGE_SERVICE_ROLE_KEY),scannerConfigured:Boolean((env.BARKALMO_HR_MALWARE_SCAN_URL||env.BARKALMO_WEBSITE_ASSET_SCANNER_URL)&&(env.BARKALMO_HR_MALWARE_SCAN_KEY||env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN))});
   const onboardingRepository=createPostgresEmployeeOnboardingRepository({pool});
   const onboardingService=createEmployeeOnboardingService({
    repository:onboardingRepository,employeeRepository:repositories.employeeRepository,
