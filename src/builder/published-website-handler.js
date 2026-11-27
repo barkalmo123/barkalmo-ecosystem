@@ -16,7 +16,7 @@ function renderPageBundle(project){
 }
 export function createPublishedWebsiteHandler({pool,domain="sites.barkalmo.co.ke"}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A database pool is required.");
- const normalized=String(domain).toLowerCase().replace(/^\\.+|\\.+$/g,"");
+ const normalized=String(domain).toLowerCase().replace(/^\.+|\.+$/g,"");
  return async function handle(req){
   const host=String(req.headers.host||"").toLowerCase().split(":")[0];
   if(!host.endsWith("."+normalized))return null;
@@ -26,7 +26,7 @@ export function createPublishedWebsiteHandler({pool,domain="sites.barkalmo.co.ke
   const result=await pool.query(`select p.name,p.html_source,p.css_source,p.js_source,p.content_fields, pub.published_version
    from builder.website_publications pub join builder.website_projects p
     on p.project_id=pub.project_id and p.owner_account_id=pub.owner_account_id
-   where pub.site_slug=$1 limit 1`,[slug]);
+   where pub.site_slug=$1 and p.status='published' limit 1`,[slug]);
   if(!result.rows[0])return new Response("<!doctype html><title>Website not found</title><h1>This Barkalmo website is not published.</h1>",{status:404,headers:{...HTML_HEADERS,"cache-control":"no-store"}});
   const html=renderPageBundle(result.rows[0]);
   return new Response(req.method==="HEAD"?null:html,{status:200,headers:{...HTML_HEADERS,"content-security-policy":"default-src https: data: blob:; img-src https: data: blob:; style-src https: 'unsafe-inline'; script-src https: 'unsafe-inline'; font-src https: data:; connect-src https:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'","content-length":String(new TextEncoder().encode(html).length)}});

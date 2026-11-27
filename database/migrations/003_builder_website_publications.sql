@@ -8,7 +8,7 @@ create table if not exists builder.website_publications (
  published_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
  constraint website_publications_project_owner_fk foreign key (owner_account_id,project_id)
-  references builder.website_projects(owner_account_id,project_id) on delete cascade,
+  references builder.website_projects(project_id) on delete cascade,
  constraint website_publications_slug_format check (site_slug ~ '^[a-z0-9]([a-z0-9-]{0,46}[a-z0-9])?$')
 );
 create index if not exists website_publications_owner_idx on builder.website_publications(owner_account_id,updated_at desc);

@@ -41,16 +41,22 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
     if(typeof slug!=="string"||!/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(slug)||["www","api","admin","mail","ftp","sites","builder","support","status"].includes(slug))return fail(400,"INVALID_SITE_SLUG","Choose a lowercase subdomain using letters, numbers and hyphens.");
     const project=await service.get(identity,projectId);if(!project)return fail(404,"PROJECT_NOT_FOUND","Project not found.");
     try{
-     const saved=await pool.query(`insert into builder.website_publications (project_id,owner_account_id,site_slug,published_version,published_at,updated_at)
-      values ($1,$2,$3,$4,now(),now())
-      on conflict (project_id) do update set site_slug=excluded.site_slug,published_version=excluded.published_version,published_at=now(),updated_at=now()
-      returning site_slug,published_version,published_at`,[projectId,subject,slug,project.currentVersion]);
+     const saved=await pool.query(`with publication as (
+      insert into builder.website_publications (project_id,owner_account_id,site_slug,published_version,published_at,updated_at)
+       values ($1,$2,$3,$4,now(),now())
+       on conflict (project_id) do update set site_slug=excluded.site_slug,published_version=excluded.published_version,published_at=now(),updated_at=now()
+       returning site_slug,published_version,published_at,project_id,owner_account_id
+      ) update builder.website_projects p set status='published',updated_at=now()
+       from publication where p.project_id=publication.project_id and p.owner_account_id=publication.owner_account_id
+       returning publication.site_slug,publication.published_version,publication.published_at`,[projectId,subject,slug,project.currentVersion]);
      return reply(200,{data:{...saved.rows[0],url:"https://"+slug+"."+((process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke").replace(/^\\.+|\\.+$/g,""))}});
     }catch(error){if(error?.code==="23505")return fail(409,"SITE_SLUG_TAKEN","That website address is already in use. Choose another subdomain.");throw error;}
    }
    if(match[2]==="unpublish"){
     if(req.method!=="POST")return fail(405,"METHOD_NOT_ALLOWED","Unpublishing uses POST.");
-    const removed=await pool.query("delete from builder.website_publications where project_id=$1 and owner_account_id=$2 returning project_id",[projectId,subject]);
+    const removed=await pool.query(`with removed as (delete from builder.website_publications where project_id=$1 and owner_account_id=$2 returning project_id,owner_account_id)
+     update builder.website_projects p set status='draft',updated_at=now() from removed
+     where p.project_id=removed.project_id and p.owner_account_id=removed.owner_account_id returning p.project_id`,[projectId,subject]);
     return removed.rowCount?reply(200,{data:{status:"unpublished"}}):fail(404,"PUBLICATION_NOT_FOUND","No published website was found.");
    }
    if(match[2]){
