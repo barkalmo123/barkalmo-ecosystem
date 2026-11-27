@@ -87,6 +87,36 @@ async function loadBusinessProfile(){
  save.addEventListener("click",async()=>{if(reason.querySelector("input").value.trim().length<12){notice("Enter a reason of at least 12 characters.");reason.querySelector("input").focus();return;}save.disabled=true;try{await api.request("/v1/merchant/business-profile",{method:"PATCH",body:{tenantId:selector.value,legalBusinessName:legal.querySelector("input").value.trim(),tradingName:trading.querySelector("input").value.trim(),countryCode:country.querySelector("input").value.trim().toUpperCase(),currency:currency.querySelector("input").value.trim().toUpperCase(),city:city.querySelector("input").value.trim(),address:address.querySelector("input").value.trim(),contactEmail:email.querySelector("input").value.trim(),contactPhone:phone.querySelector("input").value.trim(),website:website.querySelector("input").value.trim(),logoUrl:logo.querySelector("input").value.trim(),description:description.value.trim(),publishBusinessAddress:visibilityControls.publishBusinessAddress.checked,publishContactEmail:visibilityControls.publishContactEmail.checked,publishContactPhone:visibilityControls.publishContactPhone.checked,publishWebsite:visibilityControls.publishWebsite.checked,reason:reason.querySelector("input").value.trim()}});notice("Business profile saved. Storefront design remains a separate setting.");const current=stores.find(x=>x.tenantId===selector.value);if(current)current.merchantName=trading.querySelector("input").value.trim();renderOverview();await populate();}catch(e){notice(e.message||"Business profile could not be saved.");}finally{save.disabled=false;}});
  card.append(save,note);section.append(card,completion,preview);if(!stores.length){card.append(el("p","muted","Business profile settings become available after your merchant application is approved."));save.disabled=true;}else await populate();
 }
+
+async function loadAgreement(){
+ const section=$("agreement");if(!section)return;section.replaceChildren();
+ const head=el("div","heading"),title=el("div","");title.append(el("div","eyebrow","MARKETPLACE PARTNERSHIP"),el("h1","","Marketplace agreement"),el("p","","Review the maintenance commission and monitor your marketplace account."));head.append(title);section.append(head);
+ const host=el("div","list");section.append(host);
+ try{
+  const result=await api.request("/v1/merchant/marketplace-agreement"),items=result.data?.items||[],terms=result.data?.terms||{version:"2026-11-27-v1",commissionPercent:2};
+  if(!items.length){host.append(el("div","card empty","An approved merchant business is required before accepting the marketplace agreement."));return;}
+  for(const item of items){
+   const card=el("article","card"),accepted=item.termsVersion===terms.version&&item.acceptedAt;
+   card.append(el("div","eyebrow","BARKALMO MARKETPLACE · "+item.businessName),el("h2","","2% maintenance commission"));
+   const intro=el("p","muted","Barkalmo provides the marketplace, storefront hosting, catalogue infrastructure, customer discovery and ongoing platform maintenance. In return, the merchant agrees to a commission of 2% on each successfully paid sale.");
+   card.append(intro);
+   const details=el("div","card");details.style.marginTop="12px";details.append(el("h3","","How the commission works"));
+   ["The commission is calculated on the merchandise subtotal after discounts, excluding separately charged delivery and taxes.","The commission is recorded only when an order is confirmed as paid; unpaid, failed and cancelled orders do not attract a commission.","Refunds and reversals will proportionately reduce or reverse the related commission.","The commission rate and agreement version are recorded against each order for transparent statements.","Commission is payable from merchant sale proceeds through a supported settlement method. Direct-to-merchant payment methods may require a later settlement or collection step; this dashboard will show any accrued amount clearly."].forEach(x=>details.append(el("p","muted","• "+x)));
+   card.append(details);
+   const summary=el("div","stats");const money=new Intl.NumberFormat("en-KE",{style:"currency",currency:item.currency||"KES"});for(const [label,value] of [["Commission accrued",money.format(Number(item.commissionAccruedMinor||0)/100)],["Commissionable sales",money.format(Number(item.commissionableSalesMinor||0)/100)],["Orders counted",String(item.commissionedOrders||0)]]){const stat=el("div","stat");stat.append(el("small","",label),el("strong","",value));summary.append(stat);}card.append(summary);
+   if(accepted){card.append(el("div","notice info","Agreement accepted on "+new Date(item.acceptedAt).toLocaleString()+" · Version "+item.termsVersion+" · 2% rate locked for this agreement."));}
+   else{
+    card.append(el("div","notice","Your shop cannot be submitted for public review until the business owner or an authorized administrator accepts this agreement."));
+    const row=el("label","field"),check=el("input","");check.type="checkbox";const copy=el("span","","I have read and agree to the 2% Barkalmo marketplace maintenance commission terms for this business.");row.append(check,copy);card.append(row);
+    const button=el("button","btn","Accept agreement and enable public submission");button.type="button";button.disabled=true;check.addEventListener("change",()=>button.disabled=!check.checked);
+    button.addEventListener("click",async()=>{button.disabled=true;try{await api.request("/v1/merchant/marketplace-agreement",{method:"POST",body:{tenantId:item.tenantId,accepted:true,termsVersion:terms.version}});notice("Marketplace agreement accepted. You can now submit your storefront for public review.");await loadAgreement();}catch(e){notice(e.message||"Agreement acceptance failed.");button.disabled=!check.checked;}});
+    card.append(button);
+   }
+   host.append(card);
+  }
+ }catch(e){host.append(el("p","muted",e.message||"Marketplace agreement could not be loaded."));}
+}
+
 async function loadPayments(){
  const [s,a]=await Promise.all([api.request("/v1/merchant/stores"),api.request("/v1/merchant/payment-accounts")]);
  stores=s.data?.items||[];renderOverview();await renderPayments(a.data?.items||[],stores);
@@ -170,5 +200,5 @@ async function loadReviews(){
  filter.addEventListener("change",refresh);await refresh();
 }
 document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===button));document.querySelectorAll(".section").forEach(section=>section.classList.toggle("active",section.id===button.dataset.tab));const crumb=$("crumbName");if(crumb)crumb.textContent=button.textContent.trim();}));
-async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadBusinessProfile();await loadProducts();await loadOrders();await loadReviews();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
+async function start(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fmerchant-workspace.html");return;}try{await loadPayments();await loadBusinessProfile();await loadAgreement();await loadProducts();await loadOrders();await loadReviews();}catch(e){notice(e.message||"Merchant workspace data is unavailable.");}}
 start();
