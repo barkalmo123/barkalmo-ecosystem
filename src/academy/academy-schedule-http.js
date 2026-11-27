@@ -22,7 +22,7 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace"),canManage=admin||tutor;
    if(route.id==="academy-admin-completion-candidates"&&req.method==="GET"){
     if(!admin||!caps.includes("admin:academy:learners:read"))return fail(403,"FORBIDDEN","Academy course-management and learner-read permissions are required.");
-    const q=await pool.query(`select e.id as "enrollmentId",e.status,e.completed_at as "completedAt",e.enrolled_at as "enrolledAt",c.course_key as "courseKey",c.title,a.display_name as "learnerName",x.certificate_number as "certificateNumber",x.issued_at as "certificateIssuedAt",x.revoked_at as "certificateRevokedAt" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id left join identity_private.accounts a on a.id=e.learner_account_id::text left join academy_private.certificates x on x.enrollment_id=e.id where e.status in ('active','completed') order by e.completed_at desc nulls last,e.enrolled_at desc limit 300`);
+    const q=await pool.query(`select e.id as "enrollmentId",e.status,e.completed_at as "completedAt",e.enrolled_at as "enrolledAt",c.course_key as "courseKey",c.title,a.display_name as "learnerName",x.id as "certificateId",x.certificate_number as "certificateNumber",x.issued_at as "certificateIssuedAt",x.revoked_at as "certificateRevokedAt" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id left join identity_private.accounts a on a.id=e.learner_account_id::text left join academy_private.certificates x on x.enrollment_id=e.id where e.status in ('active','completed') order by e.completed_at desc nulls last,e.enrolled_at desc limit 300`);
     return send(200,{data:q.rows});
    }
    if(route.id==="academy-tutor-sessions"&&(req.method==="GET"||req.method==="POST")){
@@ -90,7 +90,7 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
    }
    if(route.id==="academy-admin-certificate-revoke"&&req.method==="POST"){
     if(!admin||!caps.includes("admin:academy:learners:read"))return fail(403,"FORBIDDEN","Academy course-management and learner-read permissions are required to revoke certificates.");
-    const m=/^\\/api\\/admin\\/academy\\/certificates\\/([0-9a-f-]{36})\\/revoke$/.exec(req.pathname||""),b=parse(req);
+    const m=/^\/api\/admin\/academy\/certificates\/([0-9a-f-]{36})\/revoke$/.exec(req.pathname||""),b=parse(req);
     if(!m||!UUID.test(m[1])||!b||!isText(b.reason)||b.reason.trim().length<8||b.reason.length>1000)return fail(400,"INVALID_REVOCATION","Provide a certificate ID and an audit reason of at least eight characters.");
     const client=await pool.connect();try{
      await client.query("begin");
