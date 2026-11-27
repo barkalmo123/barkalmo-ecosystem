@@ -102,7 +102,19 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
      coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
      from academy_private.billing_payments p order by case when p.status='pending' then 0 when p.status='failed' then 1 else 2 end,p.created_at desc limit 200`);
     const totals=await pool.query(`select count(*)::int as "paymentCount",count(*) filter(where status='pending')::int as "pendingCount",count(*) filter(where status='paid')::int as "paidCount",count(*) filter(where status='failed')::int as "failedCount",coalesce(sum(amount) filter(where status='paid'),0)::numeric(12,2) as "paidAmount" from academy_private.billing_payments`);
-    return send(200,{data:{payments:rows.rows,summary:totals.rows[0]||{paymentCount:0,pendingCount:0,paidCount:0,failedCount:0,paidAmount:0}},message:"Academy payment reconciliation records loaded. Only provider-verified payments are marked paid."});
+    const learners=await pool.query(`select a.learner_account_id as "learnerAccountId",coalesce(x.email,'') as email,a.currency,
+      coalesce(sum(i.amount),0)::numeric(12,2) as "totalFees",
+      coalesce(sum(coalesce(paid.amount,0)),0)::numeric(12,2) as "paidAmount",
+      greatest(coalesce(sum(i.amount),0)-coalesce(sum(coalesce(paid.amount,0)),0),0)::numeric(12,2) as balance,
+      count(distinct i.enrollment_id)::int as "courseCount",
+      max(coalesce(pay.created_at,a.created_at)) as "lastActivity"
+     from academy_private.learner_billing_accounts a
+     left join identity_private.accounts x on x.id=a.learner_account_id
+     left join academy_private.billing_items i on i.billing_account_id=a.id
+     left join (select billing_item_id,sum(amount) as amount from academy_private.billing_allocations group by billing_item_id) paid on paid.billing_item_id=i.id
+     left join academy_private.billing_payments pay on pay.billing_account_id=a.id
+     group by a.id,a.learner_account_id,a.currency,x.email order by balance desc,a.created_at desc limit 500`);
+    return send(200,{data:{payments:rows.rows,learners:learners.rows,summary:totals.rows[0]||{paymentCount:0,pendingCount:0,paidCount:0,failedCount:0,paidAmount:0}},message:"Academy payment reconciliation and learner balances loaded. Balances are derived from invoice items and verified allocations."});
    }
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
