@@ -123,6 +123,7 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
    if(route.id==="hybrid-cyber-care-thread"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b)return fail(400,"INVALID_THREAD_REQUEST","Provide a case reference and guest token, or sign in to view your case.");
     let q;if(actor&&text(b.caseId)&&UUID.test(b.caseId))q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where id=$1 and customer_account_id=$2",[b.caseId,actor]);
+    else if(actor&&text(b.reference))q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where reference=$1 and customer_account_id=$2",[b.reference.trim().toUpperCase(),actor]);
     else if(text(b.reference)&&text(b.token))q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where reference=$1 and guest_token_hash=$2 and guest_token_expires_at>now() and customer_account_id is null",[b.reference.trim().toUpperCase(),hash(b.token)]);
     else return fail(400,"THREAD_ACCESS_REQUIRED","A valid guest token or linked account is required.");
     if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
@@ -132,6 +133,7 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
    if(route.id==="hybrid-cyber-care-message"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!text(b.message)||b.message.trim().length>4000)return fail(400,"INVALID_MESSAGE","Enter a message of up to 4,000 characters.");
     let q;if(actor&&text(b.caseId)&&UUID.test(b.caseId))q=await pool.query("select id from cyber_private.customer_care_cases where id=$1 and customer_account_id=$2 and status not in ('closed','resolved')",[b.caseId,actor]);
+    else if(actor&&text(b.reference))q=await pool.query("select id from cyber_private.customer_care_cases where reference=$1 and customer_account_id=$2 and status not in ('closed','resolved')",[b.reference.trim().toUpperCase(),actor]);
     else if(text(b.reference)&&text(b.token))q=await pool.query("select id from cyber_private.customer_care_cases where reference=$1 and guest_token_hash=$2 and guest_token_expires_at>now() and customer_account_id is null and status not in ('closed','resolved')",[b.reference.trim().toUpperCase(),hash(b.token)]);
     else return fail(400,"THREAD_ACCESS_REQUIRED","A valid guest token or linked account is required.");
     if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Open customer care case not found.");
