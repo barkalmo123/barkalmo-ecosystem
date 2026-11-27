@@ -40,10 +40,11 @@ import { publicProductReviewsRoutes } from "./public-product-reviews-routes.js";
 import { servicePricingRoutes } from "./service-pricing-routes.js";
 import { paymentProviderSettingsRoutes } from "./payment-provider-settings-routes.js";
 import { rideBookingRoutes } from "./ride-booking-routes.js";
+import { rideDriverRoutes } from "./ride-driver-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -85,6 +86,7 @@ const routeDispatcherIds = Object.freeze({
   "admin-service-pricing":"servicePricing",
   "admin-payment-provider-settings":"paymentProviderSettings",
   "ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
+  "ride-driver-profile":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
   "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber"
 });
