@@ -20,6 +20,11 @@ export function createAcademyScheduleDispatch({pool,resolveAccess}={}){
    if(!isText(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to access Academy schedules and attendance.");
    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace"),canManage=admin||tutor;
+   if(route.id==="academy-admin-completion-candidates"&&req.method==="GET"){
+    if(!admin||!caps.includes("admin:academy:learners:read"))return fail(403,"FORBIDDEN","Academy course-management and learner-read permissions are required.");
+    const q=await pool.query(`select e.id as "enrollmentId",e.status,e.completed_at as "completedAt",e.enrolled_at as "enrolledAt",c.course_key as "courseKey",c.title,a.display_name as "learnerName",x.certificate_number as "certificateNumber",x.issued_at as "certificateIssuedAt",x.revoked_at as "certificateRevokedAt" from academy_private.enrollments e join academy_private.courses c on c.id=e.course_id left join identity_private.accounts a on a.id=e.learner_account_id::text left join academy_private.certificates x on x.enrollment_id=e.id where e.status in ('active','completed') order by e.completed_at desc nulls last,e.enrolled_at desc limit 300`);
+    return send(200,{data:q.rows});
+   }
    if(route.id==="academy-tutor-sessions"&&(req.method==="GET"||req.method==="POST")){
     if(!canManage)return fail(403,"FORBIDDEN","An Academy tutor or administrator account is required.");
     const m=/^\/api\/tutor\/academy\/course-sessions\/course\/([a-z0-9][a-z0-9-]{2,79})$/.exec(req.pathname||"");if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
