@@ -102,7 +102,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   employeeRepository:repositories.employeeRepository,
   paymentStatusRepository:domainRepositories.paymentStatusRepository,
   payrollAmountRepository:domainRepositories.payrollAmountRepository,
-  accessResolver:({actor})=>platform.access.resolveAccess({accountId:actor.accountId}),
+  accessResolver:async({actor})=>{const [a,s]=await Promise.all([platform.access.resolveAccess({accountId:actor.accountId}),platform.access.resolveDepartmentScope({accountId:actor.accountId})]);const roles=(a.roles||[]).map(r=>typeof r==="string"?r:r.key).filter(Boolean);return {...a,roles,primaryRole:roles[0]||null,permissions:a.capabilities||[],departmentIds:s.departmentIds||[],allDepartments:s.allDepartments===true};},
   auditRepository:{append:event=>repositories.auditRepository.append({actorId:event.actorAccountId,action:event.eventType,targetId:event.payPeriod,reason:"Payroll compensation access",occurredAt:event.occurredAt})}
  });
  dispatchers.hrPayrollVisibility=createPayrollVisibilityDispatch({payrollVisibilityService});
