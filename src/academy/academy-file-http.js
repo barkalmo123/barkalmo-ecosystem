@@ -47,12 +47,13 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
    if(route.id==="academy-file-list"&&req.method==="GET"){
     const m=/^\/api\/academy\/lessons\/([0-9a-f-]{36})\/files$/.exec(req.pathname||"");
     if(!m||!UUID.test(m[1]))return fail(400,"INVALID_LESSON","A valid lesson is required.");
-    const q=await pool.query("select fa.id,fa.original_filename as \"filename\",fa.mime_type as \"mimeType\",fa.size_bytes as \"sizeBytes\",fa.created_at as \"createdAt\",c.id as course_id,c.tutor_account_id from academy_private.file_assets fa join academy_private.lessons l on l.id=fa.lesson_id join academy_private.course_modules cm on cm.id=l.module_id join academy_private.courses c on c.id=cm.course_id where fa.lesson_id=$1 and fa.purpose='lesson_material' and fa.status='available' order by fa.created_at desc",[m[1]]);
-    if(!q.rowCount)return send(200,{data:[]});
-    const first=q.rows[0];let permitted=admin||first.tutor_account_id===actor;
-    if(!permitted){const enrol=await pool.query("select 1 from academy_private.enrollments where learner_account_id=$1 and course_id=$2 and status in ('active','completed')",[actor,first.course_id]);permitted=enrol.rowCount>0;}
+    const lessonRow=await pool.query("select c.id as course_id,c.tutor_account_id from academy_private.lessons l join academy_private.course_modules cm on cm.id=l.module_id join academy_private.courses c on c.id=cm.course_id where l.id=$1",[m[1]]);
+    if(!lessonRow.rowCount)return fail(404,"LESSON_NOT_FOUND","The lesson was not found.");
+    const lessonInfo=lessonRow.rows[0];let permitted=admin||lessonInfo.tutor_account_id===actor;
+    if(!permitted){const enrol=await pool.query("select 1 from academy_private.enrollments where learner_account_id=$1 and course_id=$2 and status in ('active','completed')",[actor,lessonInfo.course_id]);permitted=enrol.rowCount>0;}
     if(!permitted)return fail(403,"FORBIDDEN","Only the assigned tutor or an enrolled learner can view lesson materials.");
-    return send(200,{data:q.rows.map(({id,filename,mimeType,sizeBytes,createdAt})=>({id,filename,mimeType,sizeBytes,createdAt}))});
+    const q=await pool.query("select id,original_filename as \"filename\",mime_type as \"mimeType\",size_bytes as \"sizeBytes\",created_at as \"createdAt\" from academy_private.file_assets where lesson_id=$1 and purpose='lesson_material' and status='available' order by created_at desc",[m[1]]);
+    return send(200,{data:q.rows});
    }
    const match=/^\/api\/academy\/files\/([0-9a-f-]{36})\/(finalize|download)$/.exec(req.pathname||"");
    if(!match||!UUID.test(match[1]))return fail(404,"FILE_ROUTE_NOT_FOUND","The Academy file route was not found.");
