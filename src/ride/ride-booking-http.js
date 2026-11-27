@@ -64,6 +64,15 @@ export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null
    const q=await pool.query("select ride_id as \"rideId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,driver_account_id as \"driverAccountId\",currency,fare_amount as \"fareAmount\",requested_at as \"requestedAt\",updated_at as \"updatedAt\" from ride_private.ride_requests where customer_account_id=$1 order by requested_at desc limit 50",[actor]);
    return reply(200,{data:{rides:q.rows}});
   }
+  const customerEvents=/^\/api\/rides\/([0-9a-f-]{36})\/events$/.exec(path);
+  const adminEvents=/^\/api\/admin\/rides\/([0-9a-f-]{36})\/events$/.exec(path);
+  if((customerEvents||adminEvents)&&request.method==="GET"){
+   if(adminEvents&&!await admin(actor))return fail(403,"FORBIDDEN","You do not have permission to view ride history.");
+   const ownership=await pool.query(adminEvents?"select 1 from ride_private.ride_requests where ride_id=$1":"select 1 from ride_private.ride_requests where ride_id=$1 and customer_account_id=$2",adminEvents?[adminEvents[1]]:[customerEvents[1],actor]);
+   if(!ownership.rows[0])return fail(404,"RIDE_NOT_FOUND","Ride request not found.");
+   const q=await pool.query("select event_type as \"eventType\",previous_status as \"previousStatus\",next_status as \"nextStatus\",reason,created_at as \"createdAt\" from ride_private.ride_events where ride_id=$1 order by created_at asc,event_id asc",[(customerEvents||adminEvents)[1]]);
+   return reply(200,{data:{events:q.rows}});
+  }
   const own=/^\/api\/rides\/([0-9a-f-]{36})$/.exec(path);
   if(own&&request.method==="GET"){
    const q=await pool.query("select r.ride_id as \"rideId\",r.pickup_label as \"pickupLabel\",r.destination_label as \"destinationLabel\",r.passenger_count as \"passengerCount\",r.status,r.driver_account_id as \"driverAccountId\",r.currency,r.fare_amount as \"fareAmount\",r.fare_breakdown as \"fareBreakdown\",r.requested_at as \"requestedAt\",r.assigned_at as \"assignedAt\",r.completed_at as \"completedAt\",r.updated_at as \"updatedAt\",case when d.verification_status='approved' then jsonb_build_object('displayName',d.display_name,'vehicleMakeModel',d.vehicle_make_model,'vehicleRegistration',d.vehicle_registration,'vehicleCategory',d.vehicle_category,'latitude',case when r.status in ('assigned','accepted','driver_arriving','in_progress') and d.location_updated_at > now()-interval '2 minutes' then d.last_latitude else null end,'longitude',case when r.status in ('assigned','accepted','driver_arriving','in_progress') and d.location_updated_at > now()-interval '2 minutes' then d.last_longitude else null end,'locationUpdatedAt',case when r.status in ('assigned','accepted','driver_arriving','in_progress') and d.location_updated_at > now()-interval '2 minutes' then d.location_updated_at else null end) else null end as \"driver\" from ride_private.ride_requests r left join ride_private.driver_profiles d on d.driver_account_id=r.driver_account_id where r.ride_id=$1 and r.customer_account_id=$2",[own[1],actor]);
