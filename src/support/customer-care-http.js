@@ -22,7 +22,7 @@ export function createCustomerCareDispatch({pool,resolveAccess}={}){
     return reply(200,{data:q.rows[0]||{email:"cyber@barkalmo.co.ke",phone:null,whatsapp:null}});
    }
    if(route.id==="customer-care-admin-settings"&&req.method==="PUT"){
-    const b=bodyOf(req.body);if(!b||!text(b.email)||b.email.trim().length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(b.email.trim()))return fail(400,"INVALID_CONTACT","Provide a valid support email address.");
+    const b=bodyOf(req.body);if(!b||!text(b.email)||b.email.trim().length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email.trim()))return fail(400,"INVALID_CONTACT","Provide a valid support email address.");
     const q=await pool.query("insert into support_private.settings(singleton,support_email,support_phone,support_whatsapp,updated_by,updated_at) values(true,$1,$2,$3,$4,now()) on conflict(singleton) do update set support_email=excluded.support_email,support_phone=excluded.support_phone,support_whatsapp=excluded.support_whatsapp,updated_by=excluded.updated_by,updated_at=now() returning support_email as \"email\",support_phone as \"phone\",support_whatsapp as \"whatsapp\",updated_at as \"updatedAt\"",[b.email.trim(),clean(b.phone,30),clean(b.whatsapp,30),actor]);
     return reply(200,{data:q.rows[0]});
    }
