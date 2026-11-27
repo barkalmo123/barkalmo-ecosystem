@@ -58,7 +58,7 @@ function render(){
   const print=el("button",{class:"btn",type:"button",text:"Print / Save statement as PDF"});
   print.addEventListener("click",printFeeStatement);
   billingPanel.append(el("div",{class:"billing-pay"},[amount,pay]),el("div",{class:"billing-actions"},[download,print]));
-  if((b.payments||[]).length){const history=el("div",{class:"billing-history"});history.append(el("h3",{text:"Payment history and fee allocation"}));for(const p of b.payments){const alloc=(p.allocations||[]).map(a=>a.description+": "+fmt(a.amount)).join(" · ");history.append(el("article",{},[el("strong",{text:fmt(p.amount)+" · "+String(p.status).toUpperCase()}),el("small",{text:"Reference "+p.reference+" · "+(p.paidAt?new Date(p.paidAt).toLocaleString():"Initiated "+new Date(p.createdAt).toLocaleString())}),el("small",{text:"Fee split: "+(alloc||"Awaiting payment confirmation")})]));}billingPanel.append(history);}
+  if((b.payments||[]).length){const history=el("div",{class:"billing-history"});history.append(el("h3",{text:"Payment history and fee allocation"}));for(const p of b.payments){const alloc=(p.allocations||[]).map(a=>a.description+": "+fmt(a.amount)).join(" · ");history.append(el("article",{},[el("strong",{text:fmt(p.amount)+" · "+String(p.status).toUpperCase()}),el("small",{text:"Reference "+p.reference+" · "+(p.paidAt?new Date(p.paidAt).toLocaleString():"Initiated "+new Date(p.createdAt).toLocaleString())}),el("small",{text:"Provider: "+(p.provider||"—")+" · Channel: "+(p.channel||"—")}),el("small",{text:"Fee split: "+(alloc||"Awaiting payment confirmation")})]));}billingPanel.append(history);}
  }
  shell.append(billingPanel);root.append(shell);
 }
