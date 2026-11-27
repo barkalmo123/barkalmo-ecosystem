@@ -24,7 +24,7 @@ export async function reconcileDarajaCallback({pool,request,payload,idFactory}){
     await client.query("update commerce.payment_provider_events set processing_status='failed',last_error_code='CALLBACK_AMOUNT_OR_RECEIPT_MISMATCH',processed_at=now() where provider='mpesa' and provider_event_id=$1",[checkoutId]);
    }else{
     const order=await client.query("select order_id,payment_status,total_minor,currency from commerce.orders where order_id=$1 and tenant_id=$2 for update",[current.order_id,current.tenant_id]);
-    if(!order.rows[0]||Number(order.rows[0].total_minor)!==Number(current.amount_minor)||order.rows[0].currency.trim()!=="KES"||!["unpaid","pending","paid"].includes(order.rows[0].payment_status)){
+    if(!order.rows[0]||Number(order.rows[0].total_minor)!==Number(current.amount_minor)||String(current.currency||"").trim()!=="KES"||String(order.rows[0].currency||"").trim()!=="KES"||!["unpaid","pending","paid"].includes(order.rows[0].payment_status)){
      await client.query("update commerce.merchant_payment_attempts set status='failed',failure_code='ORDER_RECONCILIATION_FAILED',updated_at=now() where payment_attempt_id=$1",[current.payment_attempt_id]);
      await client.query("update commerce.payment_provider_events set processing_status='failed',last_error_code='ORDER_RECONCILIATION_FAILED',processed_at=now() where provider='mpesa' and provider_event_id=$1",[checkoutId]);
     }else{
