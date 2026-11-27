@@ -6,10 +6,11 @@ const actor="11111111-1111-4111-8111-111111111111";
 const account="22222222-2222-4222-8222-222222222222";
 const secret="sk_test_academy_fixture";
 function req(path,method="GET",body,headers=new Headers()){return {identity:{subject:actor},pathname:path,method,body:body===undefined?undefined:new TextEncoder().encode(JSON.stringify(body)),headers};}
-function setup({caps=[],fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/example",access_code:"access-example"}}),{status:200}),items=[{id:"33333333-3333-4333-8333-333333333333",itemType:"course_fee",description:"Course fee · Data Analysis",amount:"3000.00",currency:"KES",paid:"0.00",arrears:"3000.00"}]}={}){
+function setup({caps=[],paystackEnabled=true,fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/example",access_code:"access-example"}}),{status:200}),items=[{id:"33333333-3333-4333-8333-333333333333",itemType:"course_fee",description:"Course fee · Data Analysis",amount:"3000.00",currency:"KES",paid:"0.00",arrears:"3000.00"}]}={}){
  const calls=[];
  const client={query:async(sql,values=[])=>{calls.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};if(sql.includes("select coalesce(sum(i.amount)"))return {rowCount:1,rows:[{total:"3000.00",paid:"0.00"}]};if(sql.includes("select coalesce(sum(amount),0)::numeric(12,2) as amount"))return {rowCount:1,rows:[{amount:"0.00"}]};if(sql.includes("insert into academy_private.billing_payments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444"}]};return {rowCount:1,rows:[]};},release(){}};
  const pool={query:async(sql,values=[])=>{calls.push({sql,values});
+  if(sql.includes("select enabled from billing_private.payment_provider_settings"))return {rowCount:paystackEnabled?1:0,rows:paystackEnabled?[{enabled:true}]:[]};
   if(sql.includes("select activation_fee_amount"))return {rowCount:1,rows:[{amount:"500.00",currency:"KES"}]};
   if(sql.includes("select count(*)::int as count"))return {rowCount:1,rows:[{count:1}]};
   if(sql.includes("insert into academy_private.learner_billing_accounts"))return {rowCount:1,rows:[{id:account,learnerAccountId:actor,currency:"KES"}]};
@@ -31,6 +32,12 @@ test("learner billing combines all course and activation fee items",async()=>{
  const r=await dispatch({id:"academy-learner-billing"},req("/api/academy/billing"));
  const j=await r.json();assert.equal(r.status,200);assert.equal(j.data.summary.totalFee,6000);assert.equal(j.data.summary.paid,1200);assert.equal(j.data.summary.arrears,4800);assert.equal(j.data.items.length,3);assert.ok(calls.some(x=>x.sql.includes("academy_private.billing_items")));
 });
+test("Academy checkout is blocked when the shared Paystack provider is disabled",async()=>{
+ const {dispatch,calls}=setup({paystackEnabled:false});
+ const r=await dispatch({id:"academy-payment-initialize"},req("/api/academy/payments/initialize","POST",{amount:100}));
+ const j=await r.json();assert.equal(r.status,409);assert.equal(j.error.code,"PAYSTACK_DISABLED");
+ assert.ok(!calls.some(x=>x.sql.includes("insert into academy_private.billing_payments")));
+});
 test("learner can initialize a Paystack instalment smaller than the total arrears",async()=>{
  let payload;const {dispatch,calls}=setup({fetchImpl:async(url,init)=>{payload={url,init:JSON.parse(init.body)};return new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/example",access_code:"access-example"}}),{status:200});}});
  const r=await dispatch({id:"academy-payment-initialize"},req("/api/academy/payments/initialize","POST",{amount:1250}));
@@ -38,6 +45,11 @@ test("learner can initialize a Paystack instalment smaller than the total arrear
 });
 test("learner cannot initialize an instalment above the outstanding balance",async()=>{
  const {dispatch}=setup();const r=await dispatch({id:"academy-payment-initialize"},req("/api/academy/payments/initialize","POST",{amount:9999}));assert.equal(r.status,400);
+});
+test("Academy administrators can view payment reconciliation without changing payment state",async()=>{
+ const {dispatch,calls}=setup({caps:["admin:academy:courses:manage"]});
+ const r=await dispatch({id:"academy-admin-billing-payments"},req("/api/admin/academy/billing-payments"));
+ assert.equal(r.status,200);assert.ok(calls.some(x=>x.sql.includes("from academy_private.billing_payments p order by")));
 });
 test("only Academy course administrators can change the activation fee",async()=>{
  const {dispatch,calls}=setup({caps:[]});const r=await dispatch({id:"academy-admin-billing-settings"},req("/api/admin/academy/billing-settings","PATCH",{activationFeeAmount:500}));assert.equal(r.status,403);assert.equal(calls.length,0);

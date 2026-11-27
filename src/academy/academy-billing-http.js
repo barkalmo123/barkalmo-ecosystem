@@ -30,9 +30,9 @@ async function billingData(pool,actor){
  from academy_private.billing_items i left join academy_private.billing_allocations a on a.billing_item_id=i.id
  where i.billing_account_id=$1 group by i.id order by case when i.item_type='activation_fee' then 0 else 1 end,i.created_at,i.id`,[account.id]);
  const total=items.rows.reduce((s,x)=>s+Number(x.amount),0),paid=items.rows.reduce((s,x)=>s+Number(x.paid),0);
- const payments=await pool.query(`select p.id,p.reference,p.amount,p.currency,p.status,p.channel,p.paid_at as "paidAt",p.created_at as "createdAt",
- coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
- from academy_private.billing_payments p where p.billing_account_id=$1 order by p.created_at desc limit 100`,[account.id]);
+ const payments=await pool.query(`select p.id,p.reference,p.amount,p.currency,p.status,p.provider,p.channel,p.paid_at as "paidAt",p.created_at as "createdAt",
+ coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type,'enrollmentId',i.enrollment_id) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
+ from academy_private.billing_payments p where p.billing_account_id=$1 order by p.created_at desc`,[account.id]);
  return {account,summary:{totalFee:Number(total.toFixed(2)),paid:Number(paid.toFixed(2)),arrears:Number((total-paid).toFixed(2)),currency:account.currency.trim()},items:items.rows,payments:payments.rows};
 }
 async function settlePayment({pool,reference,providerData,actor=null}){
@@ -71,6 +71,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
  const secret=env.PAYSTACK_SECRET_KEY||"";
  const appUrl=(env.BARKALMO_ACADEMY_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
  async function paystack(path,init={}){if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
+ async function requirePaystackEnabled(){const q=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");if(!q.rows[0]?.enabled)throw Object.assign(new Error("Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings before Academy checkout can begin."),{status:409,code:"PAYSTACK_DISABLED"});if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});}
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
@@ -93,8 +94,30 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view your Academy fee account.");
     return send(200,{data:await billingData(pool,actor)});
    }
+   if(route.id==="academy-admin-billing-payments"&&req.method==="GET"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to review Academy payments.");
+    const access=await resolveAccess({accountId:actor}),caps=access?.capabilities||[];
+    if(!caps.includes("admin:academy:courses:manage"))return fail(403,"FORBIDDEN","Academy course-management permission is required.");
+    const rows=await pool.query(`select p.id,p.learner_account_id as "learnerAccountId",p.reference,p.amount,p.currency,p.status,p.provider,p.channel,p.provider_transaction_id as "providerTransactionId",p.created_at as "createdAt",p.paid_at as "paidAt",
+     coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
+     from academy_private.billing_payments p order by case when p.status='pending' then 0 when p.status='failed' then 1 else 2 end,p.created_at desc limit 200`);
+    const totals=await pool.query(`select count(*)::int as "paymentCount",count(*) filter(where status='pending')::int as "pendingCount",count(*) filter(where status='paid')::int as "paidCount",count(*) filter(where status='failed')::int as "failedCount",coalesce(sum(amount) filter(where status='paid'),0)::numeric(12,2) as "paidAmount" from academy_private.billing_payments`);
+    const learners=await pool.query(`select a.learner_account_id as "learnerAccountId",coalesce(x.email,'') as email,a.currency,
+      coalesce(sum(i.amount),0)::numeric(12,2) as "totalFees",
+      coalesce(sum(coalesce(paid.amount,0)),0)::numeric(12,2) as "paidAmount",
+      greatest(coalesce(sum(i.amount),0)-coalesce(sum(coalesce(paid.amount,0)),0),0)::numeric(12,2) as balance,
+      count(distinct i.enrollment_id)::int as "courseCount",
+      (select max(p.created_at) from academy_private.billing_payments p where p.billing_account_id=a.id) as "lastActivity"
+     from academy_private.learner_billing_accounts a
+     left join identity_private.accounts x on x.id=a.learner_account_id
+     left join academy_private.billing_items i on i.billing_account_id=a.id
+     left join (select billing_item_id,sum(amount) as amount from academy_private.billing_allocations group by billing_item_id) paid on paid.billing_item_id=i.id
+     group by a.id,a.learner_account_id,a.currency,x.email order by balance desc,a.created_at desc limit 500`);
+    return send(200,{data:{payments:rows.rows,learners:learners.rows,summary:totals.rows[0]||{paymentCount:0,pendingCount:0,paidCount:0,failedCount:0,paidAmount:0}},message:"Academy payment reconciliation and learner balances loaded. Balances are derived from invoice items and verified allocations."});
+   }
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
+    await requirePaystackEnabled();
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
      const activation=await pool.query("select pricing_mode from billing_private.service_pricing where service_key='academy.activation' and active=true");
      const hasPending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as pending",[actor]);
@@ -119,6 +142,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
      await client.query("commit");
     }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
     try{
+     await requirePaystackEnabled();
      const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
      await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
      return send(201,{data:{paymentId:saved.rows[0].id,reference,amount,currency:"KES",authorizationUrl:checkout.authorization_url,accessCode:checkout.access_code},message:"Paystack checkout is ready. Your fee balance updates after Paystack confirms payment."});
