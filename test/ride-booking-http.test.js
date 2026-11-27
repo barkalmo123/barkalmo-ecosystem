@@ -24,7 +24,7 @@ test("customer can cancel an assigned ride and the driver is released",async()=>
  const response=await dispatch({},request("/api/rides/"+id+"/cancel","PATCH","customer",{}));
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.data.ride.status,"cancelled");
- assert.ok(calls.some(x=>x.sql.includes("customer_cancelled")));assert.ok(calls.some(x=>x.sql.includes("update ride_private.driver_profiles")));
+ assert.ok(calls.some(x=>x.sql.includes("status_changed")));assert.ok(calls.some(x=>x.sql.includes("update ride_private.driver_profiles")));
 });
 test("customer cannot cancel a trip that has already started",async()=>{
  const pool={query:async()=>({rows:[]}),connect:async()=>({query:async(sql)=>sql.includes("select status,driver_account_id from ride_private.ride_requests")?{rows:[{status:"in_progress",driver_account_id:"driver-1"}]}:{rows:[]},release(){}})};
