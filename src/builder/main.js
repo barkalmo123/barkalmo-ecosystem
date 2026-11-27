@@ -396,7 +396,43 @@ function restoreDraft() {
   }
 }
 
-restoreDraft();
-if (!state.pages.length) { state.pages=[{id:crypto.randomUUID(),name:"Home",path:"index",html:state.html,content:{...state.content}}]; state.currentPageId=state.pages[0].id; }
-render();
-loadCloudProjects();
+function redirectToBuilderSignIn() {
+  const returnTo = window.location.pathname + window.location.search + window.location.hash;
+  const loginUrl = new URL("/account.html", window.location.origin);
+  loginUrl.searchParams.set("mode", "signin");
+  loginUrl.searchParams.set("returnTo", returnTo);
+  window.location.replace(loginUrl.href);
+}
+
+async function startAuthenticatedBuilder() {
+  const auth = window.barkalmoAuth;
+  if (!auth?.isConfigured) {
+    redirectToBuilderSignIn();
+    return;
+  }
+  try {
+    const session = await auth.getSession?.();
+    const accessToken = session?.data?.session?.access_token || await auth.getAccessToken?.();
+    if (!accessToken) {
+      redirectToBuilderSignIn();
+      return;
+    }
+  } catch {
+    redirectToBuilderSignIn();
+    return;
+  }
+
+  restoreDraft();
+  if (!state.pages.length) {
+    state.pages=[{id:crypto.randomUUID(),name:"Home",path:"index",html:state.html,content:{...state.content}}];
+    state.currentPageId=state.pages[0].id;
+  }
+  render();
+  loadCloudProjects();
+
+  auth.onAuthStateChange?.((_event, session) => {
+    if (!session?.access_token) redirectToBuilderSignIn();
+  });
+}
+
+startAuthenticatedBuilder();
