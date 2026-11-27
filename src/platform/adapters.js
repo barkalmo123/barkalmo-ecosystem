@@ -32,6 +32,7 @@ import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalog
 import {createHybridCyberDispatch} from "../cyber/hybrid-cyber-http.js";
 import {createCustomerCareDispatch} from "../support/customer-care-http.js";
 import {createWebsiteBuilderDispatch} from "../builder/website-builder-dispatch.js";
+import {createWebsiteAssetRuntime} from "../builder/asset-runtime.js";
 import {createProfessionalServicesDispatch} from "../services/professional-services-http.js";
 import {createAcademyDispatch} from "../academy/academy-http.js";
 import {createAcademyBillingDispatch} from "../academy/academy-billing-http.js";
@@ -82,7 +83,9 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
  const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
- const websiteBuilder=createWebsiteBuilderDispatch({pool});
+ const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
+ const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
+ console.info("Website Builder private media runtime",{configured:Boolean(websiteAssetRuntime),storageConfigured:Boolean(websiteAssetRuntime?.storage),scannerConfigured:Boolean(websiteAssetRuntime?.scanner)});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
  const academy=createAcademyDispatch({pool});
  const academyBilling=createAcademyBillingDispatch({pool,resolveAccess:access.resolveAccess,env,fetchImpl});
