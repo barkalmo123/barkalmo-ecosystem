@@ -50,7 +50,7 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
    if(!file.rowCount)return fail(404,"FILE_NOT_FOUND","The Academy file was not found.");
    const f=file.rows[0];
    if(match[2]==="finalize"&&req.method==="POST"){
-    if(f.owner_account_id!==actor&&!admin&&!finance)return fail(403,"FORBIDDEN","You cannot finalize this upload.");
+    if(f.owner_account_id!==actor&&!admin)return fail(403,"FORBIDDEN","Only the uploader or an Academy administrator can finalize this upload.");
     if(f.status==="available")return send(200,{data:{fileId:f.id,status:f.status}});
     const info=await storage.storage.from(BUCKET).info(f.object_path);
     if(info.error||!info.data)return fail(409,"UPLOAD_NOT_FOUND","The uploaded object is not available yet.");
@@ -61,7 +61,7 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
    }
    if(match[2]==="download"&&req.method==="GET"){
     if(f.status!=="available")return fail(409,"FILE_NOT_READY","This file is not available for download.");
-    let permitted=f.owner_account_id===actor||admin||finance;
+    let permitted=f.owner_account_id===actor||admin||(f.purpose==="payment_receipt"&&finance);
     if(!permitted&&f.purpose==="lesson_material"){
      const q=await pool.query("select 1 from academy_private.enrollments where learner_account_id=$1 and course_id=$2 and status in ('active','completed')",[actor,f.course_id]);permitted=q.rowCount>0;
     }
