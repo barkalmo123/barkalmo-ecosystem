@@ -37,6 +37,8 @@ export default defineConfig({
         "admin-workforce.html",
         "employee-dashboard.html",
         "hr-workspace.html",
+        "hr-onboarding.html",
+        "hr-payroll-inputs.html",
         "candidate-workspace.html",
         "builder.html",
         "service-request.html",
