@@ -58,6 +58,7 @@ export default defineConfig({
         "ride-booking.html",
         "driver-portal.html",
         "admin-ride-drivers.html",
+        "admin-ride-operations.html",
         "driver-portal.html",
         "studio.html"
       ]
