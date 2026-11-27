@@ -93,17 +93,25 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
-    const pending=await pool.query("select coalesce(sum(amount),0)::numeric(12,2) as amount from academy_private.billing_payments where billing_account_id=$1 and status='pending'",[bill.account.id]);
-    const available=Number((bill.summary.arrears-Number(pending.rows[0]?.amount||0)).toFixed(2));
-    const requested=parse(req)?.amount;
-    const amount=requested===undefined?available:Number(requested);
-    if(!Number.isFinite(amount)||amount<1||amount>available||Math.abs(amount*100-Math.round(amount*100))>0.0001)return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed the available balance after pending checkouts.");
-    if(bill.summary.arrears<=0)return fail(409,"NO_BALANCE_DUE","Your Academy fees are fully paid.");
-    if(available<1)return fail(409,"PAYMENT_ALREADY_PENDING","An existing Paystack checkout is already reserving the remaining balance. Complete it or verify its status before starting another payment.");
     const account=await pool.query("select email from identity_private.accounts where id=$1",[actor]);if(!account.rowCount)return fail(404,"LEARNER_ACCOUNT_NOT_FOUND","Learner account email was not found.");
-    const reference="BKAACAD"+randomUUID().replace(/-/g,"").toUpperCase();
-    const saved=await pool.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency) values($1,$2,$3,$4,'KES') returning id",[bill.account.id,actor,reference,amount]);
-    await pool.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_initialized','Academy Paystack instalment initialized.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({amount,currency:"KES"})]);
+    const requested=parse(req)?.amount,reference="BKAACAD"+randomUUID().replace(/-/g,"").toUpperCase();
+    const client=await pool.connect();let saved,amount;
+    try{
+     await client.query("begin");
+     await client.query("select id from academy_private.learner_billing_accounts where id=$1 for update",[bill.account.id]);
+     const balance=await client.query(`select coalesce(sum(i.amount),0)::numeric(12,2) as total,coalesce(sum(a.paid),0)::numeric(12,2) as paid
+      from academy_private.billing_items i left join (select billing_item_id,sum(amount) as paid from academy_private.billing_allocations group by billing_item_id) a on a.billing_item_id=i.id
+      where i.billing_account_id=$1`,[bill.account.id]);
+     const pending=await client.query("select coalesce(sum(amount),0)::numeric(12,2) as amount from academy_private.billing_payments where billing_account_id=$1 and status='pending'",[bill.account.id]);
+     const available=Number((Number(balance.rows[0]?.total||0)-Number(balance.rows[0]?.paid||0)).toFixed(2));
+     if(Number(pending.rows[0]?.amount||0)>0){await client.query("rollback");return fail(409,"PAYMENT_ALREADY_PENDING","A Paystack checkout is already pending. Complete it or verify its status before starting another instalment.");}
+     amount=requested===undefined?available:Number(requested);
+     if(available<=0){await client.query("rollback");return fail(409,"NO_BALANCE_DUE","Your Academy fees are fully paid.");}
+     if(!Number.isFinite(amount)||amount<1||amount>available||Math.abs(amount*100-Math.round(amount*100))>0.0001){await client.query("rollback");return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed your outstanding balance.");}
+     saved=await client.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency) values($1,$2,$3,$4,'KES') returning id",[bill.account.id,actor,reference,amount]);
+     await client.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_initialized','Academy Paystack instalment initialized.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({amount,currency:"KES"})]);
+     await client.query("commit");
+    }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
     try{
      const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
      await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
