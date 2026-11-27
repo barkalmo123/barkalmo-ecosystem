@@ -38,7 +38,6 @@
 
 ## Still pending
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
-- Automated payment gateway integration and reconciliation (provider selection/configuration required).
 - Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
 - Antivirus/malware scanning for uploaded files; current checks validate basic file signatures only.
 - Browser-level acceptance testing against the custom domain.
@@ -72,4 +71,5 @@
 - Upload finalization now downloads the stored object server-side and checks exact byte count, Storage-reported MIME type, and basic file signatures (PDF/JPEG/PNG/MP4). Invalid objects are removed where possible and metadata is marked quarantined. This is basic file-type validation, not antivirus or malware scanning.
 - The finance receipt flow remains separate from lesson-material access. A finance capability may view payment receipts but cannot thereby access lesson files.
 - Certificate issuance is idempotent: repeat completion requests return the existing valid certificate rather than generating a replacement. A revoked certificate cannot be restored by a learner completion request or an administrator completion override; revocation requires a separate controlled administrative process.
-- Added regression tests for learner certificate revocation protection and idempotent certificate retrieval. These tests have been committed but have not been executed in this environment.
+- Added regression tests for learner/admin certificate revocation protection and idempotent certificate retrieval. These tests have been committed but have not been executed in this environment.
+- Added an Academy staff completion-candidate view in the enrolment workspace. Authorized staff can review active/completed enrolments, see certificate status, and issue an audited completion override only when no certificate exists. The UI does not offer a path to restore revoked certificates.
