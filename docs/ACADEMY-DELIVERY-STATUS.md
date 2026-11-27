@@ -59,3 +59,10 @@
 - Applied the database migration to the Barkalmo Ecosystem Supabase project and verified the bucket is private and the metadata table has RLS enabled and forced.
 - The storage bucket and metadata schema are foundations only. Upload initialization/finalization, signed downloads, malware scanning/quarantine, and receipt attachment to payment review are not yet implemented. Do not represent uploads as available until those server routes are deployed and tested.
 - Migration source: `supabase/migrations/20261127000000_academy_private_storage_foundation.sql`.
+
+- New API dispatcher: `src/academy/academy-file-http.js`; routes: `POST /api/academy/file-uploads`, `POST /api/academy/files/:id/finalize`, and `GET /api/academy/files/:id/download`.
+- Learner portal now allows a learner to attach a PDF/JPEG/PNG receipt to their own payment submission while it remains pending review. Finance staff can open a time-limited signed link from the enrolment review queue.
+- Tutor/admin lesson-material upload initialization is supported by the API; learner access to available lesson files is restricted to active/completed enrolments. The tutor-facing upload UI and lesson-content attachment rendering remain pending.
+- API storage requires the server-only `SUPABASE_SERVICE_ROLE_KEY` environment variable alongside `SUPABASE_URL`. This key must never be exposed to browser code. The key has not been read or configured by this implementation.
+- Upload declarations and Storage metadata are checked against the allowed MIME labels and declared size. This is not a malware scan or cryptographic file-content inspection.
+- Changes remain on `academy-schedules-attendance-certificates`; they have not been deployed or browser-acceptance tested.
