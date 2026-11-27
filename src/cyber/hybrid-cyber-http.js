@@ -53,35 +53,38 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
    }
    if(route.id==="hybrid-cyber-payment-initialize"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!UUID.test(b.requestId)||(!actor&&!text(b.guestTrackingToken)))return fail(400,"PAYMENT_REQUEST_REQUIRED","Provide the request and its private guest tracking token where applicable.");
+    const phone=String(b.phone||"").replace(/[\\s()-]/g,"");const normalizedPhone=/^0[17]\\d{8}$/.test(phone)?"+254"+phone.slice(1):/^254[17]\\d{8}$/.test(phone)?"+"+phone:/^\\+254[17]\\d{8}$/.test(phone)?phone:null;
+    if(!normalizedPhone)return fail(400,"MPESA_PHONE_INVALID","Enter a valid Kenyan Safaricom number, for example 0712345678.");
     const owned=await pool.query("select r.id,r.reference,r.customer_account_id,r.guest_email,r.guest_token_hash,r.payment_status,r.payment_amount,r.payment_currency,o.fulfilment_type,o.name as option_name from cyber_private.service_requests r join cyber_private.service_options o on o.id=r.service_option_id where r.id=$1",[b.requestId]);
     if(!owned.rowCount)return fail(404,"REQUEST_NOT_FOUND","Cyber service request not found.");
     const x=owned.rows[0];if(actor?x.customer_account_id!==actor:(!x.guest_token_hash||x.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"REQUEST_ACCESS_DENIED","You cannot pay for this service request.");
-    if(x.payment_status==="paid")return reply(200,{data:{alreadyPaid:true,reference:x.reference},message:"This service is already paid."});
+    if(x.payment_status==="paid")return reply(200,{data:{alreadyPaid:true,reference:x.reference,accountName:"Barkalmo account"},message:"This service is already paid."});
     if(x.payment_status!=="awaiting_payment"||!Number(x.payment_amount)||Number(x.payment_amount)<=0)return fail(409,"PAYMENT_NOT_REQUIRED","This service does not currently have an outstanding fixed fee.");
-    const enabled=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");
-    if(!enabled.rows[0]?.enabled)return fail(409,"PAYSTACK_DISABLED","Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings.");
-    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack server credentials are not configured. No payment has been taken.");
+    if(String(x.payment_currency||"KES").toUpperCase()!=="KES")return fail(409,"PAYMENT_CURRENCY_UNSUPPORTED","Direct M-Pesa PIN confirmation is currently available for KES payments only.");
+    const setting=await pool.query("select enabled,configuration from billing_private.payment_provider_settings where provider_key='paystack'");
+    if(!setting.rows[0]?.enabled)return fail(409,"PAYMENT_UNAVAILABLE","Barkalmo payments are not active yet. Please contact customer care.");
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYMENT_NOT_CONFIGURED","Barkalmo payment processing is not configured yet. No payment has been taken.");
     const reference="BKCYB"+randomUUID().replace(/-/g,"").toUpperCase();
-    const payment=await pool.query("insert into cyber_private.service_payments(request_id,reference,amount,currency) values($1,$2,$3,$4) returning id",[x.id,reference,x.payment_amount,x.payment_currency||"KES"]);
+    const payment=await pool.query("insert into cyber_private.service_payments(request_id,reference,amount,currency,provider,status) values($1,$2,$3,$4,'paystack','pending') returning id",[x.id,reference,x.payment_amount,x.payment_currency||"KES"]);
     const email=x.customer_account_id?(await pool.query("select email from identity_private.accounts where id=$1",[x.customer_account_id])).rows[0]?.email:x.guest_email;
-    if(!email)return fail(400,"PAYMENT_EMAIL_REQUIRED","A valid email is required to initialize secure checkout.");
-    const rawBase=env.BARKALMO_CYBER_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com";const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
-    const response=await fetchImpl("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({email,amount:Math.round(Number(x.payment_amount)*100),currency:x.payment_currency||"KES",reference,callback_url:base+"/hybrid-cyber.html?payment="+encodeURIComponent(reference),metadata:{source:"barkalmo_hybrid_cyber",cyber_request_id:x.id,service_reference:x.reference,service_option:x.option_name}})});
-    const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.status||!payload.data?.authorization_url){await pool.query("update cyber_private.service_payments set status='failed',updated_at=now() where id=$1",[payment.rows[0].id]);return fail(502,"PAYSTACK_INITIALIZATION_FAILED",payload?.message||"Could not initialize Paystack checkout.");}
-    await pool.query("update cyber_private.service_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[payment.rows[0].id,payload.data.authorization_url,payload.data.access_code]);
-    return reply(201,{data:{reference,authorizationUrl:payload.data.authorization_url,amount:x.payment_amount,currency:x.payment_currency||"KES"},message:"Secure checkout is ready. Your service will proceed only after payment verification."});
+    if(!email){await pool.query("update cyber_private.service_payments set status='failed',updated_at=now() where id=$1",[payment.rows[0].id]);return fail(400,"PAYMENT_EMAIL_REQUIRED","A valid email is required to initialize secure M-Pesa payment.");}
+    const response=await fetchImpl("https://api.paystack.co/charge",{method:"POST",headers:{authorization:"Bearer "+secret,"content-type":"application/json"},body:JSON.stringify({email,amount:Math.round(Number(x.payment_amount)*100),currency:"KES",reference,mobile_money:{phone:normalizedPhone,provider:"mpesa"},metadata:{source:"barkalmo_hybrid_cyber",cyber_request_id:x.id,service_reference:x.reference,service_option:x.option_name}})});
+    const payload=await response.json().catch(()=>null);if(!response.ok||!payload?.status||!payload.data?.reference){await pool.query("update cyber_private.service_payments set status='failed',updated_at=now() where id=$1",[payment.rows[0].id]);return fail(502,"PAYMENT_PROMPT_FAILED","Could not send the M-Pesa prompt. Check the number and try again.");}
+    await pool.query("update cyber_private.service_payments set provider_transaction_id=$2,access_code=$3,updated_at=now() where id=$1",[payment.rows[0].id,String(payload.data.id||""),clean(payload.data.status,80)]);
+    const accountName=clean(setting.rows[0]?.configuration?.accountName,100)||"Barkalmo account";
+    return reply(201,{data:{reference,amount:x.payment_amount,currency:"KES",accountName,promptStatus:payload.data.status||"pending",displayText:"Check your phone and enter your M-Pesa PIN on the handset to approve the payment. Never share your PIN with Barkalmo.",expiresInSeconds:180},message:"Payment prompt sent for "+accountName+". Enter your M-Pesa PIN on your phone to approve."});
    }
    if(route.id==="hybrid-cyber-payment-verify"&&req.method==="POST"){
-    const b=bodyOf(req.body);if(!b||!text(b.reference))return fail(400,"PAYMENT_REFERENCE_REQUIRED","Provide your Paystack reference.");
+    const b=bodyOf(req.body);if(!b||!text(b.reference))return fail(400,"PAYMENT_REFERENCE_REQUIRED","Provide your payment reference.");
     const q=await pool.query("select p.id,p.request_id,p.amount,p.currency,p.status,r.customer_account_id,r.guest_token_hash,r.payment_status from cyber_private.service_payments p join cyber_private.service_requests r on r.id=p.request_id where p.reference=$1",[b.reference]);
     if(!q.rowCount)return fail(404,"PAYMENT_NOT_FOUND","Payment reference not found.");
     const p=q.rows[0];if(actor?p.customer_account_id!==actor:(!text(b.guestTrackingToken)||p.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"PAYMENT_ACCESS_DENIED","You cannot verify this payment.");
     if(p.status==="paid")return reply(200,{data:{verified:true,reference:b.reference},message:"Payment already verified."});
-    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack verification is unavailable until server credentials are configured.");
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYMENT_NOT_CONFIGURED","Payment verification is not configured yet.");
     const response=await fetchImpl("https://api.paystack.co/transaction/verify/"+encodeURIComponent(b.reference),{headers:{authorization:"Bearer "+secret}});
     const payload=await response.json().catch(()=>null),d=payload?.data;
-    if(!response.ok||!payload?.status||!d)return fail(502,"PAYSTACK_VERIFICATION_FAILED","Could not verify this payment with Paystack.");
-    if(d.status!=="success"||d.reference!==b.reference||Number(d.amount)!==Math.round(Number(p.amount)*100)||String(d.currency).toUpperCase()!==String(p.currency).trim())return fail(409,"PAYMENT_NOT_CONFIRMED","Paystack has not confirmed the exact expected amount and currency.");
+    if(!response.ok||!payload?.status||!d)return fail(502,"PAYMENT_VERIFICATION_FAILED","Could not verify this payment right now.");
+    if(d.status!=="success"||d.reference!==b.reference||Number(d.amount)!==Math.round(Number(p.amount)*100)||String(d.currency).toUpperCase()!==String(p.currency).trim())return fail(409,"PAYMENT_NOT_CONFIRMED","The payment has not been confirmed for the exact amount and currency.");
     const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.id,String(d.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.request_id]);await client.query("commit");return reply(200,{data:{verified:true,reference:b.reference},message:"Payment verified. The Cyber team can now proceed or release the paid deliverable."});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-paystack-webhook"&&req.method==="POST"){
