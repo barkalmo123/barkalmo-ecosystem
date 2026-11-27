@@ -140,13 +140,13 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     return reply(201,{data:saved.rows[0]});
    }
    if(route.id==="hybrid-cyber-care-admin-thread"&&req.method==="GET"){
-    const m=/^\\/api\\/admin\\/hybrid-cyber\\/customer-care-cases\\/([0-9a-f-]{36})\\/messages$/.exec(req.pathname);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    const m=/^\/api\/admin\/hybrid-cyber\/customer-care-cases\/([0-9a-f-]{36})\/messages$/.exec(req.pathname);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
     const q=await pool.query("select id,reference,status from cyber_private.customer_care_cases where id=$1",[m[1]]);if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
     const messages=await pool.query("select id,author_type as \"authorType\",author_account_id as \"authorAccountId\",message,created_at as \"createdAt\" from cyber_private.customer_care_messages where case_id=$1 order by created_at asc limit 300",[m[1]]);
     return reply(200,{data:{case:q.rows[0],messages:messages.rows}});
    }
    if(route.id==="hybrid-cyber-care-admin-message"&&req.method==="POST"){
-    const m=/^\\/api\\/admin\\/hybrid-cyber\\/customer-care-cases\\/([0-9a-f-]{36})\\/messages$/.exec(req.pathname),b=bodyOf(req.body);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
+    const m=/^\/api\/admin\/hybrid-cyber\/customer-care-cases\/([0-9a-f-]{36})\/messages$/.exec(req.pathname),b=bodyOf(req.body);if(!m||!UUID.test(m[1]))return fail(404,"CASE_NOT_FOUND","Customer care case not found.");
     if(!b||!text(b.message)||b.message.trim().length>4000)return fail(400,"INVALID_MESSAGE","Enter a message of up to 4,000 characters.");
     const q=await pool.query("select id from cyber_private.customer_care_cases where id=$1 and status<>'closed'",[m[1]]);if(!q.rowCount)return fail(404,"CASE_NOT_FOUND","Open customer care case not found.");
     const saved=await pool.query("insert into cyber_private.customer_care_messages(case_id,author_type,author_account_id,message) values($1,'staff',$2,$3) returning id,author_type as \"authorType\",author_account_id as \"authorAccountId\",message,created_at as \"createdAt\"",[m[1],actor,b.message.trim()]);
