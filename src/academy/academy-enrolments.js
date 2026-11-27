@@ -9,7 +9,7 @@ function setMessage(v){state.message=v;const n=root.querySelector("#msg");if(n)n
 function money(amount,currency){return amount===null||amount===undefined?"Not quoted":new Intl.NumberFormat("en-KE",{style:"currency",currency:String(currency||"KES").trim()}).format(Number(amount))}
 function render(){
  root.replaceChildren(el("style"));root.firstChild.textContent=css;
- const shell=el("main",{class:"shell"});shell.append(el("header",{class:"top"},[el("a",{class:"brand",href:"/"},[el("b",{text:"barkalmo."})]),el("a",{class:"muted",href:"/academy-operations.html",text:"Academy courses and tutors →"})]));
+ const shell=el("main",{class:"shell"});shell.append(el("header",{class:"top"},[el("a",{class:"brand",href:"/"},[el("b",{text:"barkalmo."})]),el("a",{class:"muted",href:"/academy-operations.html",text:"Academy courses and tutors →"}),el("span",{text:" · "}),el("a",{class:"muted",href:"/academy-finance.html",text:"Finance dashboard →"})]));
  shell.append(el("section",{class:"hero"},[el("div",{class:"meta",text:"BARKALMO ACADEMY · FINANCE AND LEARNER OPERATIONS"}),el("h1",{text:"Enrolments & payment review"}),el("p",{text:"Issue quotations for unpriced courses and review learner-submitted payment references. Course access is activated only after an authorized staff member verifies the submitted payment."})]));
  shell.append(el("div",{class:"toolbar"},[el("strong",{text:state.items.length+" enrolments awaiting action"}),el("button",{class:"btn secondary",type:"button",text:"Refresh",onclick:""})]));
  const refresh=shell.querySelector("button");refresh.addEventListener("click",load);
