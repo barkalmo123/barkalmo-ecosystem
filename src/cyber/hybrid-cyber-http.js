@@ -42,7 +42,6 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     if(actor){const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("cyber:request:create")&&!access?.capabilities?.includes("cyber:operations:use")&&!access?.capabilities?.includes("admin:cyber:manage"))return fail(403,"FORBIDDEN","Your account cannot submit Hybrid Cyber requests.");}
     const service=await pool.query("select s.service_key,s.delivery_modes,p.pricing_mode from cyber_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='cyber.'||s.service_key where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!service.rowCount||!service.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is not currently available.");
-    if(!service.rows[0].pricing_mode||service.rows[0].pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","This service is not accepting requests until its administrator configures pricing or marks it free.");
     const guestToken=actor?null:randomBytes(32).toString("base64url"),client=await pool.connect();
     try{
      await client.query("begin");
