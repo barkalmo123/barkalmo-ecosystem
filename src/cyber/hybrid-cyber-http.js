@@ -88,9 +88,9 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.id,String(d.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.request_id]);await client.query("commit");return reply(200,{data:{verified:true,reference:b.reference},message:"Payment verified. The Cyber team can now proceed or release the paid deliverable."});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-paystack-webhook"&&req.method==="POST"){
-    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack webhook verification is not configured.");
+    const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Payment webhook verification is not configured.");
     const signature=req.headers?.get?.("x-paystack-signature")||"",expected=createHmac("sha512",secret).update(req.body||new Uint8Array()).digest("hex"),a=Buffer.from(signature),z=Buffer.from(expected);
-    if(a.length!==z.length||!timingSafeEqual(a,z))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Invalid Paystack signature.");
+    if(a.length!==z.length||!timingSafeEqual(a,z))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Invalid payment notification signature.");
     const event=bodyOf(req.body);if(event?.event!=="charge.success"||!text(event.data?.reference))return reply(200,{received:true,ignored:true});
     const p=await pool.query("select id,request_id,amount,currency from cyber_private.service_payments where reference=$1",[event.data.reference]);if(!p.rowCount)return reply(200,{received:true,processed:false});
     if(event.data.status!=="success"||Number(event.data.amount)!==Math.round(Number(p.rows[0].amount)*100)||String(event.data.currency).toUpperCase()!==String(p.rows[0].currency).trim())return fail(409,"PAYMENT_MISMATCH","Payment webhook amount or currency did not match.");
