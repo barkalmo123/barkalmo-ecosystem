@@ -11,9 +11,10 @@ async function ensureBilling(pool,actor){
  const settings=await pool.query("select activation_fee_amount as amount,activation_fee_currency as currency from academy_private.billing_settings where singleton=true");
  const enrolled=await pool.query("select count(*)::int as count from academy_private.enrollments where learner_account_id=$1 and status not in ('cancelled','refunded')",[actor]);
  if(!enrolled.rows[0]?.count)return null;
+ const pending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as has_pending",[actor]);
  const account=await pool.query("insert into academy_private.learner_billing_accounts(learner_account_id,currency) values($1,'KES') on conflict(learner_account_id,currency) do update set updated_at=now() returning id,learner_account_id as \"learnerAccountId\",currency",[actor]);
  const id=account.rows[0].id;
- if(settings.rows[0]?.amount!==null&&settings.rows[0]?.amount!==undefined){
+ if(pending.rows[0]?.has_pending&&settings.rows[0]?.amount!==null&&settings.rows[0]?.amount!==undefined){
   await pool.query("insert into academy_private.billing_items(billing_account_id,learner_account_id,item_type,description,amount,currency) values($1,$2,'activation_fee','Academy learner activation fee',$3,'KES') on conflict do nothing",[id,actor,settings.rows[0].amount]);
  }
  await pool.query(`insert into academy_private.billing_items(billing_account_id,learner_account_id,enrollment_id,item_type,description,amount,currency)
@@ -92,10 +93,13 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
+    const pending=await pool.query("select coalesce(sum(amount),0)::numeric(12,2) as amount from academy_private.billing_payments where billing_account_id=$1 and status='pending'",[bill.account.id]);
+    const available=Number((bill.summary.arrears-Number(pending.rows[0]?.amount||0)).toFixed(2));
     const requested=parse(req)?.amount;
-    const amount=requested===undefined?bill.summary.arrears:Number(requested);
-    if(!Number.isFinite(amount)||amount<1||amount>bill.summary.arrears||Math.abs(amount*100-Math.round(amount*100))>0.0001)return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed your outstanding balance.");
+    const amount=requested===undefined?available:Number(requested);
+    if(!Number.isFinite(amount)||amount<1||amount>available||Math.abs(amount*100-Math.round(amount*100))>0.0001)return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed the available balance after pending checkouts.");
     if(bill.summary.arrears<=0)return fail(409,"NO_BALANCE_DUE","Your Academy fees are fully paid.");
+    if(available<1)return fail(409,"PAYMENT_ALREADY_PENDING","An existing Paystack checkout is already reserving the remaining balance. Complete it or verify its status before starting another payment.");
     const account=await pool.query("select email from identity_private.accounts where id=$1",[actor]);if(!account.rowCount)return fail(404,"LEARNER_ACCOUNT_NOT_FOUND","Learner account email was not found.");
     const reference="BKAACAD"+randomUUID().replace(/-/g,"").toUpperCase();
     const saved=await pool.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency) values($1,$2,$3,$4,'KES') returning id",[bill.account.id,actor,reference,amount]);
@@ -111,6 +115,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
     const b=parse(req);if(!b||!str(b.reference)||b.reference.length>120)return fail(400,"INVALID_REFERENCE","Provide your Paystack payment reference.");
     const own=await pool.query("select id from academy_private.billing_payments where reference=$1 and learner_account_id=$2",[b.reference,actor]);if(!own.rowCount)return fail(404,"PAYMENT_NOT_FOUND","That Academy payment was not found on your account.");
     const data=await paystack("/transaction/verify/"+encodeURIComponent(b.reference),{method:"GET"});
+    if(["failed","abandoned","reversed"].includes(data.status)){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where reference=$1 and learner_account_id=$2 and status='pending'",[b.reference,actor]);return fail(409,"PAYMENT_NOT_SUCCESSFUL","Paystack reports that this payment was not successful. You can try another instalment.");}
     const result=await settlePayment({pool,reference:b.reference,providerData:data,actor});
     if(!result.ok)return fail(result.status,result.code,result.message);
     return send(200,{data:{reference:b.reference,verified:true},message:"Paystack payment verified. Your consolidated Academy fee account has been updated."});
