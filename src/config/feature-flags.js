@@ -1,6 +1,6 @@
 const DEFAULT_FLAGS = Object.freeze({
   SERVICE_HYBRID_CYBER: false,
-  SERVICE_ACADEMY: false,
+  SERVICE_ACADEMY: true,
   SERVICE_LMS_SCHOOL: false,
   SERVICE_CODE_STUDIO: false,
   SERVICE_COMMUNITY_HUB: false,
