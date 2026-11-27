@@ -16,6 +16,12 @@ import {createWorkforcePlanning} from "./workforce-planning.js";
 import {createWorkforcePlanningDispatch} from "./workforce-planning-http.js";
 import {createPayrollVisibilityService} from "./payroll-visibility.js";
 import {createPayrollVisibilityDispatch} from "./payroll-visibility-http.js";
+import {createAttendanceOperations} from "./attendance-operations.js";
+import {createAssetManagementService} from "./asset-management.js";
+import {createPerformanceDevelopment} from "./performance-development.js";
+import {createEmployeeSelfService} from "./employee-self-service.js";
+import {createEmployeeRecordsWorkspace} from "./employee-records-workspace.js";
+import {createHrDomainDispatch} from "./hr-domain-http.js";
 
 /**
  * HR uses its dedicated Barkalmo HR database. It is intentionally independent
@@ -77,6 +83,14 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   return employeeDispatch(route,request);
  };
  const dispatchers={hrEmployeeOperations:dispatch};
+ const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
+ const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});
+ const attendance=createAttendanceOperations({employeeRepository:repositories.employeeRepository,attendanceRepository:domainRepositories.attendanceRepository,shiftRepository:domainRepositories.shiftRepository,leaveRepository:domainRepositories.leaveRepository,leaveBalanceRepository:domainRepositories.leaveBalanceRepository,scopeResolver,authorization,audit});
+ const assets=createAssetManagementService({assetRepository:domainRepositories.assetRepository,assignmentRepository:domainRepositories.assignmentRepository,employeeRepository:repositories.employeeRepository,departmentScopeResolver:scopeResolver,authorization,audit});
+ const performance=createPerformanceDevelopment({repository:domainRepositories.performanceRepository,employeeRepository:repositories.employeeRepository,authorization,scopeResolver,audit});
+ const selfService=createEmployeeSelfService({employeeRepository:repositories.employeeRepository,leaveRepository:domainRepositories.leaveRepository,attendanceRepository:domainRepositories.attendanceRepository,payslipRepository:domainRepositories.payslipRepository,onboardingRepository:domainRepositories.onboardingChecklistRepository,authorization,audit});
+ const records=createEmployeeRecordsWorkspace({employeeRepository:repositories.employeeRepository,lifecycleHistoryRepository:domainRepositories.lifecycleHistoryRepository,assetAssignmentRepository:domainRepositories.assignmentRepository,paymentStatusRepository:domainRepositories.paymentStatusRepository,departmentScopeResolver:scopeResolver,accessResolver,authorization,audit});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records});
  const payrollVisibilityService=createPayrollVisibilityService({
   employeeRepository:repositories.employeeRepository,
   paymentStatusRepository:domainRepositories.paymentStatusRepository,
