@@ -20,6 +20,17 @@ export function createMerchantOnboardingDispatch({pool,idFactory=randomUUID}={})
     const countryCode=String(v.countryCode||"KE").toUpperCase();if(!/^[A-Z]{2}$/.test(countryCode))fail("INVALID_COUNTRY","Country must be a two-letter ISO code.");
     const contactEmail=required(v.contactEmail,"Contact email",254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail))fail("INVALID_EMAIL","Enter a valid email address.");
     const contactPhone=required(v.contactPhone,"Contact phone",32),description=typeof v.description==="string"?v.description.trim().slice(0,3000):"";
+    const applicantName=required(v.applicantName,"Applicant name",180);
+    const legalBusinessName=typeof v.legalBusinessName==="string"&&v.legalBusinessName.trim()?v.legalBusinessName.trim().slice(0,180):businessName;
+    const businessCity=typeof v.businessCity==="string"?v.businessCity.trim().slice(0,120):"";
+    const existingWebsite=typeof v.existingWebsite==="string"&&v.existingWebsite.trim()?v.existingWebsite.trim().slice(0,500):null;
+    if(existingWebsite&&!existingWebsite.startsWith("https://"))fail("INVALID_WEBSITE","Enter an existing website beginning with https://.");
+    const storeType=required(v.storeType,"Store type",40);
+    if(!["physical","digital","services","mixed"].includes(storeType))fail("INVALID_STORE_TYPE","Choose a valid store type.");
+    const preferredCurrency=String(v.preferredCurrency||"KES").toUpperCase();
+    if(!["KES","UGX","TZS","RWF","USD","GBP","NGN","ZAR"].includes(preferredCurrency))fail("INVALID_CURRENCY","Choose a supported store currency.");
+    const salesChannel=typeof v.salesChannel==="string"?v.salesChannel.trim().slice(0,80):"";
+    const preferredPaymentMethods=typeof v.preferredPaymentMethods==="string"?v.preferredPaymentMethods.trim().slice(0,120):"";
     const explicitPreferred=typeof v.preferredSubdomain==="string"&&v.preferredSubdomain.trim()?v.preferredSubdomain.trim().toLowerCase():null;
     const reserved=new Set(["www","api","ecosystem","code","admin","mail","cdn","assets","static","docs","support"]);
     if(explicitPreferred&&(!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(explicitPreferred)||reserved.has(explicitPreferred)))fail("INVALID_SUBDOMAIN","Choose a unique shop handle using 1 to 30 lowercase letters, numbers or hyphens; reserved platform names cannot be used.");
@@ -38,7 +49,7 @@ export function createMerchantOnboardingDispatch({pool,idFactory=randomUUID}={})
      if(retry.rows.length)fail("SUBDOMAIN_UNAVAILABLE","A unique shop URL could not be reserved. Please retry.",409);
     }
     const q=await pool.query("insert into commerce.merchant_applications(application_id,applicant_account_id,business_name,business_type,country_code,contact_email,contact_phone,business_description,preferred_subdomain,status,submitted_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,'submitted',now()) returning application_id as \"applicationId\",business_name as \"businessName\",preferred_subdomain as \"preferredSubdomain\",status,submitted_at as \"submittedAt\"",
-     [applicationId,actor,businessName,businessType,countryCode,contactEmail,contactPhone,description,preferred]);
+     [applicationId,actor,businessName,businessType,countryCode,contactEmail,contactPhone,description,preferred,applicantName,legalBusinessName,businessCity,existingWebsite,storeType,preferredCurrency,salesChannel,preferredPaymentMethods]);
     return reply(201,{data:{application:q.rows[0],storeUrl:"https://"+preferred+".barkalmo.co.ke",publicAfterApproval:true}});
    }
    return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
