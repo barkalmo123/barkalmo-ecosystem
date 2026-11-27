@@ -94,6 +94,7 @@ export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()
   }
  });
  const auditRepository=Object.freeze({
+  async list({limit=100}={}){const q=await pool.query('select id,actor_id as "actorId",action,target_id as "targetId",reason,occurred_at as "occurredAt" from hr_private.audit_events order by occurred_at desc,id desc limit $1',[Math.min(500,Math.max(1,limit))]);return q.rows||[];},
   async append(event){
    await pool.query(`insert into hr_private.audit_events(actor_id,action,target_id,reason,occurred_at)
     values($1::uuid,$2,$3,$4,$5::timestamptz)`,

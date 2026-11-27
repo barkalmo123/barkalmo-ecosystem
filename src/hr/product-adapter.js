@@ -15,6 +15,7 @@ import {createPostgresHrDomainRepositories} from "./postgres-domain-repositories
 import {createWorkforcePlanning} from "./workforce-planning.js";
 import {createWorkforcePlanningDispatch} from "./workforce-planning-http.js";
 import {createPayrollVisibilityService} from "./payroll-visibility.js";
+import {createPayrollPreparation} from "./payroll-preparation.js";
 import {createPayrollVisibilityDispatch} from "./payroll-visibility-http.js";
 import {createAttendanceOperations} from "./attendance-operations.js";
 import {createAssetManagementService} from "./asset-management.js";
@@ -75,7 +76,12 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   departmentRepository:repositories.departmentRepository,authorization,audit,
   directoryScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})
  });
- const employeeDispatch=createEmployeeOperationsDispatch({employeeOperations});
+ const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
+ const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});
+ let statutoryCalculator={calculate:async()=>{throw Object.assign(new Error("A verified Kenya statutory payroll ruleset is not configured."),{code:"STATUTORY_CALCULATOR_UNAVAILABLE"});}};
+ if(env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE){try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");const modulePath=env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE;if(!isAbsolute(modulePath))throw new Error("Payroll calculator module path must be absolute.");const module=await import(pathToFileURL(modulePath).href);const candidate=await module.createKenyaStatutoryCalculator?.({env});if(typeof candidate?.calculate!=="function")throw new Error("Calculator module must export createKenyaStatutoryCalculator({env}) returning calculate().");statutoryCalculator=candidate;console.info("Kenya payroll statutory calculator loaded.");}catch(error){console.warn("Kenya payroll statutory calculator disabled; payroll drafts fail closed.",{code:error?.code??"STATUTORY_CALCULATOR_UNAVAILABLE"});}}
+ const payrollPreparation=createPayrollPreparation({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,leaveRepository:domainRepositories.leaveRepository,payrollRepository:domainRepositories.payrollRepository,statutoryCalculator,authorization,scopeResolver,audit});
+ const employeeDispatch=createEmployeeOperationsDispatch({employeeOperations,payrollPreparation});
  const departmentOperations=createDepartmentOperations({departmentRepository:repositories.departmentRepository,authorization,audit});
  const departmentDispatch=createDepartmentDispatch({departmentOperations});
  const dispatch=async(route,request)=>{
@@ -83,14 +89,13 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   return employeeDispatch(route,request);
  };
  const dispatchers={hrEmployeeOperations:dispatch};
- const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
- const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});
  const attendance=createAttendanceOperations({employeeRepository:repositories.employeeRepository,attendanceRepository:domainRepositories.attendanceRepository,shiftRepository:domainRepositories.shiftRepository,leaveRepository:domainRepositories.leaveRepository,leaveBalanceRepository:domainRepositories.leaveBalanceRepository,scopeResolver,authorization,audit});
  const assets=createAssetManagementService({assetRepository:domainRepositories.assetRepository,assignmentRepository:domainRepositories.assignmentRepository,employeeRepository:repositories.employeeRepository,exitRepository:createPostgresEmployeeExitRepository({pool}),departmentScopeResolver:scopeResolver,authorization,audit});
  const performance=createPerformanceDevelopment({repository:domainRepositories.performanceRepository,employeeRepository:repositories.employeeRepository,authorization,scopeResolver,audit});
  const selfService=createEmployeeSelfService({employeeRepository:repositories.employeeRepository,leaveRepository:domainRepositories.leaveRepository,attendanceRepository:domainRepositories.attendanceRepository,payslipRepository:domainRepositories.payslipRepository,onboardingRepository:domainRepositories.onboardingChecklistRepository,authorization,audit});
  const records=createEmployeeRecordsWorkspace({employeeRepository:repositories.employeeRepository,lifecycleHistoryRepository:domainRepositories.lifecycleHistoryRepository,assetAssignmentRepository:domainRepositories.assignmentRepository,paymentStatusRepository:domainRepositories.paymentStatusRepository,departmentScopeResolver:scopeResolver,accessResolver,authorization,audit});
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records});
+ const auditRead=async({actor,limit=100})=>{if(!Number.isSafeInteger(limit)||limit<1||limit>500)throw Object.assign(new Error("Limit must be 1..500."),{code:"INVALID_LIMIT"});if(!await authorization({actor,permission:"hr:audit:read"}))throw Object.assign(new Error("Permission denied."),{code:"FORBIDDEN"});return repositories.auditRepository.list({limit});};
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead});
  const payrollVisibilityService=createPayrollVisibilityService({
   employeeRepository:repositories.employeeRepository,
   paymentStatusRepository:domainRepositories.paymentStatusRepository,

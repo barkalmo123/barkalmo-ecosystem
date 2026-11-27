@@ -23,7 +23,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   listOpenRequisitions:({departmentIds})=>list("workforce_requisition",{departmentIds,limit:500})
  };
  const paymentStatusRepository={listForEmployees:async({employeeIds,payPeriod})=>{if(!employeeIds?.length)return [];const q=await pool.query("select payload from hr_private.domain_records where domain_key='payroll_payment_status' and employee_id=any($1::uuid[]) and period_key=$2",[employeeIds,payPeriod]);return (q.rows??[]).map(x=>x.payload);}};
- const payrollAmountRepository={listForPeriod:async({payPeriod,departmentId,departmentIds,limit})=>{const rows=await list("payroll_draft",{period:payPeriod,departmentId,departmentIds,limit:500});return rows.flatMap(d=>d.entries??[]).slice(0,limit);}};
+ const payrollAmountRepository={listForPeriod:async({payPeriod,departmentId,departmentIds,limit})=>{const q=await pool.query("select payload from hr_private.domain_records where domain_key='payroll_draft' and period_key=$1 order by created_at desc limit 500",[payPeriod]);const entries=(q.rows??[]).flatMap(r=>r.payload?.entries??[]).filter(e=>(!departmentId||e.departmentId===departmentId)&&(!departmentIds||departmentIds.includes(e.departmentId)));const selected=entries.slice(0,limit);if(!selected.length)return [];const ids=[...new Set(selected.map(e=>e.employeeId))];const employees=await pool.query("select id,display_name from hr_private.employees where id=any($1::uuid[])",[ids]);const names=new Map((employees.rows??[]).map(e=>[e.id,e.display_name]));return selected.map(e=>({...e,displayName:names.get(e.employeeId)??"Employee"}));}};
  const payrollRepository={
   createDraft:async({payPeriod,entries,createdBy,reason,source})=>insert("payroll_draft",{payPeriod,period:payPeriod,entries,createdBy,reason,source,status:"draft",version:1}),
   get:({payrollId})=>get("payroll_draft",payrollId),
@@ -39,6 +39,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  };
  const shiftRepository={
   create:({shift})=>insert("shift",shift),get:({shiftId})=>get("shift",shiftId),
+  list:({departmentId,departmentIds,limit=100})=>list("shift",{departmentId,departmentIds,status:"active",limit}),
   assign:({employeeId,shiftId,...data})=>insert("shift_assignment",{...data,employeeId,shiftId,status:"assigned"})
  };
  const leaveRepository={
