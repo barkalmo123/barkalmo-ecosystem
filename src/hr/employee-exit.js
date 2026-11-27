@@ -25,6 +25,11 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
  function safeCase(c){return c?Object.freeze({...c}):null;}
  return Object.freeze({
   permissions:EMPLOYEE_EXIT_PERMISSIONS,
+  async listExitCases({actor,limit=50}={}){
+   await permit(actor,"hr:employee-exit:read");
+   if(!Number.isSafeInteger(limit)||limit<1||limit>100)fail("INVALID_LIMIT","Limit must be between 1 and 100.");
+   return Object.freeze(await exitRepository.list({limit}));
+  },
   async requestExit({actor,employeeId,type,requestedEffectiveAt,noticePeriodDays=0,reason,replacementRequired=false,expectedVersion}){
    await permit(actor,EMPLOYEE_EXIT_PERMISSIONS.request);
    checkVersion(expectedVersion);
