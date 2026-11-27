@@ -61,12 +61,14 @@ export function createRideBookingDispatch({pool,resolveAccess,idFactory=randomUU
     if(assign){
      driver=typeof input.driverAccountId==="string"?input.driverAccountId.trim():"";
      if(!driver||driver.length>128||ride.status!=="requested"){await client.query("rollback");began=false;return fail(409,"RIDE_NOT_ASSIGNABLE","Only unassigned ride requests can receive a driver.");}
+     const eligible=await client.query("select driver_account_id from ride_private.driver_profiles where driver_account_id=$1 and verification_status='approved' and availability_status='available' for update",[driver]);if(!eligible.rows[0]){await client.query("rollback");began=false;return fail(409,"DRIVER_NOT_ELIGIBLE","Only verified, available drivers can be assigned.");}
      nextStatus="assigned";eventType="assigned";
     }else{
      nextStatus=typeof input.status==="string"?input.status:"";
      if(!(transitions[ride.status]||[]).includes(nextStatus)){await client.query("rollback");began=false;return fail(409,"INVALID_RIDE_TRANSITION","This ride cannot move to the requested status.");}
     }
     const updated=await client.query("update ride_private.ride_requests set driver_account_id=$2,status=$3,assigned_at=case when $3='assigned' then now() else assigned_at end,completed_at=case when $3='completed' then now() else completed_at end,updated_at=now() where ride_id=$1 returning ride_id as \"rideId\",status,driver_account_id as \"driverAccountId\",updated_at as \"updatedAt\" ",[(assign||update)[1],driver,nextStatus]);
+    if(assign)await client.query("update ride_private.driver_profiles set availability_status='busy',updated_at=now() where driver_account_id=$1",[driver]);
     await client.query("insert into ride_private.ride_events(event_id,ride_id,actor_account_id,event_type,previous_status,next_status,reason,metadata) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",[idFactory(),(assign||update)[1],actor,eventType,ride.status,nextStatus,reason,JSON.stringify({driverAccountId:driver})]);
     await client.query("commit");began=false;return reply(200,{data:{ride:updated.rows[0]}});
    }catch(error){if(began){try{await client.query("rollback");}catch{}}return fail(500,"RIDE_UPDATE_FAILED","The ride could not be updated.");}finally{client.release();}
