@@ -25,6 +25,10 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
    }
    if(!suffix&&req.method==="POST"){
     const body=parseBody(req.body);if(!body)return fail(400,"INVALID_BODY","A valid JSON project is required.");
+    const pricing=await pool.query("select pricing_mode,amount,currency,active from billing_private.service_pricing where service_key='builder.website-plan' limit 1");
+    const plan=pricing.rows[0];
+    if(!plan||!plan.active||plan.pricing_mode==="unset")return fail(409,"WEBSITE_PLAN_NOT_CONFIGURED","The administrator has not configured an active website-builder plan yet.");
+    if(plan.pricing_mode!=="free")return fail(plan.pricing_mode==="fixed"?402:409,"WEBSITE_PLAN_NOT_AVAILABLE","This website-builder plan requires a payment or quote workflow that is not yet connected. No charge has been made.");
     const data=await service.create(identity,body);return reply(201,{data});
    }
    const match=/^\/([^/]+)(\/versions(?:\/([^/]+))?)?$/.exec(suffix);
