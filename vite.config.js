@@ -55,6 +55,7 @@ export default defineConfig({
         "merchant-finance-operations.html",
         "finance-dashboard.html",
         "customer-checkout.html",
+        "ride-booking.html",
         "studio.html"
       ]
     }
