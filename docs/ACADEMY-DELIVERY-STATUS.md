@@ -43,3 +43,9 @@
 - Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
 - Certificate issuance and public verification.
 - Browser-level acceptance testing against the custom domain.
+
+## Latest content-authoring update
+- Tutor workspace now offers a structured lesson editor for written instructions and optional HTTPS video and reading-resource links.
+- Learner workspace renders those content blocks as readable lesson material rather than exposing raw JSON.
+- Private file attachments, signed upload/download URLs and receipt-image uploads are not implemented yet; do not upload sensitive receipts or private learner documents through lesson links.
+- These changes are saved on the Academy feature branch and have not been deployed or browser-acceptance tested.
