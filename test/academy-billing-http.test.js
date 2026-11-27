@@ -46,6 +46,18 @@ test("Paystack webhook rejects requests with an invalid signature",async()=>{
  const {dispatch}=setup();const headers=new Headers({"x-paystack-signature":"invalid"});
  const r=await dispatch({id:"academy-paystack-webhook"},req("/api/webhooks/paystack/academy","POST",{event:"charge.success",data:{reference:"ref"}},headers));assert.equal(r.status,401);
 });
+test("signed Paystack success allocates an instalment activation-fee-first and updates course activation",async()=>{
+ const allocations=[],statements=[];
+ const client={query:async(sql,values=[])=>{statements.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};if(sql.includes("select * from academy_private.billing_payments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",billing_account_id:account,learner_account_id:actor,reference:"BKAACADREF",amount:"100.00",currency:"KES",status:"pending"}]};if(sql.includes("select i.id,i.amount-coalesce"))return {rowCount:2,rows:[{id:"55555555-5555-4555-8555-555555555555",remaining:"20.00",item_type:"activation_fee"},{id:"66666666-6666-4666-8666-666666666666",remaining:"80.00",item_type:"course_fee"}]};if(sql.includes("insert into academy_private.billing_allocations")){allocations.push(values);return {rowCount:1,rows:[]};}return {rowCount:1,rows:[]};},release(){}};
+ const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
+ const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:secret}});
+ const body=JSON.stringify({event:"charge.success",data:{status:"success",reference:"BKAACADREF",amount:10000,currency:"KES",id:123,channel:"card",paid_at:"2026-11-27T10:00:00.000Z"}});
+ const signature=createHmac("sha512",secret).update(body).digest("hex");
+ const r=await dispatch({id:"academy-paystack-webhook"},{identity:null,pathname:"/api/webhooks/paystack/academy",method:"POST",body:new TextEncoder().encode(body),headers:new Headers({"x-paystack-signature":signature})});
+ assert.equal(r.status,200);assert.equal(allocations.length,2);assert.equal(allocations[0][2],20);assert.equal(allocations[1][2],80);
+ assert.ok(statements.some(x=>x.sql.includes("set status='active'")&&x.sql.includes("course.amount=0")));
+ assert.ok(statements.some(x=>x.sql.includes("insert into academy_private.billing_events")));
+});
 test("Paystack webhook accepts a valid signature and ignores unrelated events",async()=>{
  const {dispatch}=setup();const body=JSON.stringify({event:"transfer.success",data:{reference:"ref"}}),signature=createHmac("sha512",secret).update(body).digest("hex");
  const r=await dispatch({id:"academy-paystack-webhook"}, {identity:null,pathname:"/api/webhooks/paystack/academy",method:"POST",body:new TextEncoder().encode(body),headers:new Headers({"x-paystack-signature":signature})});
