@@ -130,3 +130,45 @@ test("storefront cannot be submitted for public review before accepting the curr
  const response=await dispatch(route,request("POST","/v1/merchant/stores/store-123/submit"));
  assert.equal(response.status,409);assert.match(captured.sql,/marketplace_terms_accepted_at is not null/);assert.match(captured.sql,/marketplace_terms_version='2026-11-27-v1'/);
 });
+
+
+test("merchant records an externally completed partial refund and reverses commission proportionally",async()=>{
+ const statements=[];
+ const client={query:async(sql,values)=>{statements.push({sql,values});
+  if(sql.includes("select o.order_id,o.tenant_id,o.currency,o.total_minor"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",currency:"KES",total_minor:11800,payment_status:"paid",subtotal_minor:10000,discount_minor:0,commission_id:"commission-1",eligible_sales_minor:10000,commission_minor:200,reversed_minor:0}]};
+  if(sql.includes("select coalesce(sum(refund_amount_minor)"))return {rows:[{refunded:0,commissionable:0}]};
+  if(sql.includes("insert into commerce.order_refunds"))return {rows:[{refundId:"refund-1",providerReference:"RFD123",refundAmountMinor:5900,commissionableRefundMinor:5000,currency:"KES",refundedAt:"2026-11-27T10:00:00Z"}]};
+  return {rows:[]};
+ },release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client},idFactory:()=>"test-id"});
+ const response=await dispatch(route,request("POST","/v1/merchant/orders/order-1/refunds",{providerReference:"RFD123",refundAmountMinor:5900,commissionableRefundMinor:5000,reason:"Customer returned half of the merchandise order"}));
+ const result=await response.json();
+ assert.equal(response.status,201);assert.equal(result.data.paymentStatus,"partially-refunded");
+ assert.equal(result.data.commissionReversedMinor,100);
+ assert.ok(statements.some(x=>x.sql.includes("update commerce.order_commissions set reversed_minor")));
+ assert.ok(statements.some(x=>x.sql.includes("update commerce.orders set payment_status=$3")));
+ assert.ok(statements.some(x=>x.sql.includes("external-order-refund-recorded")));
+ assert.ok(statements.some(x=>x.sql==="commit"));
+});
+
+test("merchant refund recording rejects amounts above the paid order total",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);
+  if(sql.includes("select o.order_id,o.tenant_id,o.currency,o.total_minor"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",currency:"KES",total_minor:10000,payment_status:"paid",eligible_sales_minor:9000,commission_minor:180,reversed_minor:0}]};
+  if(sql.includes("select coalesce(sum(refund_amount_minor)"))return {rows:[{refunded:9000,commissionable:8000}]};
+  return {rows:[]};
+ },release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("POST","/v1/merchant/orders/order-1/refunds",{providerReference:"RFD124",refundAmountMinor:2000,commissionableRefundMinor:1000,reason:"Customer refund exceeds remaining paid balance"}));
+ const result=await response.json();
+ assert.equal(response.status,409);assert.equal(result.error.code,"REFUND_EXCEEDS_ORDER_TOTAL");
+ assert.ok(statements.includes("rollback"));
+ assert.ok(!statements.some(x=>x.includes("insert into commerce.order_refunds")));
+});
+
+test("merchant refund recording requires an external provider reference and reason",async()=>{
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]})}});
+ const response=await dispatch(route,request("POST","/v1/merchant/orders/order-1/refunds",{refundAmountMinor:500,commissionableRefundMinor:400,reason:"Refunded"}));
+ const result=await response.json();
+ assert.equal(response.status,400);assert.equal(result.error.code,"INVALID_INPUT");
+});
