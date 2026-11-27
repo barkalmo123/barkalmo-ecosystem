@@ -98,3 +98,35 @@ test("merchant fulfilment transition is tenant-scoped, payment-gated and audited
  assert.match(lookup,/owner_account_id=\$2/);assert.match(lookup,/merchant_memberships/);
  assert.ok(statements.includes("commit"));
 });
+
+
+test("merchant agreement summary exposes the fixed 2 percent rate and commission history",async()=>{
+ const calls=[];const pool={query:async(sql,values)=>{calls.push({sql,values});if(sql.includes("from commerce.merchant_tenants t left join lateral"))return {rows:[{tenantId:"tenant-123",termsVersion:null,acceptedAt:null,commissionRateBps:200,commissionAccruedMinor:0,commissionableSalesMinor:0,commissionedOrders:0,currency:"KES"}]};if(sql.includes("from commerce.order_commissions"))return {rows:[]};return {rows:[]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("GET","/v1/merchant/marketplace-agreement"));
+ const result=await response.json();
+ assert.equal(response.status,200);assert.equal(result.data.terms.commissionPercent,2);assert.equal(result.data.terms.commissionRateBps,200);assert.equal(result.data.items[0].tenantId,"tenant-123");
+ assert.ok(calls.some(x=>x.sql.includes("commerce.order_commissions")));
+});
+
+test("only an explicit owner acceptance records the current marketplace agreement",async()=>{
+ const calls=[];const pool={query:async(sql,values)=>{calls.push({sql,values});if(sql.includes("update commerce.merchant_tenants t set marketplace_terms_version"))return {rows:[{tenantId:"tenant-123",termsVersion:"2026-11-27-v1",acceptedAt:"2026-11-27T00:00:00Z",commissionRateBps:200}]};return {rows:[]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("POST","/v1/merchant/marketplace-agreement",{tenantId:"tenant-123",accepted:true,termsVersion:"2026-11-27-v1"}));
+ const result=await response.json();
+ assert.equal(response.status,200);assert.equal(result.data.agreement.commissionRateBps,200);
+ assert.ok(calls.some(x=>x.sql.includes("marketplace-commission-agreement-accepted")));
+});
+
+test("marketplace agreement cannot be accepted without an explicit checkbox confirmation",async()=>{
+ const pool={query:async()=>({rows:[]})};const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("POST","/v1/merchant/marketplace-agreement",{tenantId:"tenant-123",accepted:false,termsVersion:"2026-11-27-v1"}));
+ assert.equal(response.status,400);assert.equal((await response.json()).error.code,"AGREEMENT_ACCEPTANCE_REQUIRED");
+});
+
+test("storefront cannot be submitted for public review before accepting the current commission agreement",async()=>{
+ let captured;const pool={query:async(sql,values)=>{captured={sql,values};return {rows:[]};}};
+ const dispatch=createMerchantCommerceDispatch({pool});
+ const response=await dispatch(route,request("POST","/v1/merchant/stores/store-123/submit"));
+ assert.equal(response.status,409);assert.match(captured.sql,/marketplace_terms_accepted_at is not null/);assert.match(captured.sql,/marketplace_terms_version='2026-11-27-v1'/);
+});
