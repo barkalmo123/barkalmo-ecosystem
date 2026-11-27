@@ -104,6 +104,31 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      await client.query("commit");began=false;return reply(200,{data:{storefront:updated.rows[0]}});
     }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
    }
+   if(request.method==="GET"&&request.pathname==="/v1/merchant/business-profile"){
+    const q=await pool.query(`select t.tenant_id as "tenantId",t.legal_business_name as "legalBusinessName",t.trading_name as "tradingName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as description,t.business_city as city,t.business_address as address,t.contact_email as "contactEmail",t.contact_phone as "contactPhone",t.website_url as website,t.logo_url as "logoUrl"
+      from commerce.merchant_tenants t
+      where t.status='active' and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator')))
+      order by t.created_at desc limit 50`,[accountId]);
+    return reply(200,{data:{items:q.rows}});
+   }
+   if(request.method==="PATCH"&&request.pathname==="/v1/merchant/business-profile"){
+    const input=body(request.body),tenantId=text(input.tenantId,"Business",128),reason=text(input.reason,"Reason for profile change",500);
+    if(reason.length<12)fail("CHANGE_REASON_REQUIRED","Explain the profile change in at least 12 characters.");
+    const legal=text(input.legalBusinessName,"Legal business name",180),trading=text(input.tradingName,"Trading name",180),country=String(input.countryCode||"").toUpperCase(),currency=String(input.currency||"").toUpperCase();
+    const email=text(input.contactEmail,"Business contact email",254).toLowerCase(),phone=text(input.contactPhone,"Business contact phone",32);
+    if(!/^[A-Z]{2}$/.test(country))fail("INVALID_COUNTRY","Use a two-letter country code.");
+    if(!/^[A-Z]{3}$/.test(currency))fail("INVALID_CURRENCY","Use a three-letter currency code.");
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))fail("INVALID_EMAIL","Enter a valid business email.");
+    const website=input.website?String(input.website).trim():"";if(website&&!/^https:\\/\\//i.test(website))fail("INVALID_WEBSITE","Website must begin with https://.");
+    const description=String(input.description||"").trim().slice(0,3000),city=String(input.city||"").trim().slice(0,120),address=String(input.address||"").trim().slice(0,300),logo=String(input.logoUrl||"").trim();
+    if(logo&&!/^https:\\/\\//i.test(logo))fail("INVALID_LOGO_URL","Logo URL must begin with https://.");
+    const q=await pool.query(`update commerce.merchant_tenants t set legal_business_name=$3,trading_name=$4,country_code=$5,default_currency=$6,business_description=$7,business_city=$8,business_address=$9,contact_email=$10,contact_phone=$11,website_url=nullif($12,''),logo_url=nullif($13,''),updated_at=now()
+      where t.tenant_id=$1 and t.status='active' and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator')))
+      returning t.tenant_id as "tenantId",t.legal_business_name as "legalBusinessName",t.trading_name as "tradingName",t.country_code as "countryCode",t.default_currency as currency,t.business_description as description,t.business_city as city,t.business_address as address,t.contact_email as "contactEmail",t.contact_phone as "contactPhone",t.website_url as website,t.logo_url as "logoUrl"`,[tenantId,accountId,legal,trading,country,currency,description,city,address,email,phone,website,logo]);
+    if(!q.rows[0])fail("MERCHANT_ACCESS_DENIED","Only a business owner or administrator can update this business profile.",403);
+    await pool.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'merchant-business-profile-updated',$4,$5::jsonb)",[idFactory(),tenantId,accountId,reason,JSON.stringify({updatedFields:["legalBusinessName","tradingName","countryCode","currency","description","city","address","contactEmail","contactPhone","website","logoUrl"]})]);
+    return reply(200,{data:{profile:q.rows[0],message:"Business profile saved."}});
+   }
    if(request.method==="GET"&&request.pathname==="/v1/merchant/stores"){
     const {rows}=await pool.query(`
       select s.storefront_id as "storefrontId",s.slug,s.name,s.status,s.subdomain,s.theme_id as "themeId",s.seo,s.content,
