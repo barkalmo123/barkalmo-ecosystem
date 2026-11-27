@@ -3,7 +3,7 @@ const PREFIX="<!--BARKALMO_PAGES_V1-->";
 const RESERVED=new Set(["www","api","admin","mail","ftp","sites","builder","support","status"]);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function renderPageBundle(project){
- let pages=[{name:"Home",path:"index",html:project.html||"",content:project.content_fields||{}}];
+ let pages=[{name:"Home",path:"index",html:project.html_source||"",content:project.content_fields||{}}];
  if(typeof project.html_source==="string"&&project.html_source.startsWith(PREFIX)){
   try{const parsed=JSON.parse(project.html_source.slice(PREFIX.length));if(Array.isArray(parsed)&&parsed.length&&parsed.length<=30)pages=parsed;}catch{}
  }

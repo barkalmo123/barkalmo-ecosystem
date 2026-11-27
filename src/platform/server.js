@@ -26,6 +26,7 @@ import { createCommerceChannelDeliveryWorker } from "../commerce/commerce-channe
 import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-delivery-loop.js";
 import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
+import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
 const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
 const imported=await import(adapterUrl);
