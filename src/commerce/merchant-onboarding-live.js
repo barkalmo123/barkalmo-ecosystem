@@ -12,8 +12,8 @@ form.onsubmit=async event=>{
  const button=document.getElementById("submit");button.disabled=true;message.textContent="Submitting your application securely…";
  try{
   const result=await api.request("/v1/merchant/applications",{method:"POST",body:{
-   businessName:values.business, businessType:types[values.type]||"other",countryCode:values.country,
-   contactEmail:values.email,contactPhone:values.phone,description:values.description,preferredSubdomain:values.slug
+   businessName:values.business, legalBusinessName:values.legal||values.business, businessType:types[values.type]||"other",countryCode:values.country,
+   applicantName:values.owner,contactEmail:values.email,contactPhone:values.phone,description:values.description,businessCity:values.city,existingWebsite:values.website,storeType:({"Physical products":"physical","Digital products":"digital","Services / bookings":"services","Mixed catalogue":"mixed"})[values.storeType],preferredCurrency:values.currency,salesChannel:values.sales,preferredPaymentMethods:values.payment,preferredSubdomain:values.slug
   }});
   const app=result.data?.application;
   const shopUrl=result.data?.storeUrl||null;message.textContent="Application "+(app?.applicationId||"")+" submitted. Status: "+(app?.status||"submitted")+". Your shop URL is reserved: "+(shopUrl||"pending allocation")+". The storefront becomes publicly available after administrator approval and publication.";
