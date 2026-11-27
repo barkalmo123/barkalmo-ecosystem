@@ -190,3 +190,16 @@ test("merchant payment review returns a clear conflict when the stock reservatio
  assert.ok(statements.includes("rollback"));
  assert.ok(!statements.includes("commit"));
 });
+
+
+test("merchant must record a full refund before cancelling a paid order",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select o.order_id,o.tenant_id,o.payment_status,o.fulfilment_status"))return {rows:[{order_id:"order-paid",tenant_id:"tenant-1",payment_status:"paid",fulfilment_status:"new"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch({id:"merchant-commerce-api",productId:"business-eshops"},request("PATCH","/v1/merchant/orders/order-paid/fulfilment",{fulfilmentStatus:"cancelled",reason:"Customer requested cancellation"}));
+ const out=await response.json();
+ assert.equal(response.status,409);
+ assert.equal(out.error.code,"REFUND_REQUIRED_BEFORE_CANCELLATION");
+ assert.ok(!statements.some(sql=>sql.includes("update commerce.orders set fulfilment_status")));
+ assert.ok(statements.includes("rollback"));
+});
