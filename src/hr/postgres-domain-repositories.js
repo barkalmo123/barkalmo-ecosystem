@@ -43,6 +43,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  };
  const leaveRepository={
   create:data=>insert("leave_request",data),get:({requestId})=>get("leave_request",requestId),
+  listForEmployee:({employeeId,limit=100})=>list("leave_request",{employeeId,limit}),
   async listForDepartments({departmentId,departmentIds,status="pending",limit=100}){const rows=await list("leave_request",{departmentId,departmentIds,status,limit});return rows;},
   review:({requestId,expectedVersion,...patch})=>update("leave_request",requestId,expectedVersion,{...patch,status:patch.decision,approvalStatus:patch.decision}),
   async getPayrollImpact({employeeId,payPeriod}){const rows=await list("payroll_leave_impact",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}
