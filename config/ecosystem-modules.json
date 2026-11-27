@@ -8,14 +8,15 @@
       "name": "Hybrid Cyber Services",
       "group": "Cyber & ICT",
       "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
-      "status": "planned",
+      "status": "live",
       "publicPath": "/hybrid-cyber.html",
       "keywords": [
         "cyber cafe",
         "computer services",
         "online cyber services",
         "ICT support Kenya"
-      ]
+      ],
+      "path": "/hybrid-cyber.html"
     },
     {
       "id": "cybersecurity",
@@ -150,7 +151,7 @@
       "name": "Website Builder",
       "group": "Create & Build",
       "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
-      "status": "foundation",
+      "status": "live",
       "path": "/builder.html",
       "publicPath": "/services/website-builder/",
       "keywords": [
@@ -164,7 +165,7 @@
       "name": "E-commerce Store Builder",
       "group": "Create & Build",
       "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
-      "status": "foundation",
+      "status": "live",
       "path": "/store-builder.html",
       "publicPath": "/services/ecommerce-builder/",
       "keywords": [
@@ -204,7 +205,7 @@
       "name": "Business E-shops",
       "group": "Commerce",
       "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
-      "status": "foundation",
+      "status": "live",
       "path": "/business-eshops.html",
       "publicPath": "/services/business-eshops/",
       "keywords": [
@@ -217,7 +218,7 @@
       "name": "Merchant Business Portal",
       "group": "Commerce",
       "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
-      "status": "foundation",
+      "status": "live",
       "path": "/merchant-workspace.html",
       "publicPath": "/services/merchant-portal/",
       "keywords": [
