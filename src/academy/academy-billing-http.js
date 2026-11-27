@@ -30,9 +30,9 @@ async function billingData(pool,actor){
  from academy_private.billing_items i left join academy_private.billing_allocations a on a.billing_item_id=i.id
  where i.billing_account_id=$1 group by i.id order by case when i.item_type='activation_fee' then 0 else 1 end,i.created_at,i.id`,[account.id]);
  const total=items.rows.reduce((s,x)=>s+Number(x.amount),0),paid=items.rows.reduce((s,x)=>s+Number(x.paid),0);
- const payments=await pool.query(`select p.id,p.reference,p.amount,p.currency,p.status,p.channel,p.paid_at as "paidAt",p.created_at as "createdAt",
- coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
- from academy_private.billing_payments p where p.billing_account_id=$1 order by p.created_at desc limit 100`,[account.id]);
+ const payments=await pool.query(`select p.id,p.reference,p.amount,p.currency,p.status,p.provider,p.channel,p.paid_at as "paidAt",p.created_at as "createdAt",
+ coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type,'enrollmentId',i.enrollment_id) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
+ from academy_private.billing_payments p where p.billing_account_id=$1 order by p.created_at desc`,[account.id]);
  return {account,summary:{totalFee:Number(total.toFixed(2)),paid:Number(paid.toFixed(2)),arrears:Number((total-paid).toFixed(2)),currency:account.currency.trim()},items:items.rows,payments:payments.rows};
 }
 async function settlePayment({pool,reference,providerData,actor=null}){
