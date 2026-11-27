@@ -87,7 +87,7 @@ function buildMultiPageExport() {
     `<section class="barkalmo-site-page" data-site-section="${index}" ${index ? "hidden" : ""}>${page.html}</section>`
   ).join("");
   const pageData = JSON.stringify(safePages.map(page => page.path)).replace(/</g, "\\u003c");
-  const safeJs = state.js.replace(/<\\/script/gi, "<\\\\/script");
+  const safeJs = state.js.replace(/<\/script/gi, "<\\/script");
   const csp = "default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -102,7 +102,7 @@ function buildMultiPageExport() {
  const paths=${pageData};
  const sections=[...document.querySelectorAll("[data-site-section]")];
  function showPage(){
-   const raw=decodeURIComponent(location.hash.replace(/^#\\//,""));
+   const raw=decodeURIComponent(location.hash.replace(/^#\//,""));
    let index=paths.indexOf(raw);
    if(index<0) index=0;
    sections.forEach((section,i)=>{section.hidden=i!==index;});
