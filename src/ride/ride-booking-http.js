@@ -1,4 +1,5 @@
 import {randomUUID} from "node:crypto";
+import {calculateRideFare,loadRideFarePricing} from "./fare-engine.js";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
@@ -6,13 +7,27 @@ const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(valu
 function parseBody(body){try{const value=JSON.parse(new TextDecoder().decode(body||new Uint8Array()));return isRecord(value)?value:null;}catch{return null;}}
 function coordinate(value,min,max){if(value===undefined||value===null||value==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:NaN;}
 const transitions={assigned:["accepted","cancelled"],accepted:["driver_arriving","cancelled"],driver_arriving:["in_progress","cancelled"],in_progress:["completed"]};
-export function createRideBookingDispatch({pool,resolveAccess,idFactory=randomUUID}={}){
+export function createRideBookingDispatch({pool,resolveAccess,routeProvider=null,idFactory=randomUUID}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("The central Ecosystem database pool is required.");
  if(typeof resolveAccess!=="function")throw new TypeError("An access resolver is required.");
  const admin=async actor=>{const access=await resolveAccess({accountId:actor});return access?.capabilities?.includes("admin:products:manage")===true;};
  return async function dispatch(route,request){
   const actor=request.identity?.subject;if(!actor)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to use Book a Ride.");
   const path=request.pathname||new URL(request.url).pathname;
+  const estimate=/^\/api\/rides\/([0-9a-f-]{36})\/estimate$/.exec(path);
+  if(estimate&&request.method==="POST"){
+   const q=await pool.query("select ride_id,pickup_latitude,pickup_longitude,destination_latitude,destination_longitude,status from ride_private.ride_requests where ride_id=$1 and customer_account_id=$2",[estimate[1],actor]);
+   const ride=q.rows[0];if(!ride)return fail(404,"RIDE_NOT_FOUND","Ride request not found.");
+   if(!["requested","assigned"].includes(ride.status))return fail(409,"RIDE_ESTIMATE_CLOSED","A new estimate is only available before the trip starts.");
+   if([ride.pickup_latitude,ride.pickup_longitude,ride.destination_latitude,ride.destination_longitude].some(v=>v===null||v===undefined))return fail(409,"ROUTE_COORDINATES_REQUIRED","Both pickup and destination GPS coordinates are required for a road-distance estimate.");
+   if(!routeProvider||routeProvider.configured!==true||typeof routeProvider.getDrivingRoute!=="function")return fail(503,"ROUTING_PROVIDER_NOT_CONFIGURED","Road-distance estimates are unavailable until the administrator configures a routing provider.");
+   const route=await routeProvider.getDrivingRoute({pickupLatitude:Number(ride.pickup_latitude),pickupLongitude:Number(ride.pickup_longitude),destinationLatitude:Number(ride.destination_latitude),destinationLongitude:Number(ride.destination_longitude)});
+   if(!route?.ok)return fail(503,route?.code||"ROUTE_UNAVAILABLE","A trusted road route could not be calculated. No fare estimate was produced.");
+   const pricing=await loadRideFarePricing(pool);
+   const fare=calculateRideFare({pricing,distanceKm:route.distanceKm,waitingMinutes:0});
+   if(!fare.ok)return reply(409,{error:{code:fare.code,message:fare.message,missing:fare.missing||[]}});
+   return reply(200,{data:{rideId:ride.ride_id,route:{distanceKm:Math.round(route.distanceKm*100)/100,durationMinutes:Math.round(route.durationMinutes*10)/10,provider:route.provider},fareEstimate:fare,estimateOnly:true,paymentEnabled:false}});
+  }
   if(path==="/api/rides"&&request.method==="POST"){
    const input=parseBody(request.body);if(!input)return fail(400,"INVALID_JSON","Provide a valid ride request.");
    const pickup=typeof input.pickupLabel==="string"?input.pickupLabel.trim():"";
