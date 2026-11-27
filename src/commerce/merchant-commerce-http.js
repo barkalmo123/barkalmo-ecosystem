@@ -53,6 +53,45 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
     const {rows}=await pool.query("select o.order_id as \"orderId\",o.customer_reference as \"customerReference\",o.currency,o.subtotal_minor as \"subtotalMinor\",o.tax_minor as \"taxMinor\",o.shipping_minor as \"shippingMinor\",o.total_minor as \"totalMinor\",o.payment_status as \"paymentStatus\",o.fulfilment_status as \"fulfilmentStatus\",o.delivery_method as \"deliveryMethod\",o.delivery_address_snapshot as \"deliveryAddress\",o.delivery_instructions as \"deliveryInstructions\",o.created_at as \"createdAt\",c.display_name as \"customerName\",c.email as \"customerEmail\",c.phone as \"customerPhone\",coalesce(jsonb_agg(jsonb_build_object('productName',i.product_name_snapshot,'sku',i.sku_snapshot,'quantity',i.quantity,'unitPriceMinor',i.unit_price_minor,'lineTotalMinor',i.line_total_minor,'currency',i.currency)) filter(where i.order_item_id is not null),'[]'::jsonb) as items from commerce.orders o left join commerce.customers c on c.tenant_id=o.tenant_id and c.customer_id=o.customer_id left join commerce.order_items i on i.order_id=o.order_id and i.tenant_id=o.tenant_id where exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$1 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$1 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) group by o.order_id,c.display_name,c.email,c.phone order by o.created_at desc limit 100",[accountId]);
     return reply(200,{data:{items:rows}});
    }
+   const refundPath=/^\/v1\/merchant\/orders\/([a-zA-Z0-9._:-]{3,128})\/refunds$/.exec(request.pathname);
+   if(refundPath&&(request.method==="GET"||request.method==="POST")){
+    const orderId=refundPath[1];
+    if(request.method==="GET"){
+     const q=await pool.query(`select r.refund_id as "refundId",r.provider_reference as "providerReference",r.refund_amount_minor as "refundAmountMinor",r.commissionable_refund_minor as "commissionableRefundMinor",r.currency,r.reason,r.refunded_at as "refundedAt",r.created_at as "recordedAt" from commerce.order_refunds r where r.order_id=$1 and exists(select 1 from commerce.merchant_tenants t where t.tenant_id=r.tenant_id and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager')))) order by r.refunded_at desc limit 100`,[orderId,accountId]);
+     return reply(200,{data:{items:q.rows}});
+    }
+    const input=body(request.body),providerReference=text(input.providerReference,"External refund reference",160),reason=text(input.reason,"Refund reason",500);
+    if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A refund reason of at least 12 characters is required.");
+    if(!Number.isSafeInteger(input.refundAmountMinor)||input.refundAmountMinor<=0)fail("INVALID_REFUND_AMOUNT","Refund amount must be a positive integer in minor currency units.");
+    if(!Number.isSafeInteger(input.commissionableRefundMinor)||input.commissionableRefundMinor<0||input.commissionableRefundMinor>input.refundAmountMinor)fail("INVALID_COMMISSIONABLE_REFUND","Enter the merchandise portion of this refund; it cannot exceed the refund amount.");
+    const refundedAt=input.refundedAt===undefined?null:new Date(input.refundedAt);
+    if(input.refundedAt!==undefined&&(!Number.isFinite(refundedAt.getTime())||typeof input.refundedAt!=="string"))fail("INVALID_REFUND_DATE","Provide the date and time the external refund was completed.");
+    const client=await pool.connect();let began=false;
+    try{
+     await client.query("begin");began=true;
+     const prior=await client.query(`select o.order_id,o.tenant_id,o.currency,o.total_minor,o.payment_status,o.subtotal_minor,o.discount_minor,oc.commission_id,oc.eligible_sales_minor,oc.commission_minor,oc.reversed_minor
+      from commerce.orders o join commerce.order_commissions oc on oc.order_id=o.order_id and oc.tenant_id=o.tenant_id
+      where o.order_id=$1 and exists(select 1 from commerce.merchant_tenants t where t.tenant_id=o.tenant_id and (t.owner_account_id=$2 or exists(select 1 from commerce.merchant_memberships m where m.tenant_id=t.tenant_id and m.account_id=$2 and m.status='active' and m.role in ('owner','administrator','store-manager','order-manager'))))
+      for update of o,oc`,[orderId,accountId]);
+     const order=prior.rows[0];if(!order)fail("ORDER_NOT_FOUND","Paid order or marketplace commission not found in your merchant business.",404);
+     if(!["paid","partially-refunded"].includes(order.payment_status))fail("ORDER_NOT_REFUNDABLE","Only paid or partially refunded orders can receive another refund.",409);
+     const totals=await client.query("select coalesce(sum(refund_amount_minor),0)::bigint as refunded,coalesce(sum(commissionable_refund_minor),0)::bigint as commissionable from commerce.order_refunds where tenant_id=$1 and order_id=$2",[order.tenant_id,order.order_id]);
+     const nextRefund=Number(totals.rows[0].refunded)+input.refundAmountMinor,nextEligible=Number(totals.rows[0].commissionable)+input.commissionableRefundMinor;
+     if(nextRefund>Number(order.total_minor))fail("REFUND_EXCEEDS_ORDER_TOTAL","Recorded refunds cannot exceed the amount paid for this order.",409);
+     if(nextEligible>Number(order.eligible_sales_minor))fail("REFUND_EXCEEDS_ELIGIBLE_SALES","The merchandise portion refunded cannot exceed the order's net merchandise sales.",409);
+     const refund=await client.query(`insert into commerce.order_refunds(refund_id,tenant_id,order_id,provider_reference,refund_amount_minor,commissionable_refund_minor,currency,reason,recorded_by_account_id,refunded_at)
+      values($1,$2,$3,$4,$5,$6,$7,$8,$9,coalesce($10::timestamptz,now()))
+      returning refund_id as "refundId",provider_reference as "providerReference",refund_amount_minor as "refundAmountMinor",commissionable_refund_minor as "commissionableRefundMinor",currency,reason,refunded_at as "refundedAt"`,
+      [idFactory(),order.tenant_id,order.order_id,providerReference,input.refundAmountMinor,input.commissionableRefundMinor,order.currency,reason,accountId,refundedAt?refundedAt.toISOString():null]);
+     const fullyRefunded=nextRefund===Number(order.total_minor);
+     const nextReversed=fullyRefunded?Number(order.commission_minor):Math.min(Number(order.commission_minor),Math.round(Number(order.commission_minor)*nextEligible/Math.max(1,Number(order.eligible_sales_minor))));
+     await client.query("update commerce.order_commissions set reversed_minor=$3,status=case when $3>=commission_minor then 'reversed' when $3>0 then 'partially_reversed' else 'accrued' end,updated_at=now() where tenant_id=$1 and order_id=$2",[order.tenant_id,order.order_id,nextReversed]);
+     await client.query("update commerce.orders set payment_status=$3 where tenant_id=$1 and order_id=$2",[order.tenant_id,order.order_id,fullyRefunded?"refunded":"partially-refunded"]);
+     await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'external-order-refund-recorded',$4,$5::jsonb)",[idFactory(),order.tenant_id,accountId,reason,JSON.stringify({orderId:order.order_id,refundId:refund.rows[0].refundId,providerReference,refundAmountMinor:input.refundAmountMinor,commissionableRefundMinor:input.commissionableRefundMinor,commissionReversedMinor:nextReversed})]);
+     await client.query("commit");began=false;
+     return reply(201,{data:{refund:refund.rows[0],orderId:order.order_id,paymentStatus:fullyRefunded?"refunded":"partially-refunded",commissionReversedMinor:nextReversed,commissionRemainingMinor:Number(order.commission_minor)-nextReversed,message:"External refund recorded. Barkalmo has not initiated a payment-provider refund."}});
+    }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
+   }
    const fulfilment=/^\/v1\/merchant\/orders\/([a-zA-Z0-9._:-]{3,128})\/fulfilment$/.exec(request.pathname);
    if(fulfilment&&request.method==="PATCH"){
     const input=body(request.body),next=input.fulfilmentStatus,reason=text(input.reason,"Change reason",500);
