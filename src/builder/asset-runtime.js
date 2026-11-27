@@ -36,7 +36,7 @@ export async function createWebsiteAssetRuntime({ pool, env = process.env, fetch
   const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
 
   const client = new S3Client({
-    endpoint: endpoint.origin,
+    endpoint: endpoint.href,
     region: env.BARKALMO_WEBSITE_ASSET_S3_REGION,
     forcePathStyle: env.BARKALMO_WEBSITE_ASSET_S3_FORCE_PATH_STYLE !== "false",
     credentials: {
