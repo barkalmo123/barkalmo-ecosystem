@@ -28,7 +28,7 @@
 - Course keys are immutable. Quote-required enrolments remain `awaiting_quote` until a quotation is issued; they then move to `awaiting_payment`.
 - Payment references are unique. Learner submissions never activate access. Verification is an explicit staff action and checks exact amount/currency; rejected references leave the enrolment awaiting payment.
 - Enrolments snapshot the agreed course fee and currency. Later catalogue price changes do not alter the amount already owed by an enrolled learner; a new quotation is stored on the enrolment.
-- The current workflow is a manual payment-reference review process, not an automated M-Pesa, Paystack or bank gateway integration. Secure receipt uploads and automated provider callbacks remain future work.
+- The current workflow is a manual payment-reference review process, not an automated M-Pesa, Paystack or bank gateway integration. Automated provider callbacks remain future work.
 - Creating a module or lesson does not publish it. Draft lesson content is not available to learners.
 
 - Course session scheduling with tutor-to-course authorization and learner active-enrolment visibility.
@@ -38,8 +38,8 @@
 
 ## Still pending
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
-- Secure payment proof uploads.
-- Rich lesson editor and secure learning-material attachments.
+- Secure upload/download API integration for the private Academy bucket, including file ownership checks, MIME/size validation, signed URLs and staff-only receipt review.
+- Rich lesson editor integration for uploaded learning-material attachments.
 - Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
 - Certificate issuance and public verification.
 - Browser-level acceptance testing against the custom domain.
@@ -49,3 +49,13 @@
 - Learner workspace renders those content blocks as readable lesson material rather than exposing raw JSON.
 - Private file attachments, signed upload/download URLs and receipt-image uploads are not implemented yet; do not upload sensitive receipts or private learner documents through lesson links.
 - These changes are saved on the Academy feature branch and have not been deployed or browser-acceptance tested.
+
+
+## Private storage foundation (2026-11-27)
+- Created the private Supabase Storage bucket `academy-private`; public access is disabled.
+- Bucket-level restrictions: 25 MiB maximum per object; PDF, JPEG, PNG and MP4 only.
+- Created `academy_private.file_assets` to track lesson materials and payment receipt objects, with purpose/target constraints and forced RLS.
+- Revoked direct `anon` and `authenticated` table privileges. No Storage object policies were added, so browser clients cannot upload or read objects directly. The intended access path is a trusted server-side service role after application authorization.
+- Applied the database migration to the Barkalmo Ecosystem Supabase project and verified the bucket is private and the metadata table has RLS enabled and forced.
+- The storage bucket and metadata schema are foundations only. Upload initialization/finalization, signed downloads, malware scanning/quarantine, and receipt attachment to payment review are not yet implemented. Do not represent uploads as available until those server routes are deployed and tested.
+- Migration source: `supabase/migrations/20261127000000_academy_private_storage_foundation.sql`.
