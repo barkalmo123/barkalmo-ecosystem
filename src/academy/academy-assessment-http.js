@@ -14,7 +14,7 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
   try{
    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
    const admin=caps.includes("admin:academy:courses:manage"),tutor=caps.includes("academy:tutor:workspace");
-   if(route.id==="academy-tutor-question-bank"&&["GET","POST","DELETE"].includes(req.method)){
+   if(route.id==="academy-tutor-question-bank"&&["GET","POST","PATCH","DELETE"].includes(req.method)){
     if(!admin&&!tutor)return fail(403,"FORBIDDEN","An assigned Academy tutor account is required.");
     const m=/^\/api\/tutor\/academy\/question-bank\/course\/([a-z0-9][a-z0-9-]{2,79})(?:\/([0-9a-f-]{36}))?$/.exec(req.pathname||"");
     if(!m)return fail(404,"COURSE_NOT_FOUND","Course not found.");
@@ -32,6 +32,12 @@ export function createAcademyAssessmentDispatch({pool,resolveAccess}={}){
      return send(201,{data:q.rows[0],message:"Question saved to this course's private question bank."});
     }
     if(!m[2]||!UUID.test(m[2]))return fail(400,"QUESTION_ID_REQUIRED","Provide a valid question-bank item ID.");
+    if(req.method==="PATCH"){
+     const b=parse(req),question=b?.question,tags=Array.isArray(b?.tags)?b.tags:[];
+     if(!question||!validQuestions([question])||tags.length>10||!tags.every(t=>isText(t)&&t.trim().length<=40))return fail(400,"INVALID_QUESTION","Provide one valid question and up to 10 short tags.");
+     const q=await pool.query('update academy_private.assessment_question_bank set prompt=$3,options=$4::jsonb,correct_option_id=$5,points=$6,tags=$7,updated_at=now() where id=$1 and course_id=$2 and ($8::boolean or created_by_account_id=$9) returning id,prompt,options,correct_option_id as "correctOptionId",points,tags,created_at as "createdAt"',[m[2],course.rows[0].id,question.prompt.trim(),JSON.stringify(question.options),question.correctOptionId,Number(question.points??1),tags.map(t=>t.trim().toLowerCase()),admin,actor]);
+     return q.rowCount?send(200,{data:q.rows[0],message:"Question-bank item updated."}):fail(404,"QUESTION_NOT_FOUND","Question not found or you do not have permission to edit it.");
+    }
     const q=await pool.query("delete from academy_private.assessment_question_bank where id=$1 and course_id=$2 and ($3::boolean or created_by_account_id=$4) returning id",[m[2],course.rows[0].id,admin,actor]);
     return q.rowCount?send(200,{data:{id:q.rows[0].id},message:"Question removed from the course question bank."}):fail(404,"QUESTION_NOT_FOUND","Question not found or you do not have permission to remove it.");
    }
