@@ -1,0 +1,76 @@
+import {randomUUID} from "node:crypto";
+const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
+const fail=(status,code,message)=>reply(status,{error:{code,message}});
+const isRecord=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
+function parseBody(body){try{const value=JSON.parse(new TextDecoder().decode(body||new Uint8Array()));return isRecord(value)?value:null;}catch{return null;}}
+function coordinate(value,min,max){if(value===undefined||value===null||value==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=min&&n<=max?n:NaN;}
+const transitions={assigned:["accepted","cancelled"],accepted:["driver_arriving","cancelled"],driver_arriving:["in_progress","cancelled"],in_progress:["completed"]};
+export function createRideBookingDispatch({pool,resolveAccess,idFactory=randomUUID}={}){
+ if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("The central Ecosystem database pool is required.");
+ if(typeof resolveAccess!=="function")throw new TypeError("An access resolver is required.");
+ const admin=async actor=>{const access=await resolveAccess({accountId:actor});return access?.capabilities?.includes("admin:products:manage")===true;};
+ return async function dispatch(route,request){
+  const actor=request.identity?.subject;if(!actor)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to use Book a Ride.");
+  const path=request.pathname||new URL(request.url).pathname;
+  if(path==="/api/rides"&&request.method==="POST"){
+   const input=parseBody(request.body);if(!input)return fail(400,"INVALID_JSON","Provide a valid ride request.");
+   const pickup=typeof input.pickupLabel==="string"?input.pickupLabel.trim():"";
+   const destination=typeof input.destinationLabel==="string"?input.destinationLabel.trim():"";
+   const passengers=input.passengerCount===undefined?1:Number(input.passengerCount);
+   const pLat=coordinate(input.pickupLatitude,-90,90),pLng=coordinate(input.pickupLongitude,-180,180);
+   const dLat=coordinate(input.destinationLatitude,-90,90),dLng=coordinate(input.destinationLongitude,-180,180);
+   if(pickup.length<2||pickup.length>240||destination.length<2||destination.length>240||!Number.isInteger(passengers)||passengers<1||passengers>8||[pLat,pLng,dLat,dLng].some(Number.isNaN))return fail(400,"INVALID_RIDE_DETAILS","Provide valid pickup and destination details and 1–8 passengers.");
+   if((pLat===null)!==(pLng===null)||(dLat===null)!==(dLng===null))return fail(400,"INCOMPLETE_COORDINATES","Provide both latitude and longitude for each location, or leave both blank.");
+   const note=typeof input.customerNote==="string"?input.customerNote.trim().slice(0,500):null;
+   const client=await pool.connect();let began=false;const rideId=idFactory();
+   try{
+    await client.query("begin");began=true;
+    const q=await client.query("insert into ride_private.ride_requests(ride_id,customer_account_id,pickup_label,pickup_latitude,pickup_longitude,destination_label,destination_latitude,destination_longitude,passenger_count,customer_note) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning ride_id as \"rideId\",status,pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",currency,requested_at as \"requestedAt\"",[rideId,actor,pickup,pLat,pLng,destination,dLat,dLng,passengers,note]);
+    await client.query("insert into ride_private.ride_events(event_id,ride_id,actor_account_id,event_type,next_status,metadata) values($1,$2,$3,'requested','requested',$4::jsonb)",[idFactory(),rideId,actor,JSON.stringify({passengerCount:passengers})]);
+    await client.query("commit");began=false;return reply(201,{data:{ride:q.rows[0],fareStatus:"awaiting_route_and_admin_pricing",paymentEnabled:false}});
+   }catch(error){if(began){try{await client.query("rollback");}catch{}}return fail(500,"RIDE_REQUEST_FAILED","The ride request could not be saved.");}finally{client.release();}
+  }
+  if(path==="/api/rides"&&request.method==="GET"){
+   const q=await pool.query("select ride_id as \"rideId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,driver_account_id as \"driverAccountId\",currency,fare_amount as \"fareAmount\",requested_at as \"requestedAt\",updated_at as \"updatedAt\" from ride_private.ride_requests where customer_account_id=$1 order by requested_at desc limit 50",[actor]);
+   return reply(200,{data:{rides:q.rows}});
+  }
+  const own=/^\/api\/rides\/([0-9a-f-]{36})$/.exec(path);
+  if(own&&request.method==="GET"){
+   const q=await pool.query("select ride_id as \"rideId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,driver_account_id as \"driverAccountId\",currency,fare_amount as \"fareAmount\",fare_breakdown as \"fareBreakdown\",requested_at as \"requestedAt\",assigned_at as \"assignedAt\",completed_at as \"completedAt\",updated_at as \"updatedAt\" from ride_private.ride_requests where ride_id=$1 and customer_account_id=$2",[own[1],actor]);
+   return q.rows[0]?reply(200,{data:{ride:q.rows[0]}}):fail(404,"RIDE_NOT_FOUND","Ride request not found.");
+  }
+  if(path==="/api/admin/rides"&&request.method==="GET"){
+   if(!await admin(actor))return fail(403,"FORBIDDEN","You do not have permission to manage ride requests.");
+   const q=await pool.query("select ride_id as \"rideId\",customer_account_id as \"customerAccountId\",driver_account_id as \"driverAccountId\",pickup_label as \"pickupLabel\",destination_label as \"destinationLabel\",passenger_count as \"passengerCount\",status,requested_at as \"requestedAt\" from ride_private.ride_requests where status not in ('completed','cancelled') order by requested_at asc limit 100");
+   return reply(200,{data:{rides:q.rows}});
+  }
+  const assign=/^\/api\/admin\/rides\/([0-9a-f-]{36})\/assign$/.exec(path);
+  const update=/^\/api\/admin\/rides\/([0-9a-f-]{36})\/status$/.exec(path);
+  if((assign&&request.method==="POST")||(update&&request.method==="PATCH")){
+   if(!await admin(actor))return fail(403,"FORBIDDEN","You do not have permission to manage ride requests.");
+   const input=parseBody(request.body);if(!input)return fail(400,"INVALID_JSON","Provide a valid update.");
+   const reason=typeof input.reason==="string"?input.reason.trim():"";
+   if(reason.length<8||reason.length>500)return fail(400,"CHANGE_REASON_REQUIRED","An audit reason of 8 to 500 characters is required.");
+   const client=await pool.connect();let began=false;
+   try{
+    await client.query("begin");began=true;
+    const current=await client.query("select status,driver_account_id from ride_private.ride_requests where ride_id=$1 for update",[(assign||update)[1]]);
+    const ride=current.rows[0];if(!ride){await client.query("rollback");began=false;return fail(404,"RIDE_NOT_FOUND","Ride request not found.");}
+    let nextStatus,driver=ride.driver_account_id,eventType="status_changed";
+    if(assign){
+     driver=typeof input.driverAccountId==="string"?input.driverAccountId.trim():"";
+     if(!driver||driver.length>128||ride.status!=="requested")return fail(409,"RIDE_NOT_ASSIGNABLE","Only unassigned ride requests can receive a driver.");
+     nextStatus="assigned";eventType="assigned";
+    }else{
+     nextStatus=typeof input.status==="string"?input.status:"";
+     if(!(transitions[ride.status]||[]).includes(nextStatus))return fail(409,"INVALID_RIDE_TRANSITION","This ride cannot move to the requested status.");
+    }
+    const updated=await client.query("update ride_private.ride_requests set driver_account_id=$2,status=$3,assigned_at=case when $3='assigned' then now() else assigned_at end,completed_at=case when $3='completed' then now() else completed_at end,updated_at=now() where ride_id=$1 returning ride_id as \"rideId\",status,driver_account_id as \"driverAccountId\",updated_at as \"updatedAt\" ",[(assign||update)[1],driver,nextStatus]);
+    await client.query("insert into ride_private.ride_events(event_id,ride_id,actor_account_id,event_type,previous_status,next_status,reason,metadata) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb)",[idFactory(),(assign||update)[1],actor,eventType,ride.status,nextStatus,reason,JSON.stringify({driverAccountId:driver})]);
+    await client.query("commit");began=false;return reply(200,{data:{ride:updated.rows[0]}});
+   }catch(error){if(began){try{await client.query("rollback");}catch{}}return fail(500,"RIDE_UPDATE_FAILED","The ride could not be updated.");}finally{client.release();}
+  }
+  return fail(404,"ROUTE_NOT_FOUND","Ride endpoint not found.");
+ };
+}
