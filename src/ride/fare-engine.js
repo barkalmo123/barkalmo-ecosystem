@@ -10,7 +10,7 @@ export function calculateRideFare({pricing,distanceKm,waitingMinutes=0}={}){
  if(distance.error||waiting.error)return {ok:false,code:"INVALID_RIDE_QUANTITY",message:"Distance and waiting time must be non-negative finite numbers."};
  const rows=Array.isArray(pricing)?pricing:[];
  const byKey=new Map(rows.map(row=>[row.service_key,row]));
- const missing=KEYS.filter(key=>{const row=byKey.get(key);return !row||!row.active||!["fixed","free"].includes(row.pricing_mode)||(row.pricing_mode==="fixed"&&(!Number.isFinite(Number(row.amount))||Number(row.amount)<0));});
+ const missing=KEYS.filter(key=>{const row=byKey.get(key);return !row||!row.active||!["fixed","free"].includes(row.pricing_mode)||(row.pricing_mode==="fixed"&&(row.amount===null||row.amount===undefined||!Number.isFinite(Number(row.amount))||Number(row.amount)<0));});
  if(missing.length)return {ok:false,code:"RIDE_PRICING_NOT_CONFIGURED",missing,message:"Ride fare pricing is not fully configured. No estimate or booking charge can be calculated."};
  const selected=KEYS.map(key=>byKey.get(key));
  const currencies=[...new Set(selected.map(row=>String(row.currency||"KES").trim().toUpperCase()))];
