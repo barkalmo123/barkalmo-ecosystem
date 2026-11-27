@@ -97,8 +97,8 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    let revocation={status:"pending"};
    try{
     if(!identityRevocationAdapter||typeof identityRevocationAdapter.revokeAllSessions!=="function")throw new Error("Identity revocation adapter unavailable.");
-    await identityRevocationAdapter.revokeAllSessions({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id,reason:"employment_exit"});
-    if(!productAccessAdapter||typeof productAccessAdapter.revokeEmployeeMemberships!=="function")throw Object.assign(new Error("Product membership revocation adapter unavailable."),{code:"PRODUCT_ACCESS_REVOCATION_UNAVAILABLE"});await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,idempotencyKey:"employee-exit:"+current.id});
+    await identityRevocationAdapter.revokeAllSessions({employeeId:current.employeeId,actorId:actor.accountId,idempotencyKey:"employee-exit:"+current.id,reason:"employment_exit"});
+    if(!productAccessAdapter||typeof productAccessAdapter.revokeEmployeeMemberships!=="function")throw Object.assign(new Error("Product membership revocation adapter unavailable."),{code:"PRODUCT_ACCESS_REVOCATION_UNAVAILABLE"});await productAccessAdapter.revokeEmployeeMemberships({employeeId:current.employeeId,actorId:actor.accountId,idempotencyKey:"employee-exit:"+current.id});
     revocation={status:"completed",completedAt:isoNow(clock)};
    }catch(error){revocation={status:"retry_required",lastErrorCode:text(error?.code)?error.code:"INTEGRATION_UNAVAILABLE",attemptedAt:isoNow(clock)};}
    let careers={status:"not_requested"};
