@@ -89,7 +89,7 @@ const routeDispatcherIds = Object.freeze({
   "ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
   "ride-driver-profile":"rideDriver","ride-driver-location":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
-  "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber"
+  "hybrid-cyber-public-catalogue":"hybridCyber","hybrid-cyber-public-updates":"hybridCyber","hybrid-cyber-public-contacts":"hybridCyber","hybrid-cyber-customer-create":"hybridCyber","hybrid-cyber-customer-list":"hybridCyber","hybrid-cyber-guest-track":"hybridCyber","hybrid-cyber-admin-catalogue":"hybridCyber","hybrid-cyber-admin-catalogue-update":"hybridCyber","hybrid-cyber-operations-queue":"hybridCyber","hybrid-cyber-operations-update":"hybridCyber","hybrid-cyber-admin-updates":"hybridCyber","hybrid-cyber-admin-contacts":"hybridCyber","hybrid-cyber-care-create":"hybridCyber","hybrid-cyber-care-queue":"hybridCyber","hybrid-cyber-care-update":"hybridCyber"
 });
 export function createEcosystemDispatch({ dispatchers = {} } = {}) {
   return async function dispatch(route, request) {
