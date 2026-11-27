@@ -42,6 +42,12 @@ test("completed Academy is published with learner, tutor, admin and finance page
  assert.ok(academy);
  assert.equal(academy.status,"live");
  assert.equal(academy.path,"/academy.html");
+ for(const [id,path] of [["hybrid-cyber","/hybrid-cyber.html"],["website-builder","/builder.html"],["ecommerce-builder","/store-builder.html"],["business-eshops","/business-eshops.html"],["merchant-portal","/merchant-workspace.html"]]){
+  const item=catalogue.modules.find(entry=>entry.id===id);
+  assert.ok(item,`missing completed module: ${id}`);
+  assert.equal(item.status,"live",`${id} should be published as live`);
+  assert.equal(item.path,path,`${id} should expose its workspace route`);
+ }
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
  for(const page of ["academy.html","academy-operations.html","academy-enrolments.html","academy-learning.html","academy-certificate.html","academy-sessions.html","academy-billing.html","academy-finance.html","academy-billing-admin.html"]){
   assert.ok(existsSync(resolve(root,page)),`missing Academy page: ${page}`);
