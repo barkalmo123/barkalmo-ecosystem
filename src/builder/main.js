@@ -160,6 +160,11 @@ function render() {
           <a class="builder-back-link" href="/">← Back to ecosystem</a>
         </aside>
         <section class="builder-workspace">
+          <section class="publish-panel" aria-labelledby="publish-title">
+            <div><span class="publish-kicker">GO LIVE</span><strong id="publish-title">Publish your website</strong><p>Reserve a free Barkalmo website address and publish the latest saved version.</p></div>
+            <div class="publish-controls"><label for="site-slug">Your website address</label><div class="publish-domain-input"><input id="site-slug" maxlength="48" pattern="[a-z0-9-]+" placeholder="your-business"><span>.sites.barkalmo.co.ke</span></div><button id="publish-site" class="builder-button primary" type="button">Publish website</button></div>
+            <p id="publish-status" class="publish-status" role="status">Publishing requires a saved cloud project. Your site will be public after DNS and hosting are connected.</p>
+          </section>
           <div class="page-manager" aria-label="Website pages"><div class="page-tabs">${state.pages.map(page => `<button type="button" data-page-id="${escapeHtml(page.id)}" class="page-tab ${page.id===state.currentPageId?"active":""}">${escapeHtml(page.name)}</button>`).join("")}</div><div class="page-actions"><button id="add-page" type="button">＋ Add page</button><button id="rename-page" type="button">Rename</button><button id="delete-page" type="button" ${state.pages.length<=1?"disabled":""}>Delete</button></div></div>
           <div class="workspace-toolbar">
             <div><strong>${state.mode==="visual"?"Page preview":"Custom code editor"}</strong><span>${state.mode==="visual"?"Edit your project and see the result":"HTML · CSS · JavaScript"}</span></div>
@@ -225,6 +230,7 @@ function render() {
     state.previewWidth = button.dataset.width;
     render();
   }));
+  root.querySelector("#publish-site").addEventListener("click", publishWebsite);
   root.querySelector("#save-draft").addEventListener("click", saveDraft);
   root.querySelector("#cloud-project-select").addEventListener("change", event => { if(event.target.value) openCloudProject(event.target.value); });
   root.querySelector("#new-cloud-project").addEventListener("click", () => {
@@ -305,6 +311,20 @@ async function saveDraft() {
   } catch(error) {
     state.notice = error?.status===409 ? "This project was updated elsewhere. Reload it before saving again." : (error.message||"Cloud save failed. Your browser recovery draft is still available.");
   } finally { render(); }
+}
+
+async function publishWebsite() {
+  if (!state.projectId || !state.currentVersion) { state.notice = "Save this website to your account cloud before publishing."; render(); return; }
+  const input = root.querySelector("#site-slug");
+  const button = root.querySelector("#publish-site");
+  const slug = (input?.value || "").trim().toLowerCase();
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(slug)) { state.notice = "Enter a valid subdomain using lowercase letters, numbers and hyphens."; render(); return; }
+  if (button) { button.disabled = true; button.textContent = "Publishing…"; }
+  try {
+    const result = await api.request("/api/v1/builder/projects/"+encodeURIComponent(state.projectId)+"/publish",{method:"POST",body:{slug}});
+    state.notice = "Publication reserved: "+result.data.url+". DNS and public-host verification must be completed before visitors can reach it.";
+  } catch(error) { state.notice = error?.status===409 ? "That website address is already taken. Choose another." : (error.message||"The website could not be published."); }
+  finally { render(); }
 }
 
 async function loadCloudProjects() {

@@ -31,10 +31,28 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now}={})
     if(plan.pricing_mode!=="free")return fail(plan.pricing_mode==="fixed"?402:409,"WEBSITE_PLAN_NOT_AVAILABLE","This website-builder plan requires a payment or quote workflow that is not yet connected. No charge has been made.");
     const data=await service.create(identity,body);return reply(201,{data});
    }
-   const match=/^\/([^/]+)(\/versions(?:\/([^/]+))?)?$/.exec(suffix);
+   const match=/^\/([^/]+)(?:\/(versions(?:\/([^/]+))?|publish|unpublish))?$/.exec(suffix);
    if(!match)return fail(404,"NOT_FOUND","The requested builder resource was not found.");
    const projectId=decodeURIComponent(match[1]);
    if(!/^[A-Za-z0-9_-]{12,160}$/.test(projectId))return fail(400,"INVALID_PROJECT_ID","Project identifier is invalid.");
+   if(match[2]==="publish"){
+    if(req.method!=="POST")return fail(405,"METHOD_NOT_ALLOWED","Publishing uses POST.");
+    const body=parseBody(req.body);const slug=body?.slug;
+    if(typeof slug!=="string"||!/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(slug)||["www","api","admin","mail","ftp","sites","builder","support","status"].includes(slug))return fail(400,"INVALID_SITE_SLUG","Choose a lowercase subdomain using letters, numbers and hyphens.");
+    const project=await service.get(identity,projectId);if(!project)return fail(404,"PROJECT_NOT_FOUND","Project not found.");
+    try{
+     const saved=await pool.query(`insert into builder.website_publications (project_id,owner_account_id,site_slug,published_version,published_at,updated_at)
+      values ($1,$2,$3,$4,now(),now())
+      on conflict (project_id) do update set site_slug=excluded.site_slug,published_version=excluded.published_version,published_at=now(),updated_at=now()
+      returning site_slug,published_version,published_at`,[projectId,subject,slug,project.currentVersion]);
+     return reply(200,{data:{...saved.rows[0],url:"https://"+slug+"."+((process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke").replace(/^\\.+|\\.+$/g,""))}});
+    }catch(error){if(error?.code==="23505")return fail(409,"SITE_SLUG_TAKEN","That website address is already in use. Choose another subdomain.");throw error;}
+   }
+   if(match[2]==="unpublish"){
+    if(req.method!=="POST")return fail(405,"METHOD_NOT_ALLOWED","Unpublishing uses POST.");
+    const removed=await pool.query("delete from builder.website_publications where project_id=$1 and owner_account_id=$2 returning project_id",[projectId,subject]);
+    return removed.rowCount?reply(200,{data:{status:"unpublished"}}):fail(404,"PUBLICATION_NOT_FOUND","No published website was found.");
+   }
    if(match[2]){
     if(req.method!=="GET")return fail(405,"METHOD_NOT_ALLOWED","This operation is read-only.");
     if(!match[3]){
