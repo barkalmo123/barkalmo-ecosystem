@@ -38,11 +38,11 @@
 
 ## Still pending
 - Automated payment gateway integration and reconciliation (provider selection/configuration required).
-- Secure upload/download API integration for the private Academy bucket, including file ownership checks, MIME/size validation, signed URLs and staff-only receipt review.
-- Rich lesson editor integration for uploaded learning-material attachments.
+- Automated payment gateway integration and reconciliation (provider selection/configuration required).
 - Rich assessment types beyond multiple-choice, manual grading and tutor feedback.
-- Certificate issuance and public verification.
+- Antivirus/malware scanning for uploaded files; current checks validate basic file signatures only.
 - Browser-level acceptance testing against the custom domain.
+- Configure the server-only `SUPABASE_SERVICE_ROLE_KEY` on the API service before private upload/download flows can operate in a deployed environment.
 
 ## Latest content-authoring update
 - Tutor workspace now offers a structured lesson editor for written instructions and optional HTTPS video and reading-resource links.
@@ -57,17 +57,19 @@
 - Created `academy_private.file_assets` to track lesson materials and payment receipt objects, with purpose/target constraints and forced RLS.
 - Revoked direct `anon` and `authenticated` table privileges. No Storage object policies were added, so browser clients cannot upload or read objects directly. The intended access path is a trusted server-side service role after application authorization.
 - Applied the database migration to the Barkalmo Ecosystem Supabase project and verified the bucket is private and the metadata table has RLS enabled and forced.
-- The storage bucket and metadata schema are foundations only. Upload initialization/finalization, signed downloads, malware scanning/quarantine, and receipt attachment to payment review are not yet implemented. Do not represent uploads as available until those server routes are deployed and tested.
+- The storage bucket and metadata schema are private foundations. Upload initialization/finalization, signed downloads, basic file-signature validation, and receipt attachment to payment review are implemented on the feature branch, but depend on server-only service credentials and have not been deployed or browser-acceptance tested.
 - Migration source: `supabase/migrations/20261127000000_academy_private_storage_foundation.sql`.
 
 - New API dispatcher: `src/academy/academy-file-http.js`; routes: `POST /api/academy/file-uploads`, `POST /api/academy/files/:id/finalize`, and `GET /api/academy/files/:id/download`.
 - Learner portal now allows a learner to attach a PDF/JPEG/PNG receipt to their own payment submission while it remains pending review. Finance staff can open a time-limited signed link from the enrolment review queue.
 - Tutor/admin lesson-material upload initialization is supported by the API; learner access to available lesson files is restricted to active/completed enrolments. The tutor-facing upload UI and lesson-content attachment rendering remain pending.
 - API storage requires the server-only `SUPABASE_SERVICE_ROLE_KEY` environment variable alongside `SUPABASE_URL`. This key must never be exposed to browser code. The key has not been read or configured by this implementation.
-- Upload declarations and Storage metadata are checked against the allowed MIME labels and declared size. This is not a malware scan or cryptographic file-content inspection.
+- Uploads are checked for exact byte count, Storage-reported MIME type and basic PDF/JPEG/PNG/MP4 file signatures. This is not antivirus or malware scanning.
 - Changes remain on `academy-schedules-attendance-certificates`; they have not been deployed or browser-acceptance tested.
 
 - Tutor workspace now exposes a per-lesson private materials manager. Tutors/admins can upload PDF, JPEG, PNG and MP4 files (25 MB maximum) through signed uploads and open existing materials through short-lived signed downloads.
 - Learner lesson payloads now include only available private materials attached to published lessons. The learner workspace renders a download action; the API rechecks active/completed enrolment and that both lesson and module are published before signing the download.
 - Upload finalization now downloads the stored object server-side and checks exact byte count, Storage-reported MIME type, and basic file signatures (PDF/JPEG/PNG/MP4). Invalid objects are removed where possible and metadata is marked quarantined. This is basic file-type validation, not antivirus or malware scanning.
 - The finance receipt flow remains separate from lesson-material access. A finance capability may view payment receipts but cannot thereby access lesson files.
+- Certificate issuance is idempotent: repeat completion requests return the existing valid certificate rather than generating a replacement. A revoked certificate cannot be restored by a learner completion request or an administrator completion override; revocation requires a separate controlled administrative process.
+- Added regression tests for learner certificate revocation protection and idempotent certificate retrieval. These tests have been committed but have not been executed in this environment.
