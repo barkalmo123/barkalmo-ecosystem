@@ -41,3 +41,28 @@ test("payment administration reads the three persisted modules without exposing 
  assert.deepEqual(body.data.items.map(x=>x.moduleId),["payment_collection","automatic_payouts","business_profiles"]);
  assert.equal("providerSecret" in body.data.items[0],false);
 });
+
+
+test("customer notifications are listed only for the signed-in account",async()=>{
+ const queries=[];
+ const pool={query:async(sql,values)=>{queries.push({sql,values});return queries.length===1?{rows:[{notificationId:"00000000-0000-4000-8000-000000000001",title:"Payment confirmed"}]}:{rows:[{count:1}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},{method:"GET",pathname:"/v1/customer/notifications",search:"",identity:{subject:"customer-42"},requestId:"request-123456"});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.data.items.length,1);
+ assert.equal(result.data.unreadCount,1);
+ assert.deepEqual(queries[0].values,["customer-42"]);
+ assert.match(queries[0].sql,/where n.account_id=\$1/);
+ assert.deepEqual(queries[1].values,["customer-42"]);
+});
+
+test("customer can mark read only a notification belonging to their account",async()=>{
+ let sql,values;
+ const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{notificationId:"00000000-0000-4000-8000-000000000001",readAt:"2026-11-27T12:00:00Z"}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},{method:"POST",pathname:"/v1/customer/notifications/00000000-0000-4000-8000-000000000001/read",search:"",identity:{subject:"customer-42"},requestId:"request-123456"});
+ assert.equal(response.status,200);
+ assert.deepEqual(values,["00000000-0000-4000-8000-000000000001","customer-42"]);
+ assert.match(sql,/where notification_id=\$1 and account_id=\$2/);
+});
