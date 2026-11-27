@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createOsrmRouteProvider} from "../src/ride/osrm-route-provider.js";
+const coords={pickupLatitude:-1.28,pickupLongitude:36.82,destinationLatitude:-1.31,destinationLongitude:36.92};
+test("routing provider stays disabled until a trusted URL is configured",async()=>{const p=createOsrmRouteProvider({});assert.equal(p.configured,false);assert.deepEqual(await p.getDrivingRoute(coords),{ok:false,code:"ROUTING_PROVIDER_NOT_CONFIGURED"});});
+test("routing provider rejects incomplete coordinates",async()=>{let called=false;const p=createOsrmRouteProvider({baseUrl:"https://router.example",fetchImpl:async()=>{called=true;}});const result=await p.getDrivingRoute({...coords,pickupLatitude:null});assert.equal(result.code,"ROUTE_COORDINATES_REQUIRED");assert.equal(called,false);});
+test("routing provider converts trusted OSRM metres and seconds",async()=>{let requested;const p=createOsrmRouteProvider({baseUrl:"https://router.example/",fetchImpl:async(url)=>{requested=String(url);return new Response(JSON.stringify({code:"Ok",routes:[{distance:12500,duration:1800}]}),{status:200,headers:{"content-type":"application/json"}});}});const result=await p.getDrivingRoute(coords);assert.equal(result.ok,true);assert.equal(result.distanceKm,12.5);assert.equal(result.durationMinutes,30);assert.match(requested,/route\/v1\/driving\/36\.82,-1\.28;36\.92,-1\.31/);});
+test("routing provider fails closed on invalid upstream route",async()=>{const p=createOsrmRouteProvider({baseUrl:"https://router.example",fetchImpl:async()=>new Response(JSON.stringify({code:"NoRoute",routes:[]}),{status:200})});assert.deepEqual(await p.getDrivingRoute(coords),{ok:false,code:"ROUTE_NOT_FOUND"});});
