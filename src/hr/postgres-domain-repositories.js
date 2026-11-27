@@ -22,7 +22,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   updateRequisitionLink:async({id,...patch})=>{const q=await pool.query("select version from hr_private.domain_records where domain_key='workforce_requisition' and record_id=$1::uuid",[id]);return q.rows?.[0]?update("workforce_requisition",id,q.rows[0].version,patch):null;},
   listOpenRequisitions:({departmentIds})=>list("workforce_requisition",{departmentIds,limit:500})
  };
- const paymentStatusRepository={listForEmployees:async({employeeIds,payPeriod})=>{if(!employeeIds?.length)return [];const q=await pool.query("select payload from hr_private.domain_records where domain_key='payroll_payment_status' and employee_id=any($1::uuid[]) and period_key=$2",[employeeIds,payPeriod]);return (q.rows??[]).map(x=>x.payload);}};
+ const paymentStatusRepository={listForEmployees:async({employeeIds,payPeriod})=>{if(!employeeIds?.length)return [];const q=await pool.query("select payload from hr_private.domain_records where domain_key='payroll_payment_status' and employee_id=any($1::uuid[]) and period_key=$2",[employeeIds,payPeriod]);return (q.rows??[]).map(x=>x.payload);},record:({paymentStatus})=>insert("payroll_payment_status",paymentStatus)};
  const payrollAmountRepository={listForPeriod:async({payPeriod,departmentId,departmentIds,limit})=>{const q=await pool.query("select payload from hr_private.domain_records where domain_key='payroll_draft' and period_key=$1 order by created_at desc limit 500",[payPeriod]);const entries=(q.rows??[]).flatMap(r=>r.payload?.entries??[]).filter(e=>(!departmentId||e.departmentId===departmentId)&&(!departmentIds||departmentIds.includes(e.departmentId)));const selected=entries.slice(0,limit);if(!selected.length)return [];const ids=[...new Set(selected.map(e=>e.employeeId))];const employees=await pool.query("select id,display_name from hr_private.employees where id=any($1::uuid[])",[ids]);const names=new Map((employees.rows??[]).map(e=>[e.id,e.display_name]));return selected.map(e=>({...e,displayName:names.get(e.employeeId)??"Employee"}));}};
  const payrollRepository={
   createDraft:async({payPeriod,entries,createdBy,reason,source})=>insert("payroll_draft",{payPeriod,period:payPeriod,entries,createdBy,reason,source,status:"draft",version:1}),
@@ -45,6 +45,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  const leaveRepository={
   create:data=>insert("leave_request",data),get:({requestId})=>get("leave_request",requestId),
   listForEmployee:({employeeId,limit=100})=>list("leave_request",{employeeId,limit}),
+  reconcilePayrollImpact:({impact})=>insert("payroll_leave_impact",impact),
   async listForDepartments({departmentId,departmentIds,status="pending",limit=100}){const rows=await list("leave_request",{departmentId,departmentIds,status,limit});return rows;},
   review:({requestId,expectedVersion,...patch})=>update("leave_request",requestId,expectedVersion,{...patch,status:patch.decision,approvalStatus:patch.decision}),
   async getPayrollImpact({employeeId,payPeriod}){const rows=await list("payroll_leave_impact",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}
@@ -77,8 +78,8 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   createPromotionRecommendation:({recommendation})=>insert("promotion_recommendation",recommendation),
   listPromotionRecommendations:({employeeId,limit=100})=>list("promotion_recommendation",{employeeId,limit})
  };
- const compensationRepository={async getEffectiveForEmployee({employeeId,payPeriod}){const rows=await list("payroll_compensation",{employeeId,limit:100});return rows.find(r=>(r.effectiveFrom??"")<=payPeriod+"-31"&&(!r.effectiveTo||r.effectiveTo>=payPeriod+"-01"))??null;}};
- const attendanceApprovalRepository={async getApprovedPayrollInput({employeeId,payPeriod}){const rows=await list("payroll_attendance_approval",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}};
+ const compensationRepository={create:({compensation})=>insert("payroll_compensation",compensation),listForEmployee:({employeeId,limit=100})=>list("payroll_compensation",{employeeId,limit}),async getEffectiveForEmployee({employeeId,payPeriod}){const rows=await list("payroll_compensation",{employeeId,limit:100});return rows.find(r=>(r.effectiveFrom??"")<=payPeriod+"-31"&&(!r.effectiveTo||r.effectiveTo>=payPeriod+"-01"))??null;}};
+ const attendanceApprovalRepository={record:({approval})=>insert("payroll_attendance_approval",approval),async getApprovedPayrollInput({employeeId,payPeriod}){const rows=await list("payroll_attendance_approval",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}};
  const payslipRepository={listForEmployee:({employeeId,limit=24})=>list("payroll_payslip",{employeeId,limit})};
  const onboardingChecklistRepository={
   async getChecklist({employeeId}){const q=await pool.query("select * from hr_private.domain_records where domain_key='employee_onboarding_checklist' and employee_id=$1::uuid order by created_at desc limit 1",[employeeId]);return row(q.rows?.[0]);},

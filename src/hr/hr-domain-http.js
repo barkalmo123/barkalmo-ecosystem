@@ -4,13 +4,17 @@ const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("JSON body required."),{code:"INVALID_BODY"});let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON."),{code:"INVALID_BODY"});}if(!obj(v))throw Object.assign(new Error("Body must be an object."),{code:"INVALID_BODY"});return v;}
 const err=(e,id)=>{const map={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DATE_RANGE:400,INVALID_LIMIT:400,EMPLOYEE_PROFILE_NOT_FOUND:404,EMPLOYEE_NOT_FOUND:404,ASSET_NOT_FOUND:404,SHIFT_NOT_AVAILABLE:409,ALREADY_CLOCKED_IN:409,OPEN_ATTENDANCE_NOT_FOUND:404,STALE_ATTENDANCE:409,LEAVE_NOT_PENDING:409,INVALID_VERSION:400};const status=map[e?.code]??500;return out(status,{error:{code:e?.code??"HR_DOMAIN_FAILED",message:status===500?"HR operation temporarily unavailable.":e.message,requestId:id}});};
 /** Thin HTTP boundary; authorization, employee ownership, department scope and audit remain in domain services. */
-export function createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead}={}){
+export function createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs}={}){
  if(!attendance||!assets||!performance||!selfService||!records)throw new TypeError("All HR domain services are required.");
  return async (route,req)=>{
   const accountId=req.identity?.subject;if(!accountId)return out(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:req.requestId}});
   if(route.id!=="hr-domain-operations"||route.productId!=="hr")return out(404,{error:{code:"ROUTE_NOT_FOUND",requestId:req.requestId}});
   const actor={accountId},path=req.pathname,method=req.method,p=new URLSearchParams(req.search??"");
   try{
+   if(method==="POST"&&path==="/v1/hr/domain/payroll/compensation"){const b=await body(req.body);return out(201,{data:{compensation:await payrollInputs.setCompensation({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/payroll/attendance-approvals"){const b=await body(req.body);return out(201,{data:{approval:await payrollInputs.approveAttendance({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/payroll/leave-reconciliations"){const b=await body(req.body);return out(201,{data:{reconciliation:await payrollInputs.reconcileLeave({actor,...b})}});}
+   if(method==="POST"&&path==="/v1/hr/domain/payroll/payment-status"){const b=await body(req.body);return out(201,{data:{paymentStatus:await payrollInputs.recordPaymentStatus({actor,...b})}});}
    if(method==="GET"&&path==="/v1/hr/domain/audit")return out(200,{data:{rows:await auditRead({actor,limit:p.has("limit")?Number(p.get("limit")):100})}});
    if(method==="GET"&&path==="/v1/hr/domain/self")return out(200,{data:{dashboard:await selfService.dashboard({actor}),record:await records.myRecord({actor,payPeriod:p.get("payPeriod")||null})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/attendance")return out(200,{data:{rows:await selfService.myAttendance({actor,from:p.get("from"),to:p.get("to")})}});
