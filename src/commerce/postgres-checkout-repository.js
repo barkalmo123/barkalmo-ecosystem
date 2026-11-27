@@ -55,7 +55,7 @@ function createTransactionAdapter({ client, quoteShipping, calculateTax, idFacto
                 t.default_currency as currency
            from commerce.storefronts s
            join commerce.merchant_tenants t on t.tenant_id=s.tenant_id
-          where s.slug=$1 and s.status='published' and t.status='active'
+          where s.slug=$1 and s.status='published' and t.status='active' and t.marketplace_terms_accepted_at is not null and t.marketplace_terms_version='2026-11-27-v1'
           limit 1`,
         [slug]
       );
