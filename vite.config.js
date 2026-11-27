@@ -45,6 +45,8 @@ export default defineConfig({
         "hybrid-cyber-operations.html",
         "hybrid-cyber-care.html",
         "hybrid-cyber-care-admin.html",
+        "customer-care.html",
+        "customer-care-admin.html",
         "hybrid-cyber-content-admin.html",
         "academy.html",
         "academy-operations.html",
