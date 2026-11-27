@@ -94,6 +94,16 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to view your Academy fee account.");
     return send(200,{data:await billingData(pool,actor)});
    }
+   if(route.id==="academy-admin-billing-payments"&&req.method==="GET"){
+    if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to review Academy payments.");
+    const access=await resolveAccess({accountId:actor}),caps=access?.capabilities||[];
+    if(!caps.includes("admin:academy:courses:manage"))return fail(403,"FORBIDDEN","Academy course-management permission is required.");
+    const rows=await pool.query(`select p.id,p.learner_account_id as "learnerAccountId",p.reference,p.amount,p.currency,p.status,p.provider,p.channel,p.provider_transaction_id as "providerTransactionId",p.created_at as "createdAt",p.paid_at as "paidAt",
+     coalesce((select json_agg(json_build_object('description',i.description,'amount',a.amount,'itemType',i.item_type) order by i.created_at,i.id) from academy_private.billing_allocations a join academy_private.billing_items i on i.id=a.billing_item_id where a.payment_id=p.id),'[]'::json) as allocations
+     from academy_private.billing_payments p order by case when p.status='pending' then 0 when p.status='failed' then 1 else 2 end,p.created_at desc limit 200`);
+    const totals=await pool.query(`select count(*)::int as "paymentCount",count(*) filter(where status='pending')::int as "pendingCount",count(*) filter(where status='paid')::int as "paidCount",count(*) filter(where status='failed')::int as "failedCount",coalesce(sum(amount) filter(where status='paid'),0)::numeric(12,2) as "paidAmount" from academy_private.billing_payments`);
+    return send(200,{data:{payments:rows.rows,summary:totals.rows[0]||{paymentCount:0,pendingCount:0,paidCount:0,failedCount:0,paidAmount:0}},message:"Academy payment reconciliation records loaded. Only provider-verified payments are marked paid."});
+   }
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
     await requirePaystackEnabled();
