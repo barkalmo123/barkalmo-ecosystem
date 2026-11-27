@@ -66,3 +66,16 @@ test("customer can mark read only a notification belonging to their account",asy
  assert.deepEqual(values,["00000000-0000-4000-8000-000000000001","customer-42"]);
  assert.match(sql,/where notification_id=\$1 and account_id=\$2/);
 });
+
+test("customer return request is restricted to owned completed paid orders and purchased quantities",async()=>{
+ const calls=[];
+ const client={query:async(sql,values)=>{calls.push({sql,values});if(sql.startsWith("select order_id,tenant_id,payment_status"))return {rows:[{order_id:"order-1",tenant_id:"tenant-1",payment_status:"paid",fulfilment_status:"completed"}]};if(sql.startsWith("select order_item_id,quantity"))return {rows:[{order_item_id:"item-1",quantity:2}]};if(sql.startsWith("select coalesce(sum(requested_quantity)"))return {rows:[{quantity:1}]};if(sql.startsWith("insert into commerce.return_requests"))return {rows:[{returnId:"return-1",orderId:"order-1",orderItemId:"item-1",requestedQuantity:1,status:"requested"}]};return {rows:[],rowCount:1};},release(){}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>client};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},{method:"POST",pathname:"/v1/customer/orders/order-1/returns",search:"",identity:{subject:"customer-42"},body:new TextEncoder().encode(JSON.stringify({orderItemId:"item-1",quantity:1,reasonCode:"defective"})),requestId:"request-123456"});
+ assert.equal(response.status,201);
+ const result=await response.json();assert.equal(result.data.returnRequest.returnId,"return-1");
+ assert.deepEqual(calls[1].values,["order-1","customer-42"]);
+ assert.deepEqual(calls[2].values,["item-1","order-1","tenant-1"]);
+ assert.match(calls[3].sql,/status not in \('rejected','closed'\)/);
+});
