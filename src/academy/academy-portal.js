@@ -106,7 +106,7 @@ async function loadEnrolments(){
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){state.enrolments=[];return;}
  try{const [r,p,b]=await Promise.all([api.request("/api/academy/enrollments"),api.request("/api/academy/payment-submissions"),api.request("/api/academy/billing")]);state.enrolments=r.data||[];state.paymentSubmissions=p.data||[];state.billing=b.data||null;}catch{state.enrolments=[];state.paymentSubmissions=[];state.billing=null;}
 }
-async function load(){
+async function loadLegacy(){
  try{const [catalogue]=await Promise.all([api.request("/api/public/academy/courses")]);state.courses=catalogue.data||[];await loadEnrolments();state.message="Academy catalogue loaded.";render();}
  catch(e){state.message=e.message||"Academy catalogue is temporarily unavailable.";state.error=true;render();}
 }
