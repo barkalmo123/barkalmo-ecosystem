@@ -35,3 +35,16 @@ test("the unified portal is included in the Vite production build",()=>{
  assert.match(vite,/"portal.html"/);
  assert.ok(existsSync(resolve(root,"portal.html")));
 });
+
+
+test("completed Academy is published with learner, tutor, admin and finance pages in the production build",()=>{
+ const academy=catalogue.modules.find(item=>item.id==="academy");
+ assert.ok(academy);
+ assert.equal(academy.status,"live");
+ assert.equal(academy.path,"/academy.html");
+ const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
+ for(const page of ["academy.html","academy-operations.html","academy-enrolments.html","academy-learning.html","academy-certificate.html","academy-sessions.html","academy-billing.html","academy-finance.html","academy-billing-admin.html"]){
+  assert.ok(existsSync(resolve(root,page)),`missing Academy page: ${page}`);
+  assert.ok(vite.includes(`"${page}"`),`Academy page is missing from the production build: ${page}`);
+ }
+});
