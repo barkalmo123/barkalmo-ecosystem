@@ -1,0 +1,3 @@
+alter table cyber_private.service_options add column if not exists customer_instructions text not null default '', add column if not exists required_documents jsonb not null default '[]'::jsonb;
+alter table cyber_private.service_options add constraint service_options_required_documents_array check (jsonb_typeof(required_documents)='array') not valid;
+alter table cyber_private.service_options validate constraint service_options_required_documents_array;
