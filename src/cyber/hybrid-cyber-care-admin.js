@@ -16,7 +16,7 @@ async function openConversation(card,item,button){
   if(!(r.data.messages||[]).length)thread.append(el("p",{class:"muted",text:"No messages yet."}));
   const form=el("form"),message=el("textarea",{required:"",maxlength:"4000",placeholder:"Reply to the customer…"}),send=el("button",{class:"btn",type:"submit",text:"Send reply"});
   form.append(el("label",{class:"field"},[el("span",{text:"Staff reply"}),message]),el("div",{class:"actions"},[send]));
-  form.addEventListener("submit",async e=>{e.preventDefault();send.disabled=true;try{await api.request(path,{method:"POST",body:{message:message.value.trim()}});await openConversation(card,item,button)}catch(err){panel.append(el("p",{class:"muted",text:err.message||"Reply could not be sent."}))}finally{send.disabled=false}});
+  form.addEventListener("submit",async e=>{e.preventDefault();send.disabled=true;try{await api.request(path,{method:"POST",body:{message:message.value.trim()}});item.version=(item.version||1)+1;item.status="assigned";await openConversation(card,item,button)}catch(err){panel.append(el("p",{class:"muted",text:err.message||"Reply could not be sent."}))}finally{send.disabled=false}});
   panel.append(thread,form);card.append(panel);
  }catch(e){panel.append(el("p",{class:"muted",text:e.message||"Could not load this conversation."}));card.append(panel)}
  finally{button.disabled=false;button.textContent="Open conversation";}
@@ -24,7 +24,7 @@ async function openConversation(card,item,button){
 function render(){
  const shell=el("main",{class:"shell"});
  shell.append(el("header",{class:"top"},[el("a",{href:"/hybrid-cyber-admin.html",text:"← Cyber administration"}),el("nav",{},[el("a",{href:"/hybrid-cyber-operations.html",text:"Service requests"}),el("span",{text:" · "}),el("a",{href:"/hybrid-cyber-content-admin.html",text:"Updates & contacts"})])]));
- shell.append(el("h1",{text:"Customer Care Dashboard"}),el("p",{class:"muted",text:"Manage guest and registered customer messages, chat threads, callback requests and email enquiries. Assign a handler, reply in the thread and track each case to resolution."}));
+ const refresh=el("button",{class:"btn ghost",text:"Refresh queue"});refresh.addEventListener("click",load);shell.append(el("h1",{text:"Customer Care Dashboard"}),el("p",{class:"muted",text:"Manage guest and registered customer messages, chat threads, callback requests and email enquiries. Assign a handler, reply in the thread and track each case to resolution."}),el("div",{class:"actions"},[refresh]));
  const grid=el("section",{class:"grid"});
  if(!state.items.length)grid.append(el("article",{class:"card",text:state.message||"No cases in the queue."}));
  for(const x of state.items){
