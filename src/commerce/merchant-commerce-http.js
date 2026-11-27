@@ -2,6 +2,7 @@ import {randomUUID} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
+const httpsUrl=value=>{try{return new URL(value).protocol==="https:";}catch{return false;}};
 const text=(v,label,max=180)=>{if(typeof v!=="string"||!v.trim()||v.trim().length>max)fail("INVALID_INPUT",label+" is required.");return v.trim();};
 const slug=v=>{const s=text(v,"Slug",120).toLowerCase();if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s))fail("INVALID_SLUG","Use lowercase letters, numbers and single hyphens in slugs.");return s;};
 function body(bytes){if(!(bytes instanceof Uint8Array))fail("INVALID_JSON","A JSON request body is required.");try{const v=JSON.parse(new TextDecoder().decode(bytes));if(!v||typeof v!=="object"||Array.isArray(v))throw 0;return v;}catch{fail("INVALID_JSON","The request body must be a JSON object.");}}
