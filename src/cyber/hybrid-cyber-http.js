@@ -34,6 +34,28 @@ export function createHybridCyberDispatch({pool,resolveAccess}={}){
     const q=await pool.query("select display_name as \"displayName\",role_title as \"roleTitle\",email,phone,whatsapp,is_primary as \"isPrimary\" from cyber_private.official_contacts where active=true order by is_primary desc,sort_order,display_name");
     return reply(200,{data:q.rows});
    }
+   if(route.id==="hybrid-cyber-public-options"&&req.method==="GET"){
+    const serviceKey=clean(new URLSearchParams(req.search||"").get("service"),64);
+    const q=await pool.query("select id,service_key as \"serviceId\",option_key as \"optionKey\",name,description,fulfilment_type as \"fulfilmentType\",pricing_mode as \"pricingMode\",amount,currency,output_label as \"outputLabel\" from cyber_private.service_options where active=true and ($1::text is null or service_key=$1) order by service_key,sort_order,name",[serviceKey]);
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-admin-options"&&req.method==="GET"){
+    const q=await pool.query("select id,service_key as \"serviceId\",option_key as \"optionKey\",name,description,fulfilment_type as \"fulfilmentType\",pricing_mode as \"pricingMode\",amount,currency,output_label as \"outputLabel\",active,sort_order as \"sortOrder\" from cyber_private.service_options order by service_key,sort_order,name");
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="hybrid-cyber-admin-options"){
+    const b=bodyOf(req.body),m=/^\\/api\\/admin\\/hybrid-cyber\\/service-options(?:\\/([0-9a-f-]{36}))?$/.exec(req.pathname);
+    if(!m)return fail(404,"OPTION_NOT_FOUND","Service option not found.");
+    if(req.method==="POST"||req.method==="PATCH"){
+     if(!b||!text(b.serviceId)||!text(b.optionKey)||!/^[a-z0-9][a-z0-9-]{1,60}$/.test(b.optionKey)||!text(b.name)||b.name.length>120||typeof b.description!=="string"||b.description.length>1200||!["online_application","downloadable_output","assisted_service"].includes(b.fulfilmentType)||!["unset","free","fixed","quote_required"].includes(b.pricingMode)||! /^[A-Z]{3}$/.test(b.currency||"KES")||typeof (b.active??true)!=="boolean")return fail(400,"INVALID_OPTION","Check service, option key, name, fulfilment and pricing fields.");
+     const amount=b.pricingMode==="fixed"?Number(b.amount):null;if(b.pricingMode==="fixed"&&(!Number.isFinite(amount)||amount<0))return fail(400,"INVALID_PRICE","Enter a valid amount for a fixed price.");
+     const v=[b.serviceId,b.optionKey,b.name.trim(),b.description.trim(),b.fulfilmentType,b.pricingMode,amount,b.currency||"KES",clean(b.outputLabel,160),b.active??true,Number.isInteger(b.sortOrder)?b.sortOrder:100,actor];
+     if(req.method==="POST"){const q=await pool.query("insert into cyber_private.service_options(service_key,option_key,name,description,fulfilment_type,pricing_mode,amount,currency,output_label,active,sort_order,updated_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id,name",[...v]);return reply(201,{data:q.rows[0]});}
+     if(!m[1]||!UUID.test(m[1]))return fail(404,"OPTION_NOT_FOUND","Service option not found.");
+     const q=await pool.query("update cyber_private.service_options set service_key=$2,option_key=$3,name=$4,description=$5,fulfilment_type=$6,pricing_mode=$7,amount=$8,currency=$9,output_label=$10,active=$11,sort_order=$12,updated_by=$13,updated_at=now() where id=$1 returning id,name",[m[1],...v]);return q.rowCount?reply(200,{data:q.rows[0]}):fail(404,"OPTION_NOT_FOUND","Service option not found.");
+    }
+    if(req.method==="DELETE"){if(!m[1]||!UUID.test(m[1]))return fail(404,"OPTION_NOT_FOUND","Service option not found.");const q=await pool.query("update cyber_private.service_options set active=false,updated_by=$2,updated_at=now() where id=$1 returning id",[m[1],actor]);return q.rowCount?reply(200,{data:{deactivated:true}}):fail(404,"OPTION_NOT_FOUND","Service option not found.");}
+   }
    if(route.id==="hybrid-cyber-customer-create"&&req.method==="POST"){
     const b=bodyOf(req.body);
     if(!b||!text(b.serviceId)||!["remote","onsite"].includes(b.deliveryMode)||!text(b.summary)||b.summary.trim().length<8||b.summary.length>180||!(b.details===undefined||typeof b.details==="string")||(b.details||"").length>5000||!["ecosystem","phone","email"].includes(b.preferredContact||"ecosystem"))return fail(400,"INVALID_REQUEST","Select a service, delivery mode and provide a request summary.");
