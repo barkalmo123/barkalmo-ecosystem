@@ -38,8 +38,10 @@ function createFixedWindowLimiter({ windowMs, max, now = Date.now } = {}) {
 }
 
 function isValidEmail(value) {
-  return typeof value === "string" && value.length <= 254 &&
-    /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+  if (typeof value !== "string" || value.length > 254 || /\s/.test(value)) return false;
+  const parts = value.trim().split("@");
+  return parts.length === 2 && parts[0].length > 0 && parts[1].includes(".") &&
+    !parts[1].startsWith(".") && !parts[1].endsWith(".");
 }
 
 module.exports = { safeCompareHex, createFixedWindowLimiter, isValidEmail };
