@@ -6,7 +6,7 @@ const id="7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1";
 function fixture(){
  const calls=[];
  const pool={calls,
-  async query(sql){calls.push(sql);if(sql.includes("from professional_services_private.service_catalogue where service_key"))return {rowCount:1,rows:[{service_key:"data-analytics",delivery_modes:["remote","onsite"]}]};if(sql.includes("from professional_services_private.service_catalogue where active"))return {rowCount:1,rows:[{id:"data-analytics",name:"Data Analytics"}]};return {rowCount:0,rows:[]};},
+  async query(sql){calls.push(sql);if(sql.includes("from professional_services_private.service_catalogue s"))return {rowCount:1,rows:[{service_key:"data-analytics",delivery_modes:["remote","onsite"]}]};if(sql.includes("from professional_services_private.service_catalogue where active"))return {rowCount:1,rows:[{id:"data-analytics",name:"Data Analytics"}]};return {rowCount:0,rows:[]};},
   async connect(){return {async query(sql){calls.push(sql);if(sql.startsWith("insert into professional_services_private.service_requests"))return {rowCount:1,rows:[{id,reference:"PS-261127-ABCDEF12",serviceId:"data-analytics",status:"received",version:1}]};if(sql.startsWith("select status,version"))return {rowCount:1,rows:[{status:"reviewing",version:2}]};if(sql.startsWith("update professional_services_private.service_requests"))return {rowCount:1,rows:[{id,reference:"PS-261127-ABCDEF12",status:"proposal_sent",version:3,quotedAmount:12000}]};return {rowCount:1,rows:[]};},release(){}};}
  };
  return pool;
