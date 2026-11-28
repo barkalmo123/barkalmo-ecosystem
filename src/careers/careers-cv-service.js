@@ -116,7 +116,7 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
   }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
  }
  async function list({ownerId}={}){
-  const q=await pool.query("select id,original_filename as filename,mime_type as "contentType",size_bytes as "sizeBytes",status,scanned_at as "scannedAt",created_at as "createdAt" from careers_private.candidate_cv_files where owner_account_id=$1 order by created_at desc limit 10",[ownerId]);
+  const q=await pool.query(`select id,original_filename as "filename",mime_type as "contentType",size_bytes as "sizeBytes",status,scanned_at as "scannedAt",created_at as "createdAt" from careers_private.candidate_cv_files where owner_account_id=$1 order by created_at desc limit 10`,[ownerId]);
   return q.rows;
  }
  return Object.freeze({configured,createUpload,finalize,extract,confirm,list});
