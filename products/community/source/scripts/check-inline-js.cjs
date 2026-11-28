@@ -10,10 +10,10 @@ for (let i = 0; i < scripts.length; i++) {
   new vm.Script(source, { filename: 'public/index.html:inline-script-' + (i + 1) + '.js' });
   checked++;
 }
-const ids = ['authForm','authBirdFlight','tLogin','tReg','user','pass','go','amsg'];
+const ids = ['auth','authBirdFlight','tLogin','tReg','user','pass','go','amsg'];
 for (const id of ids) {
   const count = (html.match(new RegExp('id=["\']' + id + '["\']','g')) || []).length;
   if (count !== 1) throw new Error('Expected exactly one #' + id + ', found ' + count);
 }
-if (!/<form\b[^>]*id=["']authForm["']/.test(html)) throw new Error('Login controls must be inside the auth form.');
+if (!/<form\b[^>]*id=["']auth["']/.test(html)) throw new Error('Login controls must be inside the auth form.');
 console.log('Community checks passed: server syntax, ' + checked + ' inline scripts, and required login elements.');
