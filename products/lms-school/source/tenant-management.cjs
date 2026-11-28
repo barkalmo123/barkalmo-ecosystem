@@ -241,8 +241,9 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       const accountReference=String(item.account_reference||"").trim().slice(0,160);
       const currency=String(item.currency||"KES").toUpperCase();
       if(!/^[A-Z]{3}$/.test(currency))return fail(res,400,"Currency must be a three-letter ISO code.");
-      const {data:existing}=await db.from("school_payment_methods").select("credentials_ciphertext,credentials_iv,credentials_tag,credentials_key_version")
+      const {data:existing,error:existingError}=await db.from("school_payment_methods").select("credentials_ciphertext,credentials_iv,credentials_tag,credentials_key_version")
         .eq("school_id",req.school.id).eq("method_code",method).eq("account_reference",accountReference).maybeSingle();
+      if(existingError)return fail(res,500,"Could not safely preserve the existing payment credentials.");
       const row={school_id:req.school.id,method_code:method,display_name:name,account_name:String(item.account_name||"").trim().slice(0,120)||null,
         account_reference:accountReference,currency,instructions:String(item.instructions||"").trim().slice(0,1000)||null,enabled:item.enabled!==false,
         public_config:safePublicConfig(item.public_config),updated_by:req.u.id,updated_at:new Date().toISOString()};
