@@ -367,6 +367,6 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     return reply(200,{data:await cvService.confirm({ownerId:accountId,extractionId:body.extractionId,sections:body.sections,expectedVersion:body.expectedVersion})});
    }
    return fail(404,"NOT_FOUND","Careers endpoint was not found.");
-  }catch(error){return fail(500,"CAREERS_UNAVAILABLE","Careers could not complete this request. Try again later.");}
+  }catch(error){if(Number.isInteger(error?.status)&&error.status>=400&&error.status<600&&str(error.code))return fail(error.status,error.code,error.message||"Careers request could not be completed.");return fail(500,"CAREERS_UNAVAILABLE","Careers could not complete this request. Try again later.");}
  };
 }
