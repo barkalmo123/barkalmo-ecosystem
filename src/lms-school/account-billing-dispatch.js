@@ -42,6 +42,7 @@ export function createLmsSchoolAccountBillingDispatch({pool,env=process.env,fetc
     if(!/^[a-z0-9][a-z0-9-]{1,39}$/.test(code)||name.length<2||name.length>100||
        !Number.isFinite(monthly)||monthly<0||monthly>10000000||!Number.isFinite(annual)||annual<0||annual>10000000)
      return fail(400,"INVALID_PLAN","Provide a valid plan code, name and non-negative monthly/annual KES prices.");
+    if(Object.keys(quotas).length>50||JSON.stringify(quotas).length>8000)return fail(400,"INVALID_QUOTAS","Plan quotas are too large.");
     for(const value of Object.values(quotas))if(value!==null&&(!Number.isSafeInteger(value)||value<0))return fail(400,"INVALID_QUOTAS","Plan quotas must be non-negative integers or null.");
     const result=await pool.query("insert into billing_private.lms_school_subscription_plans (plan_code,name,description,currency,monthly_price_minor,annual_price_minor,features,quotas,active,created_by,updated_by,updated_at) values($1,$2,$3,'KES',$4,$5,$6::jsonb,$7::jsonb,$8,$9,$9,now()) on conflict(plan_code) do update set name=excluded.name,description=excluded.description,currency=excluded.currency,monthly_price_minor=excluded.monthly_price_minor,annual_price_minor=excluded.annual_price_minor,features=excluded.features,quotas=excluded.quotas,active=excluded.active,updated_by=excluded.updated_by,updated_at=now() returning *",
      [code,name,description,Math.round(monthly*100),Math.round(annual*100),JSON.stringify(features),JSON.stringify(quotas),b.active!==false,actorId]);
@@ -53,9 +54,9 @@ export function createLmsSchoolAccountBillingDispatch({pool,env=process.env,fetc
    }
    if(route.id==="lms-school-billing-subscriptions"&&req.method==="POST"){
     const b=req.body||{},email=text(b.account_email).toLowerCase(),planCode=text(b.plan_code).toLowerCase();
-    const interval=b.billing_interval==="year"?"year":"month",source=b.source==="gift"?"gift":b.source==="manual"?"manual":"";
+    const interval=b.billing_interval==="year"?"year":b.billing_interval==="month"?"month":"",source=b.source==="gift"?"gift":b.source==="manual"?"manual":"";
     const reason=text(b.reason),days=Number(b.duration_days||(interval==="year"?365:30));
-    if(!EMAIL.test(email)||!planCode||!source||reason.length<4||reason.length>500||!Number.isInteger(days)||days<1||days>3650)
+    if(!EMAIL.test(email)||!planCode||!interval||!source||reason.length<4||reason.length>500||!Number.isInteger(days)||days<1||days>3650)
      return fail(400,"INVALID_ASSIGNMENT","Provide an active account email, plan, interval, gift/manual source, reason and valid duration (1–3650 days).");
     const client=await pool.connect();let accountId,subscription,payload,outboxId;
     try{
@@ -63,6 +64,7 @@ export function createLmsSchoolAccountBillingDispatch({pool,env=process.env,fetc
      const account=await client.query("select id from identity_private.accounts where lower(email)=lower($1) and status='active' for share",[email]);
      if(!account.rows[0]){await client.query("rollback");return fail(404,"ACCOUNT_NOT_FOUND","No active Barkalmo ecosystem account uses that email.");}
      accountId=String(account.rows[0].id);
+     await client.query("select pg_advisory_xact_lock(hashtextextended($1,0))",[accountId]);
      const plan=await client.query("select plan_code from billing_private.lms_school_subscription_plans where plan_code=$1 and active=true for share",[planCode]);
      if(!plan.rows[0]){await client.query("rollback");return fail(404,"PLAN_NOT_FOUND","The selected LMS subscription plan is not active.");}
      const current=await client.query("select * from billing_private.lms_school_account_subscriptions where account_id=$1 for update",[accountId]);
