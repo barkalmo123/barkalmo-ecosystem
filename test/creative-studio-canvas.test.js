@@ -1,0 +1,14 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const main=fs.readFileSync("src/studio/main.js","utf8");
+const css=fs.readFileSync("src/studio/studio.css","utf8");
+test("Creative Studio includes a layered visual design canvas and common exports",()=>{
+ for(const value of ['data-tab="canvas"','function renderCanvas','design-add-text','design-add-rect','design-add-circle','design-add-image','design-layer-list','design-undo','design-redo','design-export-png','design-export-svg'])assert.ok(main.includes(value),value);
+ assert.match(css,/\.design-layout/);
+ assert.match(main,/barkalmo\.creative-studio\.design\.v1/);
+});
+test("Creative Studio keeps document and image tools while describing browser-local storage honestly",()=>{
+ assert.match(main,/function renderCv/);assert.match(main,/function renderLetter/);assert.match(main,/function renderImage/);
+ assert.match(main,/cloud sync, AI generation, collaboration, publishing and paid usage controls are still pending/i);
+});
