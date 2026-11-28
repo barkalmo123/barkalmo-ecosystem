@@ -661,6 +661,7 @@ function App() {
 
   const [running, setRunning] =
     useState(false);
+  const executionCancelledRef = useRef(false);
     const [runtimes, setRuntimes] =
   useState([]);
 
@@ -1376,8 +1377,17 @@ const [backendReady, setBackendReady] =
 }
 
 
+function stopCode() {
+  if (!running) return;
+  executionCancelledRef.current = true;
+  setRunning(false);
+  setExecutionOutput(previous => [...previous, "Stopping execution…"]);
+  addTerminal("■ Stop requested. The active browser worker will be terminated when its current execution settles.");
+}
+
 async function runCode() {
   if (running) return;
+  executionCancelledRef.current = false;
   if (!activeFile) { addTerminal("⚠ No file is open."); return; }
 
   const runtime = runtimes.find(item => item.id === selectedLanguage.id);
@@ -1438,6 +1448,7 @@ async function runCode() {
       let cloudResult = null;
       while (Date.now() < deadline) {
         await new Promise(resolve => window.setTimeout(resolve, 1000));
+        if (executionCancelledRef.current) return;
         cloudResult = await cloudApi.getRuntimeJob(cloudToken, submitted.jobToken);
         if (["completed", "failed", "cancelled", "timeout", "error"].includes(String(cloudResult?.status || "").toLowerCase())) break;
       }
@@ -1461,6 +1472,7 @@ async function runCode() {
       });
     }
 
+    if (executionCancelledRef.current) return;
     const lines = [];
     if (result.stdout) lines.push("OUTPUT", ...String(result.stdout).replace(/\r/g, "").split("\n"));
     if (result.stderr) lines.push("ERROR", ...String(result.stderr).replace(/\r/g, "").split("\n"));
