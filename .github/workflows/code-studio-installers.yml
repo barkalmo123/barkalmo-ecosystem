@@ -28,7 +28,7 @@ jobs:
           cache-dependency-path: products/code-studio/source/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
       - name: Build NSIS and MSI installers
         run: npm run tauri build -- --bundles nsis,msi
       - name: Upload Windows installers
@@ -59,6 +59,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
       - name: Install Android SDK components
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
