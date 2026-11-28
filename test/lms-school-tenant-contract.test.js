@@ -1,12 +1,12 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
-const path=require("node:path");
-const modulePath=path.join(__dirname,"../products/lms-school/source/tenant-management.cjs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+const modulePath=path.join(process.cwd(),"../products/lms-school/source/tenant-management.cjs");
 const source=fs.readFileSync(modulePath,"utf8");
-const server=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/server.js"),"utf8");
-const ui=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/public/api.js"),"utf8");
-const schema=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/migrations/001_multi_tenant_school_management.sql"),"utf8");
+const server=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/server.js"),"utf8");
+const ui=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/public/api.js"),"utf8");
+const schema=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/migrations/001_multi_tenant_school_management.sql"),"utf8");
 test("LMS tenant service exposes only allowlisted school resource fields",()=>{
  assert.match(source,/const RESOURCES = Object\.freeze/);
  assert.match(source,/school_id:req\.school\.id/);
