@@ -1,6 +1,6 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
 const main=fs.readFileSync("src/studio/main.js","utf8");
 const css=fs.readFileSync("src/studio/studio.css","utf8");
 test("Creative Studio includes a layered visual design canvas and common exports",()=>{
