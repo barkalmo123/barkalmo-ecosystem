@@ -94,3 +94,23 @@ test("featured vacancy promotion does not bypass fixed-price checkout",async()=>
  assert.equal(response.status,402);assert.equal((await response.json()).error.code,"FEATURED_VACANCY_PAYMENT_REQUIRED");
  assert.equal(statements.some(x=>x.sql.includes("update careers_private.vacancies set is_featured")),false);
 });
+
+test("candidate vacancy matching returns explainable evidence for general vacancy requirements",async()=>{
+ const pool={query:async(sql)=>{
+  if(sql.includes("select profile from careers_private.candidate_profiles"))return {rows:[{profile:{education:"BSc",skills:["SQL"]}}]};
+  if(sql.includes("select id,title,department,employment_type,location,description,requirements,closing_at"))return {rows:[{id:"v1",title:"Analyst",requirements:{items:["SQL","BSc","Python"]}}]};
+  return {rows:[]};
+ },connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-candidate-api"},request({pathname:"/api/careers/me/matches"}));
+ assert.equal(response.status,200);const [match]=(await response.json()).data;
+ assert.equal(match.percentage,67);assert.equal(match.matchedEvidence.length,2);assert.deepEqual(match.gaps.map(x=>x.criterion),["Python"]);assert.match(match.scoringNote,/not a hiring decision/i);
+});
+test("candidate CV upload route delegates to the shared private file service",async()=>{
+ let received;
+ const cvService={async createUpload(input){received=input;return {fileId:"cv1",uploadUrl:"https://storage.example/upload"};}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool,cvService});
+ const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/me/cv/upload-url",body:new TextEncoder().encode(JSON.stringify({fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:1024}))}));
+ assert.equal(response.status,201);assert.equal(received.ownerId,id);assert.equal((await response.json()).data.fileId,"cv1");
+});
