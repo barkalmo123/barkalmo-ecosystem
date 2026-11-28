@@ -19,3 +19,9 @@ test("weighted vacancy criteria return explainable categories and mandatory gaps
  assert.deepEqual(result.missingMandatory,["Python"]);
  assert.equal(result.eligible,false);
 });
+
+test("vacancies without criteria are not assigned a misleading zero match",()=>{
+ const result=assessCandidateVacancy({skills:["SQL"]},{});
+ assert.equal(result.percentage,null);
+ assert.equal(result.eligible,false);
+});
