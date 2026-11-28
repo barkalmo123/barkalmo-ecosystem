@@ -51,7 +51,7 @@ class WasiExecutionTests(unittest.TestCase):
         result = _execute_wat(source)
 
         self.assertEqual(result["status"], "failed")
-        self.assertEqual(result["exit_code"], 7)
+        self.assertEqual(result["exit_code"], 7, result["message"])
 
     @unittest.skipUnless(shutil.which("clang"), "WASI SDK clang is not installed in this test environment")
     def test_c_program_compiles_and_runs(self):
