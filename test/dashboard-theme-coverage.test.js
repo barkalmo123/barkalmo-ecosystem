@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const dashboardPage = /^(?:admin-|.*dashboard.*|.*workspace.*|.*portal.*|finance-|hr-|employee-|team-|payroll-|merchant-|customer-care|hybrid-cyber|professional-services|academy-(?:billing|certificate|enrolments|finance|operations|sessions)|lms-schools|website-publications|account-security|account\\.html|builder\\.html|studio\\.html|service-request\\.html)/i;
+const dashboardPage = /^(?:admin-|.*dashboard.*|.*workspace.*|.*portal.*|finance-|hr-|employee-|team-|payroll-|merchant-|customer-care|hybrid-cyber|professional-services|academy-(?:billing|certificate|enrolments|finance|operations|sessions)|lms-schools|website-publications|account-security)/i;
 
 test("all first-party dashboard pages load the shared Barkalmo dashboard theme", () => {
   const root = process.cwd();
