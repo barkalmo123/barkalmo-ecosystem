@@ -101,7 +101,7 @@ def execute_rust(source: str, stdin: str = "", files: list[Any] | None = None,
 
         stdin_path = root / "stdin.txt"
         stdin_path.write_text(stdin, encoding="utf-8")
-        result = _run_wasm(wasm.read_bytes(), root / "stdout.txt", root / "stderr.txt", stdin_path)
+        result = _run_wasm(wasm.read_bytes(), root / "stdout.txt", root / "stderr.txt", stdin_path, memory_limit_bytes=None)
         result["compile_output"] = diagnostics
         result["time_ms"] = round((time.monotonic() - started) * 1000, 2)
         return result
