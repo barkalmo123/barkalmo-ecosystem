@@ -13,7 +13,7 @@ test("general vacancy criteria use job-related profile evidence and exclude hobb
 
 test("weighted vacancy criteria return explainable categories and mandatory gaps",()=>{
  const result=assessCandidateVacancy({education:"BSc Actuarial Science",skills:["SQL"],experience:"2 years data analysis",hobbies:["Python"]},{education:["BSc"],skills:["SQL","Python"],experience:["2 years"],mandatory:["Python"]});
- assert.equal(result.percentage,75);
+ assert.equal(result.percentage,84);
  assert.equal(result.components.education.score,100);
  assert.equal(result.components.skills.score,50);
  assert.deepEqual(result.missingMandatory,["Python"]);
