@@ -23,7 +23,7 @@ function shell() {
       </header>
       <main class="studio-main">
         <section class="studio-hero">
-          <div><span class="studio-eyebrow">CREATE WITH BARKALMO</span><h1>Your ideas, <em>professionally presented.</em></h1><p>Build your CV, prepare an application letter and edit images in one workspace.</p></div>
+          <div><span class="studio-eyebrow">CREATE WITH BARKALMO</span><h1>Your ideas, <em>professionally presented.</em></h1><p>Build professional documents, edit images and create layered visual designs in one workspace.</p></div>
           <div class="studio-orbit"><span>CV</span><span>AI</span><span>IMG</span><b>b</b></div>
         </section>
         <div class="studio-tabs" role="tablist" aria-label="Creative tools">
@@ -33,7 +33,7 @@ function shell() {
           <button data-tab="canvas" role="tab">Design studio</button>
         </div>
         <section id="studio-workspace" class="studio-workspace"></section>
-        <p class="studio-footnote">Prototype workspace: files and drafts stay in this browser. Account sync, AI generation, cloud storage, subscriptions and paid usage enforcement are not connected yet.</p>
+        <p class="studio-footnote">The design canvas supports layers, text, shapes, imported images and PNG / SVG exports. Drafts remain in this browser; cloud sync, AI generation, collaboration, publishing and paid usage controls are still pending.</p>
       </main>
       <footer class="studio-footer"><span>Learn. Innovate. Create.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
     </div>`;
@@ -214,7 +214,7 @@ function renderCanvas(workspace){
    <div class="design-layers"><strong>Layers</strong><div id="design-layer-list"></div></div>
   </section>
  </div>`;
- const canvas=workspace.querySelector("#design-canvas"),ctx=canvas.getContext("2d");
+ const canvas=workspace.querySelector("#design-canvas"),ctx=canvas.getContext("2d"),imageCache=new Map();
  const selected=()=>design.layers.find(x=>x.id===design.selected)||null;
  const record=()=>{design.history=design.history.slice(0,design.historyIndex+1);design.history.push(cloneDesign());if(design.history.length>40)design.history.shift();design.historyIndex=design.history.length-1;};
  const applySnapshot=s=>{design.width=s.width;design.height=s.height;design.background=s.background;design.layers=s.layers;design.selected=s.selected;sync();};
@@ -227,7 +227,7 @@ function renderCanvas(workspace){
    if(layer.type==="rect"){ctx.fillRect(layer.x,layer.y,layer.width,layer.height);if(layer.outline){ctx.strokeRect(layer.x,layer.y,layer.width,layer.height);}}
    if(layer.type==="circle"){ctx.beginPath();ctx.arc(layer.x,layer.y,layer.radius,0,Math.PI*2);ctx.fill();}
    if(layer.type==="line"){ctx.beginPath();ctx.moveTo(layer.x,layer.y);ctx.lineTo(layer.x2,layer.y2);ctx.stroke();}
-   if(layer.type==="image"&&layer.src){const img=new Image();img.onload=()=>{ctx.save();ctx.globalAlpha=layer.opacity??1;ctx.drawImage(img,layer.x,layer.y,layer.width,layer.height);ctx.restore();};img.src=layer.src;}
+   if(layer.type==="image"&&layer.src){let img=imageCache.get(layer.id);if(img&&img.complete&&img.naturalWidth)ctx.drawImage(img,layer.x,layer.y,layer.width,layer.height);else if(!img){img=new Image();imageCache.set(layer.id,img);img.onload=()=>draw();img.src=layer.src;}}
    ctx.restore();
    if(layer.id===design.selected){ctx.save();ctx.strokeStyle="#287bd1";ctx.lineWidth=3;ctx.setLineDash([9,6]);const b=bounds(layer);ctx.strokeRect(b.x-7,b.y-7,b.w+14,b.h+14);ctx.restore();}
   }
@@ -235,7 +235,7 @@ function renderCanvas(workspace){
  const bounds=l=>{if(l.type==="rect"||l.type==="image")return{x:l.x,y:l.y,w:l.width,h:l.height};if(l.type==="circle")return{x:l.x-l.radius,y:l.y-l.radius,w:l.radius*2,h:l.radius*2};if(l.type==="line")return{x:Math.min(l.x,l.x2),y:Math.min(l.y,l.y2),w:Math.abs(l.x2-l.x),h:Math.abs(l.y2-l.y)};ctx.save();ctx.font=(l.fontWeight||"600")+" "+l.fontSize+"px "+l.fontFamily;const w=Math.max(40,...String(l.text||"").split("\n").map(x=>ctx.measureText(x).width));ctx.restore();return{x:l.x,y:l.y,w,h:l.fontSize*1.25*Math.max(1,String(l.text||"").split("\n").length)};};
  const hit=(x,y)=>{for(let i=design.layers.length-1;i>=0;i--){const b=bounds(design.layers[i]);if(x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8)return design.layers[i];}return null;};
  const renderLayers=()=>{const box=workspace.querySelector("#design-layer-list");box.innerHTML=design.layers.map(l=>'<button class="design-layer '+(l.id===design.selected?'selected':'')+'" data-layer="'+l.id+'">'+l.type.toUpperCase()+' · '+escapeHtml(l.name||l.text||l.id)+'</button>').reverse().join("")||'<span class="studio-note">No layers yet.</span>';};
- const add=(layer)=>{record();layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;sync();};
+ const add=(layer)=>{layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;record();sync();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
  const selectedText=()=>{const l=selected();if(l?.type==="text")workspace.querySelector("#design-text").value=l.text;};
  workspace.querySelector("#design-add-text").onclick=()=>{const text=workspace.querySelector("#design-text").value.trim();if(!text)return alert("Enter text first.");add({type:"text",name:"Text",text,x:90,y:90,fontSize:Number(workspace.querySelector("#design-font-size").value)||64,fontFamily:workspace.querySelector("#design-font").value,color:workspace.querySelector("#design-color").value});};
@@ -244,19 +244,19 @@ function renderCanvas(workspace){
  workspace.querySelector("#design-add-line").onclick=()=>add({type:"line",name:"Line",x:100,y:100,x2:500,y2:100,color:workspace.querySelector("#design-color").value});
  workspace.querySelector("#design-add-image").onclick=()=>workspace.querySelector("#design-image-file").click();
  workspace.querySelector("#design-image-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>3*1024*1024)return alert("Choose a PNG, JPEG or WebP image up to 3 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>add({type:"image",name:file.name,src:reader.result,x:80,y:80,width:Math.min(520,img.width),height:Math.min(420,img.height)});img.src=reader.result;};reader.readAsDataURL(file);};
- workspace.querySelector("#design-background").oninput=e=>{design.background=e.target.value;draw();};
- workspace.querySelector("#design-width").onchange=e=>{const n=Math.max(320,Math.min(3000,Number(e.target.value)||1200));record();design.width=n;sync();};
- workspace.querySelector("#design-height").onchange=e=>{const n=Math.max(320,Math.min(3000,Number(e.target.value)||800));record();design.height=n;sync();};
- workspace.querySelector("#design-preset").onchange=e=>{const v=e.target.value;if(v==="custom")return;const [w,h]=v.split("x").map(Number);record();design.width=w;design.height=h;sync();};
+ workspace.querySelector("#design-background").oninput=e=>{design.background=e.target.value;draw();};workspace.querySelector("#design-background").onchange=()=>record();
+ workspace.querySelector("#design-width").onchange=e=>{const n=Math.max(320,Math.min(3000,Number(e.target.value)||1200));design.width=n;record();sync();};
+ workspace.querySelector("#design-height").onchange=e=>{const n=Math.max(320,Math.min(3000,Number(e.target.value)||800));design.height=n;record();sync();};
+ workspace.querySelector("#design-preset").onchange=e=>{const v=e.target.value;if(v==="custom")return;const [w,h]=v.split("x").map(Number);design.width=w;design.height=h;record();sync();};
  workspace.querySelector("#design-undo").onclick=()=>{if(design.historyIndex<=0)return;design.historyIndex--;applySnapshot(design.history[design.historyIndex]);};
  workspace.querySelector("#design-redo").onclick=()=>{if(design.historyIndex>=design.history.length-1)return;design.historyIndex++;applySnapshot(design.history[design.historyIndex]);};
- workspace.querySelector("#design-delete").onclick=()=>{if(!selected())return;record();design.layers=design.layers.filter(x=>x.id!==design.selected);design.selected=null;sync();};
+ workspace.querySelector("#design-delete").onclick=()=>{if(!selected())return;design.layers=design.layers.filter(x=>x.id!==design.selected);design.selected=null;record();sync();};
  workspace.querySelector("#design-duplicate").onclick=()=>{const l=selected();if(!l)return;const copy={...l,id:undefined,name:(l.name||l.type)+" copy",x:l.x+30,y:l.y+30};add(copy);};
- workspace.querySelector("#design-front").onclick=()=>{const i=design.layers.findIndex(x=>x.id===design.selected);if(i<0||i===design.layers.length-1)return;record();const [l]=design.layers.splice(i,1);design.layers.push(l);sync();};
- workspace.querySelector("#design-back").onclick=()=>{const i=design.layers.findIndex(x=>x.id===design.selected);if(i<=0)return;record();const [l]=design.layers.splice(i,1);design.layers.unshift(l);sync();};
+ workspace.querySelector("#design-front").onclick=()=>{const i=design.layers.findIndex(x=>x.id===design.selected);if(i<0||i===design.layers.length-1)return;const [l]=design.layers.splice(i,1);design.layers.push(l);record();sync();};
+ workspace.querySelector("#design-back").onclick=()=>{const i=design.layers.findIndex(x=>x.id===design.selected);if(i<=0)return;const [l]=design.layers.splice(i,1);design.layers.unshift(l);record();sync();};
  workspace.querySelector("#design-save").onclick=()=>{try{localStorage.setItem("barkalmo.creative-studio.design.v1",JSON.stringify(cloneDesign()));workspace.querySelector("#design-save").textContent="Saved in this browser";}catch{alert("This design is too large for browser storage. Export the PNG or reduce image sizes.");}};
  workspace.querySelector("#design-restore").onclick=()=>{try{const s=JSON.parse(localStorage.getItem("barkalmo.creative-studio.design.v1")||"null");if(!s)return alert("No saved design found.");record();applySnapshot(s);}catch{alert("Saved design could not be restored.");}};
- workspace.querySelector("#design-export-png").onclick=()=>canvas.toBlob(blob=>blob&&download(blob,"barkalmo-design.png"),"image/png");
+ workspace.querySelector("#design-export-png").onclick=async()=>{await Promise.all(design.layers.filter(l=>l.type==="image"&&l.src).map(l=>new Promise(resolve=>{let img=imageCache.get(l.id);if(img&&img.complete&&img.naturalWidth)return resolve();if(!img){img=new Image();imageCache.set(l.id,img);}img.onload=resolve;img.onerror=resolve;img.src=l.src;})));draw();canvas.toBlob(blob=>blob&&download(blob,"barkalmo-design.png"),"image/png");};
  workspace.querySelector("#design-export-svg").onclick=()=>{
   const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const elements=design.layers.map(l=>{if(l.type==="text")return '<text x="'+l.x+'" y="'+l.y+'" fill="'+esc(l.color)+'" font-family="'+esc(l.fontFamily)+'" font-size="'+l.fontSize+'" font-weight="'+(l.fontWeight||600)+'">'+String(l.text||"").split("\n").map((t,i)=>'<tspan x="'+l.x+'" dy="'+(i?l.fontSize*1.2:0)+'">'+esc(t)+'</tspan>').join("")+'</text>';if(l.type==="rect")return '<rect x="'+l.x+'" y="'+l.y+'" width="'+l.width+'" height="'+l.height+'" fill="'+esc(l.color)+'"/>';if(l.type==="circle")return '<circle cx="'+l.x+'" cy="'+l.y+'" r="'+l.radius+'" fill="'+esc(l.color)+'"/>';if(l.type==="line")return '<line x1="'+l.x+'" y1="'+l.y+'" x2="'+l.x2+'" y2="'+l.y2+'" stroke="'+esc(l.color)+'" stroke-width="5"/>';if(l.type==="image")return '<image href="'+l.src+'" x="'+l.x+'" y="'+l.y+'" width="'+l.width+'" height="'+l.height+'" preserveAspectRatio="none"/>';return "";}).join("");
@@ -269,9 +269,9 @@ function renderCanvas(workspace){
  canvas.onpointermove=e=>{if(!drag)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=selected();if(!l)return;l.x=x-drag.dx;l.y=y-drag.dy;if(l.type==="line"){const dx=l.x-(drag.origin.layers.find(x=>x.id===l.id).x);const dy=l.y-(drag.origin.layers.find(x=>x.id===l.id).y);l.x2=drag.origin.layers.find(x=>x.id===l.id).x2+dx;l.y2=drag.origin.layers.find(x=>x.id===l.id).y2+dy;}draw();};
  canvas.onpointerup=()=>{if(drag){record();drag=null;renderLayers();}};
  canvas.onpointercancel=()=>{if(drag){drag=null;}};
- workspace.querySelector("#design-color").oninput=e=>{const l=selected();if(l){l.color=e.target.value;draw();}};
- workspace.querySelector("#design-font-size").onchange=e=>{const l=selected();if(l?.type==="text"){record();l.fontSize=Math.max(8,Math.min(220,Number(e.target.value)||64));draw();}};
- workspace.querySelector("#design-text").onchange=e=>{const l=selected();if(l?.type==="text"){record();l.text=e.target.value;draw();renderLayers();}};
+ workspace.querySelector("#design-color").oninput=e=>{const l=selected();if(l){l.color=e.target.value;draw();}};workspace.querySelector("#design-color").onchange=()=>record();
+ workspace.querySelector("#design-font-size").onchange=e=>{const l=selected();if(l?.type==="text"){l.fontSize=Math.max(8,Math.min(220,Number(e.target.value)||64));record();draw();}};
+ workspace.querySelector("#design-text").onchange=e=>{const l=selected();if(l?.type==="text"){l.text=e.target.value;record();draw();renderLayers();}};
  record();sync();
 }
 
