@@ -176,6 +176,7 @@ app.get('/downloads/:platform', (req, res) => {
   return res.redirect(302, target);
 });
 const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 30 });
+const aiTestLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 3, standardHeaders: true, legacyHeaders: false });
 const sign = u => jwt.sign({ id: u.id, username: u.username, role: u.role }, E.JWT_SECRET, { expiresIn: '7d' });
 const clean = (s, n = 60) => String(s || '').trim().slice(0, n);
 const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
@@ -465,6 +466,7 @@ app.delete('/api/groups/:id', auth, need('groups'), h(async (req, res) => {
 const PROFILE = 'id, username, display_name, bio, email, phone, role';
 app.get('/api/me', auth, h(async (req, res) => res.json(await one(`SELECT ${PROFILE}, perms, ai_auto_reply FROM users WHERE id=$1`, [req.user.id]))));
 app.get('/api/ai/status',auth,h(async(_req,res)=>{const config=aiConfiguration();res.json({configured:config.configured,missing:config.missing,appId:config.appId,features:{privateChat:true,groupMentions:true,privateAutoReply:true}});}));
+app.post('/api/ai/test',auth,adminOnly,aiTestLimit,h(async(req,res)=>{const reply=await barkalmoAI({userId:req.user.id,message:'Reply with the single word OK.',history:[]});res.json({ok:true,reply});}));
 app.get('/api/ai/settings',auth,h(async(req,res)=>{const u=await one('SELECT ai_auto_reply FROM users WHERE id=$1',[req.user.id]);res.json({autoReply:!!u.ai_auto_reply});}));
 app.put('/api/ai/settings',auth,h(async(req,res)=>{const enabled=!!req.body.autoReply;await q('UPDATE users SET ai_auto_reply=$1 WHERE id=$2',[enabled,req.user.id]);res.json({ok:true,autoReply:enabled});}));
 app.get('/api/ai/chat',auth,h(async(req,res)=>{if(!AI_ASSISTANT_GROUP_ID)return res.status(503).json({error:'AI Assistant is initializing.'});const rows=await q('SELECT id,role,body,ts FROM ai_private_messages WHERE user_id=$1 ORDER BY id DESC LIMIT 100',[req.user.id]);res.json(rows.reverse());}));
