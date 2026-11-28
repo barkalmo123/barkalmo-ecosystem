@@ -111,4 +111,5 @@ jobs:
           files: release-assets/**/*
       - name: Explain artifact-only result
         if: ${{ secrets.RELEASES_TOKEN == '' }}
+        working-directory: .
         run: echo "Installers built successfully as workflow artifacts. Configure RELEASES_TOKEN to publish them to the public downloads repository."
