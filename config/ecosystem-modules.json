@@ -49,8 +49,8 @@
       "id": "lms-school",
       "name": "LMS School",
       "group": "Learning",
-      "description": "A separate school learning and administration product for institutions, teachers, learners and parents.",
-      "status": "planned",
+      "description": "Multi-institution school management with school registration, paid or complimentary entitlements, school-owned academic structures, student and staff records, fees, attendance, assessments and assigned staff permissions.",
+      "status": "foundation",
       "publicPath": "/services/lms-school/",
       "keywords": [
         "school management system",
