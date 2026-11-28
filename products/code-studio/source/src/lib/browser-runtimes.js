@@ -2,27 +2,42 @@ const PYODIDE_VERSION = "0.27.7";
 const SQLJS_VERSION = "1.13.0";
 const TYPESCRIPT_VERSION = "5.8.3";
 
-function loadScript(src) {
+function loadScript(src, signal) {
+  throwIfAborted(signal);
   return new Promise((resolve, reject) => {
+    let settled = false;
     let script = document.querySelector('script[data-barkalmo-src="' + src + '"]');
-    if (script?.dataset.loaded === "true") return resolve();
+    const cleanup = () => signal?.removeEventListener("abort", onAbort);
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (error) reject(error); else resolve();
+    };
+    const onAbort = () => {
+      if (script && !script.dataset.loaded) script.remove();
+      finish(abortError());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) return onAbort();
+    if (script?.dataset.loaded === "true") return finish();
     if (script?.dataset.failed === "true") {
       script.remove();
       script = null;
     }
     if (script) {
-      script.addEventListener("load", resolve, { once: true });
-      script.addEventListener("error", () => reject(new Error("Could not load runtime script: " + src)), { once: true });
+      script.addEventListener("load", () => finish(), { once: true });
+      script.addEventListener("error", () => finish(new Error("Could not load runtime script: " + src)), { once: true });
       return;
     }
     script = document.createElement("script");
     script.src = src;
     script.async = true;
     script.dataset.barkalmoSrc = src;
-    script.onload = () => { script.dataset.loaded = "true"; resolve(); };
+    script.onload = () => { script.dataset.loaded = "true"; finish(); };
     script.onerror = () => {
       script.dataset.failed = "true";
-      reject(new Error("Could not download the browser runtime. Check the connection, content blockers, and site security policy, then retry."));
+      finish(new Error("Could not download the browser runtime. Check the connection, content blockers, and site security policy, then retry."));
     };
     document.head.appendChild(script);
   });
@@ -49,7 +64,6 @@ async function runJavaScript(source, signal) {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
       signal?.removeEventListener("abort", onAbort);
       worker.terminate();
       dispose();
@@ -82,6 +96,7 @@ async function runPython(source, signal) {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
       worker.terminate();
       dispose();
       if (error) reject(error); else resolve(result);
@@ -122,15 +137,20 @@ async function runTypeScript(source, signal) {
   return { ...result, message: "TypeScript was transpiled in the browser and executed in a Web Worker." };
 }
 
-async function runSql(source) {
-  await loadScript(`https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/sql-wasm.js`);
+async function runSql(source, signal) {
+  throwIfAborted(signal);
+  await loadScript(`https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/sql-wasm.js`, signal);
+  throwIfAborted(signal);
   if (typeof window.initSqlJs !== "function") throw new Error("SQLite runtime script loaded, but initSqlJs was not exposed.");
   const SQL = await window.initSqlJs({
     locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/${file}`
   });
+  throwIfAborted(signal);
   const db = new SQL.Database();
   try {
+    throwIfAborted(signal);
     const statements = db.exec(source);
+    throwIfAborted(signal);
     const stdout = statements.map((statement, index) => {
       const rows = statement.values.map(row => Object.fromEntries(statement.columns.map((column, i) => [column, row[i]])));
       const header = statement.columns.join(" | ");
@@ -159,7 +179,7 @@ export async function runBrowserCode({ language, code, signal }) {
   if (language === "javascript") return runJavaScript(code, signal);
   if (language === "typescript") return runTypeScript(code, signal);
   if (language === "python") return runPython(code, signal);
-  if (language === "sql") return runSql(code);
+  if (language === "sql") return runSql(code, signal);
   if (language === "html" || language === "css") {
     return { success: true, previewHtml: htmlPreview(code, language), message: "HTML/CSS preview generated in the browser." };
   }
