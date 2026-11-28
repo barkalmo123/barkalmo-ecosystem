@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import catalogue from "../config/website-templates.example.json";
+import {readFileSync} from "node:fs";
+const catalogue=JSON.parse(readFileSync(new URL("../config/website-templates.example.json",import.meta.url),"utf8"));
 
 test("website template catalogue has unique named templates", () => {
   assert.equal(catalogue.schemaVersion, "1.0.0");
