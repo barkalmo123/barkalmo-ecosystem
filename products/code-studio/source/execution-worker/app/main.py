@@ -281,12 +281,12 @@ async def request_size_guard(request: Request, call_next):
     return await call_next(request)
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 async def root():
     return {"service": "Barkalmo Isolated Runtime Worker", "status": "online", "health": "/health"}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 async def health():
     return {
         "ok": True,
