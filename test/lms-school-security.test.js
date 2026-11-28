@@ -44,3 +44,15 @@ test("email validation rejects malformed addresses and whitespace", () => {
   assert.equal(isValidEmail("learner @example.org"), false);
   assert.equal(isValidEmail("learner@example"), false);
 });
+
+test("LMS server wires security controls into login, registration, auth and payment verification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const server = await readFile(new URL("../products/lms-school/source/server.js", import.meta.url), "utf8");
+  assert.equal((server.match(/app\.use\(cors/g) || []).length, 1);
+  assert.match(server, /createFixedWindowLimiter/);
+  assert.match(server, /app\.post\('\/api\/login',loginLimit/);
+  assert.match(server, /app\.post\('\/api\/register',registrationLimit/);
+  assert.match(server, /jwt\.verify\(header\.slice\(7\),process\.env\.JWT_SECRET,\{algorithms:\['HS256'\]\}\)/);
+  assert.match(server, /safeCompareHex\(signature,expected\)/);
+  assert.match(server, /String\(m\.reg_no\)!==String\(expectedReg\)/);
+});
