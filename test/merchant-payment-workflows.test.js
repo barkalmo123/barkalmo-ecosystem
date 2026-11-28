@@ -104,7 +104,7 @@ test("merchant application rejects an explicitly requested shop URL already rese
 test("merchant application adds a deterministic suffix when an automatic email handle is already taken",async()=>{
  let collisionChecks=0;const pool={query:async(sql)=>{if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:++collisionChecks===1?[{exists:1}]:[]};if(sql.includes("insert into commerce.merchant_applications"))return {rows:[{applicationId:"app-abcdef",businessName:"Kiti Market",preferredSubdomain:"ktixz-abcdef",status:"submitted",submittedAt:"now"}]};return {rows:[]};}};
  const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
- const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"KtiXz@example.com",contactPhone:"+254700000002"})));
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",applicantName:"Kiti Owner",storeType:"physical",contactEmail:"KtiXz@example.com",contactPhone:"+254700000002"})));
  assert.equal(out.status,201);assert.equal(out.body.data.storeUrl,"https://ktixz-abcdef.barkalmo.co.ke");
 });
 
