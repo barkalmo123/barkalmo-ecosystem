@@ -91,14 +91,14 @@ const onboardingRoute={id:"merchant-onboarding-api",productId:"business-eshops"}
 test("merchant application immediately reserves a unique email-based Barkalmo shop URL",async()=>{
  const statements=[];const pool={query:async(sql,values)=>{statements.push({sql,values});if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:[]};if(sql.includes("insert into commerce.merchant_applications"))return {rows:[{applicationId:"app-abcdef",businessName:"Kiti Market",preferredSubdomain:"ktixz",status:"submitted",submittedAt:"now"}]};return {rows:[]};}};
  const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
- const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"KtiXz@example.com",contactPhone:"+254700000000",description:"Retail business"})));
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Kiti Market",businessType:"sole-proprietor",countryCode:"KE",applicantName:"Kiti Owner",storeType:"physical",contactEmail:"KtiXz@example.com",contactPhone:"+254700000000",description:"Retail business"})));
  assert.equal(out.status,201);assert.equal(out.body.data.storeUrl,"https://ktixz.barkalmo.co.ke");assert.equal(out.body.data.application.preferredSubdomain,"ktixz");
  const insert=statements.find(x=>x.sql.includes("insert into commerce.merchant_applications"));assert.equal(insert.values[8],"ktixz");
 });
 test("merchant application rejects an explicitly requested shop URL already reserved",async()=>{
  const pool={query:async sql=>{if(sql.includes("where applicant_account_id=$1"))return {rows:[]};if(sql.includes("select 1 from commerce.merchant_applications"))return {rows:[{exists:1}]};return {rows:[]};}};
  const dispatch=createMerchantOnboardingDispatch({pool,idFactory:()=>"app-abcdef"});
- const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Another Shop",businessType:"sole-proprietor",countryCode:"KE",contactEmail:"owner@example.com",contactPhone:"+254700000001",preferredSubdomain:"ktixz"})));
+ const out=await json(await dispatch(onboardingRoute,req("POST","/v1/merchant/applications",{businessName:"Another Shop",businessType:"sole-proprietor",countryCode:"KE",applicantName:"Another Owner",storeType:"physical",contactEmail:"owner@example.com",contactPhone:"+254700000001",preferredSubdomain:"ktixz"})));
  assert.equal(out.status,409);assert.equal(out.body.error.code,"SUBDOMAIN_UNAVAILABLE");
 });
 test("merchant application adds a deterministic suffix when an automatic email handle is already taken",async()=>{
