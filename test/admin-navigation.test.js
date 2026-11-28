@@ -12,7 +12,7 @@ test("only registered modules matching assigned permissions appear", () => {
 
 test("legacy or unregistered module permissions fail closed", () => {
   assert.deepEqual(
-    buildAdminNavigation(["admin:academy:courses:manage", "admin:reports:read"]),
+    buildAdminNavigation(["admin:reports:read", "admin:legacy:manage"]),
     []
   );
 });
