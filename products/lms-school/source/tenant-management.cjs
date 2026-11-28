@@ -1,17 +1,17 @@
 const crypto = require("crypto");
 
 const RESOURCES = Object.freeze({
-  classes: { table: "school_classes", roles: ["owner","school_admin","principal","registrar","teacher"], fields: ["name","level","stream","capacity","class_teacher_id","active"] },
-  subjects: { table: "school_subjects", roles: ["owner","school_admin","principal","teacher"], fields: ["code","name","level","category","active"] },
-  feeStructures: { table: "school_fee_structures", roles: ["owner","school_admin","principal","bursar"], fields: ["name","class_id","academic_year_id","term_id","currency","amount","due_on","active"] },
-  academicYears: { table: "school_academic_years", roles: ["owner","school_admin","principal"], fields: ["name","starts_on","ends_on","is_current"] },
-  terms: { table: "school_terms", roles: ["owner","school_admin","principal"], fields: ["academic_year_id","name","starts_on","ends_on"] },
-  students: { table: "school_students", roles: ["owner","school_admin","principal","registrar","teacher"], fields: ["admission_number","first_name","last_name","other_names","date_of_birth","gender","class_id","guardian_name","guardian_email","guardian_phone","status"] },
-  staff: { table: "school_staff", roles: ["owner","school_admin","principal"], fields: ["user_id","staff_number","first_name","last_name","email","phone","job_title","department","status"] },
-  attendance: { table: "school_attendance", roles: ["owner","school_admin","principal","teacher"], fields: ["student_id","class_id","attendance_date","status","notes"] },
-  assessments: { table: "school_assessments", roles: ["owner","school_admin","principal","teacher"], fields: ["title","subject_id","class_id","assessment_type","max_score","due_on"] },
-  results: { table: "school_results", roles: ["owner","school_admin","principal","teacher"], fields: ["assessment_id","student_id","score","feedback"] },
-  invoices: { table: "school_invoices", roles: ["owner","school_admin","principal","bursar"], fields: ["student_id","fee_structure_id","invoice_number","amount","balance","currency","due_on","status"] }
+  classes: { table: "school_classes", roles: ["owner","school_admin","principal","registrar","teacher"], readRoles:["owner","school_admin","principal","teacher"], writeRoles:["owner","school_admin","principal"], fields: ["name","level","stream","capacity","class_teacher_id","active"] },
+  subjects: { table: "school_subjects", roles: ["owner","school_admin","principal","teacher"], readRoles:["owner","school_admin","principal","teacher"], writeRoles:["owner","school_admin","principal"], fields: ["code","name","level","category","active"] },
+  feeStructures: { table: "school_fee_structures", roles: ["owner","school_admin","principal","bursar"], readRoles:["owner","school_admin","principal","bursar"], writeRoles:["owner","school_admin","bursar"], fields: ["name","class_id","academic_year_id","term_id","currency","amount","due_on","active"] },
+  academicYears: { table: "school_academic_years", roles: ["owner","school_admin","principal"], readRoles:["owner","school_admin","principal"], writeRoles:["owner","school_admin","principal"], fields: ["name","starts_on","ends_on","is_current"] },
+  terms: { table: "school_terms", roles: ["owner","school_admin","principal"], readRoles:["owner","school_admin","principal"], writeRoles:["owner","school_admin","principal"], fields: ["academic_year_id","name","starts_on","ends_on"] },
+  students: { table: "school_students", roles: ["owner","school_admin","principal","registrar","teacher"], readRoles:["owner","school_admin","principal","registrar","teacher"], writeRoles:["owner","school_admin","principal","registrar"], fields: ["admission_number","first_name","last_name","other_names","date_of_birth","gender","class_id","guardian_name","guardian_email","guardian_phone","status"] },
+  staff: { table: "school_staff", roles: ["owner","school_admin","principal"], readRoles:["owner","school_admin","principal"], writeRoles:["owner","school_admin"], fields: ["user_id","staff_number","first_name","last_name","email","phone","job_title","department","status"] },
+  attendance: { table: "school_attendance", roles: ["owner","school_admin","principal","teacher"], readRoles:["owner","school_admin","principal","teacher"], writeRoles:["owner","school_admin","principal","teacher"], fields: ["student_id","class_id","attendance_date","status","notes"] },
+  assessments: { table: "school_assessments", roles: ["owner","school_admin","principal","teacher"], readRoles:["owner","school_admin","principal","teacher"], writeRoles:["owner","school_admin","principal","teacher"], fields: ["title","subject_id","class_id","assessment_type","max_score","due_on"] },
+  results: { table: "school_results", roles: ["owner","school_admin","principal","teacher"], readRoles:["owner","school_admin","principal","teacher"], writeRoles:["owner","school_admin","principal","teacher"], fields: ["assessment_id","student_id","score","feedback"] },
+  invoices: { table: "school_invoices", roles: ["owner","school_admin","principal","bursar"], readRoles:["owner","school_admin","principal","bursar"], writeRoles:["owner","school_admin","bursar"], fields: ["student_id","fee_structure_id","invoice_number","amount","balance","currency","due_on","status"] }
 });
 const SUPERADMIN = "superadmin";
 const slugify = value => String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);
@@ -37,13 +37,15 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     if(error) throw error;
     return data || null;
   };
-  const tenant = (allowed=[], requireEntitlement=true) => async (req,res,next) => {
+  const tenant = (allowed=[], requireEntitlement=true, capability=null) => async (req,res,next) => {
     try {
       const schoolId=String(req.params.schoolId||"");
       if(!validUuid(schoolId)) return fail(res,400,"A valid school ID is required.");
       const member=await membership(req,schoolId);
       if(!member) return fail(res,403,"You are not a member of this school.");
-      if(member.role!==SUPERADMIN && allowed.length && !allowed.includes(member.role)) return fail(res,403,"Your school role cannot perform this action.");
+      const assigned=Array.isArray(member.permissions)?member.permissions:[];
+      if(member.role!==SUPERADMIN && assigned.length && !assigned.includes("*") && (!capability || !assigned.includes(capability))) return fail(res,403,"This action is not assigned to your school account.");
+      if(member.role!==SUPERADMIN && !assigned.length && allowed.length && !allowed.includes(member.role)) return fail(res,403,"Your school role cannot perform this action.");
       const {data:school,error}=await db.from("schools").select("*").eq("id",schoolId).maybeSingle();
       if(error) throw error;
       if(!school || school.status!=="active") return fail(res,403,"This school workspace is not active.");
@@ -182,6 +184,42 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     } catch(error) { console.error("School subscription verification failed",error.message); fail(res,500,"School subscription verification failed."); }
   });
 
+  app.get("/api/schools/:schoolId/members",signedIn,tenant(["owner","school_admin"],true,"lms:members:read"),async(req,res)=>{
+    const {data,error}=await db.from("school_memberships").select("user_id,role,status,permissions,created_at").eq("school_id",req.school.id).order("created_at");
+    if(error) return fail(res,500,"Could not load school members.");
+    const ids=(data||[]).map(x=>x.user_id);
+    const {data:users}=ids.length?await db.from("users").select("id,name,email").in("id",ids):{data:[]};
+    const byId=new Map((users||[]).map(x=>[x.id,x]));
+    res.json({members:(data||[]).map(x=>({...x,user:byId.get(x.user_id)||null}))});
+  });
+  app.post("/api/schools/:schoolId/members",signedIn,tenant(["owner","school_admin"],true,"lms:members:manage"),async(req,res)=>{
+    const email=String(req.body?.email||"").trim().toLowerCase(),role=String(req.body?.role||"");
+    const allowed=["school_admin","principal","bursar","registrar","teacher","learner","parent","auditor"];
+    if(!validEmail(email)||!allowed.includes(role)) return fail(res,400,"Provide an existing account email and an allowed school role.");
+    if(role==="school_admin"&&req.schoolMembership.role!=="owner"&&req.schoolMembership.role!==SUPERADMIN) return fail(res,403,"Only the school owner can appoint another school administrator.");
+    const {data:user,error:userError}=await db.from("users").select("id,email").eq("email",email).eq("status","approved").maybeSingle();
+    if(userError||!user) return fail(res,404,"The person must first create and activate a Barkalmo LMS account.");
+    const permissions=Array.isArray(req.body?.permissions)?req.body.permissions.map(x=>String(x).slice(0,100)).slice(0,80):[];
+    const {data,error}=await db.from("school_memberships").upsert({school_id:req.school.id,user_id:user.id,role,status:"active",permissions},{onConflict:"school_id,user_id"}).select("user_id,role,status,permissions").single();
+    if(error) return fail(res,400,"School membership could not be assigned.");
+    audit(req,"assign member role","school_memberships",user.id,{role,permissions});res.status(201).json({ok:true,membership:data});
+  });
+  app.patch("/api/schools/:schoolId/members/:userId",signedIn,tenant(["owner","school_admin"],true,"lms:members:manage"),async(req,res)=>{
+    if(!validUuid(req.params.userId)) return fail(res,400,"Invalid member ID.");
+    const role=String(req.body?.role||""),allowed=["school_admin","principal","bursar","registrar","teacher","learner","parent","auditor"];
+    const permissions=Array.isArray(req.body?.permissions)?req.body.permissions.map(x=>String(x).slice(0,100)).slice(0,80):[];
+    const patch={permissions};
+    if(role){if(!allowed.includes(role))return fail(res,400,"Invalid school role.");if(role==="school_admin"&&req.schoolMembership.role!=="owner"&&req.schoolMembership.role!==SUPERADMIN)return fail(res,403,"Only the school owner can appoint another school administrator.");patch.role=role;}
+    const {data,error}=await db.from("school_memberships").update(patch).eq("school_id",req.school.id).eq("user_id",req.params.userId).select("user_id,role,status,permissions").maybeSingle();
+    if(error||!data)return fail(res,404,"School member not found.");
+    audit(req,"update member permissions","school_memberships",req.params.userId,{role:data.role,permissions});res.json({membership:data});
+  });
+  app.delete("/api/schools/:schoolId/members/:userId",signedIn,tenant(["owner","school_admin"],true,"lms:members:manage"),async(req,res)=>{
+    if(req.params.userId===req.u.id) return fail(res,400,"You cannot remove your own school membership.");
+    const {data,error}=await db.from("school_memberships").delete().eq("school_id",req.school.id).eq("user_id",req.params.userId).select("user_id").maybeSingle();
+    if(error||!data)return fail(res,404,"School member not found.");
+    audit(req,"remove member","school_memberships",req.params.userId);res.json({ok:true});
+  });
   app.get("/api/schools/:schoolId/workspace",signedIn,tenant([],true),async(req,res)=>{
     const [{data:classes},{data:subjects},{data:years},{data:students},{data:staff},{data:entitlements}] = await Promise.all([
       db.from("school_classes").select("id,name,level,stream,active").eq("school_id",req.school.id).order("name"),
@@ -221,7 +259,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
       if(error||!data) return fail(res,404,"Record not found in this school.");
       audit(req,"update",key,data.id); res.json({item:data});
     });
-    app.delete(base+"/:id",signedIn,tenant(config.roles.filter(r=>["owner","school_admin","principal"].includes(r)),true),async(req,res)=>{
+    app.delete(base+"/:id",signedIn,tenant(config.deleteRoles||["owner","school_admin","principal"],true,"lms:"+key+":delete"),async(req,res)=>{
       if(!validUuid(req.params.id)) return fail(res,400,"Invalid record ID.");
       const {data,error}=await db.from(config.table).delete().eq("school_id",req.school.id).eq("id",req.params.id).select("id").maybeSingle();
       if(error||!data) return fail(res,404,"Record not found in this school.");
