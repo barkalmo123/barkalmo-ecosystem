@@ -1,4 +1,4 @@
-const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_-]*)+$/;
+const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9_-]*)+$/;
 
 export function validateSubscriptionRegistry(registry) {
   const errors = [];
