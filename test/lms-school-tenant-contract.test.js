@@ -4,6 +4,9 @@ const fs=require("node:fs");
 const path=require("node:path");
 const modulePath=path.join(__dirname,"../products/lms-school/source/tenant-management.cjs");
 const source=fs.readFileSync(modulePath,"utf8");
+const server=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/server.js"),"utf8");
+const ui=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/public/api.js"),"utf8");
+const schema=fs.readFileSync(path.join(__dirname,"../products/lms-school/source/migrations/001_multi_tenant_school_management.sql"),"utf8");
 test("LMS tenant service exposes only allowlisted school resource fields",()=>{
  assert.match(source,/const RESOURCES = Object\.freeze/);
  assert.match(source,/school_id:req\.school\.id/);
@@ -23,3 +26,7 @@ test("LMS tenant service scopes memberships and requires active entitlement",()=
  assert.match(source,/if\(requireEntitlement && !entitlement\)/);
  assert.match(source,/school status/);
 });
+
+test("LMS supports paid and gifted institutional entitlements with agreement approval",()=>{assert.match(source,/subscription\/initialize/);assert.match(source,/subscription\/verify/);assert.match(source,/entitlements\/gift/);assert.match(source,/management_agreement_reference/);assert.match(schema,/school_entitlements/);assert.match(schema,/school_subscription_payments/);});
+test("LMS school administrators can register and manage isolated institution records",()=>{assert.match(server,/schooladmin/);assert.match(server,/mountSchoolManagementRoutes/);assert.match(ui,/Institution setup/);assert.match(ui,/school-claim/);assert.match(source,/eq\("school_id",req\.school\.id\)/);});
+test("LMS school management supports membership roles and explicit capabilities",()=>{assert.match(source,/school_memberships/);assert.match(source,/lms:"\+key\+":read/);assert.match(source,/lms:members:manage/);assert.match(source,/permissions/);});
