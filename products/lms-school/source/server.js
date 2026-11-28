@@ -1,5 +1,7 @@
 const express=require('express'),cors=require('cors'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),crypto=require('crypto');
 const {createClient}=require('@supabase/supabase-js');
+const {safeCompareHex,createFixedWindowLimiter,isValidEmail}=require('./security.cjs');
+if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_KEY||!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw new Error('LMS requires Supabase credentials and a JWT_SECRET of at least 32 characters.');
 const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_KEY),app=express();
 const nodemailer=require('nodemailer');
 const gm=process.env.GMAIL_USER&&process.env.GMAIL_APP_PASSWORD?nodemailer.createTransport({service:'gmail',auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:15000}):null;
@@ -13,15 +15,31 @@ async function mailer(to,subject,text){const out={resend:false,gmail:false,err:{
  else{try{await viaResend(to,subject,text);out.resend=true}catch(e){why('resend',e);try{await viaGmail(to,subject,text);out.gmail=true}catch(e2){why('gmail',e2)}}}
  return out}
 app.use(cors());
+const allowedOrigins=new Set([process.env.APP_URL,...String(process.env.SCHOOL_ALLOWED_ORIGINS||'').split(',')].filter(Boolean).map(x=>x.replace(/\\/$/,'')));
+app.use(cors({origin(origin,callback){if(!origin||allowedOrigins.has(origin.replace(/\\/$/,'')))return callback(null,true);return callback(new Error('Origin not allowed'));}}));
+const loginLimit=createFixedWindowLimiter({windowMs:15*60*1000,max:10});
+const registrationLimit=createFixedWindowLimiter({windowMs:60*60*1000,max:5});
 // Paystack webhook needs the raw body, so it is registered before express.json()
 app.post('/api/paystack/webhook',express.raw({type:'*/*'}),async(q,s)=>{
- const h=crypto.createHmac('sha512',process.env.PAYSTACK_SECRET).update(q.body).digest('hex');
- if(h!==q.headers['x-paystack-signature'])return s.sendStatus(401);
- const e=JSON.parse(q.body);
- if(e.event==='charge.success'){const d=e.data,m=d.metadata||{};
-  await db.from('payments').upsert({reg_no:m.reg_no,amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});}
- s.sendStatus(200)});
+ try{
+  const secret=process.env.PAYSTACK_SECRET,signature=q.headers['x-paystack-signature'];
+  if(!secret||!signature)return s.sendStatus(401);
+  const expected=crypto.createHmac('sha512',secret).update(q.body).digest('hex');
+  if(!safeCompareHex(signature,expected))return s.sendStatus(401);
+  const e=JSON.parse(q.body.toString('utf8'));
+  if(e.event==='charge.success'){
+   const d=e.data,m=d?.metadata||{};
+   if(d?.status!=='success'||d?.currency!=='KES'||!Number.isSafeInteger(d.amount)||d.amount<=0||!m.reg_no||!d.reference)return s.sendStatus(400);
+   const{error}=await db.from('payments').upsert({reg_no:String(m.reg_no),amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});
+   if(error)throw error;
+  }
+  return s.sendStatus(200);
+ }catch(error){console.error('Paystack webhook rejected:',error.message);return s.sendStatus(400)}
+});
 app.use(express.json({limit:'8mb'}));
+const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h',algorithm:'HS256'});
+const auth=async(q,s,n)=>{try{const header=String(q.headers.authorization||'');if(!header.startsWith('Bearer '))return s.sendStatus(401);const{id}=jwt.verify(header.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});
+ const{data,error}=await db.from('users').select('*').eq('id',id).single();if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n()}catch{s.sendStatus(401)}};
 const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h'});
 const auth=async(q,s,n)=>{try{const{id}=jwt.verify((q.headers.authorization||'').slice(7),process.env.JWT_SECRET);
  const{data}=await db.from('users').select('*').eq('id',id).single();q.u=data;n()}catch{s.sendStatus(401)}};
@@ -40,12 +58,12 @@ async function barkalmoAI({ userId, message, history = [] }) {
  return{text:d.text||"",provider:d.provider,model:d.model,fallback_used:!!d.fallback_used,request_id:d.request_id};
 }
 
-app.post('/api/register',async(q,s)=>{const{role,name,email,cls,str,child_reg}=q.body;
- if(!['student','parent','teacher','board'].includes(role))return s.status(400).json({error:'bad role'});
- const{error}=await db.from('users').insert({role,name,email:email.toLowerCase(),cls,str,child_reg});
- if(!error)mailer(email.toLowerCase(),'We received your registration',`Hello ${name},\n\nWe received your registration as ${role}${cls?' ('+cls+' '+(str||'')+')':''}. The school will review it. When it is approved you will get another email with your registration number, which is your username and your first password.\n\nNo action is needed until then.`);s.json({ok:!error,error:error?.message})});
-
-app.post('/api/login',async(q,s)=>{const id=String(q.body.username||q.body.email||'').trim(),pw=String(q.body.password||'');
+app.post('/api/register',registrationLimit,async(q,s)=>{const{role,name,email,cls,str,child_reg}=q.body||{};
+ if(!['student','parent','teacher','board'].includes(role)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||!isValidEmail(email))return s.status(400).json({error:'Provide a valid name, email and registration role.'});
+ const normalizedEmail=email.trim().toLowerCase();
+ const{error}=await db.from('users').insert({role,name:name.trim(),email:normalizedEmail,cls:typeof cls==='string'?cls.slice(0,40):null,str:typeof str==='string'?str.slice(0,40):null,child_reg:role==='parent'&&typeof child_reg==='string'?child_reg.trim().slice(0,80):null,status:'pending'});
+ if(!error)mailer(normalizedEmail,'We received your registration',`Hello ${name},\\n\\nWe received your registration as ${role}${cls?' ('+cls+' '+(str||'')+')':''}. The school will review it. When it is approved you will get another email with your registration number, which is your username and your first password.\\n\\nNo action is needed until then.`);s.json({ok:!error,error:error?.message})});
+app.post('/api/login',loginLimit,async(q,s)=>{const id=String(q.body?.username||q.body?.email||'').trim().slice(0,160),pw=String(q.body?.password||'');if(!id||!pw||pw.length>256)return s.status(400).json({error:'Enter your registration number or email and password.'});
  let{data:u}=await db.from('users').select('*').eq('reg_no',id.toUpperCase()).eq('status','approved').maybeSingle();
  if(!u)({data:u}=await db.from('users').select('*').eq('email',id.toLowerCase()).eq('status','approved').maybeSingle());
  if(!u||!await bcrypt.compare(pw,u.pw_hash))return s.status(401).json({error:'Wrong registration number or password'});
@@ -55,8 +73,9 @@ app.post('/api/change-password',auth,async(q,s)=>{const{current,password}=q.body
  if(!password||password.length<8)return s.status(400).json({error:'New password must be 8+ characters'});
  await db.from('users').update({pw_hash:await bcrypt.hash(password,10),reg_used:true}).eq('id',q.u.id);log(q.u,'changed password','');s.json({ok:true})});
 
-app.post('/api/set-password',auth,async(q,s)=>{const p=q.body.password;
- if(!p||p===q.u.reg_no||p.length<8)return s.status(400).json({error:'Choose a different password (8+ chars)'});
+app.post('/api/set-password',auth,async(q,s)=>{const p=q.body?.password;
+ if(q.u.reg_used)return s.status(409).json({error:'Use Change Password and provide your current password.'});
+ if(typeof p!=='string'||p===q.u.reg_no||p.length<8||p.length>256)return s.status(400).json({error:'Choose a different password (8–256 characters).'});
  await db.from('users').update({pw_hash:await bcrypt.hash(p,10),reg_used:true}).eq('id',q.u.id);s.json({ok:true})});
 
 app.get('/api/pending',auth,need('admin'),async(q,s)=>s.json((await db.from('users').select('*').eq('status','pending')).data));
@@ -247,11 +266,11 @@ app.post('/api/scan',auth,async(q,s)=>{try{
  try{out=JSON.parse(t.replace(/```json|```/g,'').trim())}catch(e){out={problem:'',steps:[{title:'Working',work:t}],answer:'',tip:''}}
  scanCount.set(key,n+1);log(q.u,'scanned a problem','');s.json(out)}catch(e){s.status(400).json({error:e.message})}});
 // Confirms a Paystack payment by asking Paystack directly (works even if the webhook is not set up). Safe to repeat.
-app.post('/api/pay/verify',auth,async(q,s)=>{try{const ref=String(q.body.reference||'').replace(/[^\w.-]/g,'');if(!ref)throw new Error('No payment reference');
+app.post('/api/pay/verify',auth,async(q,s)=>{try{const ref=String(q.body?.reference||'').replace(/[^\\w.-]/g,'');if(!ref||!process.env.PAYSTACK_SECRET)throw new Error('Payment verification is unavailable');
  const r=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(ref),{headers:{Authorization:'Bearer '+process.env.PAYSTACK_SECRET},signal:AbortSignal.timeout(10000)}),j=await r.json(),d=j.data;
- if(!r.ok||!d||d.status!='success')throw new Error('Payment not confirmed ('+((d&&d.status)||j.message||'unknown')+')');
- const m=d.metadata||{};if(!m.reg_no)throw new Error('This payment has no learner attached');
- await db.from('payments').upsert({reg_no:m.reg_no,amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});log(q.u,'payment confirmed',d.reference);s.json({ok:true,amount:d.amount/100})}catch(e){s.status(400).json({error:e.message})}});
+ if(!r.ok||!d||d.status!='success'||d.currency!=='KES'||!Number.isSafeInteger(d.amount)||d.amount<=0)throw new Error('Payment not confirmed');
+ const m=d.metadata||{},expectedReg=q.u.role==='parent'?q.u.child_reg:q.u.reg_no;if(!expectedReg||String(m.reg_no)!==String(expectedReg))return s.sendStatus(403);
+ const{error}=await db.from('payments').upsert({reg_no:expectedReg,amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});if(error)throw error;log(q.u,'payment confirmed',d.reference);s.json({ok:true,amount:d.amount/100})}catch(e){s.status(400).json({error:e.message})}});
 app.post('/api/mail-test',auth,need('admin'),async(q,s)=>s.json(await mailer(String(q.body.to||q.u.email),'School LMS test email','If you can read this, email sending works.')));
 app.use(express.static('public'));
 const server=app.listen(process.env.PORT||3000,()=>console.log('School LMS running'));
