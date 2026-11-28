@@ -57,6 +57,7 @@ app.post('/api/paystack/webhook',express.raw({type:'*/*'}),async(q,s)=>{
  }catch(error){console.error('Paystack webhook rejected:',error.message);return s.sendStatus(400)}
 });
 app.use(express.json({limit:'8mb'}));
+app.get('/health',async(q,s)=>{try{const{error}=await db.from('settings').select('key').limit(1);if(error)throw error;s.json({ok:true,service:'school-lms'})}catch{s.status(503).json({ok:false,service:'school-lms'})}});
 const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h',algorithm:'HS256'});
 const auth=async(q,s,n)=>{try{const header=String(q.headers.authorization||'');if(!header.startsWith('Bearer '))return s.sendStatus(401);const{id}=jwt.verify(header.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});
  const{data,error}=await db.from('users').select('*').eq('id',id).single();if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n()}catch{s.sendStatus(401)}};
