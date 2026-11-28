@@ -16,7 +16,7 @@ export function createWorkspaceBootstrapService({resolveAccess,resolveDepartment
   // metadata only; inaccessible entries are not added to navigation or grants.
   const administratorDirectory=roleKeys.has("super-admin")?ADMIN_MODULES.map(({id,label,group,permission,additionalPermissions=[],href,status,sensitive})=>({
    id,label,group,href,status,sensitive:Boolean(sensitive),
-   accessible:[permission,...additionalPermissions].every(capability=>granted.has(capability))
+   accessible:granted.has(permission)
   })): [];
   return Object.freeze({navigation,administratorDirectory:Object.freeze(administratorDirectory),scope:{allDepartments:scope.allDepartments,departmentCount:scope.allDepartments?null:scope.departmentIds.length}});
  }});
