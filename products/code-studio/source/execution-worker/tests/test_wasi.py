@@ -8,7 +8,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.main import MAX_OUTPUT_BYTES, JobRequest, _execute_c_family, _execute_wat, _trim_file, create_job, get_job
+from app.main import MAX_OUTPUT_BYTES, JobRequest, _execute_c_family, _execute_wat, _trim_file, create_job, get_job, health, root
 
 
 class WasiExecutionTests(unittest.TestCase):
@@ -93,39 +93,59 @@ class WasiExecutionTests(unittest.TestCase):
 
 class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_worker_rejects_invalid_token(self):
-        payload = JobRequest(language="wat", source='(module (func (export "_start")))')
+        payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
             with self.assertRaises(HTTPException) as raised:
                 await create_job(payload, authorization="Bearer wrong")
         self.assertEqual(raised.exception.status_code, 401)
 
     async def test_worker_rejects_unconfigured_authentication(self):
-        payload = JobRequest(language="wat", source='(module (func (export "_start")))')
+        payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": ""}):
             with self.assertRaises(HTTPException) as raised:
                 await create_job(payload, authorization="Bearer test-secret")
         self.assertEqual(raised.exception.status_code, 503)
 
     async def test_unsupported_language_is_explicitly_rejected(self):
-        payload = JobRequest(language="python", source="print('hello')")
+        payload = JobRequest(language="python", source="print('hello')", owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
             with self.assertRaises(HTTPException) as raised:
                 await create_job(payload, authorization="Bearer test-secret")
         self.assertEqual(raised.exception.status_code, 422)
 
     async def test_job_result_can_be_retrieved_after_submission(self):
-        payload = JobRequest(language="wat", source='(module (func (export "_start")))')
+        payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
             submitted = await create_job(payload, authorization="Bearer test-secret")
-            result = await get_job(submitted["job_id"], authorization="Bearer test-secret")
+            result = await get_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="verified-account-uuid")
         self.assertEqual(submitted["status"], "completed")
         self.assertEqual(result["exit_code"], 0)
 
+
+    async def test_health_endpoint_reports_supported_runtime_languages(self):
+        response = await health()
+        self.assertTrue(response["ok"])
+        self.assertIn("cpp", response["supported_languages"])
+        self.assertIn("rust", response["supported_languages"])
+
+    async def test_root_endpoint_reports_service_identity(self):
+        response = await root()
+        self.assertEqual(response["service"], "Barkalmo Isolated Runtime Worker")
+        self.assertEqual(response["status"], "online")
+
+    async def test_job_result_is_not_visible_to_another_account(self):
+        payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
+        with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
+            submitted = await create_job(payload, authorization="Bearer test-secret")
+            with self.assertRaises(HTTPException) as raised:
+                await get_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="another-account-uuid")
+        self.assertEqual(raised.exception.status_code, 404)
 
     async def test_worker_rejects_aggregate_project_size_over_limit(self):
         payload = JobRequest(
             language="c",
             source="int main(void) { return 0; }",
+            owner_id="verified-account-uuid",
             files=[{"path": f"part{i}.h", "content": "x" * (256 * 1024)} for i in range(9)],
         )
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
@@ -137,6 +157,7 @@ class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
         payload = JobRequest(
             language="c",
             source="int main(void) { return 0; }",
+            owner_id="verified-account-uuid",
             files=[{"path": "shared.h", "content": ""}, {"path": "shared.h", "content": ""}],
         )
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
@@ -145,7 +166,7 @@ class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raised.exception.status_code, 422)
 
     async def test_worker_returns_retryable_capacity_error(self):
-        payload = JobRequest(language="wat", source='(module (func (export "_start")))')
+        payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
             with patch("app.main._job_slots.acquire", return_value=False):
                 with self.assertRaises(HTTPException) as raised:
