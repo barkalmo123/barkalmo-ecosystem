@@ -78,6 +78,7 @@ export function createAccountDispatch({ accountLifecycleService }) {
       }
 
       if (route.id === "account-sessions-revoke-all" && request.method === "POST" && request.pathname === "/v1/account/sessions/revoke-all") {
+        if (request.authenticationContext?.recentlyAuthenticated !== true) return json(403, { error: { code: "RECENT_AUTHENTICATION_REQUIRED", message: "Re-authenticate before revoking all sessions.", requestId: request.requestId } });
         const result = await accountLifecycleService.revokeAllSessions({
           accountId,
           recentAuthentication: request.authenticationContext?.recentlyAuthenticated === true
