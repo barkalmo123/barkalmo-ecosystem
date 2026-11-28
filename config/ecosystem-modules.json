@@ -22,7 +22,7 @@
       "id": "cybersecurity",
       "name": "Cybersecurity Services",
       "group": "Cyber & ICT",
-      "description": "Cybersecurity awareness, security reviews, privacy guidance and approved hardening services.",
+      "description": "Security awareness and approved defensive reviews. Customer enquiries are routed through the shared service queue and require written authorization plus an asset-scope reference; no automated testing is performed by this enquiry workflow.",
       "status": "planned",
       "publicPath": "/services/cybersecurity/",
       "keywords": [
@@ -49,7 +49,7 @@
       "id": "lms-school",
       "name": "LMS School",
       "group": "Learning",
-      "description": "Multi-institution school management with school registration, paid or complimentary entitlements, school-owned academic structures, student and staff records, fees, attendance, assessments and assigned staff permissions.",
+      "description": "Independent multi-school management product, distinct from Barkalmo Academy. Includes school onboarding, paid or agreement-based complimentary entitlements, editable classes, subjects, terms, fees, student/staff records, attendance, assessments and school-scoped roles. Central administration bridge and deployment configuration are required before release.",
       "status": "foundation",
       "publicPath": "/services/lms-school/",
       "keywords": [
@@ -61,7 +61,7 @@
       "id": "data-analysis-classroom",
       "name": "Data Analysis Classroom",
       "group": "Learning",
-      "description": "Practical training in R, Python, Stata, SPSS, statistics, data visualisation and machine learning.",
+      "description": "Practical training in R/statistics, Python analytics, Stata/SPSS and machine learning. Class enquiries are connected to the shared service queue; cohort scheduling, trainer allocation, enrolment and learner workspace remain.",
       "status": "planned",
       "publicPath": "/services/data-analysis-classroom/",
       "keywords": [
@@ -73,7 +73,7 @@
       "id": "code-studio",
       "name": "Code Studio",
       "group": "Technology",
-      "description": "Standalone Code Studio product integrated with central Barkalmo authentication, account-isolated cloud projects and the shared Barkalmo AI Engine. Browser/native runtime coverage and isolated cloud execution remain under staged development.",
+      "description": "Standalone programming workspace connected to central Barkalmo identity and the ecosystem runtime gateway. Account-owned projects and language execution contracts exist; cloud execution remains dependent on the isolated worker configuration and runtime verification.",
       "status": "foundation",
       "publicPath": "/services/code-studio/",
       "keywords": [
@@ -100,7 +100,7 @@
       "id": "community-hub",
       "name": "Community Hub",
       "group": "Community",
-      "description": "Connected standalone Community Hub using the central Barkalmo Supabase identity provider for shared-account sign-in, with its own Community data, roles and product sessions.",
+      "description": "Standalone Community Hub with shared Barkalmo account identity and its own community data and roles. Group messaging, moderation, notifications and AI workflows remain separately deployed and require production verification.",
       "status": "foundation",
       "publicPath": "/services/community-hub/",
       "keywords": [
@@ -127,7 +127,7 @@
       "id": "ordering",
       "name": "Ordering & Fulfilment",
       "group": "Commerce",
-      "description": "Customer orders, order tracking, fulfilment and receipts.",
+      "description": "Customer checkout, order ownership, payment verification, inventory reservations, receipts and fulfilment foundations connected to central commerce and administrator workflows. Final provider and delivery acceptance remains.",
       "status": "foundation",
       "path": "/customer-checkout.html",
       "publicPath": "/services/ordering/",
@@ -179,7 +179,7 @@
       "id": "portfolio-builder",
       "name": "Portfolio Builder",
       "group": "Create & Build",
-      "description": "Create professional, student, creative and business portfolios.",
+      "description": "Professional and student portfolio editor with account-owned cloud drafts, versioned project storage and website publication workflow. Custom-domain automation and final production acceptance remain.",
       "status": "foundation",
       "path": "/portfolio-builder.html",
       "publicPath": "/services/portfolio-builder/",
@@ -192,7 +192,7 @@
       "id": "creative-studio",
       "name": "Creative Studio",
       "group": "Create & Build",
-      "description": "CV and resume tools, AI-assisted application letters and image editing foundations.",
+      "description": "CV/resume builder, application-letter workspace, image editor and design canvas with local drafts and account cloud saving for supported documents. AI media generation, full asset sync and usage controls remain.",
       "status": "foundation",
       "path": "/studio.html",
       "publicPath": "/services/creative-studio/",
@@ -232,7 +232,7 @@
       "id": "digital-marketing",
       "name": "Digital Marketing",
       "group": "Business",
-      "description": "SEO, content, social media, campaign support and digital visibility services.",
+      "description": "SEO, social media, content, campaigns and performance support. Customer enquiries and administrator quoting are connected; publishing, client approval and campaign reporting tools remain.",
       "status": "planned",
       "publicPath": "/services/digital-marketing/",
       "keywords": [
@@ -245,7 +245,7 @@
       "id": "data-analytics",
       "name": "Data & Analytics",
       "group": "Professional Services",
-      "description": "Research design, data cleaning, statistical and actuarial modelling, machine learning, dashboards, interpretation and consultancy reporting.",
+      "description": "Research and analytics consultancy for data cleaning, R/Python/Stata/SPSS analysis, statistical and actuarial modelling, machine learning and dashboards. Customer enquiries, quoting and delivery status use the shared professional-services queue; governed data upload and report delivery workspace remain.",
       "status": "foundation",
       "publicPath": "/services/data-analytics/",
       "keywords": [
@@ -258,7 +258,7 @@
       "id": "web-development",
       "name": "Web Development",
       "group": "Professional Services",
-      "description": "Business websites, web applications, integrations and maintenance.",
+      "description": "Business websites, web applications, integrations and maintenance. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
       "status": "planned",
       "publicPath": "/services/web-development/",
       "keywords": [
@@ -270,7 +270,7 @@
       "id": "software-development",
       "name": "Software Development",
       "group": "Professional Services",
-      "description": "Custom software, automation, API integrations and maintenance.",
+      "description": "Custom software, API integration and workflow automation. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
       "status": "planned",
       "publicPath": "/services/software-development/",
       "keywords": [
@@ -282,7 +282,7 @@
       "id": "professional-services",
       "name": "Professional & ICT Services",
       "group": "Professional Services",
-      "description": "ICT support, technical consultancy and digital transformation services.",
+      "description": "Professional ICT support, technical consultancy and digital transformation requests with authenticated customer tracking, administrator quoting, workflow transitions and audited catalogue controls.",
       "status": "planned",
       "publicPath": "/services/professional-services/",
       "keywords": [
