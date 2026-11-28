@@ -813,6 +813,7 @@ function renderSettings() {
         el('button', { className: 'primary', disabled: !isOnline(), onclick: async () => { try { await api('/api/profile', 'POST', { display_name: dn.value, phone: ph.value, bio: bio.value }); me = await api('/api/me'); toast('Profile saved.'); } catch (e) { toast(e.message); } } }, 'Save profile'),
         el('button', { onclick: () => profile(me.id) }, 'See how others view me'))),
     el('div', { className: 'card' }, el('h3', {}, 'Account'), el('div', {}, el('button', { className: 'danger', onclick: signout }, 'Sign out'))));
+  refreshAIStatus();
 }
 
 /* ----- profiles: tap a number to call, SMS or WhatsApp ----- */
