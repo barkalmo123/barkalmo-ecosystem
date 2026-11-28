@@ -112,8 +112,8 @@
       "id": "careers",
       "name": "Careers & Recruitment",
       "group": "Business",
-      "description": "Vacancies, candidate profiles, job applications and recruitment workflows.",
-      "status": "foundation",
+      "description": "Published vacancies, candidate-owned profiles, private malware-scanned CVs, explainable matching, applications, interviews, offers and HR onboarding handoff.",
+      "status": "live",
       "path": "/candidate-workspace.html",
       "publicPath": "/services/careers/",
       "keywords": [
