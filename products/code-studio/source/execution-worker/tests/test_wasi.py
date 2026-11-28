@@ -1,3 +1,4 @@
+import asyncio
 import os
 import shutil
 import tempfile
@@ -8,7 +9,7 @@ from unittest.mock import patch
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.main import MAX_OUTPUT_BYTES, JobRequest, _execute_c_family, _execute_wat, _trim_file, create_job, get_job, health, root
+from app.main import MAX_OUTPUT_BYTES, JobRequest, _execute_c_family, _execute_wat, _trim_file, cancel_job, create_job, get_job, health, root
 from app.go_adapter import execute_go
 from app.rust_adapter import execute_rust
 
@@ -127,13 +128,39 @@ class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
                 await create_job(payload, authorization="Bearer test-secret")
         self.assertEqual(raised.exception.status_code, 422)
 
+    async def _wait_for_job(self, job_id, owner="verified-account-uuid"):
+        for _ in range(100):
+            result = await get_job(job_id, authorization="Bearer test-secret", x_barkalmo_owner_id=owner)
+            if result.get("status") in {"completed", "failed", "cancelled"}:
+                return result
+            await asyncio.sleep(0.02)
+        self.fail("Runtime job did not finish within the test deadline.")
+
     async def test_job_result_can_be_retrieved_after_submission(self):
         payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
             submitted = await create_job(payload, authorization="Bearer test-secret")
-            result = await get_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="verified-account-uuid")
-        self.assertEqual(submitted["status"], "completed")
+            self.assertEqual(submitted["status"], "running")
+            result = await self._wait_for_job(submitted["job_id"])
+        self.assertEqual(result["status"], "completed")
         self.assertEqual(result["exit_code"], 0)
+
+    async def test_running_job_can_be_cancelled_and_owner_is_enforced(self):
+        payload = JobRequest(
+            language="wat",
+            source='(module (func (export "_start") (loop $forever br $forever)))',
+            owner_id="verified-account-uuid",
+        )
+        with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
+            submitted = await create_job(payload, authorization="Bearer test-secret")
+            self.assertEqual(submitted["status"], "running")
+            with self.assertRaises(HTTPException) as raised:
+                await cancel_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="another-account-uuid")
+            self.assertEqual(raised.exception.status_code, 404)
+            cancelled = await cancel_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="verified-account-uuid")
+            self.assertTrue(cancelled["cancelled"])
+            result = await get_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="verified-account-uuid")
+        self.assertEqual(result["status"], "cancelled")
 
 
     async def test_health_endpoint_reports_supported_runtime_languages(self):
@@ -153,6 +180,7 @@ class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
             submitted = await create_job(payload, authorization="Bearer test-secret")
             with self.assertRaises(HTTPException) as raised:
                 await get_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="another-account-uuid")
+            await cancel_job(submitted["job_id"], authorization="Bearer test-secret", x_barkalmo_owner_id="verified-account-uuid")
         self.assertEqual(raised.exception.status_code, 404)
 
     async def test_worker_rejects_aggregate_project_size_over_limit(self):
@@ -182,7 +210,7 @@ class WorkerApiTests(unittest.IsolatedAsyncioTestCase):
     async def test_worker_returns_retryable_capacity_error(self):
         payload = JobRequest(language="wat", source='(module (func (export "_start")))', owner_id="verified-account-uuid")
         with patch.dict(os.environ, {"EXECUTION_GATEWAY_TOKEN": "test-secret"}):
-            with patch("app.main._job_slots.acquire", return_value=False):
+            with patch("app.main._jobs", {"busy-job": {"status": "running", "created_at": 0}}):
                 with self.assertRaises(HTTPException) as raised:
                     await create_job(payload, authorization="Bearer test-secret")
         self.assertEqual(raised.exception.status_code, 429)
