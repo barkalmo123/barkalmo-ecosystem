@@ -24,8 +24,13 @@ function render(){
  const deadline=el("input",{id:"deadline",type:"date"});
  const budget=el("select",{id:"budget"});for(const [v,t] of [["","Prefer not to say"],["under-5k","Under KSh 5,000"],["5k-15k","KSh 5,000–15,000"],["15k-50k","KSh 15,000–50,000"],["50k-150k","KSh 50,000–150,000"],["150k-plus","Above KSh 150,000"],["discuss","Let's discuss"]])budget.append(el("option",{value:v,text:t}));
  const phone=el("input",{id:"phone",maxlength:"30",placeholder:"Optional contact number"});
+ const authorization=el("input",{id:"authorization-confirmed",type:"checkbox"});
+ const authorizationReference=el("input",{id:"authorization-reference",maxlength:"180",placeholder:"Authorization reference / asset owner approval reference"});
+ const authorizationField=el("div",{class:"field wide",id:"cyber-authorization",hidden:""},[el("label",{text:"Cybersecurity work requires written authorization"}),authorization,el("span",{class:"hint",text:"Confirm that you own the systems or have written permission from the asset owner. Provide a reference; do not upload passwords or access tokens."}),authorizationReference]);
  const add=(label,node,wide=false)=>fields.append(el("div",{class:"field"+(wide?" wide":"")},[el("label",{text:label}),node]));
- add("Service",service);add("Project title",title);add("Project brief",brief,true);add("Additional scope",details,true);add("Delivery mode",mode);add("Preferred deadline",deadline);add("Budget range",budget);add("Contact number",phone);
+ add("Service",service);add("Project title",title);add("Project brief",brief,true);add("Additional scope",details,true);add("Delivery mode",mode);add("Preferred deadline",deadline);add("Budget range",budget);add("Contact number",phone);fields.append(authorizationField);
+ const updateAuthorization=()=>{const active=service.value==="cybersecurity";authorizationField.hidden=!active;authorization.required=active;authorizationReference.required=active;};
+ service.addEventListener("change",updateAuthorization);updateAuthorization();
  const submit=el("button",{id:"submit",type:"button",text:state.busy?"Submitting…":"Submit request"});submit.disabled=state.busy;submit.addEventListener("click",submitRequest);
  form.append(fields,submit,el("p",{class:"hint",text:"Do not include passwords, one-time codes or confidential datasets in this request. Secure file upload will be added separately."}));
  form.append(el("div",{id:"message",class:"status"+(state.error?" error":""),text:state.message}));
@@ -46,8 +51,9 @@ async function submitRequest(){
  if(state.busy)return;
  const service=root.querySelector("#service").value,title=root.querySelector("#title").value.trim(),brief=root.querySelector("#brief").value.trim();
  if(!service||title.length<5||brief.length<20){status("Choose a service, enter a project title and provide a brief of at least 20 characters.",true);return;}
+ if(service==="cybersecurity"&&(!root.querySelector("#authorization-confirmed").checked||root.querySelector("#authorization-reference").value.trim().length<4)){status("Cybersecurity requests require your confirmation of written authorization and an authorization reference.",true);return;}
  state.busy=true;const button=root.querySelector("#submit");button.disabled=true;button.textContent="Submitting…";
- try{const result=await api.request("/api/professional-services/requests",{method:"POST",body:{serviceId:service,title,brief,scopeDetails:root.querySelector("#details").value,deliveryMode:root.querySelector("#mode").value,preferredDeadline:root.querySelector("#deadline").value||null,budgetBand:root.querySelector("#budget").value||null,contactPhone:root.querySelector("#phone").value.trim()||null}});state.requests.unshift({...result.data,serviceName:state.catalogue.find(s=>s.id===service)?.name||service,quotedAmount:null});state.message="Request received: "+result.data.reference+". You can track it here.";state.error=false;}
+ try{const result=await api.request("/api/professional-services/requests",{method:"POST",body:{serviceId:service,title,brief,scopeDetails:root.querySelector("#details").value,authorizationConfirmed:root.querySelector("#authorization-confirmed").checked,authorizationReference:root.querySelector("#authorization-reference").value.trim()||null,deliveryMode:root.querySelector("#mode").value,preferredDeadline:root.querySelector("#deadline").value||null,budgetBand:root.querySelector("#budget").value||null,contactPhone:root.querySelector("#phone").value.trim()||null}});state.requests.unshift({...result.data,serviceName:state.catalogue.find(s=>s.id===service)?.name||service,quotedAmount:null});state.message="Request received: "+result.data.reference+". You can track it here.";state.error=false;}
  catch(e){state.message=e.message||"Request could not be submitted.";state.error=true;}
  finally{state.busy=false;render();}
 }
