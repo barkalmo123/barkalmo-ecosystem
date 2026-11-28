@@ -72,3 +72,21 @@ test("all browser runtimes reject an already-aborted execution before starting",
     );
   }
 });
+
+
+test("Python execution terminates its worker when aborted", async () => {
+  const previousWorker = globalThis.Worker;
+  const previousWindow = globalThis.window;
+  globalThis.Worker = class extends FakeWorker { postMessage() {} };
+  globalThis.window = { setTimeout, clearTimeout };
+  const controller = new AbortController();
+  try {
+    const pending = runBrowserCode({ language: "python", code: "while True: pass", signal: controller.signal });
+    controller.abort();
+    await assert.rejects(pending, error => error.name === "AbortError");
+    assert.equal(FakeWorker.latest.terminated, true);
+  } finally {
+    if (previousWorker === undefined) delete globalThis.Worker; else globalThis.Worker = previousWorker;
+    if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow;
+  }
+});
