@@ -14,3 +14,8 @@ test("CV upload is private and malware scanning gates extraction",async()=>{cons
 test("CV malware rejection deletes the object and blocks extraction",async()=>{const {svc}=setup({clean:false});await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100});await assert.rejects(()=>svc.finalize({ownerId:id,fileId:id}),{code:"CV_MALWARE_REJECTED"});});
 test("CV extraction requires consent and candidate confirmation is versioned",async()=>{const {svc}=setup();await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100});await svc.finalize({ownerId:id,fileId:id});await assert.rejects(()=>svc.extract({ownerId:id,fileId:id}),{code:"CV_CONSENT_REQUIRED"});const x=await svc.extract({ownerId:id,fileId:id,consent:true});assert.equal(x.status,"awaiting_candidate_confirmation");const saved=await svc.confirm({ownerId:id,extractionId:x.extractionId,sections:{skills:true},expectedVersion:1});assert.equal(saved.version,2);assert.deepEqual(saved.confirmedSections,["skills"]);});
 test("CV extraction fails closed when the shared AI engine is not configured",async()=>{const {svc}=setup({aiConfigured:false});await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100});await svc.finalize({ownerId:id,fileId:id});await assert.rejects(()=>svc.extract({ownerId:id,fileId:id,consent:true}),{code:"CV_AI_UNAVAILABLE"});});
+
+test("CV upload refuses to create a storage reservation without explicit consent",async()=>{
+ const {svc}=setup();
+ await assert.rejects(()=>svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100}),{code:"CV_CONSENT_REQUIRED"});
+});
