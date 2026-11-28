@@ -188,6 +188,7 @@ function renderCanvas(workspace){
   <aside class="design-tools">
    <div class="panel-heading"><span>04 / VISUAL DESIGN</span><strong>Creative canvas</strong></div>
    <label>Start from a format<select id="design-preset"><option value="custom">Custom canvas</option><option value="1200x800">Presentation · 3:2</option><option value="1080x1080">Social post · square</option><option value="1080x1920">Story / reel cover</option><option value="1920x1080">Widescreen presentation</option><option value="794x1123">A4 poster</option></select></label>
+   <label>Design template<select id="design-template"><option value="">Choose a starter layout</option><option value="business-flyer">Business flyer</option><option value="social-post">Social media post</option><option value="quote-card">Quote card</option><option value="profile-banner">Professional profile banner</option></select></label><button id="design-apply-template" class="studio-secondary">Apply starter template</button>
    <div class="design-control-grid"><label>Width<input id="design-width" type="number" min="320" max="3000" value="1200"></label><label>Height<input id="design-height" type="number" min="320" max="3000" value="800"></label></div>
    <label>Canvas background<input id="design-background" type="color" value="#ffffff"></label>
    <div class="design-divider"></div>
@@ -238,6 +239,16 @@ function renderCanvas(workspace){
  const add=(layer)=>{layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;record();sync();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
  const selectedText=()=>{const l=selected();if(l?.type==="text")workspace.querySelector("#design-text").value=l.text;};
+ workspace.querySelector("#design-apply-template").onclick=()=>{
+  const choice=workspace.querySelector("#design-template").value;if(!choice)return alert("Choose a starter template.");
+  const templates={
+   "business-flyer":{width:1200,height:1600,background:"#f4efe5",layers:[{type:"rect",name:"Accent panel",x:0,y:0,width:1200,height:430,color:"#173d56"},{type:"text",name:"Business headline",text:"YOUR BUSINESS",x:90,y:105,fontSize:92,fontFamily:"Arial",fontWeight:"700",color:"#ffffff"},{type:"text",name:"Flyer subtitle",text:"Ideas into impact.",x:95,y:560,fontSize:58,fontFamily:"Georgia",color:"#173d56"},{type:"text",name:"Details",text:"Services · Experience · Contact",x:95,y:680,fontSize:32,fontFamily:"Arial",color:"#536b7b"}]},
+   "social-post":{width:1080,height:1080,background:"#101e35",layers:[{type:"circle",name:"Decorative circle",x:850,y:180,radius:260,color:"#315f7c"},{type:"text",name:"Social headline",text:"MAKE IT\nMATTER.",x:90,y:250,fontSize:120,fontFamily:"Arial",fontWeight:"700",color:"#ffffff"},{type:"text",name:"Social caption",text:"Share your next big idea.",x:100,y:650,fontSize:38,fontFamily:"Georgia",color:"#a8d9e7"}]},
+   "quote-card":{width:1080,height:1080,background:"#efe3d1",layers:[{type:"rect",name:"Border",x:45,y:45,width:990,height:990,color:"#efe3d1",outline:true,strokeWidth:4},{type:"text",name:"Quote",text:"“Great work\nstarts with\ncuriosity.”",x:120,y:230,fontSize:94,fontFamily:"Georgia",fontWeight:"600",color:"#473b32"},{type:"text",name:"Attribution",text:"— YOUR NAME",x:130,y:760,fontSize:30,fontFamily:"Arial",color:"#9a624a"}]},
+   "profile-banner":{width:1600,height:600,background:"#0c2437",layers:[{type:"circle",name:"Banner accent",x:1370,y:270,radius:260,color:"#245b70"},{type:"text",name:"Profile name",text:"YOUR NAME",x:100,y:170,fontSize:104,fontFamily:"Arial",fontWeight:"700",color:"#ffffff"},{type:"text",name:"Professional title",text:"Your profession · Your impact",x:108,y:330,fontSize:42,fontFamily:"Georgia",color:"#a8d9e7"}]}
+  };
+  const t=templates[choice];if(!t)return;design.width=t.width;design.height=t.height;design.background=t.background;design.layers=t.layers.map((l,i)=>({...l,id:"layer-template-"+i}));design.selected=design.layers.at(-1)?.id||null;record();sync();
+ };
  workspace.querySelector("#design-add-text").onclick=()=>{const text=workspace.querySelector("#design-text").value.trim();if(!text)return alert("Enter text first.");add({type:"text",name:"Text",text,x:90,y:90,fontSize:Number(workspace.querySelector("#design-font-size").value)||64,fontFamily:workspace.querySelector("#design-font").value,color:workspace.querySelector("#design-color").value});};
  workspace.querySelector("#design-add-rect").onclick=()=>add({type:"rect",name:"Rectangle",x:100,y:100,width:320,height:180,color:workspace.querySelector("#design-color").value});
  workspace.querySelector("#design-add-circle").onclick=()=>add({type:"circle",name:"Circle",x:260,y:250,radius:100,color:workspace.querySelector("#design-color").value});
