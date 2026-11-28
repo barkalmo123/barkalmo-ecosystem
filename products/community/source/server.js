@@ -184,7 +184,7 @@ const isMember = async (g, u) => Number.isInteger(g) && Number.isInteger(u) && !
   `SELECT 1 FROM users x JOIN chat_groups g ON g.id=$1 WHERE x.id=$2 AND (g.is_public=true OR x.role='superadmin' OR EXISTS(SELECT 1 FROM members m WHERE m.group_id=$1 AND m.user_id=$2)
    OR (x.role='admin' AND EXISTS(SELECT 1 FROM group_grants k WHERE k.group_id=$1 AND k.user_id=$2)))`, [g, u]));
 
-const AI_ENGINE_URL = String(E.BARKALMO_AI_ENGINE_URL || 'https://barkalmo-ai-engine-k9tz.onrender.com').replace(/\\/+$/, '');
+const AI_ENGINE_URL = String(E.BARKALMO_AI_ENGINE_URL || 'https://barkalmo-ai-engine-k9tz.onrender.com').replace(/\/+$/, '');
 const AI_APP_ID = String(E.BARKALMO_AI_APP_ID || 'community').trim();
 const aiConfiguration = () => {
   const missing = [];
