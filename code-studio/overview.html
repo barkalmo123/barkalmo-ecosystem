@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d17">
+<meta name="description" content="Explore Barkalmo Code Studio and download desktop or Android installers when published.">
+<title>Code Studio overview & installers | Barkalmo</title>
+<style>
+:root{color-scheme:dark;--bg:#080d17;--panel:#101a29;--line:#26344a;--muted:#9ba7ba;--text:#e7edf7;--blue:#526cf5;--cyan:#9de5ef}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#1a2c55 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.6 Inter,system-ui,Segoe UI,Arial,sans-serif}
+main{width:min(1080px,calc(100% - 36px));margin:0 auto;padding:32px 0 64px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:48px}a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}.brand{font-weight:800;color:#fff;letter-spacing:.3px}.navlinks{display:flex;gap:18px;flex-wrap:wrap;font-size:13px}
+.eyebrow{font-size:11px;letter-spacing:1.8px;color:#9db0ff;font-weight:700}.hero{max-width:760px;margin-bottom:34px}.hero h1{font-size:clamp(36px,6vw,64px);line-height:1.04;letter-spacing:-2px;margin:14px 0}.hero p{color:#b4c0d2;max-width:700px;font-size:17px}
+.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 17px;border-radius:7px;background:var(--blue);color:white;font-weight:700;font-size:13px}.btn.secondary{background:#14223b;border:1px solid #3a4b70;color:#dbe5ff}
+.sectionhead{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:48px 0 18px}.sectionhead h2{margin:5px 0;font-size:27px}.sectionhead p{margin:0;color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}.card{border:1px solid var(--line);border-radius:12px;background:linear-gradient(145deg,#111d30,#0d1522);padding:20px;min-height:205px;display:flex;flex-direction:column}.card h3{margin:10px 0 5px;font-size:18px}.card p{margin:0 0 15px;color:var(--muted);font-size:13px;flex:1}.tag{font-size:10px;letter-spacing:1px;color:#aabaff;font-weight:800}.card .btn{align-self:flex-start}.note{margin-top:20px;padding:14px 16px;border-left:3px solid #6079ff;background:#101a2b;color:#b9c6da;font-size:12px}
+footer{margin-top:52px;padding-top:18px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#73829a;font-size:12px}
+@media(max-width:600px){nav{align-items:flex-start;flex-direction:column;margin-bottom:34px}.navlinks{gap:12px}.sectionhead{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main>
+<nav><a class="brand" href="/">BARKALMO / CODE STUDIO</a><div class="navlinks"><a href="/">Ecosystem home</a><a href="/portal.html">All modules</a><a href="/code-studio/">Open Studio</a></div></nav>
+<section class="hero"><div class="eyebrow">DEVELOP · ANALYSE · BUILD</div><h1>Your workspace for turning ideas into software.</h1><p>Barkalmo Code Studio combines a Monaco code editor, project workspace, browser-based execution, data-analysis tools and managed cloud runtimes. Use it in your browser, or install a native app where a verified build is available.</p><div class="actions"><a class="btn" href="/code-studio/">Launch Code Studio ↗</a><a class="btn secondary" href="#installers">View installers ↓</a></div></section>
+<section><div class="sectionhead"><div><div class="eyebrow">WHAT'S INSIDE</div><h2>One integrated development workspace</h2></div></div><div class="grid">
+<article class="card"><span class="tag">01 / EDITOR</span><h3>Code editing & projects</h3><p>Work with multiple files, syntax highlighting, local projects, project folders and manual cloud project sync.</p></article>
+<article class="card"><span class="tag">02 / EXECUTION</span><h3>Run and test code</h3><p>Run supported browser languages locally. Isolated cloud execution is provided for C, C++, Go, Rust and WebAssembly Text, subject to worker availability and runtime limits.</p></article>
+<article class="card"><span class="tag">03 / DATA</span><h3>Data Analysis Workbench</h3><p>Import CSV, TSV and XLSX data for previews, descriptive statistics, correlations, simple OLS and report exports.</p></article>
+<article class="card"><span class="tag">04 / RUNTIMES</span><h3>Language runtime manager</h3><p>On supported desktop builds, inspect available runtimes and install verified language packs from within the app. The language catalogue does not mean every language is executable yet.</p></article>
+</div></section>
+<section id="installers"><div class="sectionhead"><div><div class="eyebrow">DOWNLOADS & INSTALLERS</div><h2>Choose your device</h2><p>Installers are built by the Code Studio release workflow. A download is available only after its build has completed and been published.</p></div></div>
+<div class="grid">
+<article class="card"><span class="tag">WINDOWS · DESKTOP</span><h3>Windows installer (.exe)</h3><p>Standard NSIS setup wizard for installing Code Studio on a Windows PC. Use this for the normal guided installation.</p><a class="btn" href="https://github.com/barkalmo/barkalmo-code-studio-downloads/releases/latest">Get latest Windows release ↗</a></article>
+<article class="card"><span class="tag">WINDOWS · DESKTOP</span><h3>Windows MSI package</h3><p>Windows Installer package suited to managed deployments and environments that use MSI installation tools.</p><a class="btn secondary" href="https://github.com/barkalmo/barkalmo-code-studio-downloads/releases/latest">View MSI release ↗</a></article>
+<article class="card"><span class="tag">ANDROID · MOBILE</span><h3>Android APK</h3><p>Install the Android package on a compatible Android device. Debug APK builds are for testing; public Play Store distribution requires a signed release.</p><a class="btn secondary" href="https://github.com/barkalmo/barkalmo-code-studio-downloads/releases/latest">View Android release ↗</a></article>
+<article class="card"><span class="tag">LINUX & MACOS</span><h3>Desktop packages</h3><p>Linux and macOS installers are not published in the current release workflow. These platforms will be listed here once their builds and signing checks are implemented.</p><span class="tag">NOT PUBLISHED YET</span></article>
+</div>
+<div class="note">Release availability: if the latest releases page has no published assets yet, the installers are still being built or have not been published. CI artifacts may be retained temporarily; use only signed, checksum-verified release assets when they are provided. Do not download runtime packs from unverified third-party mirrors.</div>
+</section>
+<footer><span>© 2026 Barkalmo · Code Studio</span><span>Installer availability depends on completed release builds.</span></footer>
+</main></body></html>
