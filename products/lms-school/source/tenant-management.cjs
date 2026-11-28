@@ -20,7 +20,7 @@ const fail = (res, status, error) => res.status(status).json({ error });
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 const validUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
 
-function mountSchoolManagementRoutes({ app, db, auth }) {
+function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
   const signedIn = auth;
   const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
   const activeEntitlement = async schoolId => {
@@ -55,7 +55,7 @@ function mountSchoolManagementRoutes({ app, db, auth }) {
   const audit = (req,action,resource,resourceId,details={}) => db.from("school_audit_events")
     .insert({school_id:req.school?.id||null,actor_user_id:req.u?.id||null,action,resource,resource_id:resourceId||null,details}).then(()=>{},()=>{});
 
-  app.post("/api/schools/register", async (req,res) => {
+  app.post("/api/schools/register", registrationLimit, async (req,res) => {
     try {
       const b=req.body||{},name=String(b.name||"").trim(),ownerEmail=String(b.owner_email||b.email||"").trim().toLowerCase();
       if(name.length<3 || name.length>180 || !validEmail(ownerEmail)) return fail(res,400,"Enter the school name and a valid management email.");
