@@ -11,7 +11,7 @@ function fixture(){
   journalRepository:baseJournal,
   bankStatementRepository:{createImport:async()=>{},addLines:async()=>{},getImport:async()=>{},getUnmatched:async()=>({id:"line-1",account_scope:"barkalmo_company",amount_minor:"500",currency:"KES",provider_reference:"settle-1",direction:"credit"})},
   reconciliationRepository:{auditIsAtomic:true,matchAtomically:async input=>{calls.push(["match",input]);return {id:"match-1"};},listExceptions:async()=>[]},
-  auditRepository:{append:async()=>{}},outboxRepository:{createIfAbsent:async()=>{}}
+  auditRepository:{append:async()=>{},list:async()=>[]},outboxRepository:{createIfAbsent:async()=>{}}
  };
  const operational={
   chartAccountRepository:{create:async()=>{},get:async()=>({id:"cash",status:"active",currency:"KES",allowPosting:true}),list:async()=>[],updateStatus:async()=>{}},
