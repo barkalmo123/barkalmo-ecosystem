@@ -7,7 +7,7 @@ const CONNECTORS=Object.freeze([
  {id:"email-delivery",name:"Transactional email delivery",description:"Email sender configuration used by invitations and customer notifications.",keys:["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"]},
  {id:"careers-notifications",name:"Careers notifications",description:"Careers applicant and employer notification worker configuration.",keys:["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"]}
 ]);
-const configured=(env,key)=>typeof env?.[key]==="string"&&env[key].trim().length>0;
+const configured=(env,key)=>key==="BARKALMO_WEBSITE_ASSET_BUCKET_PRIVATE"?env?.[key]==="true":typeof env?.[key]==="string"&&env[key].trim().length>0;
 export function getIntegrationReadiness(env=process.env){
  return Object.freeze(CONNECTORS.map(item=>{
   const missing=item.keys.filter(key=>!configured(env,key));
