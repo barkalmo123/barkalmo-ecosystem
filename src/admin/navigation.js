@@ -41,7 +41,7 @@ export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES){
  const granted=new Set(Array.isArray(permissions)?permissions.filter(value=>typeof value==="string"):[]);
  const groups=[];
  for(const module of modules){
-  if(!granted.has(module.permission))continue;
+  if(![module.permission,...(module.additionalPermissions??[])].every(permission=>granted.has(permission)))continue;
   const routes=module.routeIds.map(id=>routeById.get(id)).filter(Boolean);
   if(routes.length!==module.routeIds.length)continue;
   const group=groups.find(item=>item.label===module.group)??(()=>{const item={label:module.group,items:[]};groups.push(item);return item;})();
