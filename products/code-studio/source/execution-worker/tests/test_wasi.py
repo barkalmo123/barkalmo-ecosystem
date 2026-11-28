@@ -47,7 +47,7 @@ class WasiExecutionTests(unittest.TestCase):
         self.assertIn("_start", result["message"])
 
     def test_nonzero_wasi_exit_is_preserved(self):
-        source = '(module (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 7 call $exit))'
+        source = '(module (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 7 call $exit) (memory (export "memory") 1))'
         result = _execute_wat(source)
 
         self.assertEqual(result["status"], "failed")
