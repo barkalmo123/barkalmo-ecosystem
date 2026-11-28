@@ -1,0 +1,82 @@
+import "/src/auth/supabase-browser.js";
+const auth=window.barkalmoAuth;
+const $=id=>document.getElementById(id);
+async function api(path,options={}){
+ const token=await auth?.getAccessToken?.();if(!token)throw new Error("Sign in to use Careers.");
+ const response=await fetch(path,{...options,headers:{authorization:"Bearer "+token,...(options.headers||{})},cache:"no-store"});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||data.error?.code||"Careers request failed.");return data.data;
+}
+function addPanel(){
+ const root=$("cv");if(!root||$("careers-cv-controls"))return;
+ const ui=document.createElement("div");ui.id="careers-cv-controls";
+ ui.innerHTML='<div class="fieldgrid"><div class="field wide"><label>CV document (PDF or DOCX, max 8 MB)</label><input id="careers-cv-file" type="file" accept=".pdf,.docx"></div><div class="field wide"><label><input id="careers-cv-consent" type="checkbox"> I consent to secure CV processing and AI-assisted extraction. I will review details before saving.</label></div></div><div class="actions"><button class="btn" id="careers-cv-upload">Upload and scan CV</button><button class="btn secondary" id="careers-cv-extract" disabled>Extract profile details</button></div><p class="foot" id="careers-cv-status">Files remain private. Only files that pass malware scanning can be processed.</p><div id="careers-cv-list"></div><div id="careers-cv-review"></div>';
+ root.append(ui);
+}
+function renderMatches(items){
+ const root=$("matches");if(!root)return;let target=$("careers-match-results");
+ if(!target){target=document.createElement("div");target.id="careers-match-results";root.append(target);}
+ target.replaceChildren();
+ for(const item of items||[]){
+  const card=document.createElement("article");card.className="vacancy";
+  const title=document.createElement("b");title.textContent=item.title||"Vacancy";card.append(title);
+  const score=document.createElement("p");score.textContent=item.percentage===null?"Add criteria and complete your profile to calculate a match.":"Indicative evidence match: "+item.percentage+"%";card.append(score);
+  if(item.matchedEvidence?.length){const p=document.createElement("p");p.textContent="Matched: "+item.matchedEvidence.map(x=>x.criterion).join(", ");card.append(p);}
+  if(item.gaps?.length){const p=document.createElement("p");p.textContent="Not found in profile: "+item.gaps.map(x=>x.criterion).join(", ");card.append(p);}
+  const note=document.createElement("small");note.className="foot";note.textContent=item.scoringNote||"Indicative match only; not a hiring decision.";card.append(note);target.append(card);
+ }
+}
+async function loadFiles(){
+ const list=$("careers-cv-list");const files=await api("/api/careers/me/cv");list.replaceChildren();
+ if(!files.length){list.textContent="No CV files uploaded.";return;}
+ for(const file of files){const row=document.createElement("div");row.className="section";row.textContent=file.filename+" · "+file.status.replaceAll("_"," ");list.append(row);}
+}
+function bind(){
+ addPanel();let fileId=null,extraction=null;
+ const status=value=>{$("careers-cv-status").textContent=value;};
+ $("careers-cv-upload").addEventListener("click",async()=>{
+  const file=$("careers-cv-file").files?.[0];if(!file){status("Choose a PDF or DOCX file first.");return;}
+  const button=$("careers-cv-upload");button.disabled=true;
+  try{
+   const type=file.type||(file.name.toLowerCase().endsWith(".pdf")?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+   const intent=await api("/api/careers/me/cv/upload-url",{method:"POST",body:JSON.stringify({fileName:file.name,contentType:type,sizeBytes:file.size})});
+   const upload=await fetch(intent.uploadUrl,{method:"PUT",headers:intent.headers,body:file});
+   if(!upload.ok)throw new Error("Private storage rejected the upload ("+upload.status+").");
+   const result=await api("/api/careers/me/cv/finalize",{method:"POST",body:JSON.stringify({fileId:intent.fileId})});
+   fileId=result.fileId;$("careers-cv-extract").disabled=false;status("CV uploaded and passed malware scanning. Confirm consent to extract details.");await loadFiles();
+  }catch(error){status(error.message);}finally{button.disabled=false;}
+ });
+ $("careers-cv-extract").addEventListener("click",async()=>{
+  if(!fileId){status("Upload and scan a CV first.");return;}
+  if(!$("careers-cv-consent").checked){status("Confirm consent before processing your CV.");return;}
+  const button=$("careers-cv-extract");button.disabled=true;
+  try{
+   extraction=await api("/api/careers/me/cv/import",{method:"POST",body:JSON.stringify({fileId,consent:true})});
+   const review=$("careers-cv-review");review.replaceChildren();
+   const heading=document.createElement("h3");heading.textContent="Review extracted details";review.append(heading);
+   const explanation=document.createElement("p");explanation.className="sub";explanation.textContent="Select the sections to merge. Nothing is saved until you confirm.";review.append(explanation);
+   for(const [key,value] of Object.entries(extraction.sections||{})){
+    const label=document.createElement("label");label.className="section";
+    const check=document.createElement("input");check.type="checkbox";check.checked=true;check.dataset.cvSection=key;
+    const text=document.createElement("span");text.textContent=key+": "+(typeof value==="string"?value:JSON.stringify(value)).slice(0,400);
+    label.append(check,text);review.append(label);
+   }
+   const confirm=document.createElement("button");confirm.className="btn";confirm.textContent="Confirm selected details";
+   confirm.addEventListener("click",async()=>{
+    const selected={};review.querySelectorAll("[data-cv-section]:checked").forEach(x=>selected[x.dataset.cvSection]=true);
+    if(!Object.keys(selected).length){status("Select at least one section.");return;}
+    confirm.disabled=true;
+    try{
+     const profile=await api("/api/careers/me/profile");
+     const saved=await api("/api/careers/me/cv/confirm",{method:"POST",body:JSON.stringify({extractionId:extraction.extractionId,sections:selected,expectedVersion:profile.version||0})});
+     status("Selected CV details were saved. Review your profile before applying.");review.replaceChildren();window.dispatchEvent(new CustomEvent("barkalmo-careers-profile-updated",{detail:saved}));
+    }catch(error){status(error.message);confirm.disabled=false;}
+   });
+   review.append(confirm);status("Extraction is ready. Review the suggested details below.");
+  }catch(error){status(error.message);}finally{button.disabled=false;}
+ });
+}
+async function boot(){
+ if(!auth?.isConfigured||!await auth.getAccessToken().catch(()=>null))return;
+ try{bind();const [matches]=await Promise.all([api("/api/careers/me/matches"),loadFiles()]);renderMatches(matches);}catch(error){const status=$("careers-cv-status");if(status)status.textContent=error.message;}
+}
+boot();
