@@ -20,7 +20,7 @@ export function createProfessionalServicesDispatch({pool,resolveAccess}={}){
     return reply(200,{data:q.rows});
    }
    if(route.id==="professional-services-catalogue-admin"&&req.method==="PATCH"){
-    const match=/^\\/api\\/admin\\/professional-services\\/catalogue\\/([a-z][a-z0-9-]{2,60})$/.exec(req.pathname||"");
+    const match=/^\/api\/admin\/professional-services\/catalogue\/([a-z][a-z0-9-]{2,60})$/.exec(req.pathname||"");
     const b=bodyOf(req.body);
     if(!match||!b||typeof b.expectedActive!=="boolean"||typeof b.active!=="boolean"||b.active===b.expectedActive||!text(b.reason)||b.reason.trim().length<12||b.reason.length>1000)return fail(400,"INVALID_CATALOGUE_CHANGE","Provide the service key, expected state, new state and a reason of at least 12 characters.");
     const client=await pool.connect();
