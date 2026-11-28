@@ -43,7 +43,7 @@ test("authorized request strips browser credentials and forwards request ID", as
 test("unknown routes and methods are not dispatched", async () => {
   const { handler, calls } = setup();
   assert.equal((await handler(new Request("https://api.example/v1/unknown"))).status, 404);
-  assert.equal((await handler(new Request("https://api.example/v1/academy", { method: "TRACE" }))).status, 404);
+  assert.equal((await handler(new Request("https://api.example/v1/academy", { method: "DELETE" }))).status, 404);
   assert.equal(calls.dispatch, 0);
 });
 test("authorization denial fails closed", async () => {
