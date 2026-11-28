@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-const modulePath=path.join(process.cwd(),"../products/lms-school/source/tenant-management.cjs");
+const modulePath=path.join(process.cwd(),"products/lms-school/source/tenant-management.cjs");
 const source=fs.readFileSync(modulePath,"utf8");
 const server=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/server.js"),"utf8");
 const ui=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/public/api.js"),"utf8");
