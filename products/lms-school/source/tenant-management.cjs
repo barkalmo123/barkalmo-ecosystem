@@ -46,11 +46,20 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
   const signedIn = auth;
   const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
   const activeEntitlement = async schoolId => {
-    const {data,error}=await db.from("school_entitlements").select("id,plan_code,status,ends_at,limits")
-      .eq("school_id",schoolId).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+    const {data:school,error:schoolError}=await db.from("schools").select("ecosystem_account_id").eq("id",schoolId).maybeSingle();
+    if(schoolError) throw schoolError;
+    const accountId=String(school?.ecosystem_account_id||"").trim();
+    if(!accountId) return null;
+    const {data,error}=await db.from("ecosystem_account_entitlements").select("*")
+      .eq("account_id",accountId).eq("product_id","lms-school").maybeSingle();
     if(error) throw error;
-    if(!data || (data.ends_at && new Date(data.ends_at).getTime() < Date.now())) return null;
-    return data;
+    if(!data) return null;
+    const now=Date.now(),start=data.current_period_start?new Date(data.current_period_start).getTime():0;
+    const end=data.current_period_end?new Date(data.current_period_end).getTime():Infinity;
+    const grace=data.grace_ends_at?new Date(data.grace_ends_at).getTime():0;
+    const active=data.status==="active"&&start<=now&&end>now;
+    const inGrace=["past_due","grace"].includes(data.status)&&start<=now&&grace>now;
+    return active||inGrace?data:null;
   };
   const membership = async (req, schoolId) => {
     if(req.u?.role===SUPERADMIN) return {role:SUPERADMIN,permissions:["*"]};
@@ -86,6 +95,26 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     if(!validUuid(actor))return fail(res,401,"A verified ecosystem administrator identity is required.");
     req.platformActorId=actor;next();
   };
+  app.post("/api/internal/platform/schools/:schoolId/link-account",bridgeAuth,async(req,res)=>{
+    const schoolId=String(req.params.schoolId||""),accountId=String(req.body?.account_id||"").trim();
+    if(!validUuid(schoolId)||accountId.length<8||accountId.length>160)return fail(res,400,"A valid school and verified ecosystem account are required.");
+    const {data,error}=await db.from("schools").update({ecosystem_account_id:accountId,account_linked_at:new Date().toISOString(),account_linked_by:req.platformActorId,updated_at:new Date().toISOString()})
+      .eq("id",schoolId).select("id,name,ecosystem_account_id,account_linked_at").maybeSingle();
+    if(error||!data)return fail(res,404,"School could not be linked to that ecosystem account.");
+    res.json({ok:true,school:data});
+  });
+  app.post("/api/internal/platform/account-entitlements/sync",bridgeAuth,async(req,res)=>{
+    const b=req.body||{},accountId=String(b.account_id||"").trim(),status=String(b.status||"");
+    const version=Number(b.source_version||1);
+    if(accountId.length<8||accountId.length>160||!["pending","active","past_due","grace","suspended","cancelled","expired"].includes(status)||!Number.isSafeInteger(version)||version<1)
+      return fail(res,400,"Invalid ecosystem entitlement snapshot.");
+    const row={account_id:accountId,product_id:"lms-school",plan_id:String(b.plan_id||"").slice(0,80)||null,status,
+      current_period_start:b.current_period_start||null,current_period_end:b.current_period_end||null,
+      grace_ends_at:b.grace_ends_at||null,source_version:version,synced_at:new Date().toISOString()};
+    const {data,error}=await db.from("ecosystem_account_entitlements").upsert(row,{onConflict:"account_id,product_id"}).select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").single();
+    if(error)return fail(res,400,"Ecosystem entitlement could not be synchronized.");
+    res.json({ok:true,entitlement:data});
+  });
   app.get("/api/internal/platform/schools",bridgeAuth,async(req,res)=>{
     const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
     if(error)return fail(res,500,"Could not load school directory.");
@@ -101,19 +130,6 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     try{const result=await approveSchoolAdmin(req.params.userId,req.platformActorId);res.json({ok:true,...result});}
     catch(error){return fail(res,400,error.message||"School administrator account could not be approved.");}
   });
-  app.get("/api/internal/platform/school-plans",bridgeAuth,async(req,res)=>{
-    const {data,error}=await db.from("school_plans").select("*").order("price_kes");
-    if(error)return fail(res,500,"Could not load school plans.");
-    res.json({plans:data||[]});
-  });
-  app.post("/api/internal/platform/school-plans",bridgeAuth,async(req,res)=>{
-    const b=req.body||{},code=String(b.plan_code||"").trim().toLowerCase(),name=String(b.name||"").trim(),price=Number(b.price_kes),days=Number(b.duration_days);
-    if(!/^[a-z0-9][a-z0-9_-]{1,59}$/.test(code)||name.length<2||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1||days>1095)return fail(res,400,"Provide a valid plan code, name, KES price and duration.");
-    const features=Array.isArray(b.features)?b.features.map(x=>String(x).slice(0,120)).slice(0,30):[];
-    const {data,error}=await db.from("school_plans").upsert({plan_code:code,name,price_kes:price,duration_days:days,features,active:b.active!==false,updated_by:req.platformActorId,updated_at:new Date().toISOString()},{onConflict:"plan_code"}).select("*").single();
-    if(error)return fail(res,400,"School plan could not be saved.");
-    res.json({ok:true,plan:data});
-  });
   app.post("/api/internal/platform/schools/:schoolId/activate",bridgeAuth,async(req,res)=>{
     if(!validUuid(req.params.schoolId))return fail(res,400,"Invalid school ID.");
     const agreement=String(req.body?.agreement_reference||"").trim();
@@ -122,17 +138,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     if(error||!data)return fail(res,404,"School could not be activated.");
     res.json({ok:true,school:data});
   });
-  app.post("/api/internal/platform/schools/:schoolId/entitlements/gift",bridgeAuth,async(req,res)=>{
-    const b=req.body||{},plan=String(b.plan_code||"").trim(),agreement=String(b.agreement_reference||"").trim(),days=Number(b.duration_days);
-    if(!validUuid(req.params.schoolId)||plan.length<2||plan.length>60||!Number.isInteger(days)||days<1||days>1095||agreement.length<4)return fail(res,400,"Provide a plan, 1–1095 days and the signed management agreement reference.");
-    const {data:school,error:schoolError}=await db.from("schools").select("id,status,management_agreement_reference").eq("id",req.params.schoolId).maybeSingle();
-    if(schoolError||!school||school.status!=="active")return fail(res,404,"Activate the school before granting a complimentary entitlement.");
-    if(school.management_agreement_reference!==agreement)return fail(res,409,"The agreement reference must match the one recorded at activation.");
-    const {data:giftPlan,error:giftPlanError}=await db.from("school_plans").select("plan_code").eq("plan_code",plan).maybeSingle();if(giftPlanError||!giftPlan)return fail(res,404,"The selected school plan does not exist.");
-    const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.platformActorId,agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
-    if(error)return fail(res,400,"Complimentary entitlement could not be recorded.");
-    res.status(201).json({ok:true,entitlement:data});
-  });
+
 
   app.post("/api/schools/register", registrationLimit, async (req,res) => {
     try {
@@ -166,23 +172,6 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     if(error||!data) return fail(res,400,"School could not be activated.");
     res.json({ok:true,school:data});
   });
-  app.post("/api/platform/schools/:schoolId/entitlements/gift",signedIn,superadmin,async(req,res)=>{
-    try {
-      const b=req.body||{},plan=String(b.plan_code||"").trim(),agreement=String(b.agreement_reference||"").trim();
-      const days=Number(b.duration_days);
-      if(!validUuid(req.params.schoolId)||plan.length<2||plan.length>60||!Number.isInteger(days)||days<1||days>1095||agreement.length<4)
-        return fail(res,400,"Provide a plan, 1–1095 days, and the management agreement reference.");
-      const {data:school,error:schoolError}=await db.from("schools").select("id,status,management_agreement_reference").eq("id",req.params.schoolId).maybeSingle();
-      if(schoolError||!school||school.status!=="active") return fail(res,404,"Activate the school before granting an entitlement.");
-      if(school.management_agreement_reference!==agreement)return fail(res,409,"The agreement reference must match the one recorded at activation.");
-      const {data:giftPlan,error:giftPlanError}=await db.from("school_plans").select("plan_code").eq("plan_code",plan).maybeSingle();if(giftPlanError||!giftPlan)return fail(res,404,"The selected school plan does not exist.");
-      const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",
-        starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.u.id,
-        agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
-      if(error) throw error;
-      res.status(201).json({ok:true,entitlement:data});
-    } catch(error) { console.error("School gift entitlement failed",error.message); fail(res,500,"Gift entitlement could not be recorded."); }
-  });
   app.post("/api/schools/:schoolId/claim",signedIn,async(req,res)=>{
     try {
       const schoolId=req.params.schoolId;
@@ -197,25 +186,6 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
   });
 
 
-  app.get("/api/school-plans",async(req,res)=>{
-    const {data,error}=await db.from("school_plans").select("plan_code,name,price_kes,duration_days,features").eq("active",true).order("price_kes");
-    if(error) return fail(res,500,"Could not load available school plans.");
-    res.json({plans:data||[]});
-  });
-  app.get("/api/platform/school-plans",signedIn,superadmin,async(req,res)=>{
-    const {data,error}=await db.from("school_plans").select("*").order("price_kes");
-    if(error) return fail(res,500,"Could not load school plans.");
-    res.json({plans:data||[]});
-  });
-  app.post("/api/platform/school-plans",signedIn,superadmin,async(req,res)=>{
-    const b=req.body||{},code=String(b.plan_code||"").trim().toLowerCase(),name=String(b.name||"").trim(),price=Number(b.price_kes),days=Number(b.duration_days);
-    if(!/^[a-z0-9][a-z0-9_-]{1,59}$/.test(code)||name.length<2||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1||days>1095)
-      return fail(res,400,"Provide a valid plan code, name, KES price and duration (1–1095 days).");
-    const features=Array.isArray(b.features)?b.features.map(x=>String(x).slice(0,120)).slice(0,30):[];
-    const {data,error}=await db.from("school_plans").upsert({plan_code:code,name,price_kes:price,duration_days:days,features,active:b.active!==false,updated_by:req.u.id,updated_at:new Date().toISOString()},{onConflict:"plan_code"}).select("*").single();
-    if(error) return fail(res,400,"School plan could not be saved.");
-    res.json({ok:true,plan:data});
-  });
   app.get("/api/schools/:schoolId/access",signedIn,tenant([],false,"lms:workspace:read"),async(req,res)=>{
     res.json({school:{id:req.school.id,name:req.school.name,status:req.school.status},membership:req.schoolMembership,entitlement:req.schoolEntitlement});
   });
@@ -270,6 +240,58 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       await db.from("school_subscription_payments").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",payment.id);
       res.json({ok:true,entitlement});
     } catch(error) { console.error("School subscription verification failed",error.message); fail(res,500,"School subscription verification failed."); }
+  });
+
+
+  const paymentKey = () => {
+    const raw=String(process.env.SCHOOL_PAYMENT_ENCRYPTION_KEY||"").trim();
+    if(!raw) throw new Error("School payment credential encryption is not configured.");
+    const key=/^[a-f0-9]{64}$/i.test(raw)?Buffer.from(raw,"hex"):Buffer.from(raw,"base64");
+    if(key.length!==32) throw new Error("SCHOOL_PAYMENT_ENCRYPTION_KEY must encode exactly 32 bytes.");
+    return key;
+  };
+  const encryptCredentials = value => {
+    const iv=crypto.randomBytes(12),cipher=crypto.createCipheriv("aes-256-gcm",paymentKey(),iv);
+    const ciphertext=Buffer.concat([cipher.update(JSON.stringify(value),"utf8"),cipher.final()]);
+    return {credentials_ciphertext:ciphertext.toString("base64"),credentials_iv:iv.toString("base64"),credentials_tag:cipher.getAuthTag().toString("base64"),credentials_key_version:1};
+  };
+  const safePaymentMethod = row => ({
+    id:row.id,method_code:row.method_code,display_name:row.display_name,account_name:row.account_name,
+    account_reference:row.account_reference,currency:row.currency,instructions:row.instructions,
+    enabled:row.enabled,public_config:row.public_config||{},has_credentials:Boolean(row.credentials_ciphertext),
+    updated_at:row.updated_at
+  });
+  app.get("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:read"),async(req,res)=>{
+    const {data,error}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).order("created_at");
+    if(error)return fail(res,500,"Could not load school payment methods.");
+    res.json({items:(data||[]).map(safePaymentMethod)});
+  });
+  app.put("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin"],true,"lms:payments:configure"),async(req,res)=>{
+    const items=Array.isArray(req.body?.items)?req.body.items:[];
+    if(items.length>20)return fail(res,400,"A school can configure up to 20 payment methods.");
+    const allowed=new Set(["mpesa_paybill","mpesa_till","bank_transfer","cash","cheque","online_provider","other"]);
+    const saved=[];
+    for(const item of items){
+      const method=String(item?.method_code||"");
+      const name=String(item?.display_name||"").trim();
+      if(!allowed.has(method)||name.length<2||name.length>100)return fail(res,400,"Each payment method needs a supported type and display name.");
+      const row={school_id:req.school.id,method_code:method,display_name:name,account_name:String(item.account_name||"").trim().slice(0,120)||null,
+        account_reference:String(item.account_reference||"").trim().slice(0,160)||null,currency:String(item.currency||"KES").toUpperCase().slice(0,3),
+        instructions:String(item.instructions||"").trim().slice(0,1000)||null,enabled:item.enabled!==false,
+        public_config:item.public_config&&typeof item.public_config==="object"&&!Array.isArray(item.public_config)?item.public_config:{},
+        updated_by:req.u.id,updated_at:new Date().toISOString()};
+      if(item.credentials!==undefined){
+        if(!item.credentials||typeof item.credentials!=="object"||Array.isArray(item.credentials))return fail(res,400,"Payment credentials must be an object.");
+        Object.assign(row,encryptCredentials(item.credentials));
+      }else if(item.remove_credentials===true){
+        row.credentials_ciphertext=null;row.credentials_iv=null;row.credentials_tag=null;row.credentials_key_version=null;
+      }
+      const {data,error}=await db.from("school_payment_methods").upsert(row,{onConflict:"school_id,method_code"}).select("*").single();
+      if(error)return fail(res,400,"A payment method could not be saved. Check the method details and encryption configuration.");
+      saved.push(safePaymentMethod(data));
+    }
+    audit(req,"configure school payment methods","school_payment_methods",req.school.id,{count:saved.length});
+    res.json({ok:true,items:saved});
   });
 
   app.get("/api/schools/:schoolId/members",signedIn,tenant(["owner","school_admin"],true,"lms:members:read"),async(req,res)=>{
