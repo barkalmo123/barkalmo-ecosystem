@@ -1,30 +1,26 @@
-# Barkalmo Creative Studio — Front-end Foundation
+# Creative Studio
 
-## Included
+Status: **browser-based creative workspace expanded; cloud storage and production design services pending.**
 
-- A separate `/studio.html` workspace linked from the ecosystem service directory.
-- CV/resume form with a live A4-style preview and browser print-to-PDF workflow.
-- Application-letter input form, editable starter draft, copy and print actions.
-- Local image upload, filter, rotation and PNG export using the browser canvas.
-- Responsive layout and clear prototype notices.
+## Current tools
 
-## AI application letters
+- CV / resume editor with live A4 preview, local draft save / restore and print-to-PDF.
+- Editable application-letter starter with copy and print support.
+- Image editor with PNG / JPEG / WebP import, rotation, filters and PNG export.
+- Layered visual design canvas with text, rectangles, circles, lines and imported images.
+- Canvas size presets for social posts, stories, presentations and A4 posters.
+- Drag-to-position layers, layer selection, duplicate, reorder, delete, undo and redo.
+- Browser-local save / restore and PNG / SVG export.
 
-The application-letter interface currently creates an editable starter draft from information supplied by the user. It is **not AI-generated**. The production AI action must call the authenticated Barkalmo AI service through a server-side integration, apply usage entitlements, and return a draft that the user can edit. Never fabricate employment history, qualifications, dates or achievements.
+## Production work still required
 
-## Storage and privacy
+- Account-owned cloud drafts and version history.
+- Template catalogue, brand kits, reusable design elements, stickers, shapes, frames and typography controls.
+- Crop, mask, resize, background removal and advanced image editing.
+- Collaboration, comments, sharing, team folders and permissions.
+- Authenticated Barkalmo AI writing and design assistance with usage limits.
+- Secure cloud media storage, malware scanning and asset quota controls.
+- Paid exports, subscriptions and usage entitlements.
+- Cross-device testing, accessibility and export fidelity checks.
 
-The prototype stores no CV, letter or image on a server. Images are processed locally in the browser. Production must use authenticated tenant-owned storage, explicit retention/deletion controls, malware scanning for uploaded files and strict access policies.
-
-## Monetization
-
-The free-with-limits model is a product requirement, not enforced in this prototype. Production quotas must be checked server-side and usage events must be recorded by the entitlement service. The interface must clearly show remaining usage and the cost of any paid action before charging.
-
-## Not yet implemented
-
-- Account sign-in and cloud document storage.
-- AI provider connection and authenticated generation endpoint.
-- PDF generation service and polished export templates.
-- Image crop, resize, layers, text, background removal and advanced editing.
-- Subscription billing, usage quotas and credit deductions.
-- Production security, accessibility and cross-browser tests.
+The visual canvas is an original Barkalmo implementation with Canva-style workflows; it is not a copy of Canva's proprietary editor or a claim of feature parity.
