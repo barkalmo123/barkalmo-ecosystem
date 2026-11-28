@@ -78,7 +78,7 @@ test("superadmin sees the full administrator directory without receiving missing
  assert.equal(result.administratorDirectory.length,ADMIN_MODULES.length);
  const accounts=result.administratorDirectory.find(item=>item.id==="accounts");
  const payroll=result.administratorDirectory.find(item=>item.id==="payroll");
- assert.equal(accounts.accessible,false); // accounts requires read and manage
+ assert.equal(accounts.accessible,true); // read-only access opens the workspace; mutation remains separately permission-gated
  assert.equal(payroll.accessible,false);
  assert.ok(result.workspaces.every(item=>item.id!=="payroll"));
 });
