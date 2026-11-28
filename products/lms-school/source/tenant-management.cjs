@@ -42,7 +42,7 @@ const constantTimeStringEqual=(left,right)=>{
  const a=Buffer.from(left),b=Buffer.from(right);
  return a.length===b.length&&crypto.timingSafeEqual(a,b);
 };
-function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeSecret }) {
+function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeSecret, approveSchoolAdmin }) {
   const signedIn = auth;
   const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
   const activeEntitlement = async schoolId => {
@@ -90,6 +90,16 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
     if(error)return fail(res,500,"Could not load school directory.");
     res.json({schools:data||[]});
+  });
+  app.get("/api/internal/platform/school-users",bridgeAuth,async(req,res)=>{
+    const {data,error}=await db.from("users").select("id,name,email,role,status,created_at").eq("role","schooladmin").eq("status","pending").order("created_at",{ascending:false});
+    if(error)return fail(res,500,"Could not load pending school administrator accounts.");
+    res.json({users:data||[]});
+  });
+  app.post("/api/internal/platform/school-users/:userId/approve",bridgeAuth,async(req,res)=>{
+    if(!validUuid(req.params.userId)||typeof approveSchoolAdmin!=="function")return fail(res,400,"Invalid school administrator account.");
+    try{const result=await approveSchoolAdmin(req.params.userId,req.platformActorId);res.json({ok:true,...result});}
+    catch(error){return fail(res,400,error.message||"School administrator account could not be approved.");}
   });
   app.get("/api/internal/platform/school-plans",bridgeAuth,async(req,res)=>{
     const {data,error}=await db.from("school_plans").select("*").order("price_kes");
