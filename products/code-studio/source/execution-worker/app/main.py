@@ -37,7 +37,7 @@ MAX_PROJECT_BYTES = 2 * 1024 * 1024
 MAX_FUEL = 10_000_000
 MAX_MEMORY_BYTES = 256 * 1024 * 1024
 JOB_TTL_SECONDS = 900
-MAX_CONCURRENT_JOBS = 2
+MAX_CONCURRENT_JOBS = 1
 MAX_STORED_JOBS = 1000
 _job_slots = BoundedSemaphore(MAX_CONCURRENT_JOBS)
 
@@ -122,9 +122,17 @@ def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_pat
         except KeyError as exc:
             raise ValueError("WASI module must export the _start entry point.") from exc
         entry(store)
-    except wasmtime.ExitTrap as exc:
-        exit_code = int(exc.code)
-        status = "completed" if exit_code == 0 else "failed"
+    except wasmtime.WasmtimeError as exc:
+        # WASI proc_exit is surfaced as a WasmtimeError subtype carrying
+        # the guest's process exit code. Other Wasmtime errors are traps.
+        guest_exit_code = getattr(exc, "code", None)
+        if isinstance(guest_exit_code, int):
+            exit_code = guest_exit_code
+            status = "completed" if exit_code == 0 else "failed"
+        else:
+            status = "failed"
+            exit_code = 1
+            message = str(exc)[:4000]
     except Exception as exc:
         status = "failed"
         exit_code = 1
@@ -157,8 +165,8 @@ def _execute_wat(source: str, stdin: str = "") -> dict[str, Any]:
 def _compiler_limits() -> None:
     resource.setrlimit(resource.RLIMIT_CPU, (15, 16))
     resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
-    resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024 * 1024, 1024 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (512, 512))
+    resource.setrlimit(resource.RLIMIT_AS, (3 * 1024 * 1024 * 1024, 3 * 1024 * 1024 * 1024))
 
 
 def _execute_c_family(language: str, source: str, stdin: str = "", files: list[ProjectFile] | None = None, filename: str | None = None) -> dict[str, Any]:
@@ -216,6 +224,7 @@ def _execute_c_family(language: str, source: str, stdin: str = "", files: list[P
         include_dirs = sorted({root, *(root.joinpath(*PurePosixPath(path).parts).parent for path in written_paths)})
         command = [
             compiler, "--target=wasm32-wasip1", "-O2", "-Wl,--strip-all",
+            *(["-fno-exceptions"] if compiler_name == "clang++" else []),
             *(arg for directory in include_dirs for arg in ("-I", str(directory))),
             *(str(path) for path in source_paths), "-o", str(wasm_path)
         ]
