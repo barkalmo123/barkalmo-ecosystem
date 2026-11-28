@@ -310,7 +310,7 @@ const _Set=V.Settings;V.Settings=()=>_Set()+(me.role=='admin'&&!VA?`<div class=c
 window.mailTest=async()=>{try{const r=await api('POST','/mail-test',{to:$('#mt2').value.trim()});alert('Resend: '+(r.resend?'sent':'FAILED')+'\nGmail: '+(r.gmail?'sent':'FAILED')+Object.entries(r.err||{}).map(([k,v])=>'\n'+k+': '+v).join(''))}catch(e){alert(e.message)}};
 
 /* Paystack return: confirm the payment with the server, and keep the login across the redirect (same tab) */
-async function payBack(){const ref=new URLSearchParams(location.search).get('reference');if(!ref)return;
+async function payBack(){const params=new URLSearchParams(location.search),ref=params.get('reference');if(!ref||params.get('school_payment')==='1')return;
  try{const r=await api('POST','/pay/verify',{reference:ref});alert('Payment received: KES '+r.amount)}catch(e){alert(e.message)}
  try{history.replaceState(null,'',location.pathname)}catch(e){}await load()}
 const navTabs=()=>[...tabs(),...(/Class Teacher|^(Deputy )?Headteacher$/.test(me.title||'')||['admin','principal','parent','student'].includes(me.role)?['Attendance']:[]),...extraTabs(),'Calendar','Timetable','Settings'];
