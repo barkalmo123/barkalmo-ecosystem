@@ -29,9 +29,29 @@ app.post('/api/paystack/webhook',express.raw({type:'*/*'}),async(q,s)=>{
   const e=JSON.parse(q.body.toString('utf8'));
   if(e.event==='charge.success'){
    const d=e.data,m=d?.metadata||{};
-   if(d?.status!=='success'||d?.currency!=='KES'||!Number.isSafeInteger(d.amount)||d.amount<=0||!m.reg_no||!d.reference)return s.sendStatus(400);
-   const{error}=await db.from('payments').upsert({reg_no:String(m.reg_no),amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});
-   if(error)throw error;
+   if(d?.status!=='success'||d?.currency!=='KES'||!Number.isSafeInteger(d.amount)||d.amount<=0||!d.reference)return s.sendStatus(400);
+   if(m.type==='school_subscription'){
+    const{data:payment,error:paymentError}=await db.from('school_subscription_payments').select('*').eq('reference',d.reference).maybeSingle();
+    if(paymentError)throw paymentError;
+    if(!payment)return s.sendStatus(200);
+    if(String(m.school_id)!==String(payment.school_id)||String(m.plan_code)!==String(payment.plan_code)||d.amount!==Math.round(Number(payment.amount_kes)*100))return s.sendStatus(400);
+    if(payment.status!=='paid'){
+     const{data:plan,error:planError}=await db.from('school_plans').select('duration_days').eq('plan_code',payment.plan_code).single();
+     if(planError||!plan)throw planError||new Error('School plan unavailable');
+     const{data:existing,error:existingError}=await db.from('school_entitlements').select('id').eq('payment_reference',d.reference).maybeSingle();
+     if(existingError)throw existingError;
+     if(!existing){const starts=new Date();const ends=new Date(starts.getTime()+plan.duration_days*86400000);
+      const{error:grantError}=await db.from('school_entitlements').insert({school_id:payment.school_id,plan_code:payment.plan_code,status:'active',source:'paid',starts_at:starts.toISOString(),ends_at:ends.toISOString(),payment_reference:d.reference,agreement_reference:'PAYMENT:'+d.reference});
+      if(grantError&&grantError.code!=='23505')throw grantError;
+     }
+     const{error:updateError}=await db.from('school_subscription_payments').update({status:'paid',paid_at:new Date().toISOString()}).eq('id',payment.id);
+     if(updateError)throw updateError;
+    }
+   }else{
+    if(!m.reg_no)return s.sendStatus(400);
+    const{error}=await db.from('payments').upsert({reg_no:String(m.reg_no),amount:d.amount/100,term:m.term,reference:d.reference},{onConflict:'reference'});
+    if(error)throw error;
+   }
   }
   return s.sendStatus(200);
  }catch(error){console.error('Paystack webhook rejected:',error.message);return s.sendStatus(400)}
