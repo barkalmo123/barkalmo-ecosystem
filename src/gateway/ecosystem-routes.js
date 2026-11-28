@@ -67,7 +67,7 @@ export function validateEcosystemRoutes(routes = ecosystemRoutes) {
 const routeDispatcherIds = Object.freeze({
   "hr-employee-directory":"hrEmployeeOperations","hr-employee-create":"hrEmployeeOperations","hr-employee-item-write":"hrEmployeeOperations",
   "hr-departments-list":"hrEmployeeOperations","hr-departments-create":"hrEmployeeOperations","hr-departments-update":"hrEmployeeOperations","hr-departments-archive":"hrEmployeeOperations",
-  "hr-payroll-draft-create":"hrEmployeeOperations","hr-payroll-draft-list":"hrEmployeeOperations","hr-payroll-draft-actions":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
+  "hr-payroll-workflow":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
   "hr-workforce-positions":"hrWorkforcePlanning","hr-workforce-position-write":"hrWorkforcePlanning","hr-workforce-budgets":"hrWorkforcePlanning",
   "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
@@ -92,7 +92,7 @@ const routeDispatcherIds = Object.freeze({
   "academy-admin-certificate-revoke":"academySchedules","academy-file-list":"academyFiles","academy-file-upload-init":"academyFiles","academy-file-finalize":"academyFiles","academy-file-download":"academyFiles","academy-admin-courses":"academyOperations","academy-admin-course-update":"academyOperations","academy-tutor-courses":"academyOperations","academy-tutor-modules":"academyOperations","academy-tutor-lesson-create":"academyOperations","academy-tutor-module-publish":"academyOperations","academy-tutor-lesson-publish":"academyOperations",
   "admin-service-pricing":"servicePricing",
   "admin-payment-provider-settings":"paymentProviderSettings",
-  "ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
+  "ride-notifications":"rideBooking","ride-customer-booking":"rideBooking","ride-admin-operations":"rideBooking",
   "ride-driver-profile":"rideDriver","ride-driver-location":"rideDriver","ride-driver-availability":"rideDriver","ride-driver-trips":"rideDriver","ride-admin-drivers":"rideDriver",
   "professional-services-public-catalogue":"professionalServices","professional-services-customer-create":"professionalServices","professional-services-customer-list":"professionalServices","professional-services-operations-queue":"professionalServices","professional-services-operations-update":"professionalServices",
   "customer-care-case-create":"customerCare","customer-care-conversation-access":"customerCare","customer-care-conversation-reply":"customerCare","customer-care-public-settings":"customerCare","customer-care-admin-settings":"customerCare","customer-care-admin-cases":"customerCare","customer-care-admin-conversation":"customerCare",
