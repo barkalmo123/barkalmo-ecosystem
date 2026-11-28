@@ -73,7 +73,7 @@ const routeDispatcherIds = Object.freeze({
   "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
   "finance-entry":"companyFinance","finance-settlement":"companyFinance","finance-merchant-liability":"companyFinance",
-  "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance",
+  "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-approval-list":"companyFinance","finance-dashboard":"companyFinance",
   "careers-public-vacancies":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard","admin-workspace-bootstrap":"adminWorkspace","workspace-home":"workspaceHome",
   "ai-chat":"aiChat","ai-admin":"aiAdmin","ai-conversations":"aiConversations","code-studio-runtime-jobs":"codeStudioRuntime",
