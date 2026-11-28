@@ -42,6 +42,8 @@ const auth=async(q,s,n)=>{try{const header=String(q.headers.authorization||'');i
  const{data,error}=await db.from('users').select('*').eq('id',id).single();if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n()}catch{s.sendStatus(401)}};
 const roles=u=>u.role=='superadmin'?['superadmin','admin','principal','deputy','teacher','classteacher','board','parent','student']:[u.role,/^(Deputy )?Headteacher$/.test(u.title||'')?'deputy':'',u.title=='Class Teacher'?'classteacher':''];
 const need=(...r)=>(q,s,n)=>roles(q.u).some(x=>r.includes(x))?n():s.sendStatus(403);
+const {mountSchoolManagementRoutes}=require('./tenant-management.cjs');
+mountSchoolManagementRoutes({app,db,auth,registrationLimit});
 app.post('/api/ai/chat',auth,async(q,s)=>{try{const result=await barkalmoAI({userId:q.u.id,message:q.body?.message,history:q.body?.history});s.json(result)}catch(e){s.status(502).json({error:e.message||'Shared AI request failed'})}});
 const setting=async k=>(await db.from('settings').select('value').eq('key',k).single()).data?.value;
 async function barkalmoAI({ userId, message, history = [] }) {
