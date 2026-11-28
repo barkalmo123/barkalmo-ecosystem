@@ -9,7 +9,7 @@ services:
     name: barkalmo-community
     runtime: node
     plan: starter            # always-on. The free plan sleeps after 15 minutes idle.
-    buildCommand: npm install --omit=dev
+    buildCommand: npm install --omit=dev && npm run check
     startCommand: npm start
     healthCheckPath: /healthz
     envVars:
