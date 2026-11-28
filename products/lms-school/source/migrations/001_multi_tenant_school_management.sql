@@ -126,8 +126,73 @@ create table if not exists public.school_payment_methods (
   method_code text not null check (method_code in ('mpesa_paybill','mpesa_till','bank_transfer','cash','cheque','online_provider','other')),
   display_name text not null,
   account_name text,
-  account_reference text,
-  currency text not null default 'KES',
+  account_reference text not null default '',
+  currency text not null default 'KES' check (currency ~ '^[A-Z]{3}
+  instructions text,
+  enabled boolean not null default true,
+  public_config jsonb not null default '{}'::jsonb,
+  credentials_ciphertext text,
+  credentials_iv text,
+  credentials_tag text,
+  credentials_key_version smallint,
+  created_by uuid,
+  updated_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (school_id,method_code,account_reference)
+);
+create index if not exists schools_ecosystem_account_idx on public.schools(ecosystem_account_id);
+create table if not exists public.ecosystem_account_entitlements (
+  account_id text not null,
+  product_id text not null default 'lms-school' check (product_id = 'lms-school'),
+  plan_id text,
+  status text not null check (status in ('pending','active','past_due','grace','suspended','cancelled','expired')),
+  current_period_start timestamptz,
+  current_period_end timestamptz,
+  grace_ends_at timestamptz,
+  source_version bigint not null default 1,
+  synced_at timestamptz not null default now(),
+  primary key (account_id,product_id)
+);
+
+create or replace function public.sync_lms_account_entitlement(
+  p_account_id text,p_plan_id text,p_status text,p_current_period_start timestamptz,
+  p_current_period_end timestamptz,p_grace_ends_at timestamptz,p_source_version bigint
+) returns setof public.ecosystem_account_entitlements
+language sql security definer set search_path=public
+as $
+  insert into public.ecosystem_account_entitlements(
+    account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at
+  ) values (
+    p_account_id,'lms-school',p_plan_id,p_status,p_current_period_start,p_current_period_end,p_grace_ends_at,p_source_version,now()
+  )
+  on conflict(account_id,product_id) do update set
+    plan_id=excluded.plan_id,status=excluded.status,current_period_start=excluded.current_period_start,
+    current_period_end=excluded.current_period_end,grace_ends_at=excluded.grace_ends_at,
+    source_version=excluded.source_version,synced_at=now()
+  where public.ecosystem_account_entitlements.source_version < excluded.source_version
+  returning *;
+$;
+revoke all on function public.sync_lms_account_entitlement(text,text,text,timestamptz,timestamptz,timestamptz,bigint) from public,anon,authenticated;
+grant execute on function public.sync_lms_account_entitlement(text,text,text,timestamptz,timestamptz,timestamptz,bigint) to service_role;
+
+create table if not exists public.school_audit_events (
+  id uuid primary key default gen_random_uuid(), school_id uuid references public.schools(id) on delete cascade,
+  actor_user_id uuid, action text not null, resource text not null, resource_id uuid,
+  details jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+);
+create index if not exists school_audit_events_school_created_idx on public.school_audit_events(school_id,created_at desc);
+
+-- Client-side/anon access is intentionally denied. The LMS server uses its service key
+-- and enforces membership, role, entitlement and school_id on every tenant operation.
+do $$ declare t text; begin
+ foreach t in array array['schools','school_memberships','ecosystem_account_entitlements','school_payment_methods','school_academic_years','school_terms','school_classes','school_subjects','school_fee_structures','school_students','school_staff','school_attendance','school_assessments','school_results','school_invoices','school_payment_records','school_audit_events'] loop
+  execute format('alter table public.%I enable row level security',t);
+ end loop;
+end $$;
+
+
+),
   instructions text,
   enabled boolean not null default true,
   public_config jsonb not null default '{}'::jsonb,
