@@ -44,7 +44,7 @@
       "name": "Code Studio",
       "category": "technology",
       "description": "Programming workspace and supported code execution.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_CODE_STUDIO"
@@ -54,7 +54,7 @@
       "name": "Community Hub",
       "category": "community",
       "description": "Groups, messaging and collaboration.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_COMMUNITY_HUB"
@@ -64,7 +64,7 @@
       "name": "Barkalmo AI",
       "category": "technology",
       "description": "AI assistant capabilities exposed through approved interfaces.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_BARKALMO_AI"
@@ -74,7 +74,7 @@
       "name": "Barkalmo Careers",
       "category": "business",
       "description": "Vacancies and recruitment workflows.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_CAREERS"
@@ -84,7 +84,7 @@
       "name": "Barkalmo Ordering Platform",
       "category": "business",
       "description": "Product and service ordering workflows.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_ORDERING"
@@ -104,7 +104,7 @@
       "name": "Data & Analytics",
       "category": "analytics",
       "description": "Data preparation, analysis, modelling and reporting services.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_DATA_ANALYTICS"
@@ -114,7 +114,7 @@
       "name": "Cybersecurity",
       "category": "cyber",
       "description": "Security education and approved cybersecurity services.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "link",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_CYBERSECURITY"
@@ -134,7 +134,7 @@
       "name": "Barkalmo Creative Studio",
       "category": "technology",
       "description": "CV and resume creation, AI-assisted application letters and image editing with free usage limits and paid upgrades.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_CREATIVE_STUDIO"
@@ -144,7 +144,7 @@
       "name": "Web Development",
       "category": "technology",
       "description": "Business websites, landing pages and custom web development.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_WEB_DEVELOPMENT"
@@ -164,7 +164,7 @@
       "name": "Portfolio Builder",
       "category": "technology",
       "description": "Create professional personal, creative and business portfolios.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_PORTFOLIO_BUILDER"
@@ -194,7 +194,7 @@
       "name": "Digital Marketing Services",
       "category": "business",
       "description": "Marketing campaigns, content, SEO, analytics and business visibility services.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": false,
       "featureFlag": "SERVICE_DIGITAL_MARKETING"
@@ -204,7 +204,7 @@
       "name": "Software Development",
       "category": "technology",
       "description": "Custom software, web applications, integrations and automation.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_SOFTWARE_DEVELOPMENT"
@@ -214,7 +214,7 @@
       "name": "Data Analysis Classroom",
       "category": "education",
       "description": "Practical analytics training, project work and supported statistical tools.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_DATA_ANALYSIS_CLASSROOM"
@@ -224,7 +224,7 @@
       "name": "Professional & ICT Services",
       "category": "business",
       "description": "ICT support, software automation, technical consultancy and digital transformation.",
-      "status": "planned",
+      "status": "in-progress",
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_PROFESSIONAL_SERVICES"
