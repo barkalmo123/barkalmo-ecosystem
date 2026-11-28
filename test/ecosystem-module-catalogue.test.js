@@ -68,3 +68,17 @@ test("Careers is published with candidate and recruiter workspaces in the produc
  const candidate=readFileSync(resolve(root,"candidate-workspace.html"),"utf8");
  assert.match(candidate,/candidate-cv-ui\.js/);
 });
+
+test("every public service has a customer enquiry route in the portal and central help desk",()=>{
+ const publicModules=catalogue.modules.filter(item=>!item.private);
+ const portal=readFileSync(resolve(root,"src/portal/main.js"),"utf8");
+ const support=readFileSync(resolve(root,"src/support/customer-care.js"),"utf8");
+ assert.match(portal,/customer-care\.html\?module=/);
+ assert.match(portal,/Request this service/);
+ assert.match(support,/modules\.modules\.filter\(item=>!item\.private\)/);
+ assert.match(support,/value:item\.id/);
+ for(const item of publicModules){
+  assert.ok(item.publicPath, `${item.id} must retain its public information page`);
+  assert.ok(!item.private, `${item.id} must remain customer-facing`);
+ }
+});
