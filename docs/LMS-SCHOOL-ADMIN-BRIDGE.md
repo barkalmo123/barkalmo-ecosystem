@@ -11,7 +11,8 @@ On the LMS School web service:
 - JWT_SECRET — random secret of at least 32 characters for LMS sessions.
 - APP_URL — public HTTPS origin of the LMS School service.
 - BARKALMO_LMS_ADMIN_BRIDGE_SECRET — a randomly generated shared secret of at least 32 characters.
-- PAYSTACK_SECRET — optional until school subscription checkout is enabled; use the correct KES-enabled Paystack account.
+- SCHOOL_PAYMENT_ENCRYPTION_KEY — a base64-encoded or 64-character hex 32-byte key used to encrypt school-owned provider credentials. Generate and store it securely; do not commit it.
+- PAYSTACK_SECRET — not used for Barkalmo LMS subscriptions. School subscription billing is owned by the linked Barkalmo ecosystem account and must be verified by the ecosystem billing service.
 
 On the central Barkalmo Ecosystem API service:
 
@@ -22,22 +23,22 @@ Generate the shared secret in a password manager or secure secret generator. Do 
 
 ## Database migration
 
-Apply products/lms-school/source/migrations/001_multi_tenant_school_management.sql to the dedicated LMS Supabase project, not the central ecosystem database. The migration creates the institution directory, memberships, entitlements, plans, academic structures, students, staff, attendance, assessments, results, fee structures, invoices and subscription records. The API uses server-side tenant checks and school_id filters; browser clients must not use the service-role key.
+Apply products/lms-school/source/migrations/001_multi_tenant_school_management.sql to the dedicated LMS Supabase project, not the central ecosystem database. The migration creates the institution directory, ecosystem-account links and entitlement snapshots, memberships, academic structures, students, staff, attendance, assessments, results, fee structures, invoices, payment records and school-owned payment method configuration. The API uses server-side tenant checks and school_id filters; browser clients must not use the service-role key.
 
 ## Administration flow
 
 1. A school submits its institution registration and nominated management email. The central ecosystem admin reviews the registration and records the signed management agreement before activation.
 2. The school administrator creates an LMS account using the School Administrator role and the same management email.
 3. An ecosystem administrator reviews the institution and management agreement, then activates it.
-4. The school administrator claims the school ID and can subscribe to a configured plan or wait for a complimentary entitlement.
-5. Paid entitlements are created only after Paystack verification or a signed Paystack webhook. Complimentary entitlements require the same management agreement reference recorded at activation.
+4. The ecosystem Superadmin links the school to an active Barkalmo ecosystem account. That account owns the LMS product subscription; plans, billing and entitlements are configured centrally in the ecosystem. The LMS service consumes a signed-bridge entitlement snapshot and does not create a separate school subscription.
+5. The ecosystem billing service synchronizes the linked account's LMS entitlement to the LMS service over the authenticated administration bridge. School fee collection is independent and configured by each school's own administrator.
 6. School staff are added by an owner or school administrator using an existing approved LMS account. Role defaults or explicit capabilities determine what each member can read, create, update and delete.
 
 ## Current limitations
 
 - The bridge code and pages are committed but not connected until both Render services have the two bridge environment variables and the LMS service is deployed.
 - Apply the migration before opening the new registration and workspace pages.
-- Configure at least one active school plan in the ecosystem Superadmin page before paid subscriptions can start.
-- Paystack credentials are not included in this repository. No payment is collected until the correct secret is configured and a plan is active.
+- The ecosystem subscription repository, checkout, payment verification and entitlement event publisher still need to be connected before paid account subscriptions can be activated end-to-end.
+- School payment methods are tenant-scoped and provider credentials are encrypted at rest. Provider-specific collection adapters and signed fee-payment webhooks must be connected before automated M-Pesa/online collections are enabled.
 - The legacy LMS portal data and routes have not yet been migrated into the new tenant tables. Do not mix old single-school records with new tenant workspaces.
 - End-to-end verification is required for account registration, school approval, plan checkout, webhook, gift access, staff permission assignment and tenant isolation before production use.
