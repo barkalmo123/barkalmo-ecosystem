@@ -19,6 +19,7 @@ create table if not exists public.schools (
   website text,
   owner_email text not null,
   status text not null default 'pending' check (status in ('pending','active','suspended','rejected')),
+  management_agreement_reference text, activated_by uuid, activated_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
