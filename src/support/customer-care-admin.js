@@ -1,3 +1,4 @@
+import modules from "../../config/ecosystem-modules.json";
 import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 const root=document.getElementById("customer-care-admin"),api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
@@ -12,7 +13,7 @@ function render(){
 
  shell.append(el("section",{class:"hero"},[el("h1",{text:"Ecosystem Customer Care"}),el("p",{class:"muted",text:"One queue for every Barkalmo service. Review, route, assign and resolve customer requests from Academy, Hybrid Cyber, Code Studio, AI, Careers, commerce, payments, rides and general enquiries."}),el("div",{class:"actions"},[refresh])]));
  shell.append(el("section",{class:"card"},[el("h2",{text:"Official support contacts"}),el("p",{class:"muted",text:"These contact channels are displayed on the public Customer Care portal across the ecosystem."}),contactForm]));
- const filters=el("div",{class:"filters"}),mod=el("select");for(const[v,t]of [["all","All service areas"],["general","General"],["academy","Academy"],["hybrid-cyber","Hybrid Cyber"],["code-studio","Code Studio"],["barkalmo-ai","Barkalmo AI"],["careers","Careers"],["business-eshops","E-shop / Merchant"],["payments","Payments & billing"],["ride-booking","Ride booking"],["community-hub","Community Hub"],["website-builder","Website Builder"],["other","Other"]])mod.append(el("option",{value:v,text:t}));mod.value=state.module;mod.addEventListener("change",()=>{state.module=mod.value;render()});
+ const filters=el("div",{class:"filters"}),mod=el("select");mod.append(el("option",{value:"all",text:"All service areas"}),el("option",{value:"general",text:"General"}));for(const item of modules.modules.filter(item=>!item.private).sort((a,b)=>a.group.localeCompare(b.group)||a.name.localeCompare(b.name)))mod.append(el("option",{value:item.id,text:item.name+" · "+item.group}));mod.append(el("option",{value:"other",text:"Other"}));mod.value=state.module;mod.addEventListener("change",()=>{state.module=mod.value;render()});
  const search=el("input",{placeholder:"Search reference, subject, customer or message…",value:state.query});search.addEventListener("input",()=>{state.query=search.value;render()});filters.append(mod,search,el("span",{class:"muted",text:state.items.length+" cases"}));shell.append(filters);
  const grid=el("section",{class:"grid"}),items=state.items.filter(x=>(state.module==="all"||x.moduleKey===state.module)&&[x.reference,x.subject,x.message,x.guestName,x.guestEmail,x.guestPhone,x.moduleKey].join(" ").toLowerCase().includes(state.query.toLowerCase()));
  for(const x of items){
