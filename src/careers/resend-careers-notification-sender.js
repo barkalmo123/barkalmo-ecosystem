@@ -10,8 +10,11 @@ export function createResendCareersNotificationSender({apiKey=process.env.RESEND
   const name=escapeHtml(displayName||"there"),body=escapeHtml(textBody.trim()).replace(/\r?\n/g,"<br>");
   if(!["/candidate-workspace.html","/careers/recruiter/"].includes(workspacePath))fail("INVALID_WORKSPACE_PATH","Careers notification workspace path is invalid.");
   const workspace=new URL(workspacePath,base).href;
-  const html=`<div style="font-family:Arial,sans-serif;line-height:1.6;color:#18263d"><h2>Barkalmo Careers</h2><p>Hello ${name},</p><p>${body}</p><p><a href="${escapeHtml(workspace)}">Open your candidate workspace</a></p><p style="color:#64748b;font-size:12px">This is an automated Careers update. Sign in to Barkalmo to review your application.</p></div>`;
-  let response;try{response=await fetchImpl("https://api.resend.com/emails",{method:"POST",headers:{authorization:"Bearer "+apiKey,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({from:from.trim(),to:[to],subject:subject.trim(),html,text:textBody.trim()+"\n\nCandidate workspace: "+workspace}),signal:AbortSignal.timeout(12000)});}catch{fail("RESEND_NETWORK_ERROR","Resend could not be reached.");}
+  const recruiter=workspacePath==="/careers/recruiter/";
+  const workspaceLabel=recruiter?"Open recruiter workspace":"Open candidate workspace";
+  const footer=recruiter?"This is an automated Careers update. Sign in to Barkalmo to review recruitment activity.":"This is an automated Careers update. Sign in to Barkalmo to review your application.";
+  const html=`<div style="font-family:Arial,sans-serif;line-height:1.6;color:#18263d"><h2>Barkalmo Careers</h2><p>Hello ${name},</p><p>${body}</p><p><a href="${escapeHtml(workspace)}">${workspaceLabel}</a></p><p style="color:#64748b;font-size:12px">${footer}</p></div>`;
+  let response;try{response=await fetchImpl("https://api.resend.com/emails",{method:"POST",headers:{authorization:"Bearer "+apiKey,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({from:from.trim(),to:[to],subject:subject.trim(),html,text:textBody.trim()+"\n\n"+workspaceLabel+": "+workspace}),signal:AbortSignal.timeout(12000)});}catch{fail("RESEND_NETWORK_ERROR","Resend could not be reached.");}
   if(!response.ok)fail(response.status===429||response.status>=500?"RESEND_TEMPORARY_ERROR":"RESEND_REJECTED","Resend rejected the Careers notification.");
   const result=await response.json().catch(()=>({}));if(typeof result.id!=="string"||!result.id)fail("RESEND_INVALID_RESPONSE","Resend returned an invalid delivery response.");
   return {provider:"resend",messageId:result.id};
