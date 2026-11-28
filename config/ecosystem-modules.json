@@ -87,7 +87,7 @@
       "id": "barkalmo-ai",
       "name": "Barkalmo AI",
       "group": "Technology",
-      "description": "Central Barkalmo AI service for authenticated chat and AI capabilities across the Ecosystem, Code Studio and Community integrations; capability coverage and operational readiness are being verified.",
+      "description": "Connected independent AI Engine with authenticated Ecosystem access, text chat, streaming, image understanding, consent-gated requests and account-isolated conversation history. Image creation and video generation remain planned capabilities pending media-provider integration and usage-cost approval.",
       "status": "connected",
       "path": "/ai-assistant/",
       "publicPath": "/services/barkalmo-ai/",
