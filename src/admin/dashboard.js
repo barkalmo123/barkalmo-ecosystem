@@ -57,7 +57,8 @@ async function refreshWorkspace(){
   workspaceCards?.replaceChildren();
   let visibleCount=0;
   const directory=payload?.data?.administratorDirectory;
-  if(Array.isArray(directory)&&directory.length){
+  const hasAdminDirectory=Array.isArray(directory)&&directory.length>0;
+  if(hasAdminDirectory){
    const groups=new Map();
    for(const item of directory){
     if(typeof item.label!=="string"||typeof item.href!=="string"||!item.href.startsWith("/"))continue;
@@ -82,7 +83,7 @@ async function refreshWorkspace(){
     const card=el("a","");card.href=item.href;card.append(el("b","",item.label),el("small","",String(item.status||"verification_pending").replaceAll("_"," ")));if(item.sensitive)card.dataset.sensitive="true";if(typeof item.apiBasePath==="string")card.dataset.apiBasePath=item.apiBasePath;cardGroup.append(card);visibleCount++;
    }
    if(section.children.length>1)root.append(section);
-   if(cardGroup.children.length>1)workspaceCards?.append(cardGroup);
+   if(cardGroup.children.length>1&&!hasAdminDirectory)workspaceCards?.append(cardGroup);
   }
   if(!root.children.length)root.append(el("div","side-label","No modules have been assigned to this account."));
   if(workspaceCards&&!visibleCount)workspaceCards.append(el("div","empty","No administrator workspaces have been assigned to this account."));
