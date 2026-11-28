@@ -34,7 +34,7 @@ export function createWorkspaceHomeService({resolveAccess}={}){
    accessible:granted.has(permission)
   })): [];
   const roleList=access.roles.filter(role=>role&&typeof role.key==="string").map(role=>({key:role.key,name:typeof role.name==="string"?role.name:role.key}));
-  const landing=workspaces.length===1&&workspaces[0].href?workspaces[0].href:null;
+  const landing=roleKeys.has("super-admin")?"/admin-dashboard.html":workspaces.length===1&&workspaces[0].href?workspaces[0].href:null;
   return Object.freeze({state:workspaces.length?"ready":"no_workspace_assigned",roles:Object.freeze(roleList),workspaces:Object.freeze(workspaces),administratorDirectory:Object.freeze(administratorDirectory),landingHref:landing,generatedAt:new Date().toISOString()});
  }});
 }
