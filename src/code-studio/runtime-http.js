@@ -3,7 +3,7 @@ const validText=value=>typeof value==="string"&&value.trim().length>0;
 const MAX_SOURCE_BYTES=128*1024,MAX_STDIN_BYTES=64*1024,MAX_PROJECT_BYTES=2*1024*1024,MAX_FILES=100;
 function parseBody(bytes){try{return JSON.parse(new TextDecoder().decode(bytes||new Uint8Array()));}catch{return null;}}
 function safeRelativePath(value){
- if(typeof value!=="string"||!value.trim()||value.length>240||value.startsWith("/")||value.includes("\\")||/[\\u0000-\\u001f\\u007f:]/.test(value))return false;
+ if(typeof value!=="string"||!value.trim()||value.length>240||value.startsWith("/")||value.includes("\\")||/[\u0000-\u001f\u007f:]/.test(value))return false;
  const parts=value.split("/");
  return parts.every(part=>part.length>0&&part!=="."&&part!==".."&&/^[A-Za-z0-9_][A-Za-z0-9._-]*$/.test(part));
 }
