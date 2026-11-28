@@ -101,6 +101,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const {data,error}=await db.from("schools").update({ecosystem_account_id:accountId,account_linked_at:new Date().toISOString(),account_linked_by:req.platformActorId,updated_at:new Date().toISOString()})
       .eq("id",schoolId).select("id,name,ecosystem_account_id,account_linked_at").maybeSingle();
     if(error||!data)return fail(res,404,"School could not be linked to that ecosystem account.");
+    await db.from("school_audit_events").insert({school_id:schoolId,actor_user_id:req.platformActorId,action:"link ecosystem account",resource:"school_account_link",resource_id:schoolId,details:{ecosystem_account_id:accountId}});
     res.json({ok:true,school:data});
   });
   app.post("/api/internal/platform/account-entitlements/sync",bridgeAuth,async(req,res)=>{
@@ -108,15 +109,25 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const version=Number(b.source_version||1);
     if(accountId.length<8||accountId.length>160||!["pending","active","past_due","grace","suspended","cancelled","expired"].includes(status)||!Number.isSafeInteger(version)||version<1)
       return fail(res,400,"Invalid ecosystem entitlement snapshot.");
+    const iso=(value,key)=>{if(value===undefined||value===null||value==="")return null;const d=new Date(value);if(!Number.isFinite(d.getTime()))throw new Error(key+" must be a valid timestamp.");return d.toISOString();};
+    let starts,ends,grace;
+    try{starts=iso(b.current_period_start,"current_period_start");ends=iso(b.current_period_end,"current_period_end");grace=iso(b.grace_ends_at,"grace_ends_at");}catch(error){return fail(res,400,error.message);}
+    if(starts&&ends&&new Date(ends)<=new Date(starts))return fail(res,400,"The entitlement period end must follow its start.");
+    const {data:current,error:readError}=await db.from("ecosystem_account_entitlements").select("source_version").eq("account_id",accountId).eq("product_id","lms-school").maybeSingle();
+    if(readError)return fail(res,500,"Could not verify the current entitlement version.");
+    if(current&&version<Number(current.source_version))return fail(res,409,"A newer ecosystem entitlement snapshot is already stored.");
+    if(current&&version===Number(current.source_version)){
+      const {data:existing}=await db.from("ecosystem_account_entitlements").select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").eq("account_id",accountId).eq("product_id","lms-school").single();
+      return res.json({ok:true,unchanged:true,entitlement:existing});
+    }
     const row={account_id:accountId,product_id:"lms-school",plan_id:String(b.plan_id||"").slice(0,80)||null,status,
-      current_period_start:b.current_period_start||null,current_period_end:b.current_period_end||null,
-      grace_ends_at:b.grace_ends_at||null,source_version:version,synced_at:new Date().toISOString()};
+      current_period_start:starts,current_period_end:ends,grace_ends_at:grace,source_version:version,synced_at:new Date().toISOString()};
     const {data,error}=await db.from("ecosystem_account_entitlements").upsert(row,{onConflict:"account_id,product_id"}).select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").single();
     if(error)return fail(res,400,"Ecosystem entitlement could not be synchronized.");
     res.json({ok:true,entitlement:data});
   });
   app.get("/api/internal/platform/schools",bridgeAuth,async(req,res)=>{
-    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
+    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,ecosystem_account_id,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
     if(error)return fail(res,500,"Could not load school directory.");
     res.json({schools:data||[]});
   });
@@ -162,7 +173,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     res.json({memberships:(data||[]).map(x=>({schoolId:x.school_id,role:x.role,permissions:x.permissions||[],schoolName:x.schools?.name||"School"}))});
   });
   app.get("/api/platform/schools",signedIn,superadmin,async(req,res)=>{
-    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at").order("created_at",{ascending:false});
+    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,ecosystem_account_id,status,county,town,created_at").order("created_at",{ascending:false});
     if(error) return fail(res,500,"Could not load school directory.");
     res.json({schools:data||[]});
   });
