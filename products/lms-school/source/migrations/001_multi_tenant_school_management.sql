@@ -163,3 +163,5 @@ create table if not exists public.school_subscription_payments (
 );
 alter table public.school_plans enable row level security;
 alter table public.school_subscription_payments enable row level security;
+
+create unique index if not exists school_entitlements_payment_reference_uidx on public.school_entitlements(payment_reference) where payment_reference is not null;
