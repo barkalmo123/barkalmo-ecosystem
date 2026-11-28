@@ -1481,9 +1481,13 @@ async function runCode() {
         cloudResult = await cloudApi.getRuntimeJob(cloudToken, submitted.jobToken, executionController.signal);
         if (["completed", "failed", "cancelled", "timeout", "error"].includes(String(cloudResult?.status || "").toLowerCase())) break;
       }
-      if (!cloudResult) throw new Error("The cloud runtime did not return a job result.");
+      if (!cloudResult) {
+        await cloudApi.cancelRuntimeJob(cloudToken, submitted.jobToken).catch(() => {});
+        throw new Error("The cloud runtime did not return a job result; the remote job was asked to stop.");
+      }
       if (!["completed", "failed", "cancelled", "timeout", "error"].includes(String(cloudResult.status || "").toLowerCase())) {
-        throw new Error("Cloud execution is still running. Check again later; the job may continue on the worker.");
+        await cloudApi.cancelRuntimeJob(cloudToken, submitted.jobToken).catch(() => {});
+        throw new Error("Cloud execution exceeded the 35-second editor wait limit; the remote job was asked to stop.");
       }
       result = {
         success: cloudResult.status === "completed" && cloudResult.exit_code === 0,
