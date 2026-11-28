@@ -9,7 +9,7 @@ async function api(path,options={}){
 function addPanel(){
  const root=$("cv");if(!root||$("careers-cv-controls"))return;
  const ui=document.createElement("div");ui.id="careers-cv-controls";
- ui.innerHTML='<div class="fieldgrid"><div class="field wide"><label>CV document (PDF or DOCX, max 8 MB)</label><input id="careers-cv-file" type="file" accept=".pdf,.docx"></div><div class="field wide"><label><input id="careers-cv-consent" type="checkbox"> I consent to secure CV processing and AI-assisted extraction. I will review details before saving.</label></div></div><div class="actions"><button class="btn" id="careers-cv-upload">Upload and scan CV</button><button class="btn secondary" id="careers-cv-extract" disabled>Extract profile details</button></div><p class="foot" id="careers-cv-status">Files remain private. Only files that pass malware scanning can be processed.</p><div id="careers-cv-list"></div><div id="careers-cv-review"></div>';
+ ui.innerHTML='<div class="fieldgrid"><div class="field wide"><label>CV document (PDF or DOCX, max 8 MB)</label><input id="careers-cv-file" type="file" accept=".pdf,.docx"></div><div class="field wide"><label><input id="careers-cv-consent" type="checkbox"> I consent to private storage, Bouncer malware scanning and AI-assisted CV extraction. I will review all extracted details before saving them to my profile.</label></div></div><div class="actions"><button class="btn" id="careers-cv-upload">Upload and scan CV</button><button class="btn secondary" id="careers-cv-extract" disabled>Extract profile details</button></div><p class="foot" id="careers-cv-status">Files remain private. Only files that pass malware scanning can be processed.</p><div id="careers-cv-list"></div><div id="careers-cv-review"></div>';
  root.append(ui);
 }
 function renderMatches(items){
@@ -35,7 +35,7 @@ function bind(){
  addPanel();let fileId=null,extraction=null;
  const status=value=>{$("careers-cv-status").textContent=value;};
  $("careers-cv-upload").addEventListener("click",async()=>{
-  const file=$("careers-cv-file").files?.[0];if(!file){status("Choose a PDF or DOCX file first.");return;}
+  const file=$("careers-cv-file").files?.[0];if(!$("careers-cv-consent").checked){status("Confirm consent before uploading and scanning your CV.");return;}if(!file){status("Choose a PDF or DOCX file first.");return;}
   const button=$("careers-cv-upload");button.disabled=true;
   try{
    const type=file.type||(file.name.toLowerCase().endsWith(".pdf")?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
