@@ -14,9 +14,8 @@ async function mailer(to,subject,text){const out={resend:false,gmail:false,err:{
   if(a.status=='fulfilled')out.resend=true;else why('resend',a.reason);if(b.status=='fulfilled')out.gmail=true;else why('gmail',b.reason)}
  else{try{await viaResend(to,subject,text);out.resend=true}catch(e){why('resend',e);try{await viaGmail(to,subject,text);out.gmail=true}catch(e2){why('gmail',e2)}}}
  return out}
-app.use(cors());
-const allowedOrigins=new Set([process.env.APP_URL,...String(process.env.SCHOOL_ALLOWED_ORIGINS||'').split(',')].filter(Boolean).map(x=>x.replace(/\\/$/,'')));
-app.use(cors({origin(origin,callback){if(!origin||allowedOrigins.has(origin.replace(/\\/$/,'')))return callback(null,true);return callback(new Error('Origin not allowed'));}}));
+const allowedOrigins=new Set([process.env.APP_URL,...String(process.env.SCHOOL_ALLOWED_ORIGINS||'').split(',')].filter(Boolean).map(value=>{try{return new URL(value).origin}catch{return ''}}).filter(Boolean));
+app.use(cors({origin(origin,callback){if(!origin||allowedOrigins.has(origin))return callback(null,true);return callback(new Error('Origin not allowed'));}}));
 const loginLimit=createFixedWindowLimiter({windowMs:15*60*1000,max:10});
 const registrationLimit=createFixedWindowLimiter({windowMs:60*60*1000,max:5});
 // Paystack webhook needs the raw body, so it is registered before express.json()
@@ -40,9 +39,6 @@ app.use(express.json({limit:'8mb'}));
 const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h',algorithm:'HS256'});
 const auth=async(q,s,n)=>{try{const header=String(q.headers.authorization||'');if(!header.startsWith('Bearer '))return s.sendStatus(401);const{id}=jwt.verify(header.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});
  const{data,error}=await db.from('users').select('*').eq('id',id).single();if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n()}catch{s.sendStatus(401)}};
-const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h'});
-const auth=async(q,s,n)=>{try{const{id}=jwt.verify((q.headers.authorization||'').slice(7),process.env.JWT_SECRET);
- const{data}=await db.from('users').select('*').eq('id',id).single();q.u=data;n()}catch{s.sendStatus(401)}};
 const roles=u=>u.role=='superadmin'?['superadmin','admin','principal','deputy','teacher','classteacher','board','parent','student']:[u.role,/^(Deputy )?Headteacher$/.test(u.title||'')?'deputy':'',u.title=='Class Teacher'?'classteacher':''];
 const need=(...r)=>(q,s,n)=>roles(q.u).some(x=>r.includes(x))?n():s.sendStatus(403);
 app.post('/api/ai/chat',auth,async(q,s)=>{try{const result=await barkalmoAI({userId:q.u.id,message:q.body?.message,history:q.body?.history});s.json(result)}catch(e){s.status(502).json({error:e.message||'Shared AI request failed'})}});
