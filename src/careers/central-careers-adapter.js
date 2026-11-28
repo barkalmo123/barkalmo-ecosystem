@@ -19,7 +19,7 @@ async function queueCareersNotification(client,{applicationId,eventKey,eventType
  return true;
 }
 async function queueRecruiterNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
- const recipients=await client.query(`select distinct a.id as account_id,a.email
+ const recipients=await client.query(`select distinct a.id as account_id,a.email,a.display_name
   from identity_private.accounts a
   join access_private.role_assignments ra on ra.account_id=a.id and ra.revoked_at is null
   join access_private.role_capabilities rc on rc.role_id=ra.role_id
@@ -27,8 +27,8 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
    and a.status='active' and a.verified_at is not null and a.email is not null`);
  for(const recipient of recipients.rows||[]){
   await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
-   values($1,$2::uuid,$3,$4,null,$5,$6,'/careers/recruiter/') on conflict(event_key) do nothing`,
-  [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,subject,textBody.slice(0,5000)]);
+   values($1,$2::uuid,$3,$4,$5,$6,$7,'/careers/recruiter/') on conflict(event_key) do nothing`,
+  [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,recipient.display_name||null,subject,textBody.slice(0,5000)]);
  }
  return (recipients.rows||[]).length>0;
 }
