@@ -261,11 +261,11 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      if(row.status!=="sent"||new Date(row.expires_at).getTime()<=Date.now()){await client.query("rollback");return fail(409,"OFFER_CLOSED","This offer is no longer open for a response.");}
      const saved=await client.query("update careers_private.offers set status=$2,responded_at=now(),updated_at=now() where id=$1 returning id,status,responded_at",[row.id,body.response]);
      await queueCareersNotification(client,{applicationId:row.application_id,eventKey:"offer:"+row.id+":"+body.response,eventType:body.response==="accepted"?"offer_accepted":"offer_declined",subject:body.response==="accepted"?"You accepted your Barkalmo employment offer":"Your Barkalmo employment offer response was recorded",textBody:body.response==="accepted"?"Thank you. Your offer acceptance has been recorded. The HR team will now review and receive your hire handoff.":"Your decision to decline the employment offer has been recorded."});
+     await queueRecruiterNotification(client,{applicationId:row.application_id,eventKey:"offer:"+row.id+":"+body.response+":recruiter",eventType:body.response==="accepted"?"offer_accepted":"offer_declined",subject:body.response==="accepted"?"A candidate accepted a Barkalmo employment offer":"A candidate declined a Barkalmo employment offer",textBody:body.response==="accepted"?"The candidate accepted the offer. Review the HR hire handoff and coordinate onboarding.":"The candidate declined the offer. Review the recruitment pipeline and next steps."});
      let handoff=null;
      if(body.response==="accepted"){
       const created=await client.query("insert into careers_private.hire_handoffs(application_id,offer_id,applicant_id,status) values($1,$2,$3,'awaiting_hr_routing') on conflict(offer_id) do update set updated_at=now() returning id,status",[current.rows[0].application_id,row.id,accountId]);
       handoff=created.rows[0]||null;
-      await queueRecruiterNotification(client,{applicationId:current.rows[0].application_id,eventKey:"offer:"+row.id+":accepted",eventType:"offer_accepted",subject:"A Barkalmo employment offer was accepted",textBody:"A candidate has accepted an employment offer. Review the hire handoff in the recruiter workspace and coordinate routing to HR."});
      }
      await client.query("commit");return reply(200,{data:{...saved.rows[0],hireHandoff:handoff}});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
