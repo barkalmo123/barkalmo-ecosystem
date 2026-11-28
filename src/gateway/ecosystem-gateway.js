@@ -7,6 +7,6 @@ export function createEcosystemGateway({ authenticate, authorize, rateLimit, dis
   if (errors.length) throw new Error("Invalid ecosystem gateway registry: " + errors.join(" "));
   return createGatewayHandler({
     routes:ecosystemRoutes, authenticate, authorize, rateLimit,
-    dispatch:createEcosystemDispatch({ dispatchers }), audit, requestIdFactory, maxBodyBytes
+    dispatch:createEcosystemDispatch({ dispatchers }), audit, requestIdFactory, maxBodyBytes: maxBodyBytes ?? 3 * 1024 * 1024
   });
 }
