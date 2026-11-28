@@ -305,7 +305,7 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
     if language not in {"wat", "webassembly-text", "c", "cpp", "c++", "cxx", "go", "golang", "rust", "rs"}:
         raise HTTPException(status_code=422, detail="This worker supports C, C++, Go, Rust, and WAT. Other language adapters are not installed yet.")
 
-    if not _job_slots.acquire(blocking=False):
+    if not payload.owner_id or len(payload.owner_id.strip()) < 8:\n        raise HTTPException(status_code=400, detail="A verified account owner is required for runtime jobs.")\n\n    if not _job_slots.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="The runtime worker is at capacity. Retry shortly.")
     try:
         # Wasmtime execution is synchronous; move it off the ASGI event loop so
@@ -330,7 +330,7 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
         while len(_jobs) >= MAX_STORED_JOBS:
             oldest = min(_jobs, key=lambda key: _jobs[key]["created_at"])
             _jobs.pop(oldest, None)
-        _jobs[job_id] = {"created_at": now, **result}
+        _jobs[job_id] = {"created_at": now, "owner_id": payload.owner_id, **result}
     return {"job_id": job_id, "status": result["status"]}
 
 
