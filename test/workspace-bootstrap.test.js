@@ -21,7 +21,7 @@ test("does not expose workspaces merely because an account has a non-admin produ
 });
 
 test("superadmin directory is informational and does not expand granted navigation",async()=>{
- const service=createWorkspaceBootstrapService({resolveAccess:async()=>({roles:[{key:"super-admin"}],capabilities:["admin:dashboard:read"]}),resolveDepartmentScope:async()=>({allDepartments:true,departmentIds:[]})});
+ const service=createWorkspaceBootstrapService({resolveAccess:async()=>({roles:[{key:"super-admin"}],capabilities:["admin:dashboard:read","admin:accounts:read"]}),resolveDepartmentScope:async()=>({allDepartments:true,departmentIds:[]})});
  const result=await service.getBootstrap({actor:{accountId:id}});
  const links=result.navigation.flatMap(group=>group.items);
  assert.deepEqual(links.map(item=>item.id),["overview"]);
