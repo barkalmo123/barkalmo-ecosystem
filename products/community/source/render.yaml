@@ -19,6 +19,14 @@ services:
         generateValue: true
       - key: SSO_SECRET
         generateValue: true
+      - key: BARKALMO_AI_ENGINE_URL
+        value: https://barkalmo-ai-engine-k9tz.onrender.com
+      - key: BARKALMO_AI_APP_ID
+        value: community
+      - key: BARKALMO_AI_APP_KEY
+        sync: false
+      - key: BARKALMO_AI_CONTEXT_SECRET
+        sync: false
       - key: BASE_URL
         value: https://community.barkalmo.co.ke
       - key: R2_ACCOUNT_ID
