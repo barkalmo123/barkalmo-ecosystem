@@ -130,8 +130,6 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
     const option=await pool.query("select id,service_key,fulfilment_type,pricing_mode,amount,currency,name from cyber_private.service_options where id=$1 and service_key=$2 and active=true",[b.optionId,b.serviceId]);
     if(!option.rowCount)return fail(400,"SERVICE_OPTION_UNAVAILABLE","That specific service option is unavailable.");
     const chosen=option.rows[0];
-    if(chosen.pricing_mode==="unset")return fail(409,"PRICING_NOT_CONFIGURED","The administrator has not set the amount for this service yet. Please contact Customer Care.");
-    if(chosen.pricing_mode==="quote_required")return fail(409,"QUOTE_REQUIRED","This service requires an administrator quote before an application can proceed.");
     const charge=chosen.pricing_mode==="fixed"?Number(chosen.amount):0;
     const paymentStatus=chosen.pricing_mode==="fixed"&&charge>0?"awaiting_payment":"not_required";
     const guestToken=actor?null:randomBytes(32).toString("base64url"),client=await pool.connect();
