@@ -1,6 +1,6 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
 const bridge=fs.readFileSync("src/lms-school/admin-bridge-dispatch.js","utf8");
 const routes=fs.readFileSync("src/gateway/lms-school-admin-routes.js","utf8");
 const ecosystem=fs.readFileSync("src/gateway/ecosystem-routes.js","utf8");
