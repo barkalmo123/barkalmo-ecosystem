@@ -64,22 +64,7 @@ async function runJavaScript(source) {
 }
 
 async function runPython(source) {
-  const workerSource = `
-    import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.mjs";
-    self.onmessage = async ({ data }) => {
-      let stdout = "", stderr = "";
-      try {
-        const pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/" });
-        pyodide.setStdout({ batched: text => { stdout += text + "\\n"; } });
-        pyodide.setStderr({ batched: text => { stderr += text + "\\n"; } });
-        await pyodide.runPythonAsync(data.source);
-        self.postMessage({ success: true, stdout: stdout.trimEnd(), stderr: stderr.trimEnd() });
-      } catch (error) {
-        self.postMessage({ success: false, stdout: stdout.trimEnd(), stderr: (stderr ? stderr + "\\n" : "") + String(error) });
-      }
-    };
-  `;
-  const { worker, dispose } = makeWorker(workerSource, { type: "module" });
+  const { worker, dispose } = makeWorker(new URL("./python.worker.js", import.meta.url), { type: "module" });
   return new Promise((resolve, reject) => {
     let settled = false;
     const finish = (result, error) => {
@@ -93,9 +78,9 @@ async function runPython(source) {
     const timer = window.setTimeout(() => finish(null, new Error("Python startup or execution exceeded 90 seconds. Retry after checking network access to the Pyodide CDN.")), 90000);
     worker.onmessage = event => finish({
       ...event.data,
-      message: "Python ran with Pyodide/WebAssembly in a Web Worker. The first run downloads the runtime; packages requiring native extensions may not be available."
+      message: "Python ran with Pyodide/WebAssembly in an isolated Web Worker. The first run downloads the runtime; packages requiring native extensions may not be available."
     });
-    worker.onerror = event => finish(null, new Error(event.message || "Python WebAssembly failed to load. Check network access to cdn.jsdelivr.net and the site's worker-src/connect-src policy."));
+    worker.onerror = event => finish(null, new Error(event.message || "Python WebAssembly failed to load. Check network access to cdn.jsdelivr.net and the site's worker-src 'self' policy."));
     worker.onmessageerror = () => finish(null, new Error("Could not read the Python worker response."));
     worker.postMessage({ source });
   });
