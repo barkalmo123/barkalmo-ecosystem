@@ -58,7 +58,7 @@ async function barkalmoAI({ userId, message, history = [] }) {
 }
 
 app.post('/api/register',registrationLimit,async(q,s)=>{const{role,name,email,cls,str,child_reg}=q.body||{};
- if(!['student','parent','teacher','board'].includes(role)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||!isValidEmail(email))return s.status(400).json({error:'Provide a valid name, email and registration role.'});
+ if(!['student','parent','teacher','board','schooladmin'].includes(role)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||!isValidEmail(email))return s.status(400).json({error:'Provide a valid name, email and registration role.'});
  const normalizedEmail=email.trim().toLowerCase();
  const{error}=await db.from('users').insert({role,name:name.trim(),email:normalizedEmail,cls:typeof cls==='string'?cls.slice(0,40):null,str:typeof str==='string'?str.slice(0,40):null,child_reg:role==='parent'&&typeof child_reg==='string'?child_reg.trim().slice(0,80):null,status:'pending'});
  if(!error)mailer(normalizedEmail,'We received your registration',`Hello ${name},\\n\\nWe received your registration as ${role}${cls?' ('+cls+' '+(str||'')+')':''}. The school will review it. When it is approved you will get another email with your registration number, which is your username and your first password.\\n\\nNo action is needed until then.`);s.json({ok:!error,error:error?.message})});
@@ -80,7 +80,7 @@ app.post('/api/set-password',auth,async(q,s)=>{const p=q.body?.password;
 app.get('/api/pending',auth,need('admin'),async(q,s)=>s.json((await db.from('users').select('*').eq('status','pending')).data));
 app.post('/api/approve/:id',auth,need('admin'),async(q,s)=>{
  const{data:u}=await db.from('users').select('*').eq('id',q.params.id).single();
- const pre={student:'STU',parent:'PAR',teacher:'TCH',board:'BRD'}[u.role],n=String(Math.floor(Math.random()*9e5+1e5));
+ const pre={student:'STU',parent:'PAR',teacher:'TCH',board:'BRD',schooladmin:'SCH'}[u.role],n=String(Math.floor(Math.random()*9e5+1e5));
  const reg=`${pre}/${new Date().getFullYear()}/${(u.cls||'').replace(/\D/g,'')||0}${(u.str||'X')[0]}/${n}`;
  await db.from('users').update({status:'approved',reg_no:reg,pw_hash:await bcrypt.hash(reg,10),reg_used:false}).eq('id',u.id);
  const mres=await mailer(u.email,'Registration approved',`Welcome ${u.name}. Your registration number is ${reg}. Login at ${process.env.APP_URL} with your registration number as BOTH username and password, then change your password in Settings.`);
