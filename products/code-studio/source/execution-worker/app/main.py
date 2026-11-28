@@ -7,6 +7,8 @@ not a claim that every language has a compiler/runtime in the worker yet.
 from __future__ import annotations
 
 import os
+import signal
+import multiprocessing
 import resource
 import shutil
 import subprocess
@@ -302,6 +304,28 @@ async def health():
     }
 
 
+def _job_child(send_conn, language: str, source: str, stdin: str, files: list[ProjectFile], filename: str | None):
+    """Run one isolated job in its own process group so DELETE can kill the whole tree."""
+    try:
+        os.setsid()
+        if language in {"wat", "webassembly-text"}:
+            result = _execute_wat(source, stdin)
+        elif language in {"go", "golang"}:
+            result = execute_go(source, stdin, files, filename)
+        elif language in {"rust", "rs"}:
+            result = execute_rust(source, stdin, files, filename)
+        else:
+            result = _execute_c_family(language, source, stdin, files, filename)
+        send_conn.send(result)
+    except BaseException as exc:
+        try:
+            send_conn.send({"status":"failed","stdout":"","stderr":"","compile_output":"","exit_code":1,"time_ms":0,"memory_kb":None,"artifacts":[],"message":str(exc)[:4000]})
+        except Exception:
+            pass
+    finally:
+        send_conn.close()
+
+
 @app.post("/v1/jobs")
 async def create_job(payload: JobRequest, authorization: str | None = Header(default=None)):
     _authorized(authorization)
@@ -318,37 +342,41 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
     language = payload.language.strip().lower()
     if language not in {"wat", "webassembly-text", "c", "cpp", "c++", "cxx", "go", "golang", "rust", "rs"}:
         raise HTTPException(status_code=422, detail="This worker supports C, C++, Go, Rust, and WAT. Other language adapters are not installed yet.")
-
     if not payload.owner_id or len(payload.owner_id.strip()) < 8:
         raise HTTPException(status_code=400, detail="A verified account owner is required for runtime jobs.")
 
-    if not _job_slots.acquire(blocking=False):
-        raise HTTPException(status_code=429, detail="The runtime worker is at capacity. Retry shortly.")
-    try:
-        # Wasmtime execution is synchronous; move it off the ASGI event loop so
-        # health checks and job polling remain responsive while code is running.
-        if language in {"wat", "webassembly-text"}:
-            result = await run_in_threadpool(_execute_wat, payload.source, payload.stdin)
-        elif language in {"go", "golang"}:
-            result = await run_in_threadpool(execute_go, payload.source, payload.stdin, payload.files, payload.filename)
-        elif language in {"rust", "rs"}:
-            result = await run_in_threadpool(execute_rust, payload.source, payload.stdin, payload.files, payload.filename)
-        else:
-            result = await run_in_threadpool(_execute_c_family, language, payload.source, payload.stdin, payload.files, payload.filename)
-    finally:
-        _job_slots.release()
-
-    job_id = str(uuid.uuid4())
     with _jobs_lock:
         now = time.time()
-        expired = [key for key, item in _jobs.items() if now - item["created_at"] > JOB_TTL_SECONDS]
+        expired = [key for key, item in _jobs.items() if now - item["created_at"] > JOB_TTL_SECONDS and item.get("status") != "running"]
         for key in expired:
-            _jobs.pop(key, None)
+            old = _jobs.pop(key, None)
+            try:
+                old.get("recv_conn") and old["recv_conn"].close()
+            except Exception:
+                pass
+        active = sum(1 for item in _jobs.values() if item.get("status") == "running")
+        if active >= MAX_CONCURRENT_JOBS:
+            raise HTTPException(status_code=429, detail="The runtime worker is at capacity. Retry shortly.")
         while len(_jobs) >= MAX_STORED_JOBS:
-            oldest = min(_jobs, key=lambda key: _jobs[key]["created_at"])
+            oldest = min((key for key,item in _jobs.items() if item.get("status") != "running"), key=lambda key: _jobs[key]["created_at"], default=None)
+            if oldest is None:
+                raise HTTPException(status_code=429, detail="The runtime job queue is full.")
             _jobs.pop(oldest, None)
-        _jobs[job_id] = {"created_at": now, "owner_id": payload.owner_id, **result}
-    return {"job_id": job_id, "status": result["status"]}
+
+        job_id = str(uuid.uuid4())
+        recv_conn, send_conn = multiprocessing.Pipe(duplex=False)
+        process = multiprocessing.Process(
+            target=_job_child,
+            args=(send_conn, language, payload.source, payload.stdin, payload.files, payload.filename),
+            name="barkalmo-job-" + job_id,
+        )
+        process.start()
+        send_conn.close()
+        _jobs[job_id] = {
+            "created_at": now, "owner_id": payload.owner_id, "status": "running",
+            "process": process, "recv_conn": recv_conn,
+        }
+    return {"job_id": job_id, "status": "running"}
 
 
 @app.get("/v1/jobs/{job_id}")
@@ -362,4 +390,57 @@ async def get_job(
         job = _jobs.get(job_id)
         if not job or not x_barkalmo_owner_id or job.get("owner_id") != x_barkalmo_owner_id:
             raise HTTPException(status_code=404, detail="Runtime job was not found or has expired.")
-        return {key: value for key, value in job.items() if key not in {"created_at", "owner_id"}}
+        if job.get("status") == "running":
+            conn = job.get("recv_conn")
+            process = job.get("process")
+            if conn and conn.poll():
+                try:
+                    result = conn.recv()
+                except EOFError:
+                    result = {"status":"failed","stdout":"","stderr":"","compile_output":"","exit_code":1,"time_ms":0,"memory_kb":None,"artifacts":[],"message":"Runtime worker exited without a result."}
+                job.update(result)
+                job["status"] = result.get("status", "failed")
+                if process:
+                    process.join(timeout=0.1)
+                conn.close()
+                job.pop("recv_conn", None)
+                job.pop("process", None)
+            elif process and not process.is_alive():
+                process.join(timeout=0.1)
+                job.update({"status":"failed","stdout":"","stderr":"","compile_output":"","exit_code":1,"time_ms":0,"memory_kb":None,"artifacts":[],"message":"Runtime worker exited before returning a result."})
+                if conn:
+                    conn.close()
+                job.pop("recv_conn", None)
+                job.pop("process", None)
+        return {key: value for key, value in job.items() if key not in {"created_at", "owner_id", "process", "recv_conn"}}
+
+
+@app.delete("/v1/jobs/{job_id}")
+async def cancel_job(
+    job_id: str,
+    authorization: str | None = Header(default=None),
+    x_barkalmo_owner_id: str | None = Header(default=None),
+):
+    _authorized(authorization)
+    with _jobs_lock:
+        job = _jobs.get(job_id)
+        if not job or not x_barkalmo_owner_id or job.get("owner_id") != x_barkalmo_owner_id:
+            raise HTTPException(status_code=404, detail="Runtime job was not found or has expired.")
+        if job.get("status") == "running":
+            process = job.get("process")
+            if process and process.is_alive():
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                    process.join(timeout=1.5)
+                    if process.is_alive():
+                        os.killpg(process.pid, signal.SIGKILL)
+                        process.join(timeout=1.0)
+                except ProcessLookupError:
+                    process.join(timeout=0.2)
+            conn = job.get("recv_conn")
+            if conn:
+                conn.close()
+            job.update({"status":"cancelled","stdout":"","stderr":"","compile_output":"","exit_code":130,"time_ms":0,"memory_kb":None,"artifacts":[],"message":"Execution was terminated by the user."})
+            job.pop("process", None)
+            job.pop("recv_conn", None)
+        return {"status": job.get("status", "cancelled"), "cancelled": job.get("status") == "cancelled"}
