@@ -1,0 +1,8 @@
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const root=document.querySelector("#integrations"),status=document.querySelector("#status");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load(){status.textContent="Checking configuration presence…";root.replaceChildren();try{const r=await api.request("/api/admin/ecosystem/integrations");root.innerHTML=(r.data||[]).map(x=>'<article class="card"><span class="pill '+esc(x.status)+'">'+(x.status==="configured"?"Configured":"Needs configuration")+'</span><h2>'+esc(x.name)+'</h2><p class="muted">'+esc(x.description)+'</p><div class="count">'+x.configuredCount+' of '+x.requiredCount+' required settings present</div>'+(x.missingKeys?.length?'<div class="missing">Missing keys: '+x.missingKeys.map(esc).join(", ")+'</div>':'<div class="muted">All required configuration keys are present. This is not a live connectivity test.</div>')+'</article>').join("");status.textContent="Configuration inventory refreshed · "+new Date(r.generatedAt||Date.now()).toLocaleString();}catch(e){status.textContent=e.message||"Could not read integration configuration.";}}
+document.querySelector("#refresh").addEventListener("click",load);
+if(!await window.barkalmoAuth?.getAccessToken?.()){const u=new URL("/account.html",location.origin);u.searchParams.set("mode","signin");u.searchParams.set("returnTo",location.pathname);location.replace(u.href);}else load();
