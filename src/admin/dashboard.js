@@ -53,15 +53,22 @@ async function refreshWorkspace(){
   const groups=payload?.data?.navigation;
   if(!Array.isArray(groups))throw new Error("The server returned an invalid workspace configuration.");
   root.replaceChildren();
+  const workspaceCards=$("authorized-workspace-groups");
+  workspaceCards?.replaceChildren();
+  let visibleCount=0;
   for(const group of groups){
    const section=el("section","group"),heading=el("h3","",group.label||"Modules");section.append(heading);
+   const cardGroup=el("section","group"),cardHeading=el("h3","",group.label||"Modules");cardGroup.append(cardHeading);
    for(const item of Array.isArray(group.items)?group.items:[]){
     if(typeof item.label!=="string"||typeof item.href!=="string"||!item.href.startsWith("/"))continue;
     const link=el("a","",item.sensitive?item.label+" · restricted":item.label);link.href=item.href;if(typeof item.apiBasePath==="string")link.dataset.apiBasePath=item.apiBasePath;if(Array.isArray(item.routeIds))link.dataset.gatewayRouteIds=item.routeIds.join(",");if(item.sensitive)link.dataset.sensitive="true";link.title=item.sensitive?"Restricted capability: compensation amounts are not visible to ordinary employees.":"Open authorized module workspace.";section.append(link);
+    const card=el("a","");card.href=item.href;card.append(el("b","",item.label),el("small","",String(item.status||"verification_pending").replaceAll("_"," ")));if(item.sensitive)card.dataset.sensitive="true";if(typeof item.apiBasePath==="string")card.dataset.apiBasePath=item.apiBasePath;cardGroup.append(card);visibleCount++;
    }
    if(section.children.length>1)root.append(section);
+   if(cardGroup.children.length>1)workspaceCards?.append(cardGroup);
   }
   if(!root.children.length)root.append(el("div","side-label","No modules have been assigned to this account."));
+  if(workspaceCards&&!visibleCount)workspaceCards.append(el("div","empty","No administrator workspaces have been assigned to this account."));
  }catch(error){root.replaceChildren(el("div","side-label",error.message||"Workspace permissions could not be loaded."));}
 }
 async function refreshLive(){
