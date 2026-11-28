@@ -28,46 +28,16 @@ function loadScript(src) {
   });
 }
 
-function makeWorker(source, options = {}) {
-  const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+function makeWorker(workerUrl, options = {}) {
   try {
-    const worker = new Worker(url, options);
-    return { worker, dispose: () => URL.revokeObjectURL(url) };
+    return { worker: new Worker(workerUrl, options), dispose: () => {} };
   } catch (error) {
-    URL.revokeObjectURL(url);
-    throw new Error("The browser blocked the execution worker. Check the site's Content-Security-Policy for worker-src blob: and retry. " + (error?.message || ""));
+    throw new Error("The browser could not start Barkalmo's isolated execution worker. Check the site's Content-Security-Policy for worker-src 'self' and retry. " + (error?.message || ""));
   }
 }
 
 async function runJavaScript(source) {
-  const workerSource = `
-    const stringify = value => {
-      if (typeof value === "string") return value;
-      if (typeof value === "undefined") return "undefined";
-      try { return JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() + "n" : item); }
-      catch { return String(value); }
-    };
-    const send = (type, args) => self.postMessage({ type, value: args.map(stringify).join(" ") });
-    for (const key of ["log", "info", "debug"]) console[key] = (...args) => send("stdout", args);
-    for (const key of ["warn", "error"]) console[key] = (...args) => send("stderr", args);
-    console.table = value => send("stdout", [value]);
-    self.onmessage = async ({ data }) => {
-      try {
-        const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
-        const execute = new AsyncFunction(data.source);
-        const result = await execute();
-        if (result !== undefined) send("stdout", [result]);
-        self.postMessage({ type: "done" });
-      } catch (error) {
-        send("stderr", [error && error.stack ? error.stack : error]);
-        self.postMessage({ type: "failed" });
-      }
-    };
-    self.onunhandledrejection = event => {
-      send("stderr", [event.reason && event.reason.stack ? event.reason.stack : event.reason]);
-    };
-  `;
-  const { worker, dispose } = makeWorker(workerSource);
+  const { worker, dispose } = makeWorker(new URL("./javascript.worker.js", import.meta.url), { type: "module" });
   return new Promise((resolve, reject) => {
     let stdout = "", stderr = "", settled = false;
     const finish = (result, error) => {
@@ -84,11 +54,11 @@ async function runJavaScript(source) {
       if (type === "stdout") stdout += value + "\\n";
       if (type === "stderr") stderr += value + "\\n";
       if (type === "done" || type === "failed") {
-        finish({ success: type === "done", stdout: stdout.trimEnd(), stderr: stderr.trimEnd(), message: "JavaScript executed in an isolated browser Web Worker." });
+        finish({ success: type === "done", stdout: stdout.trimEnd(), stderr: stderr.trimEnd(), message: "JavaScript executed in an isolated Barkalmo Web Worker." });
       }
     };
-    worker.onerror = event => finish(null, new Error(event.message || "JavaScript worker failed to start. The browser may be blocking blob workers."));
-    worker.onmessageerror = () => finish(null, new Error("The browser could not read the execution worker response."));
+    worker.onerror = event => finish(null, new Error(event.message || "JavaScript worker failed to start. Check worker-src 'self' in the site's Content-Security-Policy."));
+    worker.onmessageerror = () => finish(null, new Error("The browser could not read the JavaScript worker response."));
     worker.postMessage({ source });
   });
 }
