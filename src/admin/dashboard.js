@@ -56,6 +56,23 @@ async function refreshWorkspace(){
   const workspaceCards=$("authorized-workspace-groups");
   workspaceCards?.replaceChildren();
   let visibleCount=0;
+  const directory=payload?.data?.administratorDirectory;
+  if(Array.isArray(directory)&&directory.length){
+   const groups=new Map();
+   for(const item of directory){
+    if(typeof item.label!=="string"||typeof item.href!=="string"||!item.href.startsWith("/"))continue;
+    const groupName=String(item.group||"Administration");
+    if(!groups.has(groupName))groups.set(groupName,el("section","group"));
+    const group=groups.get(groupName);
+    if(item.accessible){
+     const card=el("a","");card.href=item.href;card.append(el("b","",item.label),el("small","",String(item.status||"verification_pending").replaceAll("_"," ")));if(item.sensitive)card.dataset.sensitive="true";group.append(card);
+    }else{
+     const card=el("div","directory-locked");card.setAttribute("aria-disabled","true");card.append(el("b","",item.label),el("small","","Access not assigned · "+String(item.status||"verification_pending").replaceAll("_"," ")));group.append(card);
+    }
+    visibleCount++;
+   }
+   for(const [groupName,group] of groups){group.prepend(el("h3","",groupName));workspaceCards?.append(group);}
+  }
   for(const group of groups){
    const section=el("section","group"),heading=el("h3","",group.label||"Modules");section.append(heading);
    const cardGroup=el("section","group"),cardHeading=el("h3","",group.label||"Modules");cardGroup.append(cardHeading);
