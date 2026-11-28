@@ -6,7 +6,8 @@ import { runBrowserCode } from "./browser-runtimes.js";
 const BROWSER_TARGETS = new Set(["javascript", "typescript", "python", "sql", "html", "css"]);
 const PREVIEW_TARGETS = new Set(["html", "css", "sql"]);
 
-export async function runSandboxed({ language, code, nativeAvailable = false, runtime = null }) {
+export async function runSandboxed({ language, code, nativeAvailable = false, runtime = null, signal }) {
+  if (signal?.aborted) { const error = new Error("Execution stopped by the user."); error.name = "AbortError"; throw error; }
   if (typeof language !== "string" || !language.trim()) {
     throw new Error("Select a language before running code.");
   }
@@ -30,7 +31,7 @@ export async function runSandboxed({ language, code, nativeAvailable = false, ru
   }
 
   if (BROWSER_TARGETS.has(id)) {
-    const result = await runBrowserCode({ language: id, code });
+    const result = await runBrowserCode({ language: id, code, signal });
     return { ...result, engine: "barkalmo-browser" };
   }
 
