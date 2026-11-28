@@ -12,6 +12,31 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now,asse
  const store=createPostgresWebsiteProjectStore({pool});
  const service=createWebsiteProjectService({store,idFactory,now});
  return async function dispatch(route,req){
+  if(route.id==="website-builder-admin-publications"&&req.method==="GET"){
+   if(typeof req.identity?.subject!=="string"||!req.identity.subject)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to manage publications.");
+   try{
+    const result=await pool.query(\`select p.project_id as "projectId",p.owner_account_id as "ownerAccountId",p.name,p.status,pub.site_slug as "siteSlug",pub.published_version as "publishedVersion",pub.published_at as "publishedAt"
+     from builder.website_publications pub join builder.website_projects p on p.project_id=pub.project_id and p.owner_account_id=pub.owner_account_id
+     order by pub.published_at desc limit 500\`);
+    return reply(200,{data:result.rows});
+   }catch{return fail(503,"PUBLICATION_ADMIN_UNAVAILABLE","The publication directory could not be loaded.");}
+  }
+  if(route.id==="website-builder-admin-publication-action"&&req.method==="POST"){
+   if(typeof req.identity?.subject!=="string"||!req.identity.subject)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to manage publications.");
+   const match=/^\/api\/admin\/builder\/publications\/([A-Za-z0-9_-]{12,160})\/(suspend|restore|unpublish)$/.exec(req.pathname||"");
+   if(!match)return fail(400,"INVALID_PUBLICATION_ACTION","The publication action is invalid.");
+   const [,projectId,action]=match;
+   try{
+    if(action==="unpublish"){
+     const result=await pool.query(\`with removed as (delete from builder.website_publications where project_id=$1 returning project_id,owner_account_id)
+      update builder.website_projects p set status='draft',updated_at=now() from removed where p.project_id=removed.project_id and p.owner_account_id=removed.owner_account_id returning p.project_id\`,[projectId]);
+     return result.rowCount?reply(200,{data:{status:"unpublished"}}):fail(404,"PUBLICATION_NOT_FOUND","Published website not found.");
+    }
+    const status=action==="suspend"?"suspended":"published";
+    const result=await pool.query(\`update builder.website_projects p set status=$2,updated_at=now() where p.project_id=$1 and exists(select 1 from builder.website_publications pub where pub.project_id=p.project_id and pub.owner_account_id=p.owner_account_id) returning p.project_id,p.status\`,[projectId,status]);
+    return result.rowCount?reply(200,{data:result.rows[0]}):fail(404,"PUBLICATION_NOT_FOUND","Published website not found.");
+   }catch{return fail(503,"PUBLICATION_ADMIN_UNAVAILABLE","The publication action could not be completed.");}
+  }
   if(route.id==="website-builder-publication"&&req.method==="GET"){
    const match=/^\/api\/public\/sites\/([a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?)$/.exec(req.pathname||"");
    if(!match)return fail(400,"INVALID_SITE_SLUG","The public website address is invalid.");
