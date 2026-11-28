@@ -4,7 +4,7 @@
  */
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const txt=v=>typeof v==="string"&&v.trim().length>0;
-const validDate=v=>typeof v==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 const RIGHTS=Object.freeze({read:"finance:period:read",manage:"finance:period:manage",reopen:"finance:period:reopen"});
 export function createAccountingPeriodControl({periodRepository,authorization}={}){
  if(typeof periodRepository?.create!=="function"||typeof periodRepository?.get!=="function"||typeof periodRepository?.list!=="function"||typeof periodRepository?.close!=="function"||typeof periodRepository?.reopen!=="function"||typeof authorization!=="function")throw new TypeError("Accounting period repository, authorization and audit adapters are required.");
