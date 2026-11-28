@@ -10,6 +10,7 @@ test("returns only workspaces backed by trusted capability grants",async()=>{
  assert.equal(result.state,"ready");
  assert.deepEqual(result.workspaces.map(x=>x.id),["admin","hr-manager"]);
  assert.equal(result.roles.length,2);
+ assert.equal(result.landingHref,"/admin-dashboard.html","Superadmin must enter the Control Centre even when additional roles are assigned.");
  assert.ok(result.workspaces.every(x=>!Object.hasOwn(x,"capability")));
  assert.equal(result.workspaces[0].status,"preview");
  assert.equal(result.administratorDirectory.length,ADMIN_MODULES.length);
