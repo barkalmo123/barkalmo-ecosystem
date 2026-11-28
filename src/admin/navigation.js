@@ -1,31 +1,42 @@
 import { ecosystemRoutes } from "../gateway/ecosystem-routes.js";
 
 /**
- * Administrator navigation is a projection of real pages and registered APIs.
- * A module is deliberately omitted until both its page and API route contract exist.
- * These capabilities are UI visibility hints only; gateway authorization remains
- * authoritative for every API request.
+ * The Superadmin Control Centre is the single directory for administrator
+ * workspaces. Entries are exposed only when their authenticated gateway
+ * contracts exist and the trusted access resolver grants the required
+ * capability. API authorization remains authoritative.
  */
 const MODULES = [
- {id:"ai-engine",label:"Barkalmo AI control",group:"AI & Intelligence",permission:"admin:ai:manage",href:"/admin-ai.html",routeIds:["ai-admin"],apiBasePath:"/api/admin/ai"},
- {id:"payment-settings",label:"Payment settings",group:"Finance",permission:"admin:billing:manage",href:"/admin-payments.html",routeIds:["commerce-payment-module-settings"],apiBasePath:"/v1/admin/payments/modules"},
- {id:"commerce-moderation",label:"Merchant catalogue review",group:"Commerce",permission:"admin:products:manage",href:"/admin-commerce.html",routeIds:["commerce-admin-catalogue"],apiBasePath:"/v1/admin/commerce"},
- {id:"overview",label:"Overview",group:"Workspace",permission:"admin:dashboard:read",href:"/admin-dashboard.html",routeIds:["admin-workspace-bootstrap","admin-operational-dashboard"],apiBasePath:"/v1/admin/dashboard"},
- {id:"employees",label:"Employee administration",group:"People & HR",permission:"hr:employees:read",href:"/admin-employees.html",routeIds:["hr-employee-directory"],apiBasePath:"/v1/hr/employees"},
- {id:"departments",label:"Department management",group:"People & HR",permission:"hr:employees:manage",href:"/admin-hr-departments.html",routeIds:["hr-departments-list","hr-departments-create","hr-departments-update","hr-departments-archive"],apiBasePath:"/v1/hr/departments"},
- {id:"workforce",label:"Workforce planning",group:"People & HR",permission:"hr:workforce:read",href:"/admin-workforce.html",routeIds:["hr-workforce-positions","hr-workforce-budgets","hr-workforce-analysis"],apiBasePath:"/v1/hr/workforce"},
- {id:"payroll",label:"Payroll workspace",group:"People & HR",permission:"hr:payroll:payment-status:read",href:"/hr-workspace.html",routeIds:["payroll-team-payment-status"],apiBasePath:"/v1/hr/payroll/payment-status"},
- {id:"compensation",label:"Compensation administration",group:"Restricted finance & HR",permission:"hr:payroll:amounts:read",href:"/hr-workspace.html",routeIds:["payroll-compensation-amounts"],apiBasePath:"/v1/hr/payroll/compensation",sensitive:true},
- {id:"company-finance",label:"Company finance",group:"Finance",permission:"finance:company:read",href:"/finance-dashboard.html",routeIds:["finance-dashboard"],apiBasePath:"/v1/finance/dashboard"},
- {id:"roles",label:"Roles & permissions",group:"Access control",permission:"admin:permissions:manage",href:"/admin-permissions.html",routeIds:["admin-role-permissions"],apiBasePath:"/v1/admin/access"},
- {id:"accounts",label:"Account administration",group:"Access control",permission:"admin:accounts:read",additionalPermissions:["admin:accounts:manage"],href:"/admin-accounts.html",routeIds:["admin-account-directory","admin-account-administration"],apiBasePath:"/v1/admin/accounts"},
- {id:"audit",label:"Audit trail",group:"Governance",permission:"admin:audit:read",href:"/admin-audit.html",routeIds:["admin-audit-events"],apiBasePath:"/v1/admin/audit/events"},
- {id:"security-operations",label:"Security operations",group:"Governance",permission:"admin:security:read",href:"/admin-audit.html",routeIds:["admin-security-overview"],apiBasePath:"/v1/admin/security/overview"}
+ {id:"overview",label:"Control Centre overview",group:"Control Centre",permission:"admin:dashboard:read",href:"/admin-dashboard.html",routeIds:["admin-workspace-bootstrap","admin-operational-dashboard"],apiBasePath:"/v1/admin/dashboard",status:"connected"},
+ {id:"accounts",label:"Account administration",group:"Identity & access",permission:"admin:accounts:read",additionalPermissions:["admin:accounts:manage"],href:"/admin-accounts.html",routeIds:["admin-account-directory","admin-account-administration"],apiBasePath:"/v1/admin/accounts",status:"connected"},
+ {id:"roles",label:"Roles, permissions & assignments",group:"Identity & access",permission:"admin:permissions:manage",href:"/admin-permissions.html",routeIds:["admin-role-permissions"],apiBasePath:"/v1/admin/access",status:"connected"},
+ {id:"audit",label:"Audit trail",group:"Security & governance",permission:"admin:audit:read",href:"/admin-audit.html",routeIds:["admin-audit-events"],apiBasePath:"/v1/admin/audit/events",status:"connected"},
+ {id:"security-operations",label:"Security operations",group:"Security & governance",permission:"admin:security:read",href:"/admin-audit.html",routeIds:["admin-security-overview"],apiBasePath:"/v1/admin/security/overview",status:"connected"},
+ {id:"ai-engine",label:"Barkalmo AI administration",group:"Technology & AI",permission:"admin:ai:manage",href:"/admin-ai.html",routeIds:["ai-admin"],apiBasePath:"/api/admin/ai",status:"connected"},
+ {id:"code-studio",label:"Code Studio runtime operations",group:"Technology & AI",permission:"admin:products:manage",href:"/code-studio/",routeIds:["code-studio-runtime-jobs"],apiBasePath:"/api/code-studio/runtime",status:"verification_pending"},
+ {id:"employees",label:"Employee administration",group:"People & HR",permission:"hr:employees:read",href:"/admin-employees.html",routeIds:["hr-employee-directory"],apiBasePath:"/v1/hr/employees",status:"connected"},
+ {id:"departments",label:"Department management",group:"People & HR",permission:"hr:employees:manage",href:"/admin-hr-departments.html",routeIds:["hr-departments-list","hr-departments-create","hr-departments-update","hr-departments-archive"],apiBasePath:"/v1/hr/departments",status:"connected"},
+ {id:"workforce",label:"Workforce planning",group:"People & HR",permission:"hr:workforce:read",href:"/admin-workforce.html",routeIds:["hr-workforce-positions","hr-workforce-budgets","hr-workforce-analysis"],apiBasePath:"/v1/hr/workforce",status:"connected"},
+ {id:"payroll",label:"Payroll workspace",group:"People & HR",permission:"hr:payroll:payment-status:read",href:"/hr-workspace.html",routeIds:["payroll-team-payment-status"],apiBasePath:"/v1/hr/payroll/payment-status",status:"connected"},
+ {id:"compensation",label:"Restricted compensation administration",group:"People & HR",permission:"hr:payroll:amounts:read",href:"/hr-workspace.html",routeIds:["payroll-compensation-amounts"],apiBasePath:"/v1/hr/payroll/compensation",sensitive:true,status:"connected"},
+ {id:"company-finance",label:"Company finance & accounting",group:"Finance & payments",permission:"finance:company:read",href:"/finance-dashboard.html",routeIds:["finance-dashboard"],apiBasePath:"/v1/finance/dashboard",status:"connected"},
+ {id:"payment-settings",label:"Payment module settings",group:"Finance & payments",permission:"admin:billing:manage",href:"/admin-payments.html",routeIds:["commerce-payment-module-settings"],apiBasePath:"/v1/admin/payments/modules",status:"connected"},
+ {id:"payment-providers",label:"Shared payment provider settings",group:"Finance & payments",permission:"admin:products:manage",href:"/admin-payment-settings.html",routeIds:["admin-payment-provider-settings"],apiBasePath:"/api/admin/payment-provider-settings",status:"connected"},
+ {id:"service-pricing",label:"Central service pricing",group:"Finance & payments",permission:"admin:products:manage",href:"/admin-pricing.html",routeIds:["admin-service-pricing"],apiBasePath:"/api/admin/service-pricing",status:"connected"},
+ {id:"commerce-moderation",label:"Merchant catalogue & approvals",group:"Commerce & fulfilment",permission:"admin:products:manage",href:"/admin-commerce.html",routeIds:["commerce-admin-catalogue"],apiBasePath:"/v1/admin/commerce",status:"connected"},
+ {id:"ride-operations",label:"Ride dispatch & operations",group:"Commerce & fulfilment",permission:"admin:products:manage",href:"/admin-ride-operations.html",routeIds:["ride-admin-operations"],apiBasePath:"/api/admin/rides",status:"connected"},
+ {id:"ride-drivers",label:"Ride driver verification",group:"Commerce & fulfilment",permission:"admin:products:manage",href:"/admin-ride-drivers.html",routeIds:["ride-admin-drivers"],apiBasePath:"/api/admin/drivers",status:"connected"},
+ {id:"customer-care",label:"Central customer care",group:"Customer experience",permission:"support:cases:manage",href:"/customer-care-admin.html",routeIds:["customer-care-admin-settings","customer-care-admin-cases","customer-care-admin-conversation"],apiBasePath:"/api/admin/customer-care",status:"connected"},
+ {id:"hybrid-cyber-catalogue",label:"Hybrid Cyber service catalogue",group:"Cyber & ICT",permission:"cyber:operations:use",href:"/hybrid-cyber-admin.html",routeIds:["hybrid-cyber-admin-options","hybrid-cyber-admin-catalogue","hybrid-cyber-admin-catalogue-update"],apiBasePath:"/api/admin/hybrid-cyber/services",status:"connected"},
+ {id:"hybrid-cyber-operations",label:"Hybrid Cyber request operations",group:"Cyber & ICT",permission:"cyber:operations:use",href:"/hybrid-cyber-operations.html",routeIds:["hybrid-cyber-operations-queue","hybrid-cyber-operations-update"],apiBasePath:"/api/admin/hybrid-cyber/requests",status:"connected"},
+ {id:"hybrid-cyber-care",label:"Hybrid Cyber customer care",group:"Cyber & ICT",permission:"cyber:care:manage",href:"/hybrid-cyber-care-admin.html",routeIds:["hybrid-cyber-care-queue","hybrid-cyber-care-update","hybrid-cyber-care-admin-thread","hybrid-cyber-care-admin-message"],apiBasePath:"/api/admin/hybrid-cyber/customer-care",status:"connected"},
+ {id:"academy-operations",label:"Academy course administration",group:"Academy & learning",permission:"admin:academy:courses:manage",href:"/academy-operations.html",routeIds:["academy-admin-courses","academy-admin-course-update"],apiBasePath:"/api/admin/academy/courses",status:"connected"},
+ {id:"professional-services",label:"Professional services operations",group:"Professional services",permission:"admin:products:manage",href:"/professional-services-operations.html",routeIds:["professional-services-operations-queue","professional-services-operations-update"],apiBasePath:"/api/admin/professional-services/requests",status:"verification_pending"}
 ];
 const routeById=new Map(ecosystemRoutes.map(route=>[route.id,route]));
 export const ADMIN_MODULES=Object.freeze(MODULES.filter(module=>
  module.routeIds.length>0&&module.routeIds.every(id=>routeById.has(id))&&
- module.routeIds.some(id=>routeById.get(id).authenticationRequired)
+ module.routeIds.every(id=>routeById.get(id).authenticationRequired)
 ).map(module=>Object.freeze({...module,routeIds:Object.freeze([...module.routeIds])})));
 
 export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES){
@@ -36,7 +47,7 @@ export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES){
   const routes=module.routeIds.map(id=>routeById.get(id)).filter(Boolean);
   if(routes.length!==module.routeIds.length)continue;
   const group=groups.find(item=>item.label===module.group)??(()=>{const item={label:module.group,items:[]};groups.push(item);return item;})();
-  group.items.push(Object.freeze({id:module.id,label:module.label,href:module.href,apiBasePath:module.apiBasePath,routeIds:module.routeIds,requiredCapabilities:Object.freeze([module.permission,...(module.additionalPermissions??[])]),sensitive:Boolean(module.sensitive)}));
+  group.items.push(Object.freeze({id:module.id,label:module.label,href:module.href,status:module.status??"verification_pending",apiBasePath:module.apiBasePath,routeIds:module.routeIds,requiredCapabilities:Object.freeze([module.permission,...(module.additionalPermissions??[])]),sensitive:Boolean(module.sensitive)}));
  }
  return Object.freeze(groups.map(group=>Object.freeze({label:group.label,items:Object.freeze(group.items)})));
 }
