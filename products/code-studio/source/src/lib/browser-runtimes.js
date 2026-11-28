@@ -89,7 +89,7 @@ async function runPython(source) {
 async function runTypeScript(source) {
   let ts;
   try {
-    ts = await import(`https://esm.sh/typescript@${TYPESCRIPT_VERSION}`);
+    ts = await import(/* @vite-ignore */ `https://esm.sh/typescript@${TYPESCRIPT_VERSION}`);
   } catch (error) {
     throw new Error("Could not load the TypeScript compiler from esm.sh. Check network access and content-security policy. " + (error?.message || ""));
   }
