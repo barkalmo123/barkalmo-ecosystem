@@ -1388,10 +1388,10 @@ function stopCode() {
 
 async function runCode() {
   if (running) return;
+  if (!activeFile) { addTerminal("⚠ No file is open."); return; }
   executionCancelledRef.current = false;
   const executionController = new AbortController();
   executionAbortRef.current = executionController;
-  if (!activeFile) { addTerminal("⚠ No file is open."); return; }
 
   const runtime = runtimes.find(item => item.id === selectedLanguage.id);
   const useNative = backendReady && runtime?.installed && !["sql", "html", "css"].includes(selectedLanguage.id);
