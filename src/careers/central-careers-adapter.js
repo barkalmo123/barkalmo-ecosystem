@@ -1,3 +1,4 @@
+import {assessCandidateVacancy} from "./candidate-profile-ai.js";
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:JSON_HEADERS});
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
@@ -6,51 +7,6 @@ const PROFILE_KEYS=new Set(["personal","education","professional","experience","
 const safeProfile=profile=>{const out={};for(const k of PROFILE_KEYS)if(profile?.[k]!==undefined)out[k]=profile[k];return out;};
 const readiness=profile=>{const p=profile||{},personal=p.personal||{};return {readyForApplications:!!(str(personal.fullName||personal.name)&&str(personal.email)&&str(p.education)&&str(p.professional?.summary||p.professional)&&str(p.experience)&&str(p.skills)),missingRequired:[...(!str(personal.fullName||personal.name)?["Full name"]:[]),...(!str(personal.email)?["Email"]:[]),...(!str(p.education)?["Education"]:[]),...(!str(p.professional?.summary||p.professional)?["Professional summary"]:[]),...(!str(p.experience)?["Experience"]:[]),...(!str(p.skills)?["Skills"]:[])]};};
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
-const MATCH_WEIGHTS={education:25,experience:30,skills:25,professional:10,certifications:5,languages:5};
-function assessCandidate(profile={},requirements={}){
- const criteria=obj(requirements)?requirements:{},components={},matchedEvidence=[],gaps=[];let weighted=0,total=0;
- for(const [category,weight] of Object.entries(MATCH_WEIGHTS)){
-  const required=Array.isArray(criteria[category])?criteria[category].filter(str):[];
-  if(!required.length)continue;
-  const haystack=JSON.stringify(profile?.[category]??"").toLowerCase();let matched=0;
-  for(const item of required){const found=haystack.includes(item.toLowerCase());if(found){matched++;matchedEvidence.push({category,criterion:item});}else gaps.push({category,criterion:item});}
-  const score=Math.round(matched/required.length*100);components[category]={score,weight,matched,total:required.length};weighted+=score*weight;total+=weight;
- }
- const evidenceProfile={education:profile?.education,experience:profile?.experience,professional:profile?.professional,skills:profile?.skills,certifications:profile?.certifications,languages:profile?.languages,portfolio:profile?.portfolio};
- const profileText=JSON.stringify(evidenceProfile).toLowerCase();
- const categorized=Object.keys(MATCH_WEIGHTS).some(key=>Array.isArray(criteria[key])&&criteria[key].some(str));
- const generic=Array.isArray(criteria.items)?criteria.items.filter(str):Array.isArray(criteria.qualifications)?criteria.qualifications.filter(str):[];
- if(!categorized&&generic.length){let matched=0;for(const item of generic){if(profileText.includes(item.toLowerCase())){matched++;matchedEvidence.push({category:"general",criterion:item});}else gaps.push({category:"general",criterion:item});}const score=Math.round(matched/generic.length*100);components.general={score,weight:100,matched,total:generic.length};weighted=score;total=100;}
- const mandatory=Array.isArray(criteria.mandatory)?criteria.mandatory.filter(str):[];
- const missingMandatory=mandatory.filter(item=>!profileText.includes(item.toLowerCase()));
- return {percentage:total?Math.round(weighted/total):null,components,matchedEvidence,gaps,mandatoryCriteria:mandatory,missingMandatory,eligible:total>0&&missingMandatory.length===0&&Math.round(weighted/total)>=60,scoringNote:"Indicative evidence match only. It is not a hiring decision. Recruiters must verify evidence and apply consistent, job-related criteria."};
-}
-
-async function queueCareersNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
- const recipient=await client.query(`select u.email,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as display_name
-  from careers_private.applications a join identity_private.accounts u on u.id=a.applicant_id::text
-  left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id
-  where a.id=$1::uuid and u.status='active' and u.verified_at is not null limit 1`,[applicationId]);
- const email=recipient.rows?.[0]?.email;if(!str(email))return false;
- await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
-  values($1,$2::uuid,$3,$4,$5,$6,$7) on conflict(event_key) do nothing`,
- [eventKey,applicationId,eventType,email,recipient.rows[0].display_name||null,subject,textBody.slice(0,5000)]);
- return true;
-}
-async function queueRecruiterNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
- const recipients=await client.query(`select distinct a.id as account_id,a.email
-  from identity_private.accounts a
-  join access_private.role_assignments ra on ra.account_id=a.id and ra.revoked_at is null
-  join access_private.role_capabilities rc on rc.role_id=ra.role_id
-  where rc.capability_key in ('careers:recruitment:manage','admin:careers:manage')
-   and a.status='active' and a.verified_at is not null and a.email is not null`);
- for(const recipient of recipients.rows||[]){
-  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
-   values($1,$2::uuid,$3,$4,null,$5,$6) on conflict(event_key) do nothing`,
-  [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,subject,textBody.slice(0,5000)]);
- }
- return (recipients.rows||[]).length>0;
-}
 export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
@@ -66,7 +22,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/applications"){
      const params=new URLSearchParams(req.search||"");for(const key of params.keys())if(!["vacancyId","stage"].includes(key)||params.getAll(key).length!==1)return fail(400,"INVALID_QUERY","Unsupported query parameter.");
      const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,a.profile_snapshot,v.requirements as vacancy_requirements,a.candidate_feedback,a.candidate_feedback_published_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',o.id,'salaryAmount',o.salary_amount,'currency',o.currency,'employmentType',o.employment_type,'startDate',o.start_date,'expiresAt',o.expires_at,'candidateMessage',o.candidate_message,'status',o.status,'respondedAt',o.responded_at) order by o.created_at desc) from careers_private.offers o where o.application_id=a.id),'[]'::json) as offers from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
-     return reply(200,{data:q.rows.map(row=>({...row,candidateMatch:assessCandidate(row.profile_snapshot,row.vacancy_requirements)}))});
+     return reply(200,{data:q.rows.map(row=>({...row,candidateMatch:assessCandidateVacancy(row.profile_snapshot,row.vacancy_requirements)}))});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
      const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,version,created_at from careers_private.vacancies order by created_at desc limit 200");
@@ -344,7 +300,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      pool.query("select id,title,department,employment_type,location,description,requirements,closing_at from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by created_at desc limit 100")
     ]);
     const profile=p.rows[0]?.profile||{};
-    return reply(200,{data:v.rows.map(vacancy=>({vacancyId:vacancy.id,title:vacancy.title,department:vacancy.department,employmentType:vacancy.employment_type,location:vacancy.location,closingAt:vacancy.closing_at,...assessCandidate(profile,vacancy.requirements)}))});
+    return reply(200,{data:v.rows.map(vacancy=>({vacancyId:vacancy.id,title:vacancy.title,department:vacancy.department,employmentType:vacancy.employment_type,location:vacancy.location,closingAt:vacancy.closing_at,...assessCandidateVacancy(profile,vacancy.requirements)}))});
    }
    if(method==="GET"&&path==="/api/careers/me/cv"){
     if(!cvService)return fail(503,"CAREERS_CV_STORAGE_UNAVAILABLE","Private CV storage and scanning are not configured.");
