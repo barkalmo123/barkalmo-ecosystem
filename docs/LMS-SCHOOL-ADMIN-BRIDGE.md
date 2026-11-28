@@ -7,7 +7,7 @@ The LMS School product has its own Supabase database and login/session model. Th
 On the LMS School web service:
 
 - SUPABASE_URL — the dedicated LMS Supabase project URL.
-- SUPABASE_SERVICE_ROLE_KEY — server-only key for the LMS project; never expose it to the browser.
+- SUPABASE_SERVICE_KEY — server-only key for the LMS project; never expose it to the browser.
 - JWT_SECRET — random secret of at least 32 characters for LMS sessions.
 - APP_URL — public HTTPS origin of the LMS School service.
 - BARKALMO_LMS_ADMIN_BRIDGE_SECRET — a randomly generated shared secret of at least 32 characters.
