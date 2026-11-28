@@ -1452,7 +1452,7 @@ async function runCode() {
         dependencies: [],
         stdin: "",
         files: projectFiles
-      });
+      }, executionController.signal);
       if (!submitted?.jobToken) throw new Error("Barkalmo Cloud did not return a valid execution job token.");
 
       const deadline = Date.now() + 35_000;
@@ -1460,7 +1460,7 @@ async function runCode() {
       while (Date.now() < deadline) {
         await new Promise(resolve => window.setTimeout(resolve, 1000));
         if (executionCancelledRef.current || executionController.signal.aborted) return;
-        cloudResult = await cloudApi.getRuntimeJob(cloudToken, submitted.jobToken);
+        cloudResult = await cloudApi.getRuntimeJob(cloudToken, submitted.jobToken, executionController.signal);
         if (["completed", "failed", "cancelled", "timeout", "error"].includes(String(cloudResult?.status || "").toLowerCase())) break;
       }
       if (!cloudResult) throw new Error("The cloud runtime did not return a job result.");
