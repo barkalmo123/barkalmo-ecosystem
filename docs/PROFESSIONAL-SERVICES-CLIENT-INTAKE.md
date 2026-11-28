@@ -36,7 +36,7 @@ The central administrator workspace is `/professional-services-admin.html`. It i
 The central Control Centre also exposes `/admin-integrations.html` to show whether required environment settings are present for Supabase identity, AI, Code Studio runtime, LMS School bridge, website asset storage/scanning and email delivery. It never returns secret values and does not equate configured settings with a successful live health check.
 
 The two schema changes are recorded in:
-- `supabase/migrations/20261128190000_complete_service_catalogue_and_cyber_authorization.sql`
-- `supabase/migrations/20261128190500_professional_services_catalogue_audit.sql`
+- `supabase/migrations/20261128155447_complete_service_catalogue_and_cyber_authorization.sql`
+- `supabase/migrations/20261128155452_professional_services_catalogue_audit.sql`
 
 Both have been applied to the connected Barkalmo Supabase project and the new service catalogue entries have been queried successfully.
