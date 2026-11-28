@@ -10,6 +10,14 @@ export function createWorkspaceBootstrapService({resolveAccess,resolveDepartment
   if(!scope||typeof scope.allDepartments!=="boolean"||!Array.isArray(scope.departmentIds))fail("SCOPE_UNAVAILABLE","Trusted department scope is unavailable.");
   const navigation=buildAdminNavigation(access.capabilities);
   if(!navigation.length)fail("FORBIDDEN","No administrator workspaces have been assigned to this account.");
-  return Object.freeze({navigation,scope:{allDepartments:scope.allDepartments,departmentCount:scope.allDepartments?null:scope.departmentIds.length}});
+  const granted=new Set(access.capabilities.filter(value=>typeof value==="string"));
+  const roleKeys=new Set(Array.isArray(access.roles)?access.roles.filter(role=>role&&typeof role.key==="string").map(role=>role.key):[]);
+  // Superadmins receive a complete directory for oversight. This is display
+  // metadata only; inaccessible entries are not added to navigation or grants.
+  const administratorDirectory=roleKeys.has("super-admin")?ADMIN_MODULES.map(({id,label,group,permission,additionalPermissions=[],href,status,sensitive})=>({
+   id,label,group,href,status,sensitive:Boolean(sensitive),
+   accessible:[permission,...additionalPermissions].every(capability=>granted.has(capability))
+  })): [];
+  return Object.freeze({navigation,administratorDirectory:Object.freeze(administratorDirectory),scope:{allDepartments:scope.allDepartments,departmentCount:scope.allDepartments?null:scope.departmentIds.length}});
  }});
 }
