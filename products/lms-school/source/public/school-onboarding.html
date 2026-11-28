@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Register your school · Barkalmo LMS</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#eaf1fb;background:#091523}*{box-sizing:border-box}body{margin:0}.wrap{max-width:900px;margin:auto;padding:28px 18px}.brand{color:#fff;font-weight:900;text-decoration:none;font-size:22px}.hero{padding:44px 0 24px}.tag{color:#9bbaff;font-size:11px;letter-spacing:2px;text-transform:uppercase}h1{font-size:clamp(34px,6vw,58px);line-height:1.05;margin:12px 0}p{color:#b3c3d7;line-height:1.7}.panel{background:#12243a;border:1px solid #304967;border-radius:18px;padding:22px;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{display:block;color:#b8c9dc;font-size:12px}input,select,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #3a5270;background:#0b1a2c;color:#fff;margin-top:6px;font:inherit}.wide{grid-column:1/-1}button,.button{display:inline-block;border:0;border-radius:9px;background:#a9c4ff;color:#0a1728;font-weight:800;padding:13px 18px;cursor:pointer;text-decoration:none}.muted{font-size:12px;color:#91a7c2}.success{display:none;background:#102f2a;border:1px solid #347565;border-radius:12px;padding:16px;overflow-wrap:anywhere}.error{color:#ffaaa5}@media(max-width:620px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style></head><body><main class="wrap">
+<a class="brand" href="/">barkalmo.</a><section class="hero"><span class="tag">Barkalmo LMS · Institution onboarding</span><h1>Your school. Your rules. One management workspace.</h1><p>Register your institution to request a dedicated school management workspace. Your management team controls academic structure, subjects, classes, fees, learners, staff, attendance, assessments and records.</p></section>
+<section class="panel"><h2>Institution registration</h2><p class="muted">Registration is reviewed by Barkalmo administration. Activation requires a management agreement. An administrator may grant an agreed complimentary entitlement or the school may subscribe once the plan and payment options are enabled.</p>
+<form id="school-form" class="grid">
+<label>School / institution name<input name="name" required minlength="3" maxlength="180"></label>
+<label>Management email<input name="owner_email" type="email" required></label>
+<label>Legal name<input name="legal_name"></label>
+<label>Registration number<input name="registration_number"></label>
+<label>Institution type<select name="school_type"><option value="primary">Primary</option><option value="junior_secondary">Junior secondary</option><option value="secondary">Secondary</option><option value="mixed">Mixed</option><option value="college">College / TVET</option><option value="other">Other</option></select></label>
+<label>Curriculum<input name="curriculum" value="Kenya CBC"></label>
+<label>County<input name="county"></label><label>Town<input name="town"></label>
+<label>Official phone<input name="phone" type="tel"></label><label>Website<input name="website" type="url"></label>
+<label class="wide">Physical / postal address<textarea name="address" rows="2"></textarea></label>
+<label class="wide">Preferred workspace identifier<input name="slug" placeholder="e.g. green-valley-school"><span class="muted">Optional. Must be unique.</span></label>
+<div class="wide"><button type="submit">Submit institution registration</button> <a class="button" href="/index.html">School portal</a></div>
+</form><div id="success" class="success"></div><p id="error" class="error"></p></section>
+<section class="panel"><h3>What happens next?</h3><ol><li>Barkalmo reviews the institution details and management agreement.</li><li>The nominated management email registers a School Administrator account in the School Portal and waits for account approval.</li><li>After the institution is activated and its entitlement is granted, the school administrator claims the School ID and configures the institution.</li><li>The school can then assign staff roles and manage its own records within its tenant.</li></ol><p class="muted">Do not send passwords, student records or payment credentials in this form. The School ID is not a password.</p></section>
+</main><script>
+const form=document.getElementById('school-form'),error=document.getElementById('error'),success=document.getElementById('success');
+form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';success.style.display='none';const body=Object.fromEntries(new FormData(form).entries());try{const r=await fetch('/api/schools/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'Registration failed');success.style.display='block';success.innerHTML='<strong>Registration received.</strong><p>Keep this School ID for the management team:</p><p><code>'+String(j.school.id).replace(/[&<>"']/g,'')+'</code></p><p>Status: '+String(j.school.status)+'</p><p>Next: open the School Portal, register with the School Administrator role using '+String(j.school.owner_email).replace(/[&<>"']/g,'')+', and wait for approval.</p>';form.reset();}catch(err){error.textContent=err.message||'Could not submit registration.';}});
+</script></body></html>
