@@ -26,7 +26,7 @@ test("superadmin directory is informational and does not expand granted navigati
  const links=result.navigation.flatMap(group=>group.items);
  assert.deepEqual(links.map(item=>item.id),["overview"]);
  assert.equal(result.administratorDirectory.length,ADMIN_MODULES.length);
- assert.ok(result.administratorDirectory.every(item=>item.accessible===false));
+ assert.equal(result.administratorDirectory.find(item=>item.id==="overview").accessible,true);
  assert.ok(result.administratorDirectory.some(item=>item.id==="accounts"&&!item.accessible));
 });
 
