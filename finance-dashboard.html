@@ -20,6 +20,71 @@
 <article class="metric"><small>Financial scope</small><strong id="scope">—</strong><small>Company ledger only</small></article>
 </section>
 <section class="section"><h2>Totals by currency</h2><div id="currency-totals" class="currency"><article class="panel muted">No verified financial data loaded.</article></div></section>
+<section class="section">
+ <h2>Finance operations</h2>
+ <p class="muted">Create company-owned records and evidence. Each action is authenticated, permission checked and audit logged.</p>
+ <div class="grid">
+  <form id="financeEntryForm" class="panel">
+   <h3>Record company entry</h3>
+   <label>Entry type<select name="type" required><option value="income">Income</option><option value="expense">Expense</option><option value="supplier_invoice">Supplier invoice</option><option value="expense_claim">Expense claim</option><option value="purchase_request">Purchase request</option><option value="budget_allocation">Budget allocation</option></select></label>
+   <label>Company source<select name="sourceScope" required><option value="academy">Academy</option><option value="barkalmo_subscription">Barkalmo subscription</option><option value="hybrid_cyber">Hybrid Cyber</option><option value="professional_services">Professional services</option><option value="ordering">Ordering</option><option value="other_company_income">Other company income</option></select></label>
+   <label>Source reference<input name="sourceReference" required maxlength="160"></label>
+   <div class="formrow"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>KES</option><option>USD</option></select></label></div>
+   <label>Occurrence date<input name="occurredAt" type="date" required></label>
+   <label>Department ID (optional)<input name="departmentId" maxlength="100"></label>
+   <label>Description<input name="description" required maxlength="300"></label>
+   <label>Audit reason<input name="reason" required maxlength="500"></label>
+   <button type="submit">Save company entry</button><p class="muted tiny" id="financeEntryStatus" role="status"></p>
+  </form>
+  <form id="financeBudgetForm" class="panel">
+   <h3>Create department budget</h3>
+   <label>Department ID<input name="departmentId" required maxlength="100"></label>
+   <label>Budget month<input name="period" type="month" required></label>
+   <div class="formrow"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>KES</option><option>USD</option></select></label></div>
+   <label>Audit reason<input name="reason" required maxlength="500"></label>
+   <button type="submit">Create budget</button><p class="muted tiny" id="financeBudgetStatus" role="status"></p>
+  </form>
+  <form id="financeApprovalForm" class="panel">
+   <h3>Request finance approval</h3>
+   <label>Request type<select name="kind"><option value="purchase_request">Purchase request</option><option value="supplier_invoice">Supplier invoice</option><option value="expense_claim">Expense claim</option></select></label>
+   <label>Reference ID<input name="referenceId" required maxlength="160"></label>
+   <div class="formrow"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>KES</option><option>USD</option></select></label></div>
+   <label>Department ID (optional)<input name="departmentId" maxlength="100"></label>
+   <label>Audit reason<input name="reason" required maxlength="500"></label>
+   <button type="submit">Submit for approval</button><p class="muted tiny" id="financeApprovalStatus" role="status"></p>
+  </form>
+  <form id="financeSupplierForm" class="panel">
+   <h3>Register supplier</h3>
+   <label>Supplier / business name<input name="name" required maxlength="180"></label>
+   <label>Audit reason<input name="reason" required maxlength="500"></label>
+   <button type="submit">Register supplier</button><p class="muted tiny" id="financeSupplierStatus" role="status"></p>
+   <p class="muted tiny">Private registration, tax and contact references are not collected here; they require the configured encryption adapter.</p>
+  </form>
+  <form id="financeSettlementForm" class="panel">
+   <h3>Record settlement evidence</h3>
+   <label>Provider<input name="provider" required maxlength="80"></label>
+   <label>Provider reference<input name="providerReference" required maxlength="180"></label>
+   <label>Settlement reference<input name="settlementReference" required maxlength="180"></label>
+   <div class="formrow"><label>Amount<input name="amount" type="number" min="0.01" step="0.01" required></label><label>Currency<select name="currency"><option>KES</option><option>USD</option></select></label></div>
+   <label>Settlement date<input name="settledAt" type="date" required></label>
+   <label>Company source<select name="sourceScope"><option value="academy">Academy</option><option value="barkalmo_subscription">Barkalmo subscription</option><option value="hybrid_cyber">Hybrid Cyber</option><option value="professional_services">Professional services</option><option value="ordering">Ordering</option><option value="other_company_income">Other company income</option></select></label>
+   <label>Audit reason<input name="reason" required maxlength="500"></label>
+   <button type="submit">Record evidence</button><p class="muted tiny" id="financeSettlementStatus" role="status"></p>
+   <p class="muted tiny">Evidence only. This does not transfer funds or pay merchants.</p>
+  </form>
+ </div>
+</section>
+<section class="section panel">
+ <div class="section-heading"><h2>Department budgets</h2><span class="muted tiny">Selected reporting period</span></div>
+ <div class="scroll"><table><thead><tr><th>Department</th><th>Period</th><th>Amount</th><th>Status</th><th>Version</th><th>Decision</th></tr></thead><tbody id="budgetRows"><tr><td colspan="6">Loading authorized budgets…</td></tr></tbody></table></div>
+ <p class="muted tiny" id="budgetListStatus" role="status"></p>
+</section>
+<section class="section panel">
+ <div class="section-heading"><h2>Finance approval queue</h2><button id="approvalRefresh" type="button">Refresh queue</button></div>
+ <div class="toolbar"><label for="approvalStatus" class="muted">Queue status</label><select id="approvalStatus"><option value="submitted">Awaiting decision</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="returned">Returned</option></select><label for="approvalDecisionReason" class="muted">Decision reason</label><input id="approvalDecisionReason" placeholder="Required audit reason"></div>
+ <div class="scroll"><table><thead><tr><th>Type</th><th>Reference</th><th>Department</th><th>Amount</th><th>Requester</th><th>Status</th><th>Version</th><th>Decision</th></tr></thead><tbody id="approvalRows"><tr><td colspan="8">Open the queue to load authorized requests.</td></tr></tbody></table></div>
+ <p class="muted tiny" id="approvalListStatus" role="status"></p>
+</section>
 <section class="section panel"><h2>Control boundary</h2><p class="muted">This workspace records company entries, budgets, approvals and settlement evidence. It does not initiate bank transfers or merchant payouts. Values are shown only after the authenticated finance API authorizes access.</p></section>
 <footer class="foot">Barkalmo Ecosystem · Finance workspace · Data is loaded from the authenticated API; no sample figures are displayed.</footer>
 </main><script type="module" src="/src/finance/dashboard.js"></script></body></html>
