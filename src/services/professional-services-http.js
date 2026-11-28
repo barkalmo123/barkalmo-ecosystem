@@ -10,10 +10,29 @@ export function createProfessionalServicesDispatch({pool,resolveAccess}={}){
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
-   if(route.id==="professional-services-operations-queue"||route.id==="professional-services-operations-update"){
+   if(route.id==="professional-services-operations-queue"||route.id==="professional-services-operations-update"||route.id==="professional-services-catalogue-admin"){
     if(!text(actor))return fail(401,"AUTH_REQUIRED","A verified operator account is required.");
     const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
     if(!caps.includes("admin:products:manage"))return fail(403,"FORBIDDEN","Professional Services management permission is required.");
+   }
+   if(route.id==="professional-services-catalogue-admin"&&req.method==="GET"){
+    const q=await pool.query("select service_key as id,name,category,description,delivery_modes as modes,estimated_turnaround as turnaround,active,sort_order as \"sortOrder\",updated_at as \"updatedAt\" from professional_services_private.service_catalogue order by sort_order,name");
+    return reply(200,{data:q.rows});
+   }
+   if(route.id==="professional-services-catalogue-admin"&&req.method==="PATCH"){
+    const match=/^\\/api\\/admin\\/professional-services\\/catalogue\\/([a-z][a-z0-9-]{2,60})$/.exec(req.pathname||"");
+    const b=bodyOf(req.body);
+    if(!match||!b||typeof b.expectedActive!=="boolean"||typeof b.active!=="boolean"||b.active===b.expectedActive||!text(b.reason)||b.reason.trim().length<12||b.reason.length>1000)return fail(400,"INVALID_CATALOGUE_CHANGE","Provide the service key, expected state, new state and a reason of at least 12 characters.");
+    const client=await pool.connect();
+    try{
+     await client.query("begin");
+     const current=await client.query("select active from professional_services_private.service_catalogue where service_key=$1 for update",[match[1]]);
+     if(!current.rowCount){await client.query("rollback");return fail(404,"SERVICE_NOT_FOUND","The service catalogue entry was not found.");}
+     if(current.rows[0].active!==b.expectedActive){await client.query("rollback");return fail(409,"STALE_SERVICE_STATE","The service changed. Refresh the catalogue before trying again.");}
+     const updated=await client.query("update professional_services_private.service_catalogue set active=$2,updated_at=now() where service_key=$1 and active=$3 returning service_key as id,name,active,updated_at as \"updatedAt\"",[match[1],b.active,b.expectedActive]);
+     await client.query("insert into professional_services_private.service_catalogue_events(service_key,actor_account_id,event_type,previous_active,next_active,reason) values($1,$2,$3,$4,$5,$6)",[match[1],actor,b.active?"service_enabled":"service_disabled",b.expectedActive,b.active,b.reason.trim()]);
+     await client.query("commit");return reply(200,{data:updated.rows[0]});
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
    }
    if(route.id==="professional-services-public-catalogue"&&req.method==="GET"){
     const q=await pool.query("select s.service_key as id,s.name,s.category,s.description,s.delivery_modes as modes,s.estimated_turnaround as turnaround,p.pricing_mode as \"pricingMode\",p.amount as \"priceAmount\",p.currency,p.billing_unit as \"billingUnit\" from professional_services_private.service_catalogue s left join billing_private.service_pricing p on p.service_key='professional.'||s.service_key where s.active=true order by s.sort_order,s.name");
