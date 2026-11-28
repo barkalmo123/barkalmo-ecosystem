@@ -662,6 +662,7 @@ function App() {
   const [running, setRunning] =
     useState(false);
   const executionCancelledRef = useRef(false);
+  const executionAbortRef = useRef(null);
     const [runtimes, setRuntimes] =
   useState([]);
 
@@ -1380,14 +1381,16 @@ const [backendReady, setBackendReady] =
 function stopCode() {
   if (!running) return;
   executionCancelledRef.current = true;
-  setRunning(false);
-  setExecutionOutput(previous => [...previous, "Stopping execution…"]);
-  addTerminal("■ Stop requested. The active browser worker will be terminated when its current execution settles.");
+  executionAbortRef.current?.abort();
+  setExecutionOutput(previous => [...previous, "Execution stopped by user."]);
+  addTerminal("■ Stop requested. Isolated browser execution is being terminated.");
 }
 
 async function runCode() {
   if (running) return;
   executionCancelledRef.current = false;
+  const executionController = new AbortController();
+  executionAbortRef.current = executionController;
   if (!activeFile) { addTerminal("⚠ No file is open."); return; }
 
   const runtime = runtimes.find(item => item.id === selectedLanguage.id);
@@ -1448,7 +1451,7 @@ async function runCode() {
       let cloudResult = null;
       while (Date.now() < deadline) {
         await new Promise(resolve => window.setTimeout(resolve, 1000));
-        if (executionCancelledRef.current) return;
+        if (executionCancelledRef.current || executionController.signal.aborted) return;
         cloudResult = await cloudApi.getRuntimeJob(cloudToken, submitted.jobToken);
         if (["completed", "failed", "cancelled", "timeout", "error"].includes(String(cloudResult?.status || "").toLowerCase())) break;
       }
@@ -1468,11 +1471,12 @@ async function runCode() {
         language: selectedLanguage.id,
         code,
         nativeAvailable: backendReady,
-        runtime
+        runtime,
+        signal: executionController.signal
       });
     }
 
-    if (executionCancelledRef.current) return;
+    if (executionCancelledRef.current || executionController.signal.aborted) return;
     const lines = [];
     if (result.stdout) lines.push("OUTPUT", ...String(result.stdout).replace(/\r/g, "").split("\n"));
     if (result.stderr) lines.push("ERROR", ...String(result.stderr).replace(/\r/g, "").split("\n"));
@@ -1496,10 +1500,16 @@ async function runCode() {
     if (result.message) addTerminal(result.message);
     addTerminal(result.success ? "✓ Program finished successfully." : "✗ Program did not complete successfully.");
   } catch (error) {
-    const message = error?.message || String(error);
-    setExecutionOutput(["Execution error", message]);
-    addTerminal("✗ " + message);
+    if (error?.name === "AbortError" || executionCancelledRef.current || executionController.signal.aborted) {
+      setExecutionOutput(["Execution stopped by user."]);
+      addTerminal("■ Execution stopped.");
+    } else {
+      const message = error?.message || String(error);
+      setExecutionOutput(["Execution error", message]);
+      addTerminal("✗ " + message);
+    }
   } finally {
+    if (executionAbortRef.current === executionController) executionAbortRef.current = null;
     setRunning(false);
   }
 }
