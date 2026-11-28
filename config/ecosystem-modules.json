@@ -100,13 +100,14 @@
       "id": "community-hub",
       "name": "Community Hub",
       "group": "Community",
-      "description": "Groups, messaging, member collaboration and community support.",
-      "status": "planned",
+      "description": "Connected standalone Community Hub for groups, messaging, announcements, media and member collaboration. Opens the independently hosted Community app; a unified Ecosystem sign-in bridge remains pending.",
+      "status": "foundation",
       "publicPath": "/services/community-hub/",
       "keywords": [
         "online community platform",
         "group messaging platform"
-      ]
+      ],
+      "path": "https://community.barkalmo.co.ke/"
     },
     {
       "id": "careers",
