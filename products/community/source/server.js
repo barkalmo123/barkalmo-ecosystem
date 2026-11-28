@@ -184,20 +184,44 @@ const isMember = async (g, u) => Number.isInteger(g) && Number.isInteger(u) && !
   `SELECT 1 FROM users x JOIN chat_groups g ON g.id=$1 WHERE x.id=$2 AND (g.is_public=true OR x.role='superadmin' OR EXISTS(SELECT 1 FROM members m WHERE m.group_id=$1 AND m.user_id=$2)
    OR (x.role='admin' AND EXISTS(SELECT 1 FROM group_grants k WHERE k.group_id=$1 AND k.user_id=$2)))`, [g, u]));
 
-const AI_ENGINE_URL = String(E.BARKALMO_AI_ENGINE_URL || 'https://barkalmo-ai-engine-k9tz.onrender.com').replace(/\/+$/, '');
+const AI_ENGINE_URL = String(E.BARKALMO_AI_ENGINE_URL || 'https://barkalmo-ai-engine-k9tz.onrender.com').replace(/\\/+$/, '');
+const AI_APP_ID = String(E.BARKALMO_AI_APP_ID || 'community').trim();
+const aiConfiguration = () => {
+  const missing = [];
+  if (!AI_ENGINE_URL) missing.push('BARKALMO_AI_ENGINE_URL');
+  if (!E.BARKALMO_AI_APP_KEY) missing.push('BARKALMO_AI_APP_KEY');
+  if (!E.BARKALMO_AI_CONTEXT_SECRET) missing.push('BARKALMO_AI_CONTEXT_SECRET');
+  return { configured: missing.length === 0, missing, appId: AI_APP_ID, engineUrl: AI_ENGINE_URL };
+};
 async function barkalmoAI({ userId, message, history = [] }) {
-  const appId='community', key=E.BARKALMO_AI_APP_KEY, secret=E.BARKALMO_AI_CONTEXT_SECRET;
-  if (!key || !secret) throw new Error('Community AI credentials are not configured.');
+  const key=E.BARKALMO_AI_APP_KEY, secret=E.BARKALMO_AI_CONTEXT_SECRET;
+  const text=String(message||'').trim();
+  if (!text || text.length > 8000) throw new Error('AI messages must contain between 1 and 8,000 characters.');
+  if (!aiConfiguration().configured) throw new Error('Barkalmo AI is not fully configured for Community Hub. Ask an administrator to complete the AI connection settings.');
   const now=Math.floor(Date.now()/1000);
-  const payload=Buffer.from(JSON.stringify({aud:appId,sub:String(userId),iat:now,exp:now+300})).toString('base64url');
+  const payload=Buffer.from(JSON.stringify({aud:AI_APP_ID,sub:String(userId),iat:now,exp:now+300})).toString('base64url');
   const signature=crypto.createHmac('sha256',secret).update(payload).digest('base64url');
-  const messages=[...(Array.isArray(history)?history.slice(-12):[]),{role:'user',content:String(message||'').trim()}];
-  const response=await fetch(AI_ENGINE_URL+'/v1/chat',{method:'POST',headers:{'content-type':'application/json','x-barkalmo-app':appId,authorization:'Bearer '+key,'x-barkalmo-context':payload+'.'+signature},body:JSON.stringify({messages,max_tokens:900,temperature:0.35}),signal:AbortSignal.timeout(95000)});
+  const safeHistory=(Array.isArray(history)?history:[]).slice(-12).filter(x=>x && ['user','assistant'].includes(x.role) && typeof x.content==='string').map(x=>({role:x.role,content:x.content.slice(0,4000)}));
+  const messages=[...safeHistory,{role:'user',content:text}];
+  let response;
+  try {
+    response=await fetch(AI_ENGINE_URL+'/v1/chat',{method:'POST',headers:{'content-type':'application/json','x-barkalmo-app':AI_APP_ID,authorization:'Bearer '+key,'x-barkalmo-context':payload+'.'+signature},body:JSON.stringify({messages,max_tokens:1200,temperature:0.25}),signal:AbortSignal.timeout(100000)});
+  } catch (error) {
+    console.error('[community AI transport]', error?.name || 'Error', error?.message || 'request failed');
+    throw new Error(error?.name === 'TimeoutError' ? 'Barkalmo AI took too long to respond. Please try again.' : 'Barkalmo AI could not reach its service. Please try again shortly.');
+  }
   const data=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(data.error||'Barkalmo AI is temporarily unavailable.');
-  const answer=String(data.text||'').trim(); if(!answer) throw new Error('Barkalmo AI returned an empty response.');
+  if(!response.ok) {
+    console.error('[community AI response]', {status:response.status, requestId:data.request_id || null, error:String(data.error || '').slice(0,240)});
+    if(response.status===401 || response.status===403) throw new Error('The Community Hub AI connection was rejected. An administrator must check its app credentials.');
+    if(response.status===429) throw new Error('Barkalmo AI is busy or the usage limit has been reached. Please try again later.');
+    throw new Error('Barkalmo AI is temporarily unavailable. Please try again shortly.');
+  }
+  const answer=String(data.text ?? data.response ?? '').trim();
+  if(!answer) throw new Error('Barkalmo AI returned an empty response. Please try again.');
   return answer;
 }
+
 let AI_BOT_ID=null, AI_ASSISTANT_GROUP_ID=null;
 async function ensureAICommunity() {
   const bot=await one(`INSERT INTO users(username,email,pass,role,verified,display_name) VALUES('barkalmo_ai','barkalmo-ai@community.invalid',$1,'bot',true,'Barkalmo AI')
@@ -386,10 +410,12 @@ app.post('/api/groups/:id/messages', auth, h(async (req,res) => {
   const message={groupId:gid,id:row.id,kind,body,ts,username:req.user.username,user_id:req.user.id,reply_to_id:reply?reply.id:null,reply_body:reply?reply.body:null,reply_username:reply?reply.username:null};
   io.to('g'+gid).emit('msg',message);
   let aiResponse=null;
-  if (kind==='text' && AI_BOT_ID && gid!==AI_ASSISTANT_GROUP_ID && /@barkalmo\s*ai\b|@barkalmo_ai\b/i.test(body)) {
-    try { aiResponse=await generateGroupAI(gid,req.user.id,body); } catch(e) { console.error('[group AI]',e.message); }
+  let aiError=null;
+  if (kind==='text' && AI_BOT_ID && gid!==AI_ASSISTANT_GROUP_ID && /@barkalmo\\s*ai\\b|@barkalmo_ai\\b/i.test(body)) {
+    try { aiResponse=await generateGroupAI(gid,req.user.id,body); }
+    catch(e) { aiError=e.message || 'Barkalmo AI could not respond.'; console.error('[group AI]',e.message); }
   }
-  res.json({ok:true,message,aiResponse});
+  res.json({ok:true,message,aiResponse,aiError});
 }));
 app.get('/api/calls/config', auth, h(async (_req,res) => {
   const urls=String(E.TURN_URLS||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -438,6 +464,7 @@ app.delete('/api/groups/:id', auth, need('groups'), h(async (req, res) => {
 /* ---------- profiles, group details, announcements, admin dashboard ---------- */
 const PROFILE = 'id, username, display_name, bio, email, phone, role';
 app.get('/api/me', auth, h(async (req, res) => res.json(await one(`SELECT ${PROFILE}, perms, ai_auto_reply FROM users WHERE id=$1`, [req.user.id]))));
+app.get('/api/ai/status',auth,h(async(_req,res)=>{const config=aiConfiguration();res.json({configured:config.configured,missing:config.missing,appId:config.appId,features:{privateChat:true,groupMentions:true,privateAutoReply:true}});}));
 app.get('/api/ai/settings',auth,h(async(req,res)=>{const u=await one('SELECT ai_auto_reply FROM users WHERE id=$1',[req.user.id]);res.json({autoReply:!!u.ai_auto_reply});}));
 app.put('/api/ai/settings',auth,h(async(req,res)=>{const enabled=!!req.body.autoReply;await q('UPDATE users SET ai_auto_reply=$1 WHERE id=$2',[enabled,req.user.id]);res.json({ok:true,autoReply:enabled});}));
 app.get('/api/ai/chat',auth,h(async(req,res)=>{if(!AI_ASSISTANT_GROUP_ID)return res.status(503).json({error:'AI Assistant is initializing.'});const rows=await q('SELECT id,role,body,ts FROM ai_private_messages WHERE user_id=$1 ORDER BY id DESC LIMIT 100',[req.user.id]);res.json(rows.reverse());}));
