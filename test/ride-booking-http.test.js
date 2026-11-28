@@ -34,7 +34,7 @@ test("customer cannot cancel a trip that has already started",async()=>{
 });
 
 test("customer ride history is scoped to the ride owner and omits internal audit reasons",async()=>{
- const queries=[];const pool={query:async(sql,args)=>{queries.push({sql,args});if(sql.includes("select 1 from ride_private.ride_requests"))return {rows:[{}]};if(sql.includes("select event_type"))return {rows:[{eventType:"status_changed",previousStatus:"requested",nextStatus:"cancelled",createdAt:"2026-11-27T08:00:00Z"}]};return {rows:[]};},connect:async()=>{throw new Error("not used");}};
+ const queries=[];const pool={query:async(sql,args)=>{queries.push({sql,args});if(sql.includes("select 1 from ride_private.ride_requests"))return {rows:[{}]};if(sql.includes("select event_type"))return {rows:[{event_type:"status_changed",previous_status:"requested",next_status:"cancelled",created_at:"2026-11-27T08:00:00Z"}]};return {rows:[]};},connect:async()=>{throw new Error("not used");}};
  const dispatch=createRideBookingDispatch({pool,resolveAccess:async()=>({capabilities:[]})});
  const response=await dispatch({},request("/api/rides/"+id+"/events","GET","customer"));const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.data.events.length,1);assert.equal(body.data.events[0].nextStatus,"cancelled");
