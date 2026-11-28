@@ -80,7 +80,7 @@ export function createGatewayHandler({
     }
 
     let decision;
-    try { decision = await authorize(route, identity); } catch { decision = { allowed: false }; }
+    try { decision = await authorize(route, identity); if (typeof decision === "boolean") decision = { allowed: decision }; } catch { decision = { allowed: false }; }
     if (!decision?.allowed) {
       record({ outcome: "denied", routeId: route.id, reason: "insufficient_permission" });
       return json(identity ? 403 : 401, identity ? "FORBIDDEN" : "AUTHENTICATION_REQUIRED",
