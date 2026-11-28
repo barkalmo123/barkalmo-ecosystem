@@ -333,7 +333,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
    }
    if(method==="POST"&&path==="/api/careers/me/cv/upload-url"){
     if(!cvService)return fail(503,"CAREERS_CV_STORAGE_UNAVAILABLE","Private CV storage and scanning are not configured.");
-    const data=await cvService.createUpload({ownerId:accountId,fileName:body.fileName,contentType:body.contentType,sizeBytes:body.sizeBytes});
+    const data=await cvService.createUpload({ownerId:accountId,fileName:body.fileName,contentType:body.contentType,sizeBytes:body.sizeBytes,consent:body.consent});
     return reply(201,{data});
    }
    if(method==="POST"&&path==="/api/careers/me/cv/finalize"){
