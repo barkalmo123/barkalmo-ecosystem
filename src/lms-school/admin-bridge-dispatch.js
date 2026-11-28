@@ -23,7 +23,7 @@ export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch,po
    const found=await pool.query("select id from identity_private.accounts where lower(email)=lower($1) and status='active' limit 1",[email]);
    if(!found.rows?.[0]?.id)return fail(404,"ACCOUNT_NOT_FOUND","No active Barkalmo ecosystem account uses that email.");
    target="/api/internal/platform/schools/"+match[1]+"/link-account";
-   req={...req,body:{account_id:String(found.rows[0].id)}};
+   req={...req,body:{account_id:String(found.rows[0].id),confirm_relink:req.body?.confirm_relink===true}};
   }
   else if(route.id==="lms-school-admin-actions"&&req.method==="POST"){
    const match=/^\/api\/admin\/lms-schools\/([0-9a-f-]{36})\/(activate)$/.exec(req.pathname||"");
