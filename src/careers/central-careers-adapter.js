@@ -26,8 +26,8 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
   where rc.capability_key in ('careers:recruitment:manage','admin:careers:manage')
    and a.status='active' and a.verified_at is not null and a.email is not null`);
  for(const recipient of recipients.rows||[]){
-  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
-   values($1,$2::uuid,$3,$4,null,$5,$6) on conflict(event_key) do nothing`,
+  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
+   values($1,$2::uuid,$3,$4,null,$5,$6,'/careers/recruiter/') on conflict(event_key) do nothing`,
   [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,subject,textBody.slice(0,5000)]);
  }
  return (recipients.rows||[]).length>0;
