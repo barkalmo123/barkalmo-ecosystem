@@ -172,7 +172,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
       const amount=Math.round(Number(plan.price_kes)*100);
       if(!Number.isSafeInteger(amount)||amount<100) return fail(res,400,"This plan price is not configured as a payable amount.");
       const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+process.env.PAYSTACK_SECRET,"Content-Type":"application/json"},
-        body:JSON.stringify({email,amount,currency:"KES",reference,callback_url:process.env.APP_URL,metadata:{type:"school_subscription",school_id:schoolId,plan_code:plan.plan_code}}),signal:AbortSignal.timeout(15000)});
+        body:JSON.stringify({email,amount,currency:"KES",reference,callback_url:String(process.env.APP_URL||"").replace(/\/+$/,"")+"/?school_payment=1",metadata:{type:"school_subscription",school_id:schoolId,plan_code:plan.plan_code}}),signal:AbortSignal.timeout(15000)});
       const payload=await response.json().catch(()=>({}));
       if(!response.ok||!payload.status||!payload.data?.authorization_url) return fail(res,502,"Paystack could not initialize the school subscription.");
       const {error:saveError}=await db.from("school_subscription_payments").insert({school_id:schoolId,plan_code:plan.plan_code,reference,amount_kes:plan.price_kes,status:"initialized",checkout_url:payload.data.authorization_url,access_code:payload.data.access_code});
