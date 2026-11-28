@@ -27,7 +27,7 @@ function renderOverview(data){
  $("storage-status").textContent="Storage: "+(data.storage?.backend||"unknown")+" · "+(data.storage?.durable?"durable":"not confirmed durable");
  $("updated").textContent="Updated "+new Date().toLocaleString();
 }
-function fillSettings(settings){$("default-provider").value=settings.default_provider||"gemini";$("fallback-provider").value=settings.fallback_provider||"groq";$("default-model").value=settings.default_model||"";$("max-tokens").value=String(settings.max_tokens||1200);$("system-prompt").value=settings.system_prompt||"";}
+function fillSettings(settings){$("default-provider").value=settings.default_provider||"gemini";$("fallback-provider").value=settings.fallback_provider||"groq";$("default-model").value=settings.default_model||"";$("max-tokens").value=String(settings.max_tokens||1200);$("requests-per-minute").value=String(settings.requests_per_minute||30);$("system-prompt").value=settings.system_prompt||"";}
 async function load(){
  $("notice").textContent="Loading AI monitoring and configuration…";
  try{
@@ -38,7 +38,7 @@ async function load(){
 }
 $("settings-form").addEventListener("submit",async event=>{
  event.preventDefault();const button=$("save-settings");button.disabled=true;$("settings-message").textContent="Saving configuration…";
- try{const payload={default_provider:$("default-provider").value,fallback_provider:$("fallback-provider").value,default_model:$("default-model").value.trim(),max_tokens:Number($("max-tokens").value),system_prompt:$("system-prompt").value};
+ try{const payload={default_provider:$("default-provider").value,fallback_provider:$("fallback-provider").value,default_model:$("default-model").value.trim(),max_tokens:Number($("max-tokens").value),requests_per_minute:Number($("requests-per-minute").value),system_prompt:$("system-prompt").value};
   const result=await api.request("/api/admin/ai/settings",{method:"PATCH",body:payload});fillSettings(result.data.settings);$("settings-message").textContent="AI configuration saved and audited.";
  }catch(e){$("settings-message").textContent=e.message||"Configuration could not be saved.";}finally{button.disabled=false;}
 });
