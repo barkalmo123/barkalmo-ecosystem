@@ -1,46 +1,21 @@
 import "./supabase-browser.js";
 const $=id=>document.getElementById(id);
 const notice=(message,kind="")=>{$("notice").textContent=message;$("notice").className="notice"+(kind?" "+kind:"");};
-function selectTab(tab){
- const signin=tab==="signin";
- $("signin-tab").setAttribute("aria-selected",String(signin));
- $("create-tab").setAttribute("aria-selected",String(!signin));
- $("signin-panel").hidden=!signin;$("create-panel").hidden=signin;
-}
-$("signin-tab").addEventListener("click",()=>selectTab("signin"));
-$("create-tab").addEventListener("click",()=>selectTab("create"));
-const requested=new URLSearchParams(location.search).get("mode");
+const panels=["signin-panel","create-panel","verify-panel","reset-panel"];
+function showPanel(name){panels.forEach(id=>$(id).hidden=id!==name);$("signin-tab").setAttribute("aria-selected",String(name==="signin-panel"));$("create-tab").setAttribute("aria-selected",String(name==="create-panel"));$("signin-tab").hidden=name==="verify-panel"||name==="reset-panel";$("create-tab").hidden=$("signin-tab").hidden;}
+function selectTab(tab){showPanel(tab==="create"?"create-panel":"signin-panel");}
+$("signin-tab").addEventListener("click",()=>selectTab("signin"));$("create-tab").addEventListener("click",()=>selectTab("create"));
+$("forgot-open").addEventListener("click",()=>{showPanel("reset-panel");$("reset-request-form").hidden=false;$("new-password-form").hidden=true;notice("Enter your account email. We will send a secure password recovery link.");});
+$("back-signin").addEventListener("click",()=>{showPanel("signin-panel");notice("Sign in with your verified Barkalmo account.");});
+const params=new URLSearchParams(location.search),requested=params.get("mode");
 if(requested==="create")selectTab("create");
-const safeReturn=()=>{const value=new URLSearchParams(location.search).get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:"/workspace.html";};
-$("password-form").addEventListener("submit",async event=>{
- event.preventDefault();const button=$("password-submit");button.disabled=true;notice("Verifying your account…");
- try{const result=await window.barkalmoAuth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(result.error)throw result.error;location.replace(safeReturn());}
- catch(error){notice(error.message||"Sign-in failed. Check your details and try again.","error");}
- finally{button.disabled=false;}
-});
-$("signup-form").addEventListener("submit",async event=>{
- event.preventDefault();const button=$("signup-submit");button.disabled=true;
- const email=$("signup-email").value.trim(),password=$("signup-password").value,confirm=$("signup-confirm").value;
- const displayName=$("signup-name").value.trim(),accountType=$("signup-type").value;
- if(password!==confirm){notice("Your passwords do not match.","error");button.disabled=false;return;}
- if(password.length<8){notice("Use a password with at least 8 characters.","error");button.disabled=false;return;}
- if(!displayName){notice("Enter your name to continue.","error");button.disabled=false;return;}
- try{
-  notice("Creating your secure Barkalmo account…");
-  const result=await window.barkalmoAuth.signUp({email,password,displayName,accountType});
-  if(result.error)throw result.error;
-  if(result.data?.session){notice("Your account is ready. Opening your Barkalmo workspace…","success");location.replace(safeReturn());}
-  else{notice("Account created. Check your email and confirm your address, then return here to sign in. Your account starts with customer access; staff and authority permissions can only be activated through a verified invitation.","success");$("signup-form").reset();}
- }catch(error){notice(error.message||"Account creation failed. Please try again.","error");}
- finally{button.disabled=false;}
-});
-$("magic-form").addEventListener("submit",async event=>{
- event.preventDefault();const button=$("magic-submit");button.disabled=true;
- try{const result=await window.barkalmoAuth.sendMagicLink({email:$("magic-email").value.trim()});if(result.error)throw result.error;notice("If this account is eligible, a secure sign-in link has been sent. Check your email.","success");}
- catch(error){notice(error.message||"Could not send a sign-in link.","error");}
- finally{button.disabled=false;}
-});
-(async()=>{
- if(!window.barkalmoAuth?.isConfigured){notice("Secure authentication is not configured. Please contact the platform administrator.","error");$("password-submit").disabled=true;$("magic-submit").disabled=true;$("signup-submit").disabled=true;return;}
- const token=await window.barkalmoAuth.getAccessToken();if(token)location.replace(safeReturn());else notice("Sign in or create a free customer or business client account.");
-})();
+if(requested==="reset"){showPanel("reset-panel");$("reset-request-form").hidden=true;$("new-password-form").hidden=false;}
+const safeReturn=()=>{const value=params.get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:"/workspace.html";};
+$("password-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("password-submit");b.disabled=true;notice("Verifying your account…");try{const r=await window.barkalmoAuth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(r.error)throw r.error;location.replace(safeReturn());}catch(error){notice(error.message||"Sign-in failed. Check your details and try again.","error");}finally{b.disabled=false;}});
+$("signup-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("signup-submit"),email=$("signup-email").value.trim(),password=$("signup-password").value,confirm=$("signup-confirm").value,displayName=$("signup-name").value.trim(),accountType=$("signup-type").value;if(password!==confirm){notice("Your passwords do not match.","error");return;}if(password.length<8||!displayName){notice("Enter your name and use a password with at least 8 characters.","error");return;}b.disabled=true;try{notice("Creating your account and sending email confirmation…");const r=await window.barkalmoAuth.signUp({email,password,displayName,accountType});if(r.error)throw r.error;if(r.data?.session){notice("Account created and verified. Opening your workspace…","success");location.replace(safeReturn());return;}$("verify-email").value=email;showPanel("verify-panel");notice("Account created. Check your inbox for an activation link or enter the one-time code below.","success");}catch(error){notice(error.message||"Account creation failed.","error");}finally{b.disabled=false;}});
+$("verify-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("verify-submit");b.disabled=true;try{const r=await window.barkalmoAuth.verifyEmailCode({email:$("verify-email").value.trim(),token:$("verify-code").value.trim()});if(r.error)throw r.error;notice("Email confirmed. Your account is active; opening your workspace…","success");location.replace(safeReturn());}catch(error){notice(error.message||"The activation code could not be verified. Request a new email and try again.","error");}finally{b.disabled=false;}});
+$("resend-code").addEventListener("click",async()=>{try{const r=await window.barkalmoAuth.resendConfirmation({email:$("verify-email").value.trim()});if(r.error)throw r.error;notice("A new confirmation email has been requested. Check your inbox and spam folder.","success");}catch(error){notice(error.message||"Could not resend confirmation email.","error");}});
+$("magic-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("magic-submit");b.disabled=true;try{const r=await window.barkalmoAuth.sendMagicLink({email:$("magic-email").value.trim()});if(r.error)throw r.error;notice("If the account is eligible, a secure sign-in link has been sent.","success");}catch(error){notice(error.message||"Could not send sign-in link.","error");}finally{b.disabled=false;}});
+$("reset-request-form").addEventListener("submit",async e=>{e.preventDefault();try{const r=await window.barkalmoAuth.requestPasswordReset({email:$("reset-email").value.trim()});if(r.error)throw r.error;notice("If an account exists for that address, a password recovery email has been sent. Open its link to choose a new password.","success");}catch(error){notice(error.message||"Could not send recovery email.","error");}});
+$("new-password-form").addEventListener("submit",async e=>{e.preventDefault();const password=$("new-password").value;if(password!==$("new-password-confirm").value){notice("Your passwords do not match.","error");return;}try{const r=await window.barkalmoAuth.updatePassword({password});if(r.error)throw r.error;notice("Password updated. You can now sign in with your new password.","success");showPanel("signin-panel");}catch(error){notice(error.message||"Password could not be updated.","error");}});
+(async()=>{if(!window.barkalmoAuth?.isConfigured){notice("Secure authentication is not configured. Please contact the platform administrator.","error");["password-submit","magic-submit","signup-submit","verify-submit"].forEach(id=>{const el=$(id);if(el)el.disabled=true;});return;}const session=await window.barkalmoAuth.getSession();if(requested==="reset"||location.hash.includes("type=recovery")){showPanel("reset-panel");$("reset-request-form").hidden=true;$("new-password-form").hidden=false;notice("Recovery link accepted. Choose a new password.");return;}if(session.data?.session){location.replace(safeReturn());return;}if(location.hash.includes("type=signup")){notice("Your email activation link has been accepted. Your account is verified; sign in to continue.","success");showPanel("signin-panel");return;}notice("Preview services freely, then sign in or create your free account.");})();
