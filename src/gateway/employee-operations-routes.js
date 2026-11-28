@@ -4,6 +4,7 @@ export const employeeOperationsRoutes=Object.freeze([
  {id:"hr-employee-create",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]},
  {id:"hr-employee-item-write",productId:"hr",pathPrefix:"/v1/hr/employees",methods:["PATCH"],authenticationRequired:true,requiredCapabilities:["hr:employees:manage"]},
  {id:"hr-payroll-workflow",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:payroll:workflow:use"]},
+ {id:"hr-payroll-draft-list",productId:"hr",pathPrefix:"/v1/hr/payroll/drafts",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:payroll:review"]},
  {id:"hr-careers-vacancy-sync",productId:"hr",pathPrefix:"/v1/hr/careers/vacancies/sync",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:vacancies:manage"]},
  {id:"hr-team-work-item",productId:"hr",pathPrefix:"/v1/hr/team/work-items",methods:["GET","POST","PATCH"],authenticationRequired:true,requiredCapabilities:["team:collaboration:use"]}
 ]);
