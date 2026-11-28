@@ -241,7 +241,7 @@ function renderCanvas(workspace){
  const renderLayers=()=>{const box=workspace.querySelector("#design-layer-list");box.innerHTML=design.layers.map(l=>'<button class="design-layer '+(l.id===design.selected?'selected':'')+'" data-layer="'+l.id+'">'+l.type.toUpperCase()+' · '+escapeHtml(l.name||l.text||l.id)+'</button>').reverse().join("")||'<span class="studio-note">No layers yet.</span>';};
  const add=(layer)=>{layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;record();sync();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
- const selectedText=()=>{const l=selected();if(l?.type==="text")workspace.querySelector("#design-text").value=l.text;};
+ const selectedText=()=>{const l=selected();if(!l)return;workspace.querySelector("#design-color").value=l.color||"#172b4d";workspace.querySelector("#design-opacity").value=Math.round((l.opacity??1)*100);if(l.type==="text"){workspace.querySelector("#design-text").value=l.text;workspace.querySelector("#design-font-size").value=l.fontSize;workspace.querySelector("#design-font").value=l.fontFamily;workspace.querySelector("#design-align").value=l.align||"left";workspace.querySelector("#design-weight").value=l.fontWeight||"600";}};
  workspace.querySelector("#design-apply-template").onclick=()=>{
   const choice=workspace.querySelector("#design-template").value;if(!choice)return alert("Choose a starter template.");
   const templates={
@@ -252,7 +252,7 @@ function renderCanvas(workspace){
   };
   const t=templates[choice];if(!t)return;design.width=t.width;design.height=t.height;design.background=t.background;design.layers=t.layers.map((l,i)=>({...l,id:"layer-template-"+i}));design.selected=design.layers.at(-1)?.id||null;record();sync();
  };
- workspace.querySelector("#design-add-text").onclick=()=>{const text=workspace.querySelector("#design-text").value.trim();if(!text)return alert("Enter text first.");add({type:"text",name:"Text",text,x:90,y:90,fontSize:Number(workspace.querySelector("#design-font-size").value)||64,fontFamily:workspace.querySelector("#design-font").value,color:workspace.querySelector("#design-color").value});};
+ workspace.querySelector("#design-add-text").onclick=()=>{const text=workspace.querySelector("#design-text").value.trim();if(!text)return alert("Enter text first.");add({type:"text",name:"Text",text,x:90,y:90,fontSize:Number(workspace.querySelector("#design-font-size").value)||64,fontFamily:workspace.querySelector("#design-font").value,color:workspace.querySelector("#design-color").value,align:workspace.querySelector("#design-align").value,fontWeight:workspace.querySelector("#design-weight").value});};
  workspace.querySelector("#design-add-rect").onclick=()=>add({type:"rect",name:"Rectangle",x:100,y:100,width:320,height:180,color:workspace.querySelector("#design-color").value});
  workspace.querySelector("#design-add-circle").onclick=()=>add({type:"circle",name:"Circle",x:260,y:250,radius:100,color:workspace.querySelector("#design-color").value});
  workspace.querySelector("#design-add-triangle").onclick=()=>add({type:"triangle",name:"Triangle",x:120,y:120,width:300,height:260,color:workspace.querySelector("#design-color").value});
@@ -281,7 +281,7 @@ function renderCanvas(workspace){
  };
  workspace.querySelector("#design-layer-list").onclick=e=>{const b=e.target.closest("[data-layer]");if(!b)return;design.selected=b.dataset.layer;selectedText();draw();renderLayers();};
  let drag=null;
- canvas.onpointerdown=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=hit(x,y);design.selected=l?.id||null;if(l)drag={id:l.id,dx:x-l.x,dy:y-l.y,origin:cloneDesign()};draw();renderLayers();canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointerdown=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=hit(x,y);design.selected=l?.id||null;if(l)drag={id:l.id,dx:x-l.x,dy:y-l.y,origin:cloneDesign()};selectedText();draw();renderLayers();canvas.setPointerCapture(e.pointerId);};
  canvas.onpointermove=e=>{if(!drag)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=selected();if(!l)return;l.x=x-drag.dx;l.y=y-drag.dy;if(l.type==="line"){const dx=l.x-(drag.origin.layers.find(x=>x.id===l.id).x);const dy=l.y-(drag.origin.layers.find(x=>x.id===l.id).y);l.x2=drag.origin.layers.find(x=>x.id===l.id).x2+dx;l.y2=drag.origin.layers.find(x=>x.id===l.id).y2+dy;}draw();};
  canvas.onpointerup=()=>{if(drag){record();drag=null;renderLayers();}};
  canvas.onpointercancel=()=>{if(drag){drag=null;}};
