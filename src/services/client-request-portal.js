@@ -29,7 +29,7 @@ function render(){
  const authorizationField=el("div",{class:"field wide",id:"cyber-authorization",hidden:""},[el("label",{text:"Cybersecurity work requires written authorization"}),authorization,el("span",{class:"hint",text:"Confirm that you own the systems or have written permission from the asset owner. Provide a reference; do not upload passwords or access tokens."}),authorizationReference]);
  const add=(label,node,wide=false)=>fields.append(el("div",{class:"field"+(wide?" wide":"")},[el("label",{text:label}),node]));
  add("Service",service);add("Project title",title);add("Project brief",brief,true);add("Additional scope",details,true);add("Delivery mode",mode);add("Preferred deadline",deadline);add("Budget range",budget);add("Contact number",phone);fields.append(authorizationField);
- const updateAuthorization=()=>{const active=service.value==="cybersecurity";authorizationField.hidden=!active;authorization.required=active;authorizationReference.required=active;};
+ const updateAuthorization=()=>{const active=service.value==="cybersecurity";authorizationField.hidden=!active;authorizationField.style.display=active?"flex":"none";authorization.required=active;authorizationReference.required=active;};
  service.addEventListener("change",updateAuthorization);updateAuthorization();
  const submit=el("button",{id:"submit",type:"button",text:state.busy?"Submitting…":"Submit request"});submit.disabled=state.busy;submit.addEventListener("click",submitRequest);
  form.append(fields,submit,el("p",{class:"hint",text:"Do not include passwords, one-time codes or confidential datasets in this request. Secure file upload will be added separately."}));
