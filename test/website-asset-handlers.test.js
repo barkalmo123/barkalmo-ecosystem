@@ -34,7 +34,7 @@ function setup() {
     },
     async remove(identity, assetId) {
       calls.push(["remove", identity.subject, assetId]);
-      return assetId === asset.assetId;
+      return identity.subject === "account-a" && assetId === asset.assetId;
     }
   };
   const handlers = createWebsiteAssetHandlers({
