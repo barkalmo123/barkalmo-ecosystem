@@ -37,7 +37,12 @@ async function referencesBelongToSchool(db, schoolId, values, table) {
   return null;
 }
 
-function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
+const constantTimeStringEqual=(left,right)=>{
+ if(typeof left!=="string"||typeof right!=="string")return false;
+ const a=Buffer.from(left),b=Buffer.from(right);
+ return a.length===b.length&&crypto.timingSafeEqual(a,b);
+};
+function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeSecret }) {
   const signedIn = auth;
   const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
   const activeEntitlement = async schoolId => {
@@ -73,6 +78,50 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
   };
   const audit = (req,action,resource,resourceId,details={}) => db.from("school_audit_events")
     .insert({school_id:req.school?.id||null,actor_user_id:req.u?.id||null,action,resource,resource_id:resourceId||null,details}).then(()=>{},()=>{});
+
+  const bridgeAuth=(req,res,next)=>{
+    if(typeof bridgeSecret!=="string"||bridgeSecret.length<32)return fail(res,503,"LMS admin bridge is not configured.");
+    if(!constantTimeStringEqual(bridgeSecret,req.headers["x-barkalmo-lms-bridge-secret"]))return fail(res,401,"Invalid ecosystem administration credential.");
+    const actor=String(req.headers["x-barkalmo-actor-id"]||"");
+    if(!validUuid(actor))return fail(res,401,"A verified ecosystem administrator identity is required.");
+    req.platformActorId=actor;next();
+  };
+  app.get("/api/internal/platform/schools",bridgeAuth,async(req,res)=>{
+    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
+    if(error)return fail(res,500,"Could not load school directory.");
+    res.json({schools:data||[]});
+  });
+  app.get("/api/internal/platform/school-plans",bridgeAuth,async(req,res)=>{
+    const {data,error}=await db.from("school_plans").select("*").order("price_kes");
+    if(error)return fail(res,500,"Could not load school plans.");
+    res.json({plans:data||[]});
+  });
+  app.post("/api/internal/platform/school-plans",bridgeAuth,async(req,res)=>{
+    const b=req.body||{},code=String(b.plan_code||"").trim().toLowerCase(),name=String(b.name||"").trim(),price=Number(b.price_kes),days=Number(b.duration_days);
+    if(!/^[a-z0-9][a-z0-9_-]{1,59}$/.test(code)||name.length<2||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1||days>1095)return fail(res,400,"Provide a valid plan code, name, KES price and duration.");
+    const features=Array.isArray(b.features)?b.features.map(x=>String(x).slice(0,120)).slice(0,30):[];
+    const {data,error}=await db.from("school_plans").upsert({plan_code:code,name,price_kes:price,duration_days:days,features,active:b.active!==false,updated_by:req.platformActorId,updated_at:new Date().toISOString()},{onConflict:"plan_code"}).select("*").single();
+    if(error)return fail(res,400,"School plan could not be saved.");
+    res.json({ok:true,plan:data});
+  });
+  app.post("/api/internal/platform/schools/:schoolId/activate",bridgeAuth,async(req,res)=>{
+    if(!validUuid(req.params.schoolId))return fail(res,400,"Invalid school ID.");
+    const agreement=String(req.body?.agreement_reference||"").trim();
+    if(agreement.length<4)return fail(res,400,"Record the signed management agreement reference before activation.");
+    const {data,error}=await db.from("schools").update({status:"active",management_agreement_reference:agreement,activated_by:req.platformActorId,activated_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",req.params.schoolId).select("id,name,status,management_agreement_reference").maybeSingle();
+    if(error||!data)return fail(res,404,"School could not be activated.");
+    res.json({ok:true,school:data});
+  });
+  app.post("/api/internal/platform/schools/:schoolId/entitlements/gift",bridgeAuth,async(req,res)=>{
+    const b=req.body||{},plan=String(b.plan_code||"").trim(),agreement=String(b.agreement_reference||"").trim(),days=Number(b.duration_days);
+    if(!validUuid(req.params.schoolId)||plan.length<2||plan.length>60||!Number.isInteger(days)||days<1||days>1095||agreement.length<4)return fail(res,400,"Provide a plan, 1–1095 days and the signed management agreement reference.");
+    const {data:school,error:schoolError}=await db.from("schools").select("id,status,management_agreement_reference").eq("id",req.params.schoolId).maybeSingle();
+    if(schoolError||!school||school.status!=="active")return fail(res,404,"Activate the school before granting a complimentary entitlement.");
+    if(school.management_agreement_reference!==agreement)return fail(res,409,"The agreement reference must match the one recorded at activation.");
+    const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.platformActorId,agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
+    if(error)return fail(res,400,"Complimentary entitlement could not be recorded.");
+    res.status(201).json({ok:true,entitlement:data});
+  });
 
   app.post("/api/schools/register", registrationLimit, async (req,res) => {
     try {
