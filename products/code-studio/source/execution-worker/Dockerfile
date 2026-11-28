@@ -54,7 +54,8 @@ RUN go version \
     && (cd /tmp/go-smoke && GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 GO111MODULE=off GOPROXY=off go build -o /tmp/go-smoke.wasm main.go helper.go) \
     && test -s /tmp/go-smoke.wasm \
     && /opt/wasi-sdk/bin/clang --version \
-    && /opt/wasi-sdk/bin/clang++ --version
+    && /opt/wasi-sdk/bin/clang++ --version \
+    && python -m unittest discover -s tests -v
 USER 10001:10001
 EXPOSE 10000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "10000", "--workers", "1"]
