@@ -1,3 +1,4 @@
+import {ADMIN_MODULES} from "./navigation.js";
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const WORKSPACES=Object.freeze([
  {id:"admin",roles:["super-admin"],capability:"admin:dashboard:read",label:"Ecosystem administration",group:"Administration",href:"/admin-dashboard.html",status:"preview",description:"Administrator dashboard preview. Product controls and live metrics are not yet fully verified."},
@@ -26,8 +27,14 @@ export function createWorkspaceHomeService({resolveAccess}={}){
   const granted=new Set(access.capabilities.filter(value=>typeof value==="string"));
   const roleKeys=new Set(access.roles.filter(role=>role&&typeof role.key==="string").map(role=>role.key));
   const workspaces=WORKSPACES.filter(item=>item.roles.some(role=>roleKeys.has(role))&&granted.has(item.capability)).map(({id,label,group,href,status,description})=>({id,label,group,href,status,description}));
+  // The directory is informational only. It never adds a capability or changes
+  // the permission-filtered navigation and every product API still authorizes independently.
+  const administratorDirectory=roleKeys.has("super-admin")?ADMIN_MODULES.map(({id,label,group,permission,additionalPermissions=[],href,status,sensitive})=>({
+   id,label,group,href,status,sensitive:Boolean(sensitive),
+   accessible:[permission,...additionalPermissions].every(capability=>granted.has(capability))
+  })): [];
   const roleList=access.roles.filter(role=>role&&typeof role.key==="string").map(role=>({key:role.key,name:typeof role.name==="string"?role.name:role.key}));
   const landing=workspaces.length===1&&workspaces[0].href?workspaces[0].href:null;
-  return Object.freeze({state:workspaces.length?"ready":"no_workspace_assigned",roles:Object.freeze(roleList),workspaces:Object.freeze(workspaces),landingHref:landing,generatedAt:new Date().toISOString()});
+  return Object.freeze({state:workspaces.length?"ready":"no_workspace_assigned",roles:Object.freeze(roleList),workspaces:Object.freeze(workspaces),administratorDirectory:Object.freeze(administratorDirectory),landingHref:landing,generatedAt:new Date().toISOString()});
  }});
 }
