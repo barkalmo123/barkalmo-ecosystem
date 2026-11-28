@@ -55,3 +55,10 @@ test("Offline Company System remains separate from the experimental Barkalmo DB"
   assert.match(doc, /Barkalmo DB v0.3 remains a separate, experimental product/i);
   assert.match(doc, /connector remains disabled/i);
 });
+
+test("LMS School remains distinct from Academy and offers a school-level enquiry", async () => {
+  const html = await read("../public/services/lms-school/index.html");
+  assert.match(html, /distinct product/i);
+  assert.ok(html.includes("service=lms-school"));
+  assert.match(html, /does not create a school account/i);
+});
