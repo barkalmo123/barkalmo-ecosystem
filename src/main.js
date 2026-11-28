@@ -1,5 +1,6 @@
 import registry from "../config/services.example.json";
 import courses from "../config/courses.example.json";
+import ecosystemModules from "../config/ecosystem-modules.json";
 import { featureFlags } from "./config/feature-flags.js";
 import { getVisibleServices } from "./config/service-registry.js";
 import "./styles.css";
@@ -8,6 +9,9 @@ import "./platform.css";
 
 const app = document.querySelector("#app");
 const state = { query: "", category: "all", courseQuery: "" };
+const publicModules=(ecosystemModules.modules??[]).filter(m=>!m.private&&m.publicPath);
+const moduleGroups=[...new Set(publicModules.map(m=>m.group||"Services"))];
+const showcaseIds=["hybrid-cyber","academy","code-studio","barkalmo-ai","community-hub","careers","website-builder","data-analytics"];
 const categories = [
   ["all", "All services"], ["learning", "Learning"], ["technology", "Technology"],
   ["business", "Business services"], ["community", "Community"]
@@ -77,7 +81,7 @@ function render() {
       <a class="platform-brand" href="#home" aria-label="Barkalmo home"><span class="platform-brand-mark"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo Digital Platform logo"></span><span>barkalmo<span>.</span></span></a>
       <button class="platform-menu-toggle" aria-expanded="false" aria-controls="platform-nav">☰ <span>Menu</span></button>
       <nav class="platform-nav" id="platform-nav" aria-label="Main navigation">
-        <a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#academy">Academy</a><a href="#products">Products</a><a href="/careers/">Careers</a><a href="/code-studio/overview.html">Code Studio</a><a href="/portal.html">All modules</a><a href="#contact">Contact</a><a href="/customer-care.html">Customer Care</a>
+        <a href="#home">Home</a><a href="#about">About</a><a href="#services">Services</a><a href="#academy">Academy</a><a href="#products">Products</a><a href="/careers/">Careers</a><a href="/code-studio/overview.html">Code Studio</a><div class="platform-nav-dropdown"><button class="platform-nav-dropdown-trigger" type="button" aria-expanded="false">All Modules ⌄</button><div class="platform-nav-dropdown-menu">${moduleGroups.map(group=>`<section><b>${safe(group)}</b>${publicModules.filter(m=>(m.group||"Services")===group).map(m=>`<a href="${safe(m.publicPath)}">${safe(m.name)} ↗</a>`).join("")}</section>`).join("")}</div></div><a href="#contact">Contact</a><a href="/customer-care.html">Customer Care</a>
       </nav>
       <a class="platform-header-cta" href="/login.html">Sign in <span>↗</span></a>
     </header>
@@ -96,6 +100,7 @@ function render() {
           <div class="platform-visual-caption">Connect skills<br>to opportunity</div>
         </div>
       </section>
+      <section class="platform-showcase"><div class="platform-showcase-head"><span class="platform-section-kicker">EXPLORE THE ECOSYSTEM</span><a href="#services">View all services ↗</a></div><div class="platform-showcase-track">${[...showcaseIds,...showcaseIds].map(id=>{const m=publicModules.find(x=>x.id===id);return m?`<a class="platform-showcase-card" href="${safe(m.publicPath)}"><span>${safe(m.group||"Barkalmo")}</span><b>${safe(m.name)}</b><small>Explore preview ↗</small></a>`:"";}).join("")}</div></section>
       <section class="platform-highlights" aria-label="Barkalmo focus areas"><div><b>01</b><span>Learning & development</span></div><div><b>02</b><span>Technology & innovation</span></div><div><b>03</b><span>Hybrid cyber services</span></div><div><b>04</b><span>Digital business solutions</span></div></section>
       <section class="platform-section platform-about" id="about"><div class="platform-section-kicker">WHO WE ARE</div><div class="platform-about-grid"><div><h2>Technology with a<br><em>human purpose.</em></h2></div><div><p>Barkalmo is a technology and digital services company focused on helping people learn, create, connect and solve practical problems. Our work spans professional training, software and data services, AI-enabled innovation, cybersecurity and hybrid cyber-centre services.</p><p>Our ecosystem connects these experiences while allowing specialist products to retain their own workflows, teams and data responsibilities.</p><a class="platform-text-link" href="#products">Explore the ecosystem <span>→</span></a></div></div></section>
       <section class="platform-section" id="services"><div class="platform-section-heading"><div><span class="platform-section-kicker">WHAT WE DO</span><h2>Services built around<br><em>your next step.</em></h2><p>Explore Barkalmo's service areas. Availability labels reflect the current project registry.</p></div><span class="platform-section-count">${String(allServices.length).padStart(2,"0")} AREAS MAPPED</span></div>
@@ -112,6 +117,9 @@ function render() {
     </main>
     <footer class="platform-footer"><a class="platform-brand" href="#home"><span class="platform-brand-mark"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo"></span><span>barkalmo<span>.</span></span></a><span>Learn, innovate, hybrid cyber services.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
   </div>`;
+  const dock=document.createElement("div");dock.className="bk-help-dock";dock.innerHTML='<button class="bk-help-launcher" type="button" aria-expanded="false">✦ Help</button><section class="bk-help-window" hidden><header class="bk-help-head"><b>Barkalmo Help · drag to move</b><button type="button" aria-label="Close">×</button></header><div class="bk-help-body"><p>Explore the ecosystem or reach our support team.</p><a href="/portal.html">Browse all modules ↗</a><a href="/customer-care.html">Contact customer care ↗</a><a href="/account.html?mode=create">Create a free account ↗</a><a href="/account.html?mode=signin">Sign in ↗</a></div><form><input aria-label="Ask for help" placeholder="What do you need help with?"><button>Ask</button></form></section>';document.body.append(dock);
+  const launcher=dock.querySelector(".bk-help-launcher"),panel=dock.querySelector(".bk-help-window");launcher.addEventListener("click",()=>{panel.hidden=!panel.hidden;launcher.setAttribute("aria-expanded",String(!panel.hidden));});dock.querySelector("header button").addEventListener("click",()=>{panel.hidden=true;launcher.setAttribute("aria-expanded","false");});dock.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const q=dock.querySelector("input").value.trim();if(q)location.href="/customer-care.html?query="+encodeURIComponent(q);});let drag=null;const head=dock.querySelector("header");head.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;drag={x:e.clientX-dock.offsetLeft,y:e.clientY-dock.offsetTop};head.setPointerCapture(e.pointerId);});head.addEventListener("pointermove",e=>{if(!drag)return;dock.style.left=Math.max(8,Math.min(innerWidth-dock.offsetWidth-8,e.clientX-drag.x))+"px";dock.style.top=Math.max(8,Math.min(innerHeight-dock.offsetHeight-8,e.clientY-drag.y))+"px";dock.style.right="auto";dock.style.bottom="auto";});head.addEventListener("pointerup",()=>drag=null);
+  const dropdown=app.querySelector(".platform-nav-dropdown-trigger");dropdown?.addEventListener("click",()=>{const root=dropdown.parentElement;const open=root.classList.toggle("is-open");dropdown.setAttribute("aria-expanded",String(open));});document.addEventListener("click",e=>{const root=app.querySelector(".platform-nav-dropdown");if(root&&!root.contains(e.target)){root.classList.remove("is-open");dropdown?.setAttribute("aria-expanded","false");}});
   app.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{state.category=button.dataset.category;render();}));
   app.querySelectorAll("[data-service]").forEach(button=>button.addEventListener("click",()=>{const item=allServices.find(s=>s.id===button.dataset.service);if(item)showService(item);}));
   const serviceSearch=app.querySelector("#platform-service-search");
