@@ -109,6 +109,79 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     } catch(error) { console.error("School claim failed",error.message); fail(res,500,"School workspace could not be claimed."); }
   });
 
+
+  app.get("/api/school-plans",async(req,res)=>{
+    const {data,error}=await db.from("school_plans").select("plan_code,name,price_kes,duration_days,features").eq("active",true).order("price_kes");
+    if(error) return fail(res,500,"Could not load available school plans.");
+    res.json({plans:data||[]});
+  });
+  app.get("/api/platform/school-plans",signedIn,superadmin,async(req,res)=>{
+    const {data,error}=await db.from("school_plans").select("*").order("price_kes");
+    if(error) return fail(res,500,"Could not load school plans.");
+    res.json({plans:data||[]});
+  });
+  app.post("/api/platform/school-plans",signedIn,superadmin,async(req,res)=>{
+    const b=req.body||{},code=String(b.plan_code||"").trim().toLowerCase(),name=String(b.name||"").trim(),price=Number(b.price_kes),days=Number(b.duration_days);
+    if(!/^[a-z0-9][a-z0-9_-]{1,59}$/.test(code)||name.length<2||!Number.isFinite(price)||price<0||!Number.isInteger(days)||days<1||days>1095)
+      return fail(res,400,"Provide a valid plan code, name, KES price and duration (1–1095 days).");
+    const features=Array.isArray(b.features)?b.features.map(x=>String(x).slice(0,120)).slice(0,30):[];
+    const {data,error}=await db.from("school_plans").upsert({plan_code:code,name,price_kes:price,duration_days:days,features,active:b.active!==false,updated_by:req.u.id,updated_at:new Date().toISOString()},{onConflict:"plan_code"}).select("*").single();
+    if(error) return fail(res,400,"School plan could not be saved.");
+    res.json({ok:true,plan:data});
+  });
+  app.get("/api/schools/:schoolId/access",signedIn,tenant([],false),async(req,res)=>{
+    res.json({school:{id:req.school.id,name:req.school.name,status:req.school.status},membership:req.schoolMembership,entitlement:req.schoolEntitlement});
+  });
+  app.post("/api/schools/:schoolId/subscription/initialize",signedIn,async(req,res)=>{
+    try {
+      const schoolId=req.params.schoolId,member=await membership(req,schoolId);
+      if(!member || !["owner","school_admin",SUPERADMIN].includes(member.role)) return fail(res,403,"Only school management can start a subscription.");
+      const {data:school,error:schoolError}=await db.from("schools").select("id,status").eq("id",schoolId).maybeSingle();
+      if(schoolError||!school||school.status!=="active") return fail(res,403,"The institution must be approved before subscribing.");
+      const planCode=String(req.body?.plan_code||"").trim();
+      const {data:plan,error:planError}=await db.from("school_plans").select("*").eq("plan_code",planCode).eq("active",true).maybeSingle();
+      if(planError||!plan) return fail(res,404,"This school plan is not available.");
+      if(!process.env.PAYSTACK_SECRET) return fail(res,503,"School payments are not configured yet.");
+      const email=String(req.u.email||"").trim().toLowerCase();if(!validEmail(email))return fail(res,400,"A valid management email is required for payment.");
+      const reference="BKSCH-"+crypto.randomBytes(12).toString("hex");
+      const amount=Math.round(Number(plan.price_kes)*100);
+      if(!Number.isSafeInteger(amount)||amount<100) return fail(res,400,"This plan price is not configured as a payable amount.");
+      const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+process.env.PAYSTACK_SECRET,"Content-Type":"application/json"},
+        body:JSON.stringify({email,amount,currency:"KES",reference,callback_url:process.env.APP_URL,metadata:{type:"school_subscription",school_id:schoolId,plan_code:plan.plan_code}}),signal:AbortSignal.timeout(15000)});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||!payload.status||!payload.data?.authorization_url) return fail(res,502,"Paystack could not initialize the school subscription.");
+      const {error:saveError}=await db.from("school_subscription_payments").insert({school_id:schoolId,plan_code:plan.plan_code,reference,amount_kes:plan.price_kes,status:"initialized",checkout_url:payload.data.authorization_url,access_code:payload.data.access_code});
+      if(saveError) throw saveError;
+      res.status(201).json({ok:true,reference,authorization_url:payload.data.authorization_url,amount_kes:plan.price_kes,currency:"KES"});
+    } catch(error) { console.error("School subscription initialization failed",error.message); fail(res,500,"School subscription could not be initialized."); }
+  });
+  app.post("/api/schools/:schoolId/subscription/verify",signedIn,async(req,res)=>{
+    try {
+      const schoolId=req.params.schoolId,member=await membership(req,schoolId);
+      if(!member || !["owner","school_admin",SUPERADMIN].includes(member.role)) return fail(res,403,"Only school management can verify its subscription.");
+      const reference=String(req.body?.reference||"").trim();
+      const {data:payment,error:paymentError}=await db.from("school_subscription_payments").select("*").eq("school_id",schoolId).eq("reference",reference).maybeSingle();
+      if(paymentError||!payment) return fail(res,404,"School subscription reference was not found.");
+      if(payment.status==="paid") {
+        const {data:existing}=await db.from("school_entitlements").select("*").eq("payment_reference",reference).maybeSingle();
+        return res.json({ok:true,entitlement:existing});
+      }
+      if(!process.env.PAYSTACK_SECRET) return fail(res,503,"School payments are not configured yet.");
+      const response=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(reference),{headers:{Authorization:"Bearer "+process.env.PAYSTACK_SECRET},signal:AbortSignal.timeout(15000)});
+      const payload=await response.json().catch(()=>({})),d=payload.data||{};
+      if(!response.ok||!payload.status||d.status!=="success"||d.currency!=="KES"||d.reference!==reference||d.amount!==Math.round(Number(payment.amount_kes)*100)||
+        d.metadata?.type!=="school_subscription"||String(d.metadata?.school_id)!==schoolId||String(d.metadata?.plan_code)!==payment.plan_code)
+        return fail(res,402,"Paystack has not confirmed the full subscription payment for this school.");
+      const {data:plan,error:planError}=await db.from("school_plans").select("duration_days").eq("plan_code",payment.plan_code).single();
+      if(planError||!plan) throw new Error("The subscribed plan is no longer available.");
+      const starts=new Date(),ends=new Date(starts.getTime()+plan.duration_days*86400000);
+      const {data:entitlement,error:entitlementError}=await db.from("school_entitlements").insert({school_id:schoolId,plan_code:payment.plan_code,status:"active",source:"paid",starts_at:starts.toISOString(),ends_at:ends.toISOString(),payment_reference:reference,agreement_reference:"PAYMENT:"+reference}).select("*").single();
+      if(entitlementError) throw entitlementError;
+      await db.from("school_subscription_payments").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",payment.id);
+      res.json({ok:true,entitlement});
+    } catch(error) { console.error("School subscription verification failed",error.message); fail(res,500,"School subscription verification failed."); }
+  });
+
   app.get("/api/schools/:schoolId/workspace",signedIn,tenant([],true),async(req,res)=>{
     const [{data:classes},{data:subjects},{data:years},{data:students},{data:staff},{data:entitlements}] = await Promise.all([
       db.from("school_classes").select("id,name,level,stream,active").eq("school_id",req.school.id).order("name"),
