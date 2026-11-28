@@ -48,7 +48,7 @@ import {createPaymentProviderSettingsDispatch} from "../billing/payment-provider
 import {createRideBookingDispatch} from "../ride/ride-booking-http.js";
 import {createRideDriverDispatch} from "../ride/ride-driver-http.js";
 import {createOsrmRouteProvider} from "../ride/osrm-route-provider.js";
-import {createProductAdapters as createHrProductAdapters} from "../hr/product-adapter.js";
+import {loadBuiltInHrDispatchers} from "./hr-adapter-loader.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -69,17 +69,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
- // HR is a first-party product with its own database. Mount it directly when
- // configured, while preserving the generic adapter loader for other products.
- let builtInHrDispatchers=Object.freeze({});
- if(!productDispatchers.hrEmployeeOperations&&env.BARKALMO_HR_DATABASE_URL){
-  try{
-   const hr=await createHrProductAdapters({env,platform,pool});
-   builtInHrDispatchers=hr.dispatchers||Object.freeze({});
-  }catch(error){
-   console.warn("Dedicated HR adapter was not mounted; HR routes remain unavailable until its database and TLS configuration are valid.",{code:typeof error?.code==="string"?error.code:"HR_ADAPTER_UNAVAILABLE"});
-  }
- }
+ const builtInHrDispatchers=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
