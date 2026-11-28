@@ -335,3 +335,49 @@ function mountSchoolAI(){
   finally{btn.disabled=false;btn.textContent='Send ↗';input.focus();}
  };
 }
+
+/* Barkalmo tenant-scoped school management workspace */
+const SCHOOL_RESOURCES={
+ classes:{label:'Classes',fields:{name:'Class name',level:'Level',stream:'Stream',capacity:'Capacity',active:'Active'}},
+ subjects:{label:'Subjects',fields:{code:'Code',name:'Subject name',level:'Level',category:'Category',active:'Active'}},
+ feeStructures:{label:'Fee structures',fields:{name:'Fee item',class_id:'Class ID',academic_year_id:'Academic year ID',term_id:'Term ID',currency:'Currency',amount:'Amount (KES)',due_on:'Due date',active:'Active'}},
+ academicYears:{label:'Academic years',fields:{name:'Year name',starts_on:'Start date',ends_on:'End date',is_current:'Current year'}},
+ terms:{label:'Terms',fields:{academic_year_id:'Academic year ID',name:'Term name',starts_on:'Start date',ends_on:'End date'}},
+ students:{label:'Students',fields:{admission_number:'Admission number',first_name:'First name',last_name:'Last name',other_names:'Other names',date_of_birth:'Date of birth',gender:'Gender',class_id:'Class ID',guardian_name:'Guardian name',guardian_email:'Guardian email',guardian_phone:'Guardian phone',status:'Status'}},
+ staff:{label:'Staff',fields:{staff_number:'Staff number',first_name:'First name',last_name:'Last name',email:'Email',phone:'Phone',job_title:'Job title',department:'Department',status:'Status'}},
+ attendance:{label:'Attendance',fields:{student_id:'Student ID',class_id:'Class ID',attendance_date:'Date',status:'present / absent / late / excused',notes:'Notes'}},
+ assessments:{label:'Assessments',fields:{title:'Title',subject_id:'Subject ID',class_id:'Class ID',assessment_type:'Type',max_score:'Maximum score',due_on:'Due date'}},
+ results:{label:'Results',fields:{assessment_id:'Assessment ID',student_id:'Student ID',score:'Score',feedback:'Feedback'}},
+ invoices:{label:'Fee invoices',fields:{student_id:'Student ID',fee_structure_id:'Fee structure ID',invoice_number:'Invoice number',amount:'Amount',balance:'Balance',currency:'Currency',due_on:'Due date',status:'Status'}}
+};
+let schoolWorkspaceCache=null,schoolResource='classes';
+const schoolEsc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const schoolId=()=>String(sessionStorage.getItem('barkalmo.school.id')||'').trim();
+async function schoolLoad(){schoolWorkspaceCache=await api('GET','/schools/'+encodeURIComponent(schoolId())+'/workspace');}
+async function schoolLoadItems(){const r=await api('GET','/schools/'+encodeURIComponent(schoolId())+'/'+schoolResource);schoolWorkspaceCache.items=r.items||[];}
+function schoolView(){
+ if(!schoolWorkspaceCache)return '<section class=card><h2>Connect your institution</h2><p class=mu>Enter the School ID supplied after Barkalmo approves your school registration and your school administrator account.</p><div class=row><input id=school-id placeholder="School UUID" style="flex:1"><button class=p id=school-claim>Claim workspace</button></div></section>';
+ const d=schoolWorkspaceCache,items=d.items||[],cfg=SCHOOL_RESOURCES[schoolResource];let html='<section class=card><div class=row><div style="flex:1"><h2>'+schoolEsc(d.school.name)+'</h2><span class=mu>'+schoolEsc(d.membership.role)+' · '+schoolEsc(d.entitlement.plan_code)+' plan</span></div><button id=school-refresh>Refresh</button></div><div class=k><div><b>'+d.classes.length+'</b>Classes</div><div><b>'+d.subjects.length+'</b>Subjects</div><div><b>'+d.students.length+'</b>Students</div><div><b>'+d.staff.length+'</b>Staff</div></div><p class=mu>School ID: '+schoolEsc(d.school.id)+'</p></section>';
+ html+='<section class=card><div class=row><select id=school-resource style="flex:1">'+Object.keys(SCHOOL_RESOURCES).map(k=>'<option value="'+k+'" '+(k===schoolResource?'selected':'')+'>'+schoolEsc(SCHOOL_RESOURCES[k].label)+'</option>').join('')+'</select><button id=school-add class=p>Add record</button></div><div class=w><table><tr><th>Record</th><th>Details</th><th>Actions</th></tr>';
+ html+=items.map(x=>'<tr><td>'+schoolEsc(x.name||x.title||x.admission_number||x.invoice_number||x.id)+'</td><td>'+schoolEsc(x.level||x.stream||x.status||x.amount||'')+'</td><td><button data-school-edit="'+schoolEsc(x.id)+'">Edit</button> <button data-school-delete="'+schoolEsc(x.id)+'">Delete</button></td></tr>').join('');
+ html+='</table></div></section><section class=card><h3>Institution profile</h3><p>'+schoolEsc(d.school.name)+' · '+schoolEsc(d.school.curriculum||'')+' · '+schoolEsc(d.school.address||'')+'</p></section>';return html;
+}
+V['Institution setup']=schoolView;
+async function schoolEdit(id){
+ const cfg=SCHOOL_RESOURCES[schoolResource],old=id?(schoolWorkspaceCache.items||[]).find(x=>x.id===id):null,body={};
+ for(const k of Object.keys(cfg.fields)){let value=old?old[k]:'';if(['active','is_current'].includes(k))value=old?String(old[k]!==false):'true';const v=prompt(cfg.fields[k],value==null?'':String(value));if(v===null)return;if(old&&v==='')continue;body[k]=['active','is_current'].includes(k)?v==='true':v;}
+ await api(old?'PATCH':'POST','/schools/'+encodeURIComponent(schoolId())+'/'+schoolResource+(old?'/'+encodeURIComponent(old.id):''),body);
+ await schoolLoadItems();render();
+}
+document.addEventListener('click',async e=>{
+ try{
+  if(e.target.id==='school-claim'){const id=document.getElementById('school-id').value.trim();if(!id)throw new Error('Enter the School ID.');await api('POST','/schools/'+encodeURIComponent(id)+'/claim',{});sessionStorage.setItem('barkalmo.school.id',id);await schoolLoad();await schoolLoadItems();render();}
+  if(e.target.id==='school-refresh'){schoolWorkspaceCache=null;await schoolLoad();await schoolLoadItems();render();}
+  if(e.target.id==='school-add')await schoolEdit(null);
+  if(e.target.dataset.schoolEdit)await schoolEdit(e.target.dataset.schoolEdit);
+  if(e.target.dataset.schoolDelete){if(!confirm('Delete this record?'))return;await api('DELETE','/schools/'+encodeURIComponent(schoolId())+'/'+schoolResource+'/'+encodeURIComponent(e.target.dataset.schoolDelete));await schoolLoadItems();render();}
+ }catch(err){alert(err.message||'School workspace request failed.');}
+});
+document.addEventListener('change',async e=>{if(e.target.id==='school-resource'){schoolResource=e.target.value;try{await schoolLoadItems();render()}catch(err){alert(err.message)}}});
+const renderSchoolBase=window.render;
+window.render=function(){renderSchoolBase();if(me&&me.role==='schooladmin'&&tab==='Institution setup'&&schoolId()&&!schoolWorkspaceCache){schoolLoad().then(schoolLoadItems).then(renderSchoolBase).catch(e=>{const v=document.querySelector('#v');if(v)v.insertAdjacentHTML('beforeend','<p class=bad>'+schoolEsc(e.message)+'</p>')});}else if(me&&me.role==='schooladmin'&&tab==='Institution setup'&&schoolWorkspaceCache){schoolLoadItems().then(()=>{const v=document.querySelector('#v');if(v)v.innerHTML=schoolView()}).catch(()=>{});}};
