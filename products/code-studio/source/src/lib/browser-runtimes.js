@@ -51,8 +51,8 @@ async function runJavaScript(source) {
     const timer = window.setTimeout(() => finish(null, new Error("JavaScript execution timed out after 10 seconds.")), 10000);
     worker.onmessage = event => {
       const { type, value } = event.data || {};
-      if (type === "stdout") stdout += value + "\\n";
-      if (type === "stderr") stderr += value + "\\n";
+      if (type === "stdout") stdout += value + "\n";
+      if (type === "stderr") stderr += value + "\n";
       if (type === "done" || type === "failed") {
         finish({ success: type === "done", stdout: stdout.trimEnd(), stderr: stderr.trimEnd(), message: "JavaScript executed in an isolated Barkalmo Web Worker." });
       }
@@ -99,7 +99,7 @@ async function runTypeScript(source) {
   });
   const errors = (compiled.diagnostics || []).filter(item => item.category === ts.DiagnosticCategory.Error);
   if (errors.length) {
-    const message = errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, "\\n")).join("\\n");
+    const message = errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, "\n")).join("\n");
     return { success: false, stderr: message, message: "TypeScript compilation failed." };
   }
   const result = await runJavaScript(compiled.outputText);
@@ -118,9 +118,9 @@ async function runSql(source) {
     const stdout = statements.map((statement, index) => {
       const rows = statement.values.map(row => Object.fromEntries(statement.columns.map((column, i) => [column, row[i]])));
       const header = statement.columns.join(" | ");
-      const body = rows.map(row => statement.columns.map(column => String(row[column] ?? "NULL")).join(" | ")).join("\\n");
-      return `Result ${index + 1}\\n${header}\\n${body}`;
-    }).join("\\n\\n") || "SQL executed successfully (no result set).";
+      const body = rows.map(row => statement.columns.map(column => String(row[column] ?? "NULL")).join(" | ")).join("\n");
+      return `Result ${index + 1}\n${header}\n${body}`;
+    }).join("\n\n") || "SQL executed successfully (no result set).";
     return { success: true, stdout, message: "SQLite runs locally in this browser session. Each Run starts a fresh in-memory database." };
   } catch (error) {
     return { success: false, stderr: String(error), message: "SQLite statement failed." };
@@ -131,7 +131,7 @@ async function runSql(source) {
 
 function htmlPreview(source, language) {
   if (language === "html") {
-    return /<html[\\s>]/i.test(source)
+    return /<html[\s>]/i.test(source)
       ? source
       : `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${source}</body></html>`;
   }
