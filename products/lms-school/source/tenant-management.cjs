@@ -189,60 +189,6 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
   app.get("/api/schools/:schoolId/access",signedIn,tenant([],false,"lms:workspace:read"),async(req,res)=>{
     res.json({school:{id:req.school.id,name:req.school.name,status:req.school.status},membership:req.schoolMembership,entitlement:req.schoolEntitlement});
   });
-  app.post("/api/schools/:schoolId/subscription/initialize",signedIn,async(req,res)=>{
-    try {
-      const schoolId=req.params.schoolId,member=await membership(req,schoolId);
-      if(!member || !["owner","school_admin",SUPERADMIN].includes(member.role)) return fail(res,403,"Only school management can start a subscription.");
-      const {data:school,error:schoolError}=await db.from("schools").select("id,status").eq("id",schoolId).maybeSingle();
-      if(schoolError||!school||school.status!=="active") return fail(res,403,"The institution must be approved before subscribing.");
-      const planCode=String(req.body?.plan_code||"").trim();
-      const {data:plan,error:planError}=await db.from("school_plans").select("*").eq("plan_code",planCode).eq("active",true).maybeSingle();
-      if(planError||!plan) return fail(res,404,"This school plan is not available.");
-      if(!process.env.PAYSTACK_SECRET) return fail(res,503,"School payments are not configured yet.");
-      const email=String(req.u.email||"").trim().toLowerCase();if(!validEmail(email))return fail(res,400,"A valid management email is required for payment.");
-      const reference="BKSCH-"+crypto.randomBytes(12).toString("hex");
-      const amount=Math.round(Number(plan.price_kes)*100);
-      if(!Number.isSafeInteger(amount)||amount<100) return fail(res,400,"This plan price is not configured as a payable amount.");
-      const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+process.env.PAYSTACK_SECRET,"Content-Type":"application/json"},
-        body:JSON.stringify({email,amount,currency:"KES",reference,callback_url:String(process.env.APP_URL||"").replace(/\/+$/,"")+"/?school_payment=1",metadata:{type:"school_subscription",school_id:schoolId,plan_code:plan.plan_code}}),signal:AbortSignal.timeout(15000)});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok||!payload.status||!payload.data?.authorization_url) return fail(res,502,"Paystack could not initialize the school subscription.");
-      const {error:saveError}=await db.from("school_subscription_payments").insert({school_id:schoolId,plan_code:plan.plan_code,reference,amount_kes:plan.price_kes,status:"initialized",checkout_url:payload.data.authorization_url,access_code:payload.data.access_code});
-      if(saveError) throw saveError;
-      res.status(201).json({ok:true,reference,authorization_url:payload.data.authorization_url,amount_kes:plan.price_kes,currency:"KES"});
-    } catch(error) { console.error("School subscription initialization failed",error.message); fail(res,500,"School subscription could not be initialized."); }
-  });
-  app.post("/api/schools/:schoolId/subscription/verify",signedIn,async(req,res)=>{
-    try {
-      const schoolId=req.params.schoolId,member=await membership(req,schoolId);
-      if(!member || !["owner","school_admin",SUPERADMIN].includes(member.role)) return fail(res,403,"Only school management can verify its subscription.");
-      const reference=String(req.body?.reference||"").trim();
-      const {data:payment,error:paymentError}=await db.from("school_subscription_payments").select("*").eq("school_id",schoolId).eq("reference",reference).maybeSingle();
-      if(paymentError||!payment) return fail(res,404,"School subscription reference was not found.");
-      if(payment.status==="paid") {
-        const {data:existing}=await db.from("school_entitlements").select("*").eq("payment_reference",reference).maybeSingle();
-        return res.json({ok:true,entitlement:existing});
-      }
-      if(!process.env.PAYSTACK_SECRET) return fail(res,503,"School payments are not configured yet.");
-      const response=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(reference),{headers:{Authorization:"Bearer "+process.env.PAYSTACK_SECRET},signal:AbortSignal.timeout(15000)});
-      const payload=await response.json().catch(()=>({})),d=payload.data||{};
-      if(!response.ok||!payload.status||d.status!=="success"||d.currency!=="KES"||d.reference!==reference||d.amount!==Math.round(Number(payment.amount_kes)*100)||
-        d.metadata?.type!=="school_subscription"||String(d.metadata?.school_id)!==schoolId||String(d.metadata?.plan_code)!==payment.plan_code)
-        return fail(res,402,"Paystack has not confirmed the full subscription payment for this school.");
-      const {data:plan,error:planError}=await db.from("school_plans").select("duration_days").eq("plan_code",payment.plan_code).single();
-      if(planError||!plan) throw new Error("The subscribed plan is no longer available.");
-      const {data:existingEntitlement,error:existingError}=await db.from("school_entitlements").select("*").eq("payment_reference",reference).maybeSingle();
-      if(existingError)throw existingError;
-      if(existingEntitlement){await db.from("school_subscription_payments").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",payment.id);return res.json({ok:true,entitlement:existingEntitlement});}
-      const starts=new Date(),ends=new Date(starts.getTime()+plan.duration_days*86400000);
-      const {data:entitlement,error:entitlementError}=await db.from("school_entitlements").insert({school_id:schoolId,plan_code:payment.plan_code,status:"active",source:"paid",starts_at:starts.toISOString(),ends_at:ends.toISOString(),payment_reference:reference,agreement_reference:"PAYMENT:"+reference}).select("*").single();
-      if(entitlementError) throw entitlementError;
-      await db.from("school_subscription_payments").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",payment.id);
-      res.json({ok:true,entitlement});
-    } catch(error) { console.error("School subscription verification failed",error.message); fail(res,500,"School subscription verification failed."); }
-  });
-
-
   const paymentKey = () => {
     const raw=String(process.env.SCHOOL_PAYMENT_ENCRYPTION_KEY||"").trim();
     if(!raw) throw new Error("School payment credential encryption is not configured.");
