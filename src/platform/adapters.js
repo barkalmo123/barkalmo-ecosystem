@@ -73,8 +73,12 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  // configured, while preserving the generic adapter loader for other products.
  let builtInHrDispatchers=Object.freeze({});
  if(!productDispatchers.hrEmployeeOperations&&env.BARKALMO_HR_DATABASE_URL){
-  const hr=await createHrProductAdapters({env,platform,pool});
-  builtInHrDispatchers=hr.dispatchers||Object.freeze({});
+  try{
+   const hr=await createHrProductAdapters({env,platform,pool});
+   builtInHrDispatchers=hr.dispatchers||Object.freeze({});
+  }catch(error){
+   console.warn("Dedicated HR adapter was not mounted; HR routes remain unavailable until its database and TLS configuration are valid.",{code:typeof error?.code==="string"?error.code:"HR_ADAPTER_UNAVAILABLE"});
+  }
  }
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
