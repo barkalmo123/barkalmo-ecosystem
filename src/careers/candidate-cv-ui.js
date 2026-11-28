@@ -41,7 +41,7 @@ function bind(){
   const button=$("careers-cv-upload");button.disabled=true;
   try{
    const type=file.type||(file.name.toLowerCase().endsWith(".pdf")?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-   const intent=await api("/api/careers/me/cv/upload-url",{method:"POST",body:JSON.stringify({fileName:file.name,contentType:type,sizeBytes:file.size})});
+   const intent=await api("/api/careers/me/cv/upload-url",{method:"POST",body:JSON.stringify({fileName:file.name,contentType:type,sizeBytes:file.size,consent:true})});
    const upload=await fetch(intent.uploadUrl,{method:"PUT",headers:intent.headers,body:file});
    if(!upload.ok)throw new Error("Private storage rejected the upload ("+upload.status+").");
    const result=await api("/api/careers/me/cv/finalize",{method:"POST",body:JSON.stringify({fileId:intent.fileId})});
