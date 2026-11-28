@@ -6,7 +6,7 @@ const css=fs.readFileSync("src/studio/studio.css","utf8");
 test("Creative Studio includes a layered visual design canvas and common exports",()=>{
  for(const value of ['data-tab="canvas"','function renderCanvas','design-add-text','design-add-rect','design-add-circle','design-add-triangle','design-add-star','design-add-image','design-template','design-align','design-opacity','design-layer-list','design-undo','design-redo','design-export-png','design-export-svg'])assert.ok(main.includes(value),value);
  assert.match(css,/\.design-layout/);
- assert.match(main,/barkalmo\.creative-studio\.design\.v1/);
+ assert.match(main,/barkalmo\.creative-studio\.design\.v1/);assert.match(main,/saveStudioCloud/);assert.match(main,/cv-cloud-save/);assert.match(main,/design-cloud-save/);
 });
 test("Creative Studio keeps document and image tools while describing browser-local storage honestly",()=>{
  assert.match(main,/function renderCv/);assert.match(main,/function renderLetter/);assert.match(main,/function renderImage/);
