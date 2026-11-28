@@ -100,16 +100,20 @@ jobs:
           name: code-studio-android-apk
           path: release-assets
       - name: Publish assets to public downloads repository
-        if: ${{ secrets.RELEASES_TOKEN != '' }}
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        if: ${{ env.RELEASES_TOKEN != '' }}
         uses: softprops/action-gh-release@v2
         with:
           repository: barkalmo/barkalmo-code-studio-downloads
-          token: ${{ secrets.RELEASES_TOKEN }}
+          token: ${{ env.RELEASES_TOKEN }}
           tag_name: v0.1.${{ github.run_number }}
           name: Barkalmo Code Studio v0.1.${{ github.run_number }}
           generate_release_notes: true
           files: release-assets/**/*
       - name: Explain artifact-only result
-        if: ${{ secrets.RELEASES_TOKEN == '' }}
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        if: ${{ env.RELEASES_TOKEN == '' }}
         working-directory: .
         run: echo "Installers built successfully as workflow artifacts. Configure RELEASES_TOKEN to publish them to the public downloads repository."
