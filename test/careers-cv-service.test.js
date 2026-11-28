@@ -8,7 +8,7 @@ function setup({clean=true,aiConfigured=true}={}){
  const storage={async createUploadUrl(){return {url:"https://storage.example/upload",expiresAt:9999999999};},async headObject(){return {contentLength:100,contentType:"application/pdf",checksum:"sha"};},async deleteObject(){},async createReadUrl(){return {url:"https://storage.example/read"};}};
  const scanner={async scan(){return {clean};}};
  const aiClient={configured:aiConfigured,async chat(){return {text:'{"sections":{"skills":["SQL"],"education":"BSc"},"confidence":0.9}'};}};
- return {svc:createCareersCvService({pool,storage,scanner,aiClient,fetchImpl:async()=>({ok:true,arrayBuffer:async()=>new Uint8Array(100)}) ,idFactory:()=>id}),files,extractions,calls};
+ return {svc:createCareersCvService({pool,storage,scanner,aiClient,fetchImpl:async()=>({ok:true,arrayBuffer:async()=>new Uint8Array(100)}),extractText:async()=> "Candidate has a BSc degree and SQL skills with relevant experience.",idFactory:()=>id}),files,extractions,calls};
 }
 test("CV upload is private and malware scanning gates extraction",async()=>{const {svc,files}=setup();const up=await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100});assert.equal(up.fileId,id);const done=await svc.finalize({ownerId:id,fileId:id});assert.equal(done.status,"scanned_clean");assert.equal(files.get(id).status,"scanned_clean");});
 test("CV malware rejection deletes the object and blocks extraction",async()=>{const {svc}=setup({clean:false});await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100});await assert.rejects(()=>svc.finalize({ownerId:id,fileId:id}),{code:"CV_MALWARE_REJECTED"});});
