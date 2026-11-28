@@ -26,6 +26,8 @@
     "react-resizable-panels": "^4.12.2",
     "zustand": "^5.0.15",
     "@aws-sdk/client-s3": "^3.800.0",
-    "@aws-sdk/s3-request-presigner": "^3.800.0"
+    "@aws-sdk/s3-request-presigner": "^3.800.0",
+    "pdf-parse": "^1.1.1",
+    "mammoth": "^1.10.0"
   }
 }
