@@ -26,7 +26,7 @@ Apply products/lms-school/source/migrations/001_multi_tenant_school_management.s
 
 ## Administration flow
 
-1. A school submits its institution registration and nominated management email.
+1. A school submits its institution registration and nominated management email. The central ecosystem admin reviews the registration and records the signed management agreement before activation.
 2. The school administrator creates an LMS account using the School Administrator role and the same management email.
 3. An ecosystem administrator reviews the institution and management agreement, then activates it.
 4. The school administrator claims the school ID and can subscribe to a configured plan or wait for a complimentary entitlement.
