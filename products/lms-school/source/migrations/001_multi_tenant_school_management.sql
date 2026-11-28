@@ -18,6 +18,9 @@ create table if not exists public.schools (
   email text not null,
   website text,
   owner_email text not null,
+  ecosystem_account_id text,
+  account_linked_at timestamptz,
+  account_linked_by text,
   status text not null default 'pending' check (status in ('pending','active','suspended','rejected')),
   management_agreement_reference text, activated_by uuid, activated_at timestamptz,
   created_at timestamptz not null default now(),
@@ -134,6 +137,40 @@ create table if not exists public.school_payment_records (
   method text, reference text, status text not null default 'pending', paid_at timestamptz,
   created_at timestamptz not null default now(), unique(school_id,reference)
 );
+create table if not exists public.school_payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  method_code text not null check (method_code in ('mpesa_paybill','mpesa_till','bank_transfer','cash','cheque','online_provider','other')),
+  display_name text not null,
+  account_name text,
+  account_reference text,
+  currency text not null default 'KES',
+  instructions text,
+  enabled boolean not null default true,
+  public_config jsonb not null default '{}'::jsonb,
+  credentials_ciphertext text,
+  credentials_iv text,
+  credentials_tag text,
+  credentials_key_version smallint,
+  created_by uuid,
+  updated_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (school_id,method_code)
+);
+create index if not exists schools_ecosystem_account_idx on public.schools(ecosystem_account_id);
+create table if not exists public.ecosystem_account_entitlements (
+  account_id text not null,
+  product_id text not null default 'lms-school' check (product_id = 'lms-school'),
+  plan_id text,
+  status text not null check (status in ('pending','active','past_due','grace','suspended','cancelled','expired')),
+  current_period_start timestamptz,
+  current_period_end timestamptz,
+  grace_ends_at timestamptz,
+  source_version bigint not null default 1,
+  synced_at timestamptz not null default now(),
+  primary key (account_id,product_id)
+);
 create table if not exists public.school_audit_events (
   id uuid primary key default gen_random_uuid(), school_id uuid references public.schools(id) on delete cascade,
   actor_user_id uuid, action text not null, resource text not null, resource_id uuid,
@@ -149,19 +186,4 @@ do $$ declare t text; begin
  end loop;
 end $$;
 
-create table if not exists public.school_plans (
-  plan_code text primary key, name text not null, price_kes numeric(14,2) not null check(price_kes>=0),
-  duration_days integer not null check(duration_days between 1 and 1095), features jsonb not null default '[]'::jsonb,
-  active boolean not null default true, updated_by uuid, updated_at timestamptz not null default now()
-);
-create table if not exists public.school_subscription_payments (
-  id uuid primary key default gen_random_uuid(), school_id uuid not null references public.schools(id) on delete cascade,
-  plan_code text not null references public.school_plans(plan_code), reference text not null unique,
-  amount_kes numeric(14,2) not null check(amount_kes>0), status text not null default 'initialized'
-    check(status in ('initialized','paid','failed','abandoned')),
-  checkout_url text, access_code text, paid_at timestamptz, created_at timestamptz not null default now()
-);
-alter table public.school_plans enable row level security;
-alter table public.school_subscription_payments enable row level security;
 
-create unique index if not exists school_entitlements_payment_reference_uidx on public.school_entitlements(payment_reference) where payment_reference is not null;
