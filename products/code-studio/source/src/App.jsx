@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 
 import {
+  isNativeApp,
   pingBarkalmo,
   getRuntimes,
   installLanguage as nativeInstallLanguage,
@@ -667,6 +668,12 @@ const [backendReady, setBackendReady] =
   useState(false);
   useEffect(() => {
   async function connectBackend() {
+    if (!isNativeApp()) {
+      setRuntimes([]);
+      setBackendReady(false);
+      addTerminal("Browser mode: using isolated browser runtimes. Native language packs are available in the Barkalmo desktop app.");
+      return;
+    }
     try {
       addTerminal("Connecting to Barkalmo native backend...");
 
