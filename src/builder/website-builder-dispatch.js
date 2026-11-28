@@ -12,6 +12,19 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now,asse
  const store=createPostgresWebsiteProjectStore({pool});
  const service=createWebsiteProjectService({store,idFactory,now});
  return async function dispatch(route,req){
+  if(route.id==="website-builder-publication"&&req.method==="GET"){
+   const match=/^\/api\/public\/sites\/([a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?)$/.exec(req.pathname||"");
+   if(!match)return fail(400,"INVALID_SITE_SLUG","The public website address is invalid.");
+   try{
+    const published=await pool.query(\`select p.name,v.snapshot,pub.published_version as "publishedVersion"
+     from builder.website_publications pub
+     join builder.website_projects p on p.project_id=pub.project_id and p.owner_account_id=pub.owner_account_id
+     join builder.website_project_versions v on v.project_id=p.project_id and v.owner_account_id=p.owner_account_id and v.version_number=pub.published_version
+     where pub.site_slug=$1 and p.status='published' limit 1\`,[match[1]]);
+    if(!published.rowCount)return fail(404,"PUBLISHED_SITE_NOT_FOUND","This website is not published or has been removed.");
+    return reply(200,{data:{name:published.rows[0].name,snapshot:published.rows[0].snapshot,publishedVersion:published.rows[0].publishedVersion}});
+   }catch(error){return fail(503,"PUBLICATION_UNAVAILABLE","The published website could not be loaded.");}
+  }
   const subject=req.identity?.subject;
   if(typeof subject!=="string"||!subject)return fail(401,"AUTHENTICATION_REQUIRED","Sign in to access your website projects.");
   const identity={authenticated:true,subject};
