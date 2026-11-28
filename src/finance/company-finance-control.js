@@ -16,7 +16,7 @@ const RIGHTS=Object.freeze({
 const SOURCE_SCOPES=new Set(["barkalmo_subscription","academy","hybrid_cyber","professional_services","ordering","other_company_income"]);
 const MERCHANT_SCOPES=new Set(["merchant_funds","merchant_settlement_liability","merchant_payout","merchant_refund"]);
 export function createCompanyFinanceControl({ledgerRepository,budgetRepository,supplierRepository,approvalRepository,settlementRepository,authorization,scopeResolver,audit,clock=()=>new Date()}={}){
- const required=[ledgerRepository&&["append","get","list"],budgetRepository&&["create","get","list","update"],supplierRepository&&["create","get","list"],approvalRepository&&["create","get","decide"],settlementRepository&&["recordEvidence","listEvidence"]];
+ const required=[ledgerRepository&&["append","get","list"],budgetRepository&&["create","get","list","update"],supplierRepository&&["create","get","list"],approvalRepository&&["create","get","list","decide"],settlementRepository&&["recordEvidence","listEvidence"]];
  if(required.some(x=>!x)||typeof authorization!=="function"||typeof scopeResolver!=="function"||typeof audit!=="function")throw new TypeError("Finance repositories, authorization, scope and audit adapters are required.");
  async function access(actor,permission){if(!actor||!txt(actor.accountId))fail("AUTH_REQUIRED","Verified account session required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Finance permission denied.");const scope=await scopeResolver({actor});if(!scope||typeof scope.allDepartments!=="boolean")fail("FORBIDDEN","Trusted finance scope unavailable.");return scope;}
  async function log(actor,action,targetId,reason){if(audit.atomic===true)return;await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
@@ -60,6 +60,11 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
   async requestApproval({actor,kind,referenceId,amountMinor,currency,departmentId=null,reason,idempotencyKey}){
    const s=await access(actor,RIGHTS.manage);if(!["purchase_request","supplier_invoice","expense_claim"].includes(kind)||!txt(referenceId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_APPROVAL_REQUEST","Approval request is incomplete.");money(amountMinor,currency);if(departmentId)deptAllowed(s,departmentId);
    const item=await approvalRepository.create({kind,referenceId,amountMinor,currency,departmentId,status:"submitted",requestedBy:actor.accountId,reason,idempotencyKey});await log(actor,"finance.approval.requested",item.id,reason);return item;
+  },
+  async listApprovals({actor,status="submitted",limit=100}){
+   const s=await access(actor,RIGHTS.approve);if(!["submitted","approved","rejected","returned"].includes(status)||!Number.isInteger(limit)||limit<1||limit>500)fail("INVALID_QUERY","Approval status or limit is invalid.");
+   const rows=await approvalRepository.list({scope:"barkalmo_company",departmentIds:s.allDepartments?null:s.departmentIds,status,limit});
+   return (rows??[]).map(row=>({id:row.id,kind:row.kind,referenceId:row.referenceId,departmentId:row.departmentId,amountMinor:row.amountMinor,currency:row.currency,status:row.status,version:row.version,requestedBy:row.requestedBy,requestedAt:row.requestedAt}));
   },
   async decideApproval({actor,approvalId,decision,expectedVersion,reason}){
    await access(actor,RIGHTS.approve);if(!txt(approvalId)||!["approved","rejected","returned"].includes(decision)||!Number.isSafeInteger(expectedVersion)||!txt(reason))fail("INVALID_APPROVAL_DECISION","Approval decision, version and reason are required.");
