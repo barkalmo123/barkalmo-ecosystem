@@ -9,6 +9,7 @@ export default defineConfig({
       input: [
         "index.html",
         "code-studio/index.html",
+        "code-studio/overview.html",
         "barkalmo-ai/index.html",
         "portal.html",
         "account.html",
