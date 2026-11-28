@@ -26,7 +26,7 @@ export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch,po
    req={...req,body:{account_id:String(found.rows[0].id)}};
   }
   else if(route.id==="lms-school-admin-actions"&&req.method==="POST"){
-   const match=/^\/api\/admin\/lms-schools\/([0-9a-f-]{36})\/(activate|activate)$/.exec(req.pathname||"");
+   const match=/^\/api\/admin\/lms-schools\/([0-9a-f-]{36})\/(activate)$/.exec(req.pathname||"");
    if(!match||!UUID.test(match[1]))return fail(400,"INVALID_SCHOOL_ACTION","The school administration action is invalid.");
    target="/api/internal/platform/schools/"+match[1]+"/activate";
   }else return fail(404,"NOT_FOUND","The LMS School administration route was not found.");
