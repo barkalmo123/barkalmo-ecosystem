@@ -1386,7 +1386,8 @@ async function runCode() {
   addTerminal("");
   addTerminal(`▶ Running ${activeFile}...`);
   addTerminal(`Language: ${selectedLanguage.name}`);
-  addTerminal(`Execution target: ${useNative ? "Barkalmo desktop runtime" : "Barkalmo managed runtime gateway"}`);
+  const browserLanguages = new Set(["javascript", "typescript", "python", "sql", "html", "css"]);
+  addTerminal(`Execution target: ${useNative ? "Barkalmo desktop runtime" : browserLanguages.has(selectedLanguage.id) ? "Isolated browser runtime" : "Barkalmo cloud runtime (requires worker service)"}`);
 
   try {
     let result;
