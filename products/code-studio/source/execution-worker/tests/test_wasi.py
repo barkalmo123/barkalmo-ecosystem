@@ -9,6 +9,8 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 
 from app.main import MAX_OUTPUT_BYTES, JobRequest, _execute_c_family, _execute_wat, _trim_file, create_job, get_job, health, root
+from app.go_adapter import execute_go
+from app.rust_adapter import execute_rust
 
 
 class WasiExecutionTests(unittest.TestCase):
@@ -18,6 +20,18 @@ class WasiExecutionTests(unittest.TestCase):
         self.assertEqual(result["status"], "completed")
         self.assertEqual(result["exit_code"], 0)
         self.assertEqual(result["stdout"], "")
+
+    @unittest.skipUnless(shutil.which("go"), "Go toolchain is not installed in this test environment")
+    def test_go_program_compiles_and_runs(self):
+        result = execute_go('package main\nfunc main() { println("hello from Go") }')
+        self.assertEqual(result["status"], "completed", result["compile_output"] + result["message"])
+        self.assertIn("hello from Go", result["stdout"])
+
+    @unittest.skipUnless(shutil.which("rustc"), "Rust toolchain is not installed in this test environment")
+    def test_rust_program_compiles_and_runs(self):
+        result = execute_rust('fn main() { println!("hello from Rust"); }')
+        self.assertEqual(result["status"], "completed", result["compile_output"] + result["message"])
+        self.assertIn("hello from Rust", result["stdout"])
 
     def test_invalid_wat_returns_diagnostic(self):
         result = _execute_wat("(module (func")
