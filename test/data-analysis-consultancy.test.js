@@ -1,6 +1,6 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
 const client=fs.readFileSync("src/data-analysis-consultancy/main.js","utf8");
 const admin=fs.readFileSync("src/professional-services/admin.js","utf8");
 const nav=fs.readFileSync("src/admin/navigation.js","utf8");
