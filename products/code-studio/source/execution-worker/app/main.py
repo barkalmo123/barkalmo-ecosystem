@@ -94,7 +94,7 @@ def _trim_file(path: Path) -> str:
         return ""
 
 
-def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_path: Path) -> dict[str, Any]:
+def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_path: Path, memory_limit_bytes: int | None = MAX_MEMORY_BYTES) -> dict[str, Any]:
     started = time.monotonic()
     exit_code = 0
     status = "completed"
@@ -104,7 +104,7 @@ def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_pat
     engine = wasmtime.Engine(config)
     store = wasmtime.Store(engine)
     store.set_fuel(MAX_FUEL)
-    store.set_limits(memory_size=MAX_MEMORY_BYTES, table_elements=10_000, instances=8, memories=4, tables=4)
+    store.set_limits(memory_size=memory_limit_bytes if memory_limit_bytes is not None else -1, table_elements=10_000, instances=8, memories=4, tables=4)
     wasi = wasmtime.WasiConfig()
     wasi.argv = ["program.wasm"]
     wasi.stdin_file = str(stdin_path)
