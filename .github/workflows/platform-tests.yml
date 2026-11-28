@@ -20,4 +20,5 @@ jobs:
       - name: Run platform integration tests
         run: npm run test:platform
       - name: Run complete test suite
+        if: always()
         run: npm test
