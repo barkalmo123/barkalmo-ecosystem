@@ -12,6 +12,8 @@ export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch}={
    return fail(503,"LMS_ADMIN_BRIDGE_NOT_CONFIGURED","LMS School administration is not connected to the ecosystem yet. Configure the LMS admin bridge URL and shared secret.");
   let target;
   if(route.id==="lms-school-admin-directory"&&req.method==="GET")target="/api/internal/platform/schools";
+  else if(route.id==="lms-school-admin-users"&&req.method==="GET")target="/api/internal/platform/school-users";
+  else if(route.id==="lms-school-admin-user-approve"&&req.method==="POST"){const match=/^\/api\/admin\/lms-school-users\/([0-9a-f-]{36})\/approve$/.exec(req.pathname||"");if(!match||!UUID.test(match[1]))return fail(400,"INVALID_USER_ACTION","The school administrator approval action is invalid.");target="/api/internal/platform/school-users/"+match[1]+"/approve";}
   else if(route.id==="lms-school-admin-plans")target="/api/internal/platform/school-plans";
   else if(route.id==="lms-school-admin-actions"&&req.method==="POST"){
    const match=/^\/api\/admin\/lms-schools\/([0-9a-f-]{36})\/(activate|gift)$/.exec(req.pathname||"");
