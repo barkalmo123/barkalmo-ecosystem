@@ -43,11 +43,13 @@ function courseList() {
     (category.courses ?? []).map(course => ({...course, category:category.name}))
   ).filter(course => `${course.title} ${course.category} ${(course.topics ?? []).join(" ")}`.toLowerCase().includes(state.courseQuery.toLowerCase()));
 }
+const previewAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"ordering"};
+function previewFor(service){return publicModules.find(module=>module.id===(previewAliases[service.id]??service.id));}
 function serviceCard(service) {
   return `<article class="platform-service-card">
     <div class="platform-card-top"><span class="platform-service-icon"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo"></span><span class="platform-status status-${safe(service.status ?? "planned")}">${safe(statusLabel(service.status))}</span></div>
     <h3>${safe(service.name)}</h3><p>${safe(service.description)}</p>
-    <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><button class="platform-link" data-service="${safe(service.id)}">Explore details ↗</button></div>
+    <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><a class="platform-link" href="${safe(previewFor(service)?.publicPath??"#services")}">Preview service ↗</a></div>
   </article>`;
 }
 function courseCard(course) {
@@ -57,7 +59,7 @@ function courseCard(course) {
 function showService(service) {
   const dialog = document.createElement("dialog");
   dialog.className = "platform-dialog";
-  const route = service.id === "hybrid-cyber" ? "/hybrid-cyber.html" : service.id === "academy" ? "/academy.html" : service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "business-eshops" ? "/business-eshops.html" : service.id === "customer-checkout" ? "/customer-checkout.html" : service.id === "merchant-portal" ? "/merchant-workspace.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : service.id === "careers" ? "/careers/" : service.id === "code-studio" ? "/code-studio/overview.html" : null;
+  const route = service.id === "hybrid-cyber" ? "/hybrid-cyber.html" : service.id === "academy" ? "/academy.html" : service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "business-eshops" ? "/business-eshops.html" : service.id === "customer-checkout" ? "/customer-checkout.html" : service.id === "merchant-portal" ? "/merchant-workspace.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : service.id === "careers" ? "/careers/" : service.id === "code-studio" ? "/code-studio/overview.html" : previewFor(service)?.publicPath ?? null;
   dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo"></span><button class="platform-dialog-close" aria-label="Close">×</button></div>
   <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
   <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required when enabled" : "Not specified"}</dd></div></dl>
