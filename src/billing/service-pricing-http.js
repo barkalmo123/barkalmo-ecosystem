@@ -18,7 +18,7 @@ export function createServicePricingDispatch({pool,resolveAccess}={}){
    const b=body(req),modes=["unset","free","fixed","quote_required","usage_based","rule_based"];
    if(!b||!text(b.serviceKey)||!modes.includes(b.pricingMode)||!text(b.reason)||b.reason.trim().length<3||b.reason.trim().length>500)return fail(400,"INVALID_PRICING_UPDATE","Choose a service, valid pricing mode and an audit reason.");
    const amount=b.pricingMode==="fixed"?Number(b.amount):null;
-   if(b.pricingMode==="fixed"&&(!Number.isFinite(amount)||amount<0||amount>1000000000))return fail(400,"INVALID_AMOUNT","A fixed price must be a valid non-negative amount.");
+   if(b.pricingMode==="fixed"&&(b.amount===null||b.amount===undefined||b.amount===""||!Number.isFinite(amount)||amount<0||amount>1000000000))return fail(400,"INVALID_AMOUNT","A fixed price must be a valid non-negative amount.");
    const currency=String(b.currency||"KES").toUpperCase();
    if(!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_CURRENCY","Currency must be a three-letter code.");
    const unit=b.billingUnit==null||b.billingUnit===""?null:String(b.billingUnit).trim();
