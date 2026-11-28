@@ -6,7 +6,7 @@ export function createCareersNotificationWorker({pool,sender,clock=()=>new Date(
   const client=await pool.connect();try{
    await client.query("begin");
    await client.query("update careers_private.notification_outbox set status='failed',locked_at=null,last_error_code='MAX_ATTEMPTS_EXCEEDED' where status='processing' and locked_at<now()-interval '5 minutes' and attempts >= $1",[maxAttempts]);
-   const q=await client.query(`select id,event_key,recipient_email,recipient_name,subject,text_body,attempts
+   const q=await client.query(`select id,event_key,recipient_email,recipient_name,subject,text_body,workspace_path,attempts
     from careers_private.notification_outbox
     where ((status in ('queued','failed') and available_at<=now()) or (status='processing' and locked_at<now()-interval '5 minutes'))
       and attempts<$1
@@ -25,7 +25,7 @@ export function createCareersNotificationWorker({pool,sender,clock=()=>new Date(
  }
  async function runOnce(){
   const rows=await claim();let sent=0,failed=0;
-  for(const row of rows){try{const result=await sender({to:row.recipient_email,displayName:row.recipient_name,subject:row.subject,textBody:row.text_body});await settle(row,{result});sent++;}catch(error){await settle(row,{errorCode:codeOf(error)});failed++;}}
+  for(const row of rows){try{const delivery={to:row.recipient_email,displayName:row.recipient_name,subject:row.subject,textBody:row.text_body};if(row.workspace_path)delivery.workspacePath=row.workspace_path;const result=await sender(delivery);await settle(row,{result});sent++;}catch(error){await settle(row,{errorCode:codeOf(error)});failed++;}}
   return {claimed:rows.length,sent,failed};
  }
  return Object.freeze({runOnce});
