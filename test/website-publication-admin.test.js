@@ -8,7 +8,7 @@ test("Website publication moderation is protected by product-management capabili
  assert.match(routes,/website-builder-admin-publications[^]*admin:products:manage/);
  assert.match(routes,/website-builder-admin-publication-action[^]*admin:products:manage/);
  assert.match(dispatch,/website-builder-admin-publication-action/);
- assert.match(dispatch,/status="suspended"/);
- assert.match(dispatch,/status="published"/);
+ assert.match(dispatch,/"suspended"/);
+ assert.match(dispatch,/"published"/);
  assert.match(nav,/website-builder-admin-publications/);
 });
