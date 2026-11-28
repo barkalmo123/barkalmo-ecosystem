@@ -364,14 +364,25 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
             _jobs.pop(oldest, None)
 
         job_id = str(uuid.uuid4())
-        recv_conn, send_conn = multiprocessing.Pipe(duplex=False)
-        process = multiprocessing.Process(
+        process_context = multiprocessing.get_context("spawn")
+        recv_conn, send_conn = process_context.Pipe(duplex=False)
+        process = process_context.Process(
             target=_job_child,
             args=(send_conn, language, payload.source, payload.stdin, payload.files, payload.filename),
             name="barkalmo-job-" + job_id,
         )
         process.start()
         send_conn.close()
+        # Wait briefly until the child has created its dedicated process group.
+        # This closes the race where an immediate DELETE could arrive before setsid().
+        group_deadline = time.monotonic() + 1.0
+        while process.is_alive() and time.monotonic() < group_deadline:
+            try:
+                if os.getpgid(process.pid) == process.pid:
+                    break
+            except ProcessLookupError:
+                break
+            time.sleep(0.005)
         _jobs[job_id] = {
             "created_at": now, "owner_id": payload.owner_id, "status": "running",
             "process": process, "recv_conn": recv_conn,
@@ -436,7 +447,14 @@ async def cancel_job(
                         os.killpg(process.pid, signal.SIGKILL)
                         process.join(timeout=1.0)
                 except ProcessLookupError:
-                    process.join(timeout=0.2)
+                    if process.is_alive():
+                        process.terminate()
+                        process.join(timeout=1.0)
+                        if process.is_alive():
+                            process.kill()
+                            process.join(timeout=1.0)
+                    else:
+                        process.join(timeout=0.2)
             conn = job.get("recv_conn")
             if conn:
                 conn.close()
