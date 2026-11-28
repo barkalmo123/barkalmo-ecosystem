@@ -18,7 +18,7 @@ test("Published website viewer uses an isolated sandbox and a restrictive CSP",(
  assert.match(page,/sandbox="allow-scripts"/);
  assert.match(renderer,/default-src 'none'/);
  assert.match(renderer,/connect-src 'none'/);
- assert.match(renderer,/publishedVersion/);
+ assert.match(renderer,/snapshot/);
 });
 test("Portfolio Builder saves account-owned projects and publishes a public URL",()=>{
  assert.match(portfolio,/api\/v1\/builder\/projects/);
