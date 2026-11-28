@@ -69,7 +69,7 @@ async function runJavaScript(source, signal) {
     };
     worker.onerror = event => finish(null, new Error(event.message || "JavaScript worker failed to start. Check worker-src 'self' in the site's Content-Security-Policy."));
     worker.onmessageerror = () => finish(null, new Error("The browser could not read the JavaScript worker response."));
-    worker.postMessage({ source });
+    if (!settled) worker.postMessage({ source });
   });
 }
 
@@ -96,7 +96,7 @@ async function runPython(source, signal) {
     });
     worker.onerror = event => finish(null, new Error(event.message || "Python WebAssembly failed to load. Check network access to cdn.jsdelivr.net and the site's worker-src 'self' policy."));
     worker.onmessageerror = () => finish(null, new Error("Could not read the Python worker response."));
-    worker.postMessage({ source });
+    if (!settled) worker.postMessage({ source });
   });
 }
 
