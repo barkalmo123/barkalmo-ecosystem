@@ -19,7 +19,7 @@ test("M-Pesa remains inactive when administrator saves provider choice without T
  const response=await dispatch({},request({selectedProvider:"paystack",mpesaTill:{tillNumber:"",accountName:"",tillType:"buy_goods",paybillAccount:"",enabled:false},reason:"Initial shared provider setup"}));
  assert.equal(response.status,200);
  const update=pool.calls.find(c=>c.sql.startsWith("update billing_private.payment_provider_settings"));
- assert.equal(update.params[2],false);
+ assert.equal(update.params[1],false);
  assert.equal(pool.calls.some(c=>typeof c.sql==="string"&&c.sql.toLowerCase()==="commit"),true);
 });
 test("M-Pesa cannot be activated before required details are supplied",async()=>{
