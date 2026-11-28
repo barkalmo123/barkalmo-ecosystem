@@ -132,6 +132,6 @@ test("new applications queue candidate and recruiter notifications through the s
  const notifications=statements.filter(x=>x.sql.includes("insert into careers_private.notification_outbox"));
  assert.equal(notifications.length,2);
  assert.ok(notifications.some(x=>x.values[3]==="candidate@example.com"));
- assert.ok(notifications.some(x=>x.values[3]==="recruiter@example.com"));
+ const recruiterNotice=notifications.find(x=>x.values[3]==="recruiter@example.com");assert.ok(recruiterNotice);assert.match(recruiterNotice.sql,/workspace_path/);assert.match(recruiterNotice.sql,/careers\/recruiter/);
  assert.ok(statements.some(x=>x.sql==="commit"));
 });
