@@ -54,3 +54,17 @@ test("completed Academy is published with learner, tutor, admin and finance page
   assert.ok(vite.includes(`"${page}"`),`Academy page is missing from the production build: ${page}`);
  }
 });
+
+test("Careers is published with candidate and recruiter workspaces in the production build",()=>{
+ const careers=catalogue.modules.find(item=>item.id==="careers");
+ assert.ok(careers);
+ assert.equal(careers.status,"live");
+ assert.equal(careers.path,"/candidate-workspace.html");
+ const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
+ for(const page of ["candidate-workspace.html","careers/index.html","careers/recruiter/index.html"]){
+  assert.ok(existsSync(resolve(root,page)),`missing Careers page: ${page}`);
+  assert.ok(vite.includes(`"${page}"`),`Careers page is missing from the production build: ${page}`);
+ }
+ const candidate=readFileSync(resolve(root,"candidate-workspace.html"),"utf8");
+ assert.match(candidate,/candidate-cv-ui\.js/);
+});
