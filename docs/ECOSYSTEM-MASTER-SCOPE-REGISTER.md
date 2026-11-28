@@ -661,3 +661,12 @@ Only after this gate is satisfied:
 - continue monitoring it as a live product, and return it to the roadmap if a material feature or integration regresses.
 
 A page being created is an implementation milestone, not a completion milestone. The active roadmap should contain unfinished work only. Family System and Barkalmo DB remain separate from this Ecosystem.
+
+## Phase 94 — Community Hub portal connection (2026-11-28)
+
+- Connected the Community Hub catalogue entry to the independently hosted workspace at `https://community.barkalmo.co.ke/`; the portal now exposes both service details and a direct workspace launch.
+- Replaced the stale “integration pending” service page with a live service overview, primary Community URL and Render-host fallback.
+- Confirmed the standalone Community Render service is live on the Free plan, on its existing repository and service ID. Its separate database, authentication and permission model remain independently owned.
+- Explicitly disclosed that Community currently uses its own sign-in session. A unified Ecosystem SSO issuer, account-linking flow and shared session are not verified and remain pending; do not describe Community as single-sign-on complete.
+- This is a connected workspace foundation, not a claim that every Community capability has passed end-to-end acceptance. Verify sign-in, groups, DMs, announcements, media/files, calls and role-based moderation in the deployed browser before promoting the module to customer-ready `live`.
+- No database was merged, no paid Render service was created, and no AI image/video capability was added.
