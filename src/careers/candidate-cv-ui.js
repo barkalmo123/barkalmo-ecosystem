@@ -13,11 +13,12 @@ function addPanel(){
  root.append(ui);
 }
 function renderMatches(items){
- const root=$("matches");if(!root)return;let target=$("careers-match-results");
+ const root=$("matches");if(!root)return;const old=$("match-state");if(old)old.remove();let target=$("careers-match-results");
  if(!target){target=document.createElement("div");target.id="careers-match-results";root.append(target);}
  target.replaceChildren();
+ if(!document.getElementById("careers-match-style")){const style=document.createElement("style");style.id="careers-match-style";style.textContent=".match-card{border:1px solid #e9edf3;border-radius:9px;padding:12px;margin:8px 0}.match-card p{font-size:11px;color:#7e8a9e;line-height:1.5}";document.head.append(style);}
  for(const item of items||[]){
-  const card=document.createElement("article");card.className="vacancy";
+  const card=document.createElement("article");card.className="match-card";
   const title=document.createElement("b");title.textContent=item.title||"Vacancy";card.append(title);
   const score=document.createElement("p");score.textContent=item.percentage===null?"Add criteria and complete your profile to calculate a match.":"Indicative evidence match: "+item.percentage+"%";card.append(score);
   if(item.matchedEvidence?.length){const p=document.createElement("p");p.textContent="Matched: "+item.matchedEvidence.map(x=>x.criterion).join(", ");card.append(p);}
