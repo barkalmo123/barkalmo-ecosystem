@@ -2,7 +2,7 @@ const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch}={}){
+export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch,pool}={}){
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   if(typeof actor!=="string"||!UUID.test(actor))return fail(401,"AUTHENTICATION_REQUIRED","A verified ecosystem administrator account is required.");
@@ -14,7 +14,17 @@ export function createLmsSchoolAdminDispatch({env=process.env,fetchImpl=fetch}={
   if(route.id==="lms-school-admin-directory"&&req.method==="GET")target="/api/internal/platform/schools";
   else if(route.id==="lms-school-admin-users"&&req.method==="GET")target="/api/internal/platform/school-users";
   else if(route.id==="lms-school-admin-user-approve"&&req.method==="POST"){const match=/^\/api\/admin\/lms-school-users\/([0-9a-f-]{36})\/approve$/.exec(req.pathname||"");if(!match||!UUID.test(match[1]))return fail(400,"INVALID_USER_ACTION","The school administrator approval action is invalid.");target="/api/internal/platform/school-users/"+match[1]+"/approve";}
-  else if(route.id==="lms-school-admin-plans")target="/api/internal/platform/school-plans";
+  else if(route.id==="lms-school-admin-account-link"&&req.method==="POST"){
+   const match=/^\/api\/admin\/lms-school-account-links\/([0-9a-f-]{36})$/.exec(req.pathname||"");
+   if(!match||!UUID.test(match[1]))return fail(400,"INVALID_SCHOOL_ACCOUNT_LINK","The school account-link action is invalid.");
+   const email=String(req.body?.account_email||"").trim().toLowerCase();
+   if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return fail(400,"INVALID_ACCOUNT_EMAIL","Enter the email of an existing Barkalmo ecosystem account.");
+   if(!pool||typeof pool.query!=="function")return fail(503,"ACCOUNT_DIRECTORY_UNAVAILABLE","The ecosystem account directory is unavailable.");
+   const found=await pool.query("select id from identity_private.accounts where lower(email)=lower($1) and status='active' limit 1",[email]);
+   if(!found.rows?.[0]?.id)return fail(404,"ACCOUNT_NOT_FOUND","No active Barkalmo ecosystem account uses that email.");
+   target="/api/internal/platform/schools/"+match[1]+"/link-account";
+   req={...req,body:{account_id:String(found.rows[0].id)}};
+  }
   else if(route.id==="lms-school-admin-actions"&&req.method==="POST"){
    const match=/^\/api\/admin\/lms-schools\/([0-9a-f-]{36})\/(activate|gift)$/.exec(req.pathname||"");
    if(!match||!UUID.test(match[1]))return fail(400,"INVALID_SCHOOL_ACTION","The school administration action is invalid.");
