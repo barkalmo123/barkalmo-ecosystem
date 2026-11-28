@@ -159,6 +159,7 @@ async function runSql(source, signal) {
     }).join("\n\n") || "SQL executed successfully (no result set).";
     return { success: true, stdout, message: "SQLite runs locally in this browser session. Each Run starts a fresh in-memory database." };
   } catch (error) {
+    if (error?.name === "AbortError") throw error;
     return { success: false, stderr: String(error), message: "SQLite statement failed." };
   } finally {
     db.close();
