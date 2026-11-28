@@ -7,7 +7,7 @@ export function createCodeStudioRuntimeDispatch({env=process.env,fetchImpl=fetch
  const base=String(env.BARKALMO_EXECUTION_GATEWAY_URL||"").trim().replace(/\/+$/,"");
  const token=String(env.BARKALMO_EXECUTION_GATEWAY_TOKEN||"").trim();
  return async function dispatch(route,request){
-  if(route?.id!=="code-studio-runtime-jobs"||route.productId!=="code-studio"||!["POST","GET"].includes(request.method))return json(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request?.requestId}});
+  if(route?.id!=="code-studio-runtime-jobs"||route.productId!=="code-studio"||!["POST","GET","DELETE"].includes(request.method))return json(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request?.requestId}});
   const ownerId=request.identity?.subject;
   if(!validText(ownerId))return json(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   if(!base||!token)return json(503,{error:{code:"RUNTIME_NOT_CONFIGURED",message:"The isolated Code Studio runtime is not configured on the Ecosystem API.",requestId:request.requestId}});
@@ -36,7 +36,7 @@ export function createCodeStudioRuntimeDispatch({env=process.env,fetchImpl=fetch
    if(!response.ok)return json(upstreamStatus(response.status),{error:{code:"RUNTIME_WORKER_ERROR",message:typeof data.detail==="string"?data.detail:"The isolated runtime could not complete this request.",requestId:request.requestId}});
    if(request.method==="POST"){
     if(!validText(data.job_id))return json(502,{error:{code:"INVALID_RUNTIME_JOB",requestId:request.requestId}});
-    return json(200,{jobToken:data.job_id,status:data.status||"completed"});
+    return json(202,{jobToken:data.job_id,status:data.status||"running"});
    }
    return json(200,data);
   }catch(error){
