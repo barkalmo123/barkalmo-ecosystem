@@ -62,8 +62,8 @@ test("commits and releases account-scoped reservations", async () => {
   const { service, calls } = setup();
   assert.deepEqual(await service.commit({ accountId: "acct-1", reservationId: "res-1", outcomeId: "job-1" }), { committed: true });
   assert.deepEqual(await service.release({ accountId: "acct-1", reservationId: "res-1", reason: "user cancelled" }), { released: true });
-  assert.equal(calls[2].commit.accountId, "acct-1");
-  assert.equal(calls[3].release.accountId, "acct-1");
+  assert.equal(calls[0].commit.accountId, "acct-1");
+  assert.equal(calls[1].release.accountId, "acct-1");
 });
 
 test("rejects invalid units and missing idempotency key", async () => {
