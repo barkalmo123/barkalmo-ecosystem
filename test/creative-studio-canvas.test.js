@@ -4,7 +4,7 @@ const fs=require("node:fs");
 const main=fs.readFileSync("src/studio/main.js","utf8");
 const css=fs.readFileSync("src/studio/studio.css","utf8");
 test("Creative Studio includes a layered visual design canvas and common exports",()=>{
- for(const value of ['data-tab="canvas"','function renderCanvas','design-add-text','design-add-rect','design-add-circle','design-add-image','design-layer-list','design-undo','design-redo','design-export-png','design-export-svg'])assert.ok(main.includes(value),value);
+ for(const value of ['data-tab="canvas"','function renderCanvas','design-add-text','design-add-rect','design-add-circle','design-add-triangle','design-add-star','design-add-image','design-template','design-align','design-opacity','design-layer-list','design-undo','design-redo','design-export-png','design-export-svg'])assert.ok(main.includes(value),value);
  assert.match(css,/\.design-layout/);
  assert.match(main,/barkalmo\.creative-studio\.design\.v1/);
 });
