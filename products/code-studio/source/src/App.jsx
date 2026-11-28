@@ -663,6 +663,7 @@ function App() {
     useState(false);
   const executionCancelledRef = useRef(false);
   const executionAbortRef = useRef(null);
+  const executionModeRef = useRef("browser");
     const [runtimes, setRuntimes] =
   useState([]);
 
@@ -1383,7 +1384,12 @@ function stopCode() {
   executionCancelledRef.current = true;
   executionAbortRef.current?.abort();
   setExecutionOutput(previous => [...previous, "Execution stopped by user."]);
-  addTerminal("■ Stop requested. Isolated browser execution is being terminated.");
+  const mode = executionModeRef.current;
+  addTerminal(mode === "browser"
+    ? "■ Stop requested. The isolated browser worker is being terminated."
+    : mode === "cloud"
+      ? "■ Local polling stopped. The remote cloud job may continue until its worker timeout; remote cancellation is not yet connected."
+      : "■ Stop requested. The native desktop command cannot yet be terminated by the current desktop bridge.");
 }
 
 async function runCode() {
@@ -1395,6 +1401,7 @@ async function runCode() {
 
   const runtime = runtimes.find(item => item.id === selectedLanguage.id);
   const useNative = backendReady && runtime?.installed && !["sql", "html", "css"].includes(selectedLanguage.id);
+  executionModeRef.current = useNative ? "native" : "browser";
 
   // Render previews inside the IDE rather than relying on popup permissions.
   setPreviewHtml("");
@@ -1415,6 +1422,7 @@ async function runCode() {
     const browserLanguages = new Set(["javascript", "typescript", "python", "sql", "html", "css"]);
     const specializedTarget = /specialized-(license|hardware|service|engine|toolchain)/.test(runtime?.execution_target || "");
     const needsCloudRuntime = !useNative && !browserLanguages.has(selectedLanguage.id) && !specializedTarget;
+    if (needsCloudRuntime) executionModeRef.current = "cloud";
 
     if (needsCloudRuntime) {
       if (!cloudToken) {
@@ -1510,6 +1518,7 @@ async function runCode() {
     }
   } finally {
     if (executionAbortRef.current === executionController) executionAbortRef.current = null;
+    executionModeRef.current = "browser";
     setRunning(false);
   }
 }
