@@ -23,7 +23,7 @@
       "name": "Cybersecurity Services",
       "group": "Cyber & ICT",
       "description": "Security awareness and approved defensive reviews. Customer enquiries are routed through the shared service queue and require written authorization plus an asset-scope reference; no automated testing is performed by this enquiry workflow.",
-      "status": "planned",
+      "status": "foundation",
       "publicPath": "/services/cybersecurity/",
       "keywords": [
         "cybersecurity Kenya",
@@ -62,7 +62,7 @@
       "name": "Data Analysis Classroom",
       "group": "Learning",
       "description": "Practical training in R/statistics, Python analytics, Stata/SPSS and machine learning. Class enquiries are connected to the shared service queue; cohort scheduling, trainer allocation, enrolment and learner workspace remain.",
-      "status": "planned",
+      "status": "foundation",
       "publicPath": "/services/data-analysis-classroom/",
       "keywords": [
         "data analysis training Kenya",
@@ -233,7 +233,7 @@
       "name": "Digital Marketing",
       "group": "Business",
       "description": "SEO, social media, content, campaigns and performance support. Customer enquiries and administrator quoting are connected; publishing, client approval and campaign reporting tools remain.",
-      "status": "planned",
+      "status": "foundation",
       "publicPath": "/services/digital-marketing/",
       "keywords": [
         "digital marketing Kenya",
@@ -246,7 +246,7 @@
       "name": "Data & Analytics",
       "group": "Professional Services",
       "description": "Research and analytics consultancy for data cleaning, R/Python/Stata/SPSS analysis, statistical and actuarial modelling, machine learning and dashboards. Customer enquiries, quoting and delivery status use the shared professional-services queue; governed data upload and report delivery workspace remain.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/data-analytics/",
       "keywords": [
         "data analytics Kenya",
@@ -259,7 +259,7 @@
       "name": "Web Development",
       "group": "Professional Services",
       "description": "Business websites, web applications, integrations and maintenance. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
-      "status": "planned",
+      "status": "foundation",
       "publicPath": "/services/web-development/",
       "keywords": [
         "web development Kenya",
@@ -271,7 +271,7 @@
       "name": "Software Development",
       "group": "Professional Services",
       "description": "Custom software, API integration and workflow automation. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
-      "status": "planned",
+      "status": "foundation",
       "publicPath": "/services/software-development/",
       "keywords": [
         "software development Kenya",
@@ -283,7 +283,7 @@
       "name": "Professional & ICT Services",
       "group": "Professional Services",
       "description": "Professional ICT support, technical consultancy and digital transformation requests with authenticated customer tracking, administrator quoting, workflow transitions and audited catalogue controls.",
-      "status": "planned",
+      "status": "connected",
       "publicPath": "/services/professional-services/",
       "keywords": [
         "ICT services Kenya",
