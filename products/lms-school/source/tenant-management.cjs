@@ -199,6 +199,9 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
         return fail(res,402,"Paystack has not confirmed the full subscription payment for this school.");
       const {data:plan,error:planError}=await db.from("school_plans").select("duration_days").eq("plan_code",payment.plan_code).single();
       if(planError||!plan) throw new Error("The subscribed plan is no longer available.");
+      const {data:existingEntitlement,error:existingError}=await db.from("school_entitlements").select("*").eq("payment_reference",reference).maybeSingle();
+      if(existingError)throw existingError;
+      if(existingEntitlement){await db.from("school_subscription_payments").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",payment.id);return res.json({ok:true,entitlement:existingEntitlement});}
       const starts=new Date(),ends=new Date(starts.getTime()+plan.duration_days*86400000);
       const {data:entitlement,error:entitlementError}=await db.from("school_entitlements").insert({school_id:schoolId,plan_code:payment.plan_code,status:"active",source:"paid",starts_at:starts.toISOString(),ends_at:ends.toISOString(),payment_reference:reference,agreement_reference:"PAYMENT:"+reference}).select("*").single();
       if(entitlementError) throw entitlementError;
