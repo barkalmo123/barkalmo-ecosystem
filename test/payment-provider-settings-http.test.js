@@ -20,7 +20,7 @@ test("M-Pesa remains inactive when administrator saves provider choice without T
  assert.equal(response.status,200);
  const update=pool.calls.find(c=>c.sql.startsWith("update billing_private.payment_provider_settings"));
  assert.equal(update.params[2],false);
- assert.equal(pool.calls.some(c=>c.sql==="commit"),true);
+ assert.equal(pool.calls.some(c=>typeof c.sql==="string"&&c.sql.toLowerCase()==="commit"),true);
 });
 test("M-Pesa cannot be activated before required details are supplied",async()=>{
  const pool=fixture(),dispatch=createPaymentProviderSettingsDispatch({pool,resolveAccess:access});
@@ -28,7 +28,7 @@ test("M-Pesa cannot be activated before required details are supplied",async()=>
  assert.equal(response.status,409);
  assert.equal((await response.json()).error.code,"TILL_DETAILS_REQUIRED");
  assert.equal(pool.calls.some(c=>c.sql==="commit"),false);
- assert.equal(pool.calls.some(c=>c.sql==="rollback"),true);
+ assert.equal(pool.calls.some(c=>typeof c.sql==="string"&&c.sql.toLowerCase()==="rollback"),true);
 });
 test("payment settings require administrator capability",async()=>{
  const dispatch=createPaymentProviderSettingsDispatch({pool:fixture(),resolveAccess:async()=>({capabilities:[]})});
