@@ -1,6 +1,6 @@
 FROM golang:1.24-alpine AS go-toolchain
 
-FROM rust:1.86.0-slim AS rust-toolchain
+FROM rust:1.100.1-slim AS rust-toolchain
 RUN rustup target add wasm32-wasip1
 
 FROM python:3.12-slim
