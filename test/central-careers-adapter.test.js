@@ -111,7 +111,7 @@ test("candidate CV upload route delegates to the shared private file service",as
  const cvService={async createUpload(input){received=input;return {fileId:"cv1",uploadUrl:"https://storage.example/upload"};}};
  const pool={query:async()=>({rows:[]}),connect:async()=>({})};
  const dispatch=createCentralCareersDispatcher({pool,cvService});
- const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/me/cv/upload-url",body:new TextEncoder().encode(JSON.stringify({fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:1024}))}));
+ const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/me/cv/upload-url",body:new TextEncoder().encode(JSON.stringify({fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:1024,consent:true}))}));
  assert.equal(response.status,201);assert.equal(received.ownerId,id);assert.equal((await response.json()).data.fileId,"cv1");
 });
 
