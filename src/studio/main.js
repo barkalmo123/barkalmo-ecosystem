@@ -1,4 +1,11 @@
 import "./studio.css";
+import "../auth/supabase-browser.js";
+import {createApiClient} from "../api/client.js";
+const studioCloudApi=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const studioCloudState={};
+async function studioCloudToken(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){if(window.barkalmoAuth?.isConfigured){const u=new URL("/account.html",location.origin);u.searchParams.set("mode","signin");u.searchParams.set("returnTo",location.pathname);location.href=u.href;}throw new Error("Sign in to save Creative Studio work to your Barkalmo account.");}}
+async function saveStudioCloud(kind,name,data){await studioCloudToken();const html=JSON.stringify(data);if(html.length>190000)throw new Error("This design is too large for cloud project storage. Reduce imported image sizes or export it locally.");const snapshot={templateId:"barkalmo-creative-studio-"+kind+"-v1",mode:"visual",html,css:"",js:"",contentFields:{kind,product:"creative-studio"},customCodeEnabled:false};const saved=studioCloudState[kind]||JSON.parse(localStorage.getItem("barkalmo.creative-studio."+kind+".cloud")||"null");const result=saved?.projectId?await studioCloudApi.request("/api/v1/builder/projects/"+encodeURIComponent(saved.projectId),{method:"PUT",body:{name,expectedVersion:saved.currentVersion,snapshot}}):await studioCloudApi.request("/api/v1/builder/projects",{method:"POST",body:{name,snapshot}});const project=result.data;studioCloudState[kind]={projectId:project.projectId,currentVersion:project.currentVersion};localStorage.setItem("barkalmo.creative-studio."+kind+".cloud",JSON.stringify(studioCloudState[kind]));return project;}
+async function openStudioCloud(kind,apply){await studioCloudToken();const result=await studioCloudApi.request("/api/v1/builder/projects"),items=(result.data?.items||[]).filter(x=>x.templateId==="barkalmo-creative-studio-"+kind+"-v1");if(!items.length)throw new Error("No saved "+kind+" documents were found in this account.");const choice=Number(prompt("Choose a saved "+kind+" document:\n"+items.map((x,i)=>(i+1)+". "+x.name).join("\n"),"1"));if(!Number.isInteger(choice)||choice<1||choice>items.length)return null;const project=await studioCloudApi.request("/api/v1/builder/projects/"+encodeURIComponent(items[choice-1].projectId));const data=JSON.parse(project.data.html||"{}");studioCloudState[kind]={projectId:project.data.projectId,currentVersion:project.data.currentVersion};localStorage.setItem("barkalmo.creative-studio."+kind+".cloud",JSON.stringify(studioCloudState[kind]));apply(data);return project.data;}
 
 const root = document.querySelector("#studio-app");
 const state = {
@@ -65,7 +72,7 @@ function renderCv(workspace) {
         <label>Skills <small>Separate with commas</small><input id="cv-skills" placeholder="Excel, Python, Communication"></label>
         <label>Experience<textarea id="cv-experience" rows="4" placeholder="Role, organisation, dates and achievements"></textarea></label>
         <label>Education<textarea id="cv-education" rows="3" placeholder="Qualification, institution and dates"></textarea></label>
-        <div class="image-actions"><button id="cv-save" class="studio-secondary">Save draft in this browser</button><button id="cv-restore" class="studio-secondary">Restore saved draft</button></div>
+        <div class="image-actions"><button id="cv-save" class="studio-secondary">Save draft in this browser</button><button id="cv-restore" class="studio-secondary">Restore saved draft</button><button id="cv-cloud-save" class="studio-secondary">Save to Barkalmo account</button><button id="cv-cloud-open" class="studio-secondary">Open cloud CV</button></div>
         <button id="cv-print" class="studio-primary">Print / save CV as PDF</button>
       </div>
       <div class="studio-preview-wrap"><div class="preview-label">LIVE DOCUMENT PREVIEW <span>A4 layout</span></div>
@@ -112,6 +119,8 @@ function renderCv(workspace) {
       workspace.querySelector("#cv-restore").textContent="Draft restored";
     }catch{workspace.querySelector("#cv-restore").textContent="Could not restore draft";}
   });
+  workspace.querySelector("#cv-cloud-save").addEventListener("click",async()=>{try{const data=Object.fromEntries(cvFields.map(id=>[id,workspace.querySelector("#"+id).value]));const project=await saveStudioCloud("cv",(data["cv-name"]||"Professional")+" CV",data);workspace.querySelector("#cv-cloud-save").textContent="Saved to account · v"+project.currentVersion;}catch(error){alert(error.message||"Cloud save failed.");}});
+  workspace.querySelector("#cv-cloud-open").addEventListener("click",async()=>{try{const project=await openStudioCloud("cv",data=>{for(const id of cvFields)if(typeof data[id]==="string")workspace.querySelector("#"+id).value=data[id];for(const [inputId,outputId,fallback] of pairs)workspace.querySelector("#"+outputId).textContent=workspace.querySelector("#"+inputId).value.trim()||fallback;updateContact();});if(project)workspace.querySelector("#cv-cloud-open").textContent="Loaded from account";}catch(error){alert(error.message||"Could not open cloud CV.");}});
   workspace.querySelector("#cv-print").addEventListener("click", () => window.print());
 }
 
@@ -206,6 +215,8 @@ function renderCanvas(workspace){
    <div class="design-control-grid"><button id="design-front" class="studio-secondary">Bring forward</button><button id="design-back" class="studio-secondary">Send backward</button></div>
    <div class="design-divider"></div>
    <button id="design-save" class="studio-secondary">Save design in this browser</button>
+   <button id="design-cloud-save" class="studio-secondary">Save to Barkalmo account</button>
+   <button id="design-cloud-open" class="studio-secondary">Open cloud design</button>
    <button id="design-restore" class="studio-secondary">Restore saved design</button>
    <button id="design-export-png" class="studio-primary">Export PNG</button>
    <button id="design-export-svg" class="studio-secondary">Export SVG</button>
@@ -272,6 +283,8 @@ function renderCanvas(workspace){
  workspace.querySelector("#design-back").onclick=()=>{const i=design.layers.findIndex(x=>x.id===design.selected);if(i<=0)return;const [l]=design.layers.splice(i,1);design.layers.unshift(l);record();sync();};
  workspace.querySelector("#design-save").onclick=()=>{try{localStorage.setItem("barkalmo.creative-studio.design.v1",JSON.stringify(cloneDesign()));workspace.querySelector("#design-save").textContent="Saved in this browser";}catch{alert("This design is too large for browser storage. Export the PNG or reduce image sizes.");}};
  workspace.querySelector("#design-restore").onclick=()=>{try{const s=JSON.parse(localStorage.getItem("barkalmo.creative-studio.design.v1")||"null");if(!s)return alert("No saved design found.");record();applySnapshot(s);}catch{alert("Saved design could not be restored.");}};
+ workspace.querySelector("#design-cloud-save").onclick=async()=>{try{const project=await saveStudioCloud("design","Creative Studio Design",cloneDesign());workspace.querySelector("#design-cloud-save").textContent="Saved to account · v"+project.currentVersion;}catch(error){alert(error.message||"Cloud design save failed.");}};
+ workspace.querySelector("#design-cloud-open").onclick=async()=>{try{const project=await openStudioCloud("design",saved=>{if(!saved||!Array.isArray(saved.layers))throw new Error("Saved design snapshot is invalid.");applySnapshot(saved);record();});if(project)workspace.querySelector("#design-cloud-open").textContent="Loaded from account";}catch(error){alert(error.message||"Could not open cloud design.");}};
  workspace.querySelector("#design-export-png").onclick=async()=>{await Promise.all(design.layers.filter(l=>l.type==="image"&&l.src).map(l=>new Promise(resolve=>{let img=imageCache.get(l.id);if(img&&img.complete&&img.naturalWidth)return resolve();if(!img){img=new Image();imageCache.set(l.id,img);}img.onload=resolve;img.onerror=resolve;img.src=l.src;})));draw();canvas.toBlob(blob=>blob&&download(blob,"barkalmo-design.png"),"image/png");};
  workspace.querySelector("#design-export-svg").onclick=()=>{
   const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
