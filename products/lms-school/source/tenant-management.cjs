@@ -90,6 +90,11 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     } catch(error) { console.error("School registration failed",error.message); fail(res,500,"School registration could not be completed."); }
   });
 
+  app.get("/api/schools/memberships",signedIn,async(req,res)=>{
+    const {data,error}=await db.from("school_memberships").select("school_id,role,status,permissions,schools!inner(id,name,status)").eq("user_id",req.u.id).eq("status","active").eq("schools.status","active");
+    if(error) return fail(res,500,"Could not load your school memberships.");
+    res.json({memberships:(data||[]).map(x=>({schoolId:x.school_id,role:x.role,permissions:x.permissions||[],schoolName:x.schools?.name||"School"}))});
+  });
   app.get("/api/platform/schools",signedIn,superadmin,async(req,res)=>{
     const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at").order("created_at",{ascending:false});
     if(error) return fail(res,500,"Could not load school directory.");
