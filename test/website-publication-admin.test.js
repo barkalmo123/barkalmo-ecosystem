@@ -1,6 +1,6 @@
-const test=require("node:test");
-const assert=require("node:assert/strict");
-const fs=require("node:fs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
 const routes=fs.readFileSync("src/gateway/website-builder-routes.js","utf8");
 const dispatch=fs.readFileSync("src/builder/website-builder-dispatch.js","utf8");
 const nav=fs.readFileSync("src/admin/navigation.js","utf8");
