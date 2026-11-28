@@ -3,6 +3,7 @@ const {createClient}=require('@supabase/supabase-js');
 const {safeCompareHex,createFixedWindowLimiter,isValidEmail}=require('./security.cjs');
 if(!process.env.SUPABASE_URL||!process.env.SUPABASE_SERVICE_KEY||!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw new Error('LMS requires Supabase credentials and a JWT_SECRET of at least 32 characters.');
 const db=createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_KEY),app=express();
+app.set('trust proxy',1);
 const nodemailer=require('nodemailer');
 const gm=process.env.GMAIL_USER&&process.env.GMAIL_APP_PASSWORD?nodemailer.createTransport({service:'gmail',auth:{user:process.env.GMAIL_USER,pass:process.env.GMAIL_APP_PASSWORD},connectionTimeout:8000,greetingTimeout:8000,socketTimeout:15000}):null;
 const viaResend=async(to,subject,text)=>{if(!process.env.RESEND_API_KEY)throw new Error('Resend not configured');
