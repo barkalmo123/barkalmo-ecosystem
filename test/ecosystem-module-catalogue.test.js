@@ -73,6 +73,7 @@ test("every public service has a customer enquiry route in the portal and centra
  const publicModules=catalogue.modules.filter(item=>!item.private);
  const portal=readFileSync(resolve(root,"src/portal/main.js"),"utf8");
  const support=readFileSync(resolve(root,"src/support/customer-care.js"),"utf8");
+ const adminSupport=readFileSync(resolve(root,"src/support/customer-care-admin.js"),"utf8");
  assert.match(portal,/customer-care\.html\?module=/);
  assert.match(portal,/Request this service/);
  assert.match(support,/modules\.modules\.filter\(item=>!item\.private\)/);
