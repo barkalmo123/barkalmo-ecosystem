@@ -6,9 +6,9 @@ import {fileURLToPath} from "node:url";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const modulePath=path.join(root,"products/lms-school/source/tenant-management.cjs");
 const source=fs.readFileSync(modulePath,"utf8");
-const server=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/server.js"),"utf8");
-const ui=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/public/api.js"),"utf8");
-const schema=fs.readFileSync(path.join(process.cwd(),"../products/lms-school/source/migrations/001_multi_tenant_school_management.sql"),"utf8");
+const server=fs.readFileSync(path.join(root,"products/lms-school/source/server.js"),"utf8");
+const ui=fs.readFileSync(path.join(root,"products/lms-school/source/public/api.js"),"utf8");
+const schema=fs.readFileSync(path.join(root,"products/lms-school/source/migrations/001_multi_tenant_school_management.sql"),"utf8");
 test("LMS tenant service exposes only allowlisted school resource fields",()=>{
  assert.match(source,/const RESOURCES = Object\.freeze/);
  assert.match(source,/school_id:req\.school\.id/);
