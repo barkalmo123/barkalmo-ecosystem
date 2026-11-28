@@ -147,3 +147,18 @@ do $$ declare t text; begin
   execute format('alter table public.%I enable row level security',t);
  end loop;
 end $$;
+
+create table if not exists public.school_plans (
+  plan_code text primary key, name text not null, price_kes numeric(14,2) not null check(price_kes>=0),
+  duration_days integer not null check(duration_days between 1 and 1095), features jsonb not null default '[]'::jsonb,
+  active boolean not null default true, updated_by uuid, updated_at timestamptz not null default now()
+);
+create table if not exists public.school_subscription_payments (
+  id uuid primary key default gen_random_uuid(), school_id uuid not null references public.schools(id) on delete cascade,
+  plan_code text not null references public.school_plans(plan_code), reference text not null unique,
+  amount_kes numeric(14,2) not null check(amount_kes>0), status text not null default 'initialized'
+    check(status in ('initialized','paid','failed','abandoned')),
+  checkout_url text, access_code text, paid_at timestamptz, created_at timestamptz not null default now()
+);
+alter table public.school_plans enable row level security;
+alter table public.school_subscription_payments enable row level security;
