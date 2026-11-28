@@ -25,6 +25,8 @@ import {createPerformanceDevelopment} from "./performance-development.js";
 import {createEmployeeSelfService} from "./employee-self-service.js";
 import {createEmployeeRecordsWorkspace} from "./employee-records-workspace.js";
 import {createHrDomainDispatch} from "./hr-domain-http.js";
+import {createTeamWorkOperations} from "./team-work-operations.js";
+import {createTeamWorkDispatch} from "./team-work-http.js";
 
 /**
  * HR uses its dedicated Barkalmo HR database. It is intentionally independent
@@ -85,10 +87,13 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  if(env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE){try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");const modulePath=env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE;if(!isAbsolute(modulePath))throw new Error("Payroll calculator module path must be absolute.");const module=await import(pathToFileURL(modulePath).href);const candidate=await module.createKenyaStatutoryCalculator?.({env});if(typeof candidate?.calculate!=="function")throw new Error("Calculator module must export createKenyaStatutoryCalculator({env}) returning calculate().");statutoryCalculator=candidate;console.info("Kenya payroll statutory calculator loaded.");}catch(error){console.warn("Kenya payroll statutory calculator disabled; payroll drafts fail closed.",{code:error?.code??"STATUTORY_CALCULATOR_UNAVAILABLE"});}}
  const payrollPreparation=createPayrollPreparation({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,leaveRepository:domainRepositories.leaveRepository,taxProfileRepository:domainRepositories.taxProfileRepository,payrollRepository:domainRepositories.payrollRepository,statutoryCalculator,authorization,scopeResolver,audit});
  const employeeDispatch=createEmployeeOperationsDispatch({employeeOperations,payrollPreparation});
+ const teamWorkOperations=createTeamWorkOperations({repository:domainRepositories.teamWorkRepository,employeeRepository:repositories.employeeRepository,authorization,scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),audit});
+ const teamWorkDispatch=createTeamWorkDispatch({operations:teamWorkOperations});
  const departmentOperations=createDepartmentOperations({departmentRepository:repositories.departmentRepository,authorization,audit});
  const departmentDispatch=createDepartmentDispatch({departmentOperations});
  const dispatch=async(route,request)=>{
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
+  if(route.id==="hr-team-work-item")return teamWorkDispatch(route,request);
   return employeeDispatch(route,request);
  };
  const dispatchers={hrEmployeeOperations:dispatch};
