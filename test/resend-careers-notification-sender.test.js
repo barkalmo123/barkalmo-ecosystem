@@ -19,3 +19,12 @@ test("Careers sender rejects invalid recipient and untrusted app origins",async(
  const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://ecosystem.barkalmo.co.ke",fetchImpl:async()=>({ok:true,json:async()=>({id:"x"})})});
  await assert.rejects(()=>sender({to:"bad",subject:"Valid subject",textBody:"Body"}),{code:"INVALID_DELIVERY"});
 });
+
+test("recruiter notifications link to the recruiter workspace only",async()=>{
+ let sent;
+ const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://ecosystem.barkalmo.co.ke",fetchImpl:async(url,options)=>{sent=JSON.parse(options.body);return {ok:true,json:async()=>({id:"msg_recruiter"})};}});
+ await sender({to:"recruiter@example.com",subject:"New Barkalmo Careers application",textBody:"Review the new application.",workspacePath:"/careers/recruiter/"});
+ assert.ok(sent.html.includes("https://ecosystem.barkalmo.co.ke/careers/recruiter/"));
+ assert.ok(sent.text.includes("https://ecosystem.barkalmo.co.ke/careers/recruiter/"));
+ await assert.rejects(()=>sender({to:"recruiter@example.com",subject:"New Barkalmo Careers application",textBody:"Review the new application.",workspacePath:"https://evil.example"}),{code:"INVALID_WORKSPACE_PATH"});
+});
