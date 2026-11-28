@@ -63,6 +63,7 @@ function renderCv(workspace) {
         <label>Skills <small>Separate with commas</small><input id="cv-skills" placeholder="Excel, Python, Communication"></label>
         <label>Experience<textarea id="cv-experience" rows="4" placeholder="Role, organisation, dates and achievements"></textarea></label>
         <label>Education<textarea id="cv-education" rows="3" placeholder="Qualification, institution and dates"></textarea></label>
+        <div class="image-actions"><button id="cv-save" class="studio-secondary">Save draft in this browser</button><button id="cv-restore" class="studio-secondary">Restore saved draft</button></div>
         <button id="cv-print" class="studio-primary">Print / save CV as PDF</button>
       </div>
       <div class="studio-preview-wrap"><div class="preview-label">LIVE DOCUMENT PREVIEW <span>A4 layout</span></div>
@@ -89,6 +90,26 @@ function renderCv(workspace) {
   };
   workspace.querySelector("#cv-email").addEventListener("input",updateContact);
   workspace.querySelector("#cv-phone").addEventListener("input",updateContact);
+  const cvFields=["cv-name","cv-role","cv-email","cv-phone","cv-summary","cv-skills","cv-experience","cv-education"];
+  workspace.querySelector("#cv-save").addEventListener("click",()=>{
+    try{
+      const draft=Object.fromEntries(cvFields.map(id=>[id,workspace.querySelector("#"+id).value]));
+      localStorage.setItem("barkalmo.creative-studio.cv.v1",JSON.stringify(draft));
+      workspace.querySelector("#cv-save").textContent="Saved in this browser";
+    }catch{workspace.querySelector("#cv-save").textContent="Browser storage unavailable";}
+  });
+  workspace.querySelector("#cv-restore").addEventListener("click",()=>{
+    try{
+      const draft=JSON.parse(localStorage.getItem("barkalmo.creative-studio.cv.v1")||"null");
+      if(!draft){workspace.querySelector("#cv-restore").textContent="No saved draft";return;}
+      for(const id of cvFields){if(typeof draft[id]==="string")workspace.querySelector("#"+id).value=draft[id];}
+      for(const [inputId,outputId,fallback] of pairs){
+        workspace.querySelector("#"+outputId).textContent=workspace.querySelector("#"+inputId).value.trim()||fallback;
+      }
+      updateContact();
+      workspace.querySelector("#cv-restore").textContent="Draft restored";
+    }catch{workspace.querySelector("#cv-restore").textContent="Could not restore draft";}
+  });
   workspace.querySelector("#cv-print").addEventListener("click", () => window.print());
 }
 
