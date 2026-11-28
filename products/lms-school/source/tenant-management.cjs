@@ -20,6 +20,23 @@ const fail = (res, status, error) => res.status(status).json({ error });
 const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
 const validUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
 
+
+const REFERENCES = Object.freeze({
+  class_id:"school_classes",subject_id:"school_subjects",academic_year_id:"school_academic_years",
+  term_id:"school_terms",student_id:"school_students",assessment_id:"school_assessments",fee_structure_id:"school_fee_structures"
+});
+async function referencesBelongToSchool(db, schoolId, values, table) {
+  for (const [field,target] of Object.entries(REFERENCES)) {
+    const value=values[field];if(value===undefined||value===null||value==="")continue;
+    if(!validUuid(value))return field+" must be a valid record ID.";
+    const {data,error}=await db.from(target).select("id").eq("school_id",schoolId).eq("id",value).maybeSingle();
+    if(error||!data)return field+" does not belong to this school.";
+  }
+  if(table==="school_staff"&&values.user_id){const {data,error}=await db.from("school_memberships").select("id").eq("school_id",schoolId).eq("user_id",values.user_id).eq("status","active").maybeSingle();if(error||!data)return "Linked staff account must be an active member of this school.";}
+  if(table==="school_classes"&&values.class_teacher_id){const {data,error}=await db.from("school_memberships").select("id").eq("school_id",schoolId).eq("user_id",values.class_teacher_id).eq("status","active").maybeSingle();if(error||!data)return "Class teacher must be an active member of this school.";}
+  return null;
+}
+
 function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
   const signedIn = auth;
   const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
@@ -234,27 +251,29 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
 
   for (const [key,config] of Object.entries(RESOURCES)) {
     const base="/api/schools/:schoolId/"+key;
-    app.get(base,signedIn,tenant(config.roles,true),async(req,res)=>{
+    app.get(base,signedIn,tenant(config.readRoles||config.roles,true,"lms:"+key+":read"),async(req,res)=>{
       let query=db.from(config.table).select("*").eq("school_id",req.school.id).limit(1000);
       if(req.query.class_id && ["students","attendance","assessments"].includes(key)) query=query.eq(key==="students"?"class_id":"class_id",req.query.class_id);
       const {data,error}=await query.order("created_at",{ascending:false});
       if(error) return fail(res,500,"Could not load "+key+".");
       res.json({items:data||[]});
     });
-    app.post(base,signedIn,tenant(config.roles,true),async(req,res)=>{
+    app.post(base,signedIn,tenant(config.writeRoles||config.roles,true,"lms:"+key+":write"),async(req,res)=>{
       const values=clean(req.body,config.fields);
       if(!Object.keys(values).length) return fail(res,400,"Provide at least one supported field.");
       if(key==="classes" && !String(values.name||"").trim()) return fail(res,400,"Class name is required.");
       if(key==="subjects" && !String(values.name||"").trim()) return fail(res,400,"Subject name is required.");
       if(key==="students" && (!String(values.admission_number||"").trim()||!String(values.first_name||"").trim()||!String(values.last_name||"").trim())) return fail(res,400,"Admission number, first name and last name are required.");
+      const referenceError=await referencesBelongToSchool(db,req.school.id,values,config.table);if(referenceError)return fail(res,400,referenceError);
       const {data,error}=await db.from(config.table).insert({...values,school_id:req.school.id,...(["attendance","results"].includes(key)?{marked_by:req.u.id}:{}),...(["assessments"].includes(key)?{created_by:req.u.id}:{}),...(["results"].includes(key)?{entered_by:req.u.id}:{})}).select("*").single();
       if(error) return fail(res,400,"Could not create "+key+" record. Check required fields and references.");
       audit(req,"create",key,data.id); res.status(201).json({item:data});
     });
-    app.patch(base+"/:id",signedIn,tenant(config.roles,true),async(req,res)=>{
+    app.patch(base+"/:id",signedIn,tenant(config.writeRoles||config.roles,true,"lms:"+key+":write"),async(req,res)=>{
       if(!validUuid(req.params.id)) return fail(res,400,"Invalid record ID.");
       const values=clean(req.body,config.fields);
       if(!Object.keys(values).length) return fail(res,400,"No editable fields were supplied.");
+      const referenceError=await referencesBelongToSchool(db,req.school.id,values,config.table);if(referenceError)return fail(res,400,referenceError);
       const {data,error}=await db.from(config.table).update(values).eq("school_id",req.school.id).eq("id",req.params.id).select("*").maybeSingle();
       if(error||!data) return fail(res,404,"Record not found in this school.");
       audit(req,"update",key,data.id); res.json({item:data});
