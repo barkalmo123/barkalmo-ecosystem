@@ -2,6 +2,14 @@
   "schemaVersion": "1.0.0",
   "services": [
     {
+      "id": "main-platform",
+      "name": "Barkalmo Digital Ecosystem",
+      "description": "Central Barkalmo platform and service directory.",
+      "status": "available",
+      "integrationMode": "native",
+      "publicUrl": "https://barkalmo.co.ke/"
+    },
+    {
       "id": "hybrid-cyber",
       "name": "Hybrid Cyber Services",
       "category": "cyber",
