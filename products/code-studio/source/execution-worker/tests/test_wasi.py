@@ -23,7 +23,7 @@ class WasiExecutionTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("go"), "Go toolchain is not installed in this test environment")
     def test_go_program_compiles_and_runs(self):
-        result = execute_go('package main\nfunc main() { println("hello from Go") }')
+        result = execute_go('package main\nimport "fmt"\nfunc main() { fmt.Println("hello from Go") }')
         self.assertEqual(result["status"], "completed", result["compile_output"] + result["message"])
         self.assertIn("hello from Go", result["stdout"])
 
