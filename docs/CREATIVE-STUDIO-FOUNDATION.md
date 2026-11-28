@@ -11,7 +11,7 @@ Status: **browser-based creative workspace expanded; cloud storage and productio
 - Canvas size presets for social posts, stories, presentations and A4 posters.
 - Drag-to-position layers, layer selection, duplicate, reorder, delete, undo and redo.
 - Browser-local save / restore and PNG / SVG export.
-- Account-owned cloud save / restore for CV drafts and layered designs using the existing project version API; imported images are compressed before inclusion in a project snapshot.
+- Account-owned cloud save / restore for CV drafts and layered designs using the existing project version API; imported images are compressed before inclusion in a project snapshot. Cloud saves require the configured Website Builder project plan; snapshots above the project size limit must be exported locally until a dedicated media library is added.
 
 ## Production work still required
 
