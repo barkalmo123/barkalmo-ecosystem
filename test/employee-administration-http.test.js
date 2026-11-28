@@ -7,7 +7,7 @@ const json=value=>new TextEncoder().encode(JSON.stringify(value));
 const identity={subject:"account_verified"};
 const base={identity,requestId:"request-hr-001",search:"",method:"GET",pathname:"/v1/hr/employees",body:null};
 test("HR routes declare protected capabilities",()=>{
- assert.equal(hrAdministrationRoutes.length,5);
+ assert.equal(hrAdministrationRoutes.length,8);
  assert.ok(hrAdministrationRoutes.every(r=>r.authenticationRequired&&r.productId==="hr"));
 });
 test("employee directory uses service-side scope and returns safe data",async()=>{
@@ -30,13 +30,13 @@ test("employee creation derives actor from verified identity",async()=>{
 });
 test("lifecycle endpoint requires optimistic version",async()=>{
  const dispatch=createHrAdministrationDispatch({employeeOperations:{changeEmploymentStatus:async()=>({id:"e1"})}});
- const response=await dispatch(hrAdministrationRoutes[2],{...base,method:"PATCH",pathname:"/v1/hr/employees/e1/lifecycle",body:json({status:"terminated",effectiveAt:"2026-11-25",reason:"Exit"})});
+ const response=await dispatch(hrAdministrationRoutes.find(r=>r.id==="hr-employee-lifecycle"),{...base,method:"PATCH",pathname:"/v1/hr/employees/e1/lifecycle",body:json({status:"terminated",effectiveAt:"2026-11-25",reason:"Exit"})});
  assert.equal(response.status,400);
 });
 test("payroll submission accepts only an audit reason",async()=>{
  let input;
  const dispatch=createHrAdministrationDispatch({employeeOperations:{submitPayrollForApproval:async x=>{input=x;return {id:x.payrollId,status:"pending_approval"};}}});
- const response=await dispatch(hrAdministrationRoutes[4],{...base,method:"POST",pathname:"/v1/hr/payroll/pay_1/submit",body:json({reason:"Reviewed"})});
+ const response=await dispatch(hrAdministrationRoutes.find(r=>r.id==="hr-payroll-submit"),{...base,method:"POST",pathname:"/v1/hr/payroll/pay_1/submit",body:json({reason:"Reviewed"})});
  assert.equal(response.status,200);assert.equal(input.payrollId,"pay_1");assert.equal(input.actor.accountId,"account_verified");
 });
 test("missing verified identity is rejected",async()=>{
