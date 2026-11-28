@@ -6,7 +6,7 @@ const request=(method,pathname,body,identity={subject:"verified-account-uuid"})=
 test("runtime submission uses verified identity and keeps worker token server-side",async()=>{
  let call;const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:"https://worker.example",BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async(url,options)=>{call={url,options};return new Response(JSON.stringify({job_id:"123e4567-e89b-12d3-a456-426614174000",status:"completed"}),{status:200});}});
  const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"cpp",source:"int main(){}"}));
- assert.equal(response.status,200);assert.equal((await response.json()).jobToken,"123e4567-e89b-12d3-a456-426614174000");
+ assert.equal(response.status,202);assert.equal((await response.json()).jobToken,"123e4567-e89b-12d3-a456-426614174000");
  assert.equal(call.url,"https://worker.example/v1/jobs");assert.equal(call.options.headers.authorization,"Bearer private");
  assert.equal(JSON.parse(call.options.body).owner_id,"verified-account-uuid");
 });
