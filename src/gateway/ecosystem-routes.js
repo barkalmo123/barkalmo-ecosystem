@@ -7,6 +7,7 @@ import { careersGatewayRoutes } from "./careers-routes.js";
 import { hybridCyberRoutes } from "./hybrid-cyber-routes.js";
 import { customerCareRoutes } from "./customer-care-routes.js";
 import { websiteBuilderRoutes } from "./website-builder-routes.js";
+import { lmsSchoolAdminRoutes } from "./lms-school-admin-routes.js";
 import { professionalServicesRoutes } from "./professional-services-routes.js";
 import { academyRoutes } from "./academy-routes.js";
 import { academyBillingRoutes } from "./academy-billing-routes.js";
@@ -83,6 +84,7 @@ const routeDispatcherIds = Object.freeze({
   "hr-exit-directory":"hrEmployeeExit","hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit","hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit","hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit",
   "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce","checkout-stk-push":"merchantDarajaPayments","daraja-stk-callback":"merchantDarajaPayments","commerce-payment-module-settings":"commercePayments","merchant-commerce-api":"merchantCommerce","merchant-payment-settings":"merchantPaymentSettings","merchant-onboarding-api":"merchantOnboarding","merchant-fulfilment-settings":"merchantFulfilment","commerce-admin-catalogue":"commerceCatalogueAdmin","commerce-merchant-payment-account-review":"commerceMerchantPaymentReview","customer-commerce-api":"commerce","merchant-product-reviews-api":"commerce","public-product-reviews-api":"commerce",
   "website-builder-projects":"websiteBuilder","website-builder-assets":"websiteBuilder","website-builder-publication":"websiteBuilder","website-builder-admin-publications":"websiteBuilder","website-builder-admin-publication-action":"websiteBuilder",
+  "lms-school-admin-directory":"lmsSchoolAdmin","lms-school-admin-actions":"lmsSchoolAdmin","lms-school-admin-plans":"lmsSchoolAdmin",
   "academy-public-catalogue":"academy","academy-enrollments":"academy","academy-learner-billing":"academyBilling","academy-payment-initialize":"academyBilling","academy-payment-verify":"academyBilling","academy-paystack-webhook":"academyBilling","academy-admin-billing-settings":"academyBilling",
   "academy-admin-billing-payments":"academyBilling","academy-course-content":"academy","academy-progress":"academy",
   "academy-payment-submissions":"academy","academy-admin-enrollment-queue":"academyEnrollmentOperations","academy-admin-enrollment-quote":"academyEnrollmentOperations","academy-admin-payment-review":"academyEnrollmentOperations","academy-tutor-assessments":"academyAssessments","academy-tutor-assessment-reviews":"academyAssessments","academy-tutor-question-bank":"academyAssessments","academy-tutor-assessment-publish":"academyAssessments","academy-learner-assessments":"academyAssessments","academy-learner-assessment-attempt":"academyAssessments",
