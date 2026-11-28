@@ -154,7 +154,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     if(error) return fail(res,400,"School plan could not be saved.");
     res.json({ok:true,plan:data});
   });
-  app.get("/api/schools/:schoolId/access",signedIn,tenant([],false),async(req,res)=>{
+  app.get("/api/schools/:schoolId/access",signedIn,tenant([],false,"lms:workspace:read"),async(req,res)=>{
     res.json({school:{id:req.school.id,name:req.school.name,status:req.school.status},membership:req.schoolMembership,entitlement:req.schoolEntitlement});
   });
   app.post("/api/schools/:schoolId/subscription/initialize",signedIn,async(req,res)=>{
@@ -243,16 +243,30 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     if(error||!data)return fail(res,404,"School member not found.");
     audit(req,"remove member","school_memberships",req.params.userId);res.json({ok:true});
   });
-  app.get("/api/schools/:schoolId/workspace",signedIn,tenant([],true),async(req,res)=>{
-    const [{data:classes},{data:subjects},{data:years},{data:students},{data:staff},{data:entitlements}] = await Promise.all([
-      db.from("school_classes").select("id,name,level,stream,active").eq("school_id",req.school.id).order("name"),
-      db.from("school_subjects").select("id,code,name,level,active").eq("school_id",req.school.id).order("name"),
-      db.from("school_academic_years").select("*").eq("school_id",req.school.id).order("starts_on",{ascending:false}),
-      db.from("school_students").select("id,admission_number,first_name,last_name,class_id,status").eq("school_id",req.school.id).limit(1000),
-      db.from("school_staff").select("id,staff_number,first_name,last_name,email,job_title,department,status").eq("school_id",req.school.id).limit(500),
-      db.from("school_entitlements").select("plan_code,source,status,starts_at,ends_at,agreement_reference").eq("school_id",req.school.id).eq("status","active").order("created_at",{ascending:false}).limit(1)
+  app.patch("/api/schools/:schoolId/profile",signedIn,tenant(["owner","school_admin"],true,"lms:school:profile:write"),async(req,res)=>{
+    const fields=["name","legal_name","registration_number","school_type","curriculum","county","town","address","phone","email","website"];
+    const values=clean(req.body,fields);
+    if(values.name!==undefined&&(typeof values.name!=="string"||values.name.trim().length<3||values.name.length>180))return fail(res,400,"School name must contain 3–180 characters.");
+    if(values.email!==undefined&&!validEmail(values.email))return fail(res,400,"Enter a valid institution email.");
+    for(const [key,value] of Object.entries(values))if(typeof value==="string")values[key]=value.trim().slice(0,key==="address"?240:180);
+    if(!Object.keys(values).length)return fail(res,400,"No institution profile fields were supplied.");
+    values.updated_at=new Date().toISOString();
+    const {data,error}=await db.from("schools").update(values).eq("id",req.school.id).select("*").single();
+    if(error)return fail(res,400,"Institution profile could not be updated.");
+    audit(req,"update","school_profile",req.school.id,{fields:Object.keys(values)});
+    res.json({school:data});
+  });
+  app.get("/api/schools/:schoolId/workspace",signedIn,tenant([],true,"lms:workspace:read"),async(req,res)=>{
+    const [classes,subjects,years,students,staff]=await Promise.all([
+      db.from("school_classes").select("id",{count:"exact",head:true}).eq("school_id",req.school.id),
+      db.from("school_subjects").select("id",{count:"exact",head:true}).eq("school_id",req.school.id),
+      db.from("school_academic_years").select("id",{count:"exact",head:true}).eq("school_id",req.school.id),
+      db.from("school_students").select("id",{count:"exact",head:true}).eq("school_id",req.school.id),
+      db.from("school_staff").select("id",{count:"exact",head:true}).eq("school_id",req.school.id)
     ]);
-    res.json({school:req.school,membership:req.schoolMembership,entitlement:req.schoolEntitlement,classes:classes||[],subjects:subjects||[],academicYears:years||[],students:students||[],staff:staff||[],entitlements:entitlements||[]});
+    if([classes,subjects,years,students,staff].some(x=>x.error))return fail(res,500,"Could not load school workspace summary.");
+    res.json({school:req.school,membership:req.schoolMembership,entitlement:req.schoolEntitlement,
+      counts:{classes:classes.count||0,subjects:subjects.count||0,academicYears:years.count||0,students:students.count||0,staff:staff.count||0}});
   });
 
   for (const [key,config] of Object.entries(RESOURCES)) {
