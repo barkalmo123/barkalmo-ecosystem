@@ -9,7 +9,7 @@ const RESERVED_LABELS = new Set([
 export function normalizeHostname(input) {
   if (typeof input !== "string" || !input.trim()) throw new TypeError("Hostname is required.");
   const value = input.trim().toLowerCase().replace(/\.$/, "");
-  if (value.length > 253 || value.includes("://") || /[\\s/@?#%\\\\]/.test(value)) {
+  if (value.length > 253 || value.includes("://") || /[\s/@?#%\\]/.test(value)) {
     throw new TypeError("Hostname is not valid.");
   }
   let hostname;
