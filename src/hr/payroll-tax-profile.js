@@ -11,20 +11,21 @@ const fields=Object.freeze([
  "postRetirementMedicalMinor","mortgageInterestMinor","insurancePremiumMinor",
  "taxableCashAllowancesMinor","bonusCommissionMinor","taxableCarBenefitMinor",
  "taxableHousingBenefitMinor","taxableLoanBenefitMinor","taxableMealBenefitMinor",
- "otherTaxableBenefitsMinor"
+ "otherTaxableBenefitsMinor","educationPolicyMaturityYears"
 ]);
 function normalize(input){
  if(!input||typeof input!=="object"||Array.isArray(input))fail("INVALID_TAX_PROFILE","A tax profile object is required.");
  if(!enums.residencyStatus.includes(input.residencyStatus))fail("INVALID_TAX_PROFILE","Select resident or non-resident tax status.");
  const out={residencyStatus:input.residencyStatus};
- for(const key of fields){const v=input[key]??0;if(!amount(v))fail("INVALID_TAX_PROFILE",key+" must be a non-negative whole number of KES minor units.");out[key]=v;}
+ for(const key of fields){const v=input[key]??0;if(key==="educationPolicyMaturityYears"){if(!Number.isSafeInteger(v)||v<0||v>60)fail("INVALID_TAX_PROFILE","Education policy maturity must be between 0 and 60 years.");}else if(!amount(v))fail("INVALID_TAX_PROFILE",key+" must be a non-negative whole number of KES minor units.");out[key]=v;}
  for(const key of ["pensionSchemeRegistered","mortgageLenderQualifies","pwdExemptionClaimed"]){if(typeof input[key]!=="boolean")fail("INVALID_TAX_PROFILE",key+" must be true or false.");out[key]=input[key];}
  if(!enums.insurancePolicyType.includes(input.insurancePolicyType??"none")||!enums.insuranceBeneficiary.includes(input.insuranceBeneficiary??"none"))fail("INVALID_TAX_PROFILE","Insurance policy details are invalid.");
  out.insurancePolicyType=input.insurancePolicyType??"none";out.insuranceBeneficiary=input.insuranceBeneficiary??"none";
  for(const key of ["pwdEvidenceReference","pensionEvidenceReference","mortgageEvidenceReference","insuranceEvidenceReference","postRetirementMedicalEvidenceReference"]){const v=input[key]??"";if(typeof v!=="string"||v.length>160)fail("INVALID_TAX_PROFILE",key+" must be a short evidence reference.");out[key]=v.trim();}
- if(out.employeePensionContributionMinor>0&&!out.pensionSchemeRegistered)fail("INVALID_TAX_PROFILE","Registered pension status must be confirmed before claiming a pension deduction.");
+ if((out.employeePensionContributionMinor>0||out.employerPensionContributionMinor>0)&&!out.pensionSchemeRegistered)fail("INVALID_TAX_PROFILE","Registered pension status must be confirmed before claiming a pension deduction.");
  if(out.mortgageInterestMinor>0&&!input.mortgageLenderQualifies)fail("INVALID_TAX_PROFILE","Mortgage interest can only be declared for a qualifying lender.");
  if(out.insurancePremiumMinor>0&&(out.insurancePolicyType==="none"||out.insuranceBeneficiary==="none"))fail("INVALID_TAX_PROFILE","Insurance policy type and beneficiary are required.");
+ if(out.insurancePolicyType==="education"&&out.insurancePremiumMinor>0&&out.educationPolicyMaturityYears<10)fail("INVALID_TAX_PROFILE","Education policies must have a maturity period of at least 10 years to claim insurance relief.");
  return out;
 }
 export function createPayrollTaxProfileService({employeeRepository,domainRepository,authorization,scopeResolver,audit,clock=()=>new Date()}={}){
