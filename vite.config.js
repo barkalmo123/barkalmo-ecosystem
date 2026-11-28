@@ -39,6 +39,8 @@ export default defineConfig({
         "hr-workspace.html",
         "hr-onboarding.html",
         "hr-payroll-inputs.html",
+        "hr-payroll-tax-profile.html",
+        "hr-payroll-tax-review.html",
         "candidate-workspace.html",
         "builder.html",
         "service-request.html",
