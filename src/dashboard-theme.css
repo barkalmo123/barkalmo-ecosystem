@@ -42,3 +42,44 @@ button,input,select,textarea{font:inherit}
 @media(max-width:900px){:where(.layout,.shell):has(> .sidebar),:where(.layout,.shell):has(> .side){grid-template-columns:1fr!important}:where(.sidebar,.side){border-radius:0 0 24px 24px!important;border:1px solid var(--bk-line)!important;padding:14px!important;position:relative;height:auto;max-height:38vh;overflow:auto}:where(.sidebar,.side) .nav{display:flex;overflow-x:auto;gap:6px}:where(.sidebar,.side) .nav a,:where(.sidebar,.side) .nav button{white-space:nowrap}}
 @media(max-width:600px){:where(.card,.panel,.stat,.module){border-radius:16px!important}:where(.topbar,.top){padding-left:15px!important;padding-right:15px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Shared dashboard composition layer.
+   This standardizes layout and component treatment only; brand colour tokens above
+   remain the source of truth for every product and role workspace. */
+:where(.layout,.shell){min-height:100vh;align-items:stretch}
+:where(.main,.content){padding:clamp(18px,2.4vw,34px)!important;max-width:none!important;width:100%;margin:0!important}
+:where(.main,.content)>:where(header,.topbar,.top){margin-bottom:20px}
+:where(.topbar,.top,.bar){min-height:66px;padding:13px 18px;border:1px solid var(--bk-line)!important;border-radius:16px!important;box-shadow:var(--bk-shadow)}
+:where(.main,.content) :where(h1){font-size:clamp(24px,2.2vw,34px);letter-spacing:-.045em;line-height:1.15;margin:5px 0 8px}
+:where(.main,.content) :where(h2){font-size:clamp(16px,1.35vw,20px);letter-spacing:-.025em}
+:where(.main,.content) :where(.hero,.page-head,.heading,.intro){margin:0 0 20px}
+:where(.main,.content) :where(.grid,.cards,.metrics,.stats,.kpis,.tiles){gap:14px}
+:where(.main,.content) :where(.card,.panel,.stat,.tile,.module,.role,.tablewrap,.table-wrap,.status,.notice,.banner){padding:clamp(15px,1.6vw,22px);border-radius:18px!important}
+:where(.main,.content) :where(.card,.stat,.tile,.metric) :where(strong,.value,.number){font-size:clamp(21px,2vw,29px);font-weight:800;letter-spacing:-.035em}
+:where(.main,.content) :where(.card,.stat,.tile,.metric) :where(small,.label,.caption){font-size:11px;line-height:1.5;color:var(--bk-muted)}
+:where(.main,.content) :where(.section,.workspace-section){margin:18px 0}
+:where(.main,.content) :where(.section-head,.panel-head,.card-head){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+:where(.main,.content) :where(table){width:100%;border-collapse:separate;border-spacing:0;overflow:hidden}
+:where(.main,.content) :where(th,td){padding:12px 13px;vertical-align:middle}
+:where(.main,.content) :where(th){font-size:10px;font-weight:750;letter-spacing:.065em;text-transform:uppercase}
+:where(.main,.content) :where(.scroll,.tablewrap,.table-wrap){overflow:auto;max-width:100%}
+:where(.main,.content) :where(.toolbar,.filters,.actions,.formrow){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+:where(.main,.content) :where(.empty,.empty-state){padding:30px 18px;text-align:center;border:1px dashed var(--bk-line);border-radius:16px}
+:where(.main,.content) :where(.muted,.subtle,.hint){color:var(--bk-muted)}
+:where(.main,.content) :where(.chart,.chart-panel,.visualization){min-width:0;overflow:hidden;border-radius:16px}
+:where(.main,.content) :where(.pill,.badge,.tag,.state){display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+:where(.sidebar,.side){z-index:5}
+:where(.sidebar,.side) :where(.nav a,.nav button,.nav-link){min-height:40px}
+:where(button,a,input,select,textarea){transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+@media(max-width:900px){
+ :where(.layout,.shell):has(> .sidebar),:where(.layout,.shell):has(> .side){grid-template-columns:1fr!important}
+ :where(.main,.content){padding:17px!important}
+ :where(.main,.content) :where(.grid,.cards,.metrics,.stats,.kpis,.tiles){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ :where(.main,.content){padding:13px!important}
+ :where(.main,.content) :where(.grid,.cards,.metrics,.stats,.kpis,.tiles){grid-template-columns:1fr}
+ :where(.topbar,.top,.bar){border-radius:13px!important;padding:11px 13px}
+ :where(.main,.content) :where(.card,.panel,.stat,.tile,.module){padding:15px}
+}
