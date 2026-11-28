@@ -1,5 +1,5 @@
-const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_-]*)+$/;
-const VERSION_PATTERN = /^\\d+\\.\\d+\\.\\d+$/;
+const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9_-]*)+$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 
 export function validateEventEnvelope(event) {
   const errors = [];
