@@ -664,6 +664,7 @@ function App() {
   const executionCancelledRef = useRef(false);
   const executionAbortRef = useRef(null);
   const executionModeRef = useRef("browser");
+  const cloudJobRef = useRef(null);
     const [runtimes, setRuntimes] =
   useState([]);
 
@@ -1379,17 +1380,27 @@ const [backendReady, setBackendReady] =
 }
 
 
-function stopCode() {
+async function stopCode() {
   if (!running) return;
   executionCancelledRef.current = true;
-  executionAbortRef.current?.abort();
-  setExecutionOutput(previous => [...previous, "Execution stopped by user."]);
   const mode = executionModeRef.current;
-  addTerminal(mode === "browser"
-    ? "■ Stop requested. The isolated browser worker is being terminated."
-    : mode === "cloud"
-      ? "■ Local polling stopped. The remote cloud job may continue until its worker timeout; remote cancellation is not yet connected."
+  const jobToken = cloudJobRef.current;
+  executionAbortRef.current?.abort();
+  setExecutionOutput(previous => [...previous, "Execution stop requested."]);
+  if (mode === "cloud" && jobToken && cloudToken) {
+    try {
+      const result = await cloudApi.cancelRuntimeJob(cloudToken, jobToken);
+      addTerminal(result?.cancelled ? "■ Remote cloud process terminated." : "■ Cloud job is no longer running.");
+    } catch (error) {
+      addTerminal("⚠ Remote cancellation could not be confirmed: " + (error?.message || String(error)));
+    }
+  } else if (mode === "cloud") {
+    addTerminal("⚠ Cloud submission has not returned a job ID yet; cancellation will be retried when the job ID is available.");
+  } else {
+    addTerminal(mode === "browser"
+      ? "■ Stop requested. The isolated browser execution was interrupted."
       : "■ Stop requested. The native desktop command cannot yet be terminated by the current desktop bridge.");
+  }
 }
 
 async function runCode() {
@@ -1454,6 +1465,11 @@ async function runCode() {
         files: projectFiles
       }, executionController.signal);
       if (!submitted?.jobToken) throw new Error("Barkalmo Cloud did not return a valid execution job token.");
+      cloudJobRef.current = submitted.jobToken;
+      if (executionCancelledRef.current) {
+        await cloudApi.cancelRuntimeJob(cloudToken, submitted.jobToken).catch(() => {});
+        return;
+      }
 
       const deadline = Date.now() + 35_000;
       let cloudResult = null;
@@ -1518,6 +1534,7 @@ async function runCode() {
     }
   } finally {
     if (executionAbortRef.current === executionController) executionAbortRef.current = null;
+    cloudJobRef.current = null;
     executionModeRef.current = "browser";
     setRunning(false);
   }
