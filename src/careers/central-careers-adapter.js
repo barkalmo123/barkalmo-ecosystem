@@ -36,6 +36,20 @@ async function queueCareersNotification(client,{applicationId,eventKey,eventType
  [eventKey,applicationId,eventType,email,recipient.rows[0].display_name||null,subject,textBody.slice(0,5000)]);
  return true;
 }
+async function queueRecruiterNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
+ const recipients=await client.query(`select distinct a.id as account_id,a.email
+  from identity_private.accounts a
+  join access_private.role_assignments ra on ra.account_id=a.id and ra.revoked_at is null
+  join access_private.role_capabilities rc on rc.role_id=ra.role_id
+  where rc.capability_key in ('careers:recruitment:manage','admin:careers:manage')
+   and a.status='active' and a.verified_at is not null and a.email is not null`);
+ for(const recipient of recipients.rows||[]){
+  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
+   values($1,$2::uuid,$3,$4,null,$5,$6) on conflict(event_key) do nothing`,
+  [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,subject,textBody.slice(0,5000)]);
+ }
+ return (recipients.rows||[]).length>0;
+}
 export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
@@ -222,6 +236,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
       if(!transitions[row.stage]?.includes(b.stage)){await client.query("rollback");return fail(409,"INVALID_STAGE_TRANSITION","This application cannot move from "+row.stage+" to "+b.stage+".");}
       const updated=await client.query("update careers_private.applications set stage=$2,version=version+1,updated_at=now() where id=$1 and version=$3 returning id,stage,version,updated_at",[stageChange[1],b.stage,b.expectedVersion]);
       await client.query("insert into careers_private.application_stage_history(application_id,previous_stage,next_stage,actor_id,internal_note) values($1,$2,$3,$4,$5)",[stageChange[1],row.stage,b.stage,adminId,str(b.note)?b.note.trim().slice(0,2000):null]);
+      await queueCareersNotification(client,{applicationId:stageChange[1],eventKey:"application:"+stageChange[1]+":stage:"+updated.rows[0].version,eventType:"application_stage_changed",subject:"Your Barkalmo application has been updated",textBody:"Your application has moved from "+row.stage.replaceAll("_"," ")+" to "+b.stage.replaceAll("_"," ")+". Sign in to your candidate workspace for the latest status."});
       await client.query("commit");
       return reply(200,{data:updated.rows[0]});
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
@@ -268,6 +283,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      if(body.response==="accepted"){
       const created=await client.query("insert into careers_private.hire_handoffs(application_id,offer_id,applicant_id,status) values($1,$2,$3,'awaiting_hr_routing') on conflict(offer_id) do update set updated_at=now() returning id,status",[current.rows[0].application_id,row.id,accountId]);
       handoff=created.rows[0]||null;
+      await queueRecruiterNotification(client,{applicationId:current.rows[0].application_id,eventKey:"offer:"+row.id+":accepted",eventType:"offer_accepted",subject:"A Barkalmo employment offer was accepted",textBody:"A candidate has accepted an employment offer. Review the hire handoff in the recruiter workspace and coordinate routing to HR."});
      }
      await client.query("commit");return reply(200,{data:{...saved.rows[0],hireHandoff:handoff}});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
@@ -308,6 +324,8 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      if(!vacancy.rowCount){await client.query("rollback");return fail(409,"VACANCY_CLOSED","This vacancy is no longer accepting applications.");}
      const inserted=await client.query("insert into careers_private.applications(vacancy_id,applicant_id,profile_snapshot,answers) values($1,$2,$3::jsonb,$4::jsonb) on conflict(vacancy_id,applicant_id) do nothing returning id,stage,version,submitted_at",[body.vacancyId,accountId,JSON.stringify(p),JSON.stringify(body.answers)]);
      if(!inserted.rowCount){await client.query("rollback");return fail(409,"DUPLICATE_APPLICATION","You have already applied for this vacancy.");}
+     await queueCareersNotification(client,{applicationId:inserted.rows[0].id,eventKey:"application:"+inserted.rows[0].id+":submitted",eventType:"application_submitted",subject:"Your Barkalmo application was received",textBody:"Your application has been received and added to the recruitment pipeline. Sign in to your candidate workspace to follow its progress."});
+     await queueRecruiterNotification(client,{applicationId:inserted.rows[0].id,eventKey:"application:"+inserted.rows[0].id+":submitted",eventType:"application_submitted",subject:"New Barkalmo Careers application",textBody:"A new application has been submitted. Open the recruiter workspace to review the candidate profile and job-related evidence."});
      await client.query("commit");return reply(201,{data:inserted.rows[0]});
     }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release?.();}
    }
