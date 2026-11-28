@@ -114,3 +114,24 @@ test("candidate CV upload route delegates to the shared private file service",as
  const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/me/cv/upload-url",body:new TextEncoder().encode(JSON.stringify({fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:1024}))}));
  assert.equal(response.status,201);assert.equal(received.ownerId,id);assert.equal((await response.json()).data.fileId,"cv1");
 });
+
+test("new applications queue candidate and recruiter notifications through the shared outbox",async()=>{
+ const statements=[];
+ const client={async query(sql,values=[]){statements.push({sql,values});
+  if(sql.includes("select profile from careers_private.candidate_profiles"))return {rows:[{profile:{personal:{fullName:"Candidate",email:"candidate@example.com"},education:"BSc",professional:{summary:"Analyst"},experience:"2 years",skills:["SQL"]}}],rowCount:1};
+  if(sql.includes("select id from careers_private.vacancies"))return {rows:[{id:"v1"}],rowCount:1};
+  if(sql.includes("insert into careers_private.applications"))return {rows:[{id:"app1",stage:"submitted",version:1,submitted_at:new Date()}],rowCount:1};
+  if(sql.includes("select u.email"))return {rows:[{email:"candidate@example.com",display_name:"Candidate"}],rowCount:1};
+  if(sql.includes("select distinct a.id as account_id"))return {rows:[{account_id:"recruiter-1",email:"recruiter@example.com"}],rowCount:1};
+  return {rows:[],rowCount:1};
+ },release(){}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>client};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/applications",body:new TextEncoder().encode(JSON.stringify({vacancyId:"v1",answers:{}}))}));
+ assert.equal(response.status,201);
+ const notifications=statements.filter(x=>x.sql.includes("insert into careers_private.notification_outbox"));
+ assert.equal(notifications.length,2);
+ assert.ok(notifications.some(x=>x.values[3]==="candidate@example.com"));
+ assert.ok(notifications.some(x=>x.values[3]==="recruiter@example.com"));
+ assert.ok(statements.some(x=>x.sql==="commit"));
+});
