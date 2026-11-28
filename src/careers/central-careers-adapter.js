@@ -7,6 +7,31 @@ const PROFILE_KEYS=new Set(["personal","education","professional","experience","
 const safeProfile=profile=>{const out={};for(const k of PROFILE_KEYS)if(profile?.[k]!==undefined)out[k]=profile[k];return out;};
 const readiness=profile=>{const p=profile||{},personal=p.personal||{};return {readyForApplications:!!(str(personal.fullName||personal.name)&&str(personal.email)&&str(p.education)&&str(p.professional?.summary||p.professional)&&str(p.experience)&&str(p.skills)),missingRequired:[...(!str(personal.fullName||personal.name)?["Full name"]:[]),...(!str(personal.email)?["Email"]:[]),...(!str(p.education)?["Education"]:[]),...(!str(p.professional?.summary||p.professional)?["Professional summary"]:[]),...(!str(p.experience)?["Experience"]:[]),...(!str(p.skills)?["Skills"]:[])]};};
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
+async function queueCareersNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
+ const recipient=await client.query(`select u.email,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as display_name
+  from careers_private.applications a join identity_private.accounts u on u.id=a.applicant_id::text
+  left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id
+  where a.id=$1::uuid and u.status='active' and u.verified_at is not null limit 1`,[applicationId]);
+ const email=recipient.rows?.[0]?.email;if(!str(email))return false;
+ await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
+  values($1,$2::uuid,$3,$4,$5,$6,$7) on conflict(event_key) do nothing`,
+ [eventKey,applicationId,eventType,email,recipient.rows[0].display_name||null,subject,textBody.slice(0,5000)]);
+ return true;
+}
+async function queueRecruiterNotification(client,{applicationId,eventKey,eventType,subject,textBody}){
+ const recipients=await client.query(`select distinct a.id as account_id,a.email
+  from identity_private.accounts a
+  join access_private.role_assignments ra on ra.account_id=a.id and ra.revoked_at is null
+  join access_private.role_capabilities rc on rc.role_id=ra.role_id
+  where rc.capability_key in ('careers:recruitment:manage','admin:careers:manage')
+   and a.status='active' and a.verified_at is not null and a.email is not null`);
+ for(const recipient of recipients.rows||[]){
+  await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
+   values($1,$2::uuid,$3,$4,null,$5,$6) on conflict(event_key) do nothing`,
+  [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,subject,textBody.slice(0,5000)]);
+ }
+ return (recipients.rows||[]).length>0;
+}
 export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
