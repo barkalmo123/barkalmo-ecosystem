@@ -9,10 +9,10 @@ const tenant=fs.readFileSync("products/lms-school/source/tenant-management.cjs",
 const server=fs.readFileSync("products/lms-school/source/server.js","utf8");
 const nav=fs.readFileSync("src/admin/navigation.js","utf8");
 test("Central LMS administration routes require product-management capability",()=>{
- assert.match(routes,/authenticationRequired:true/);assert.match(routes,/admin:products:manage/);
+ assert.match(routes,/authenticationRequired:true/);assert.match(routes,/admin:products:manage/);assert.match(routes,/lms-school-admin-users/);assert.match(routes,/lms-school-admin-user-approve/);
  assert.match(ecosystem,/lms-school-admin-directory":"lmsSchoolAdmin"/);
  assert.match(adapters,/createLmsSchoolAdminDispatch/);
- assert.match(nav,/lms-school-admin-directory/);
+ assert.match(nav,/lms-school-admin-directory/);assert.match(nav,/lms-school-admin-user-approve/);
 });
 test("LMS internal admin bridge validates a shared secret and a UUID actor",()=>{
  assert.match(tenant,/constantTimeStringEqual/);assert.match(tenant,/x-barkalmo-lms-bridge-secret/);
