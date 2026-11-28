@@ -31,5 +31,6 @@ $('reset').addEventListener('click',()=>{if(workspace){fillForm(workspace.profil
 for(const id of fields)$(id).addEventListener('input',()=>{dirty=true;$('save-state').textContent='Unsaved changes';renderProfile(readForm())});
 $('matches').addEventListener('click',async e=>{const button=e.target.closest('[data-apply]');if(!button)return;button.disabled=true;try{await api('/api/careers/applications',{method:'POST',body:JSON.stringify({vacancyId:button.dataset.apply,answers:{}})});$('notice').textContent='Application submitted successfully.';await load()}catch(error){$('notice').textContent=error.message;button.disabled=false}});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('barkalmo-careers-profile-updated',e=>{const saved=e.detail;if(!saved?.profile)return;version=saved.version;workspace={...workspace,profile:saved.profile,profileVersion:saved.version};fillForm(saved.profile);renderProfile(saved.profile);$('save-state').textContent='Saved';dirty=false;});
 load();
 </script><script type="module" src="/src/careers/candidate-cv-ui.js"></script></body></html>
