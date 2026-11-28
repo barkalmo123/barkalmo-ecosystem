@@ -1,0 +1,159 @@
+const crypto = require("crypto");
+
+const RESOURCES = Object.freeze({
+  classes: { table: "school_classes", roles: ["owner","school_admin","principal","registrar","teacher"], fields: ["name","level","stream","capacity","class_teacher_id","active"] },
+  subjects: { table: "school_subjects", roles: ["owner","school_admin","principal","teacher"], fields: ["code","name","level","category","active"] },
+  feeStructures: { table: "school_fee_structures", roles: ["owner","school_admin","principal","bursar"], fields: ["name","class_id","academic_year_id","term_id","currency","amount","due_on","active"] },
+  academicYears: { table: "school_academic_years", roles: ["owner","school_admin","principal"], fields: ["name","starts_on","ends_on","is_current"] },
+  terms: { table: "school_terms", roles: ["owner","school_admin","principal"], fields: ["academic_year_id","name","starts_on","ends_on"] },
+  students: { table: "school_students", roles: ["owner","school_admin","principal","registrar","teacher"], fields: ["admission_number","first_name","last_name","other_names","date_of_birth","gender","class_id","guardian_name","guardian_email","guardian_phone","status"] },
+  staff: { table: "school_staff", roles: ["owner","school_admin","principal"], fields: ["user_id","staff_number","first_name","last_name","email","phone","job_title","department","status"] },
+  attendance: { table: "school_attendance", roles: ["owner","school_admin","principal","teacher"], fields: ["student_id","class_id","attendance_date","status","notes"] },
+  assessments: { table: "school_assessments", roles: ["owner","school_admin","principal","teacher"], fields: ["title","subject_id","class_id","assessment_type","max_score","due_on"] },
+  results: { table: "school_results", roles: ["owner","school_admin","principal","teacher"], fields: ["assessment_id","student_id","score","feedback"] },
+  invoices: { table: "school_invoices", roles: ["owner","school_admin","principal","bursar"], fields: ["student_id","fee_structure_id","invoice_number","amount","balance","currency","due_on","status"] }
+});
+const SUPERADMIN = "superadmin";
+const slugify = value => String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48);
+const clean = (body, fields) => Object.fromEntries(fields.filter(k => body && Object.prototype.hasOwnProperty.call(body,k)).map(k => [k,body[k]]));
+const fail = (res, status, error) => res.status(status).json({ error });
+const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || "").trim());
+const validUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+
+function mountSchoolManagementRoutes({ app, db, auth }) {
+  const signedIn = auth;
+  const superadmin = (req,res,next) => req.u?.role === SUPERADMIN ? next() : fail(res,403,"Superadmin permission required.");
+  const activeEntitlement = async schoolId => {
+    const {data,error}=await db.from("school_entitlements").select("id,plan_code,status,ends_at,limits")
+      .eq("school_id",schoolId).eq("status","active").order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(error) throw error;
+    if(!data || (data.ends_at && new Date(data.ends_at).getTime() < Date.now())) return null;
+    return data;
+  };
+  const membership = async (req, schoolId) => {
+    if(req.u?.role===SUPERADMIN) return {role:SUPERADMIN,permissions:["*"]};
+    const {data,error}=await db.from("school_memberships").select("role,permissions,status")
+      .eq("school_id",schoolId).eq("user_id",req.u.id).eq("status","active").maybeSingle();
+    if(error) throw error;
+    return data || null;
+  };
+  const tenant = (allowed=[], requireEntitlement=true) => async (req,res,next) => {
+    try {
+      const schoolId=String(req.params.schoolId||"");
+      if(!validUuid(schoolId)) return fail(res,400,"A valid school ID is required.");
+      const member=await membership(req,schoolId);
+      if(!member) return fail(res,403,"You are not a member of this school.");
+      if(member.role!==SUPERADMIN && allowed.length && !allowed.includes(member.role)) return fail(res,403,"Your school role cannot perform this action.");
+      const {data:school,error}=await db.from("schools").select("*").eq("id",schoolId).maybeSingle();
+      if(error) throw error;
+      if(!school || school.status!=="active") return fail(res,403,"This school workspace is not active.");
+      const entitlement=await activeEntitlement(schoolId);
+      if(requireEntitlement && !entitlement) return fail(res,402,"This school has no active LMS entitlement. Contact Barkalmo administration.");
+      req.school=school; req.schoolMembership=member; req.schoolEntitlement=entitlement; next();
+    } catch(error) { console.error("LMS tenant access failed",error.message); fail(res,500,"Could not verify school access."); }
+  };
+  const audit = (req,action,resource,resourceId,details={}) => db.from("school_audit_events")
+    .insert({school_id:req.school?.id||null,actor_user_id:req.u?.id||null,action,resource,resource_id:resourceId||null,details}).then(()=>{},()=>{});
+
+  app.post("/api/schools/register", async (req,res) => {
+    try {
+      const b=req.body||{},name=String(b.name||"").trim(),ownerEmail=String(b.owner_email||b.email||"").trim().toLowerCase();
+      if(name.length<3 || name.length>180 || !validEmail(ownerEmail)) return fail(res,400,"Enter the school name and a valid management email.");
+      const slug=slugify(b.slug||name);
+      if(slug.length<3) return fail(res,400,"Choose a longer school name or web identifier.");
+      const payload={slug,name,legal_name:String(b.legal_name||"").trim()||null,registration_number:String(b.registration_number||"").trim()||null,
+        school_type:String(b.school_type||"other").slice(0,40),curriculum:String(b.curriculum||"Kenya CBC").slice(0,80),
+        county:String(b.county||"").slice(0,80)||null,town:String(b.town||"").slice(0,100)||null,address:String(b.address||"").slice(0,240)||null,
+        phone:String(b.phone||"").slice(0,40)||null,email:ownerEmail,owner_email:ownerEmail,website:String(b.website||"").slice(0,240)||null,status:"pending"};
+      const {data,error}=await db.from("schools").insert(payload).select("id,name,slug,status,owner_email,created_at").single();
+      if(error) return fail(res,409,"A school with that identifier may already be registered.");
+      res.status(201).json({ok:true,school:data,message:"Registration received. Barkalmo will review the institution and its management agreement before activation."});
+    } catch(error) { console.error("School registration failed",error.message); fail(res,500,"School registration could not be completed."); }
+  });
+
+  app.get("/api/platform/schools",signedIn,superadmin,async(req,res)=>{
+    const {data,error}=await db.from("schools").select("id,name,slug,owner_email,status,county,town,created_at").order("created_at",{ascending:false});
+    if(error) return fail(res,500,"Could not load school directory.");
+    res.json({schools:data||[]});
+  });
+  app.post("/api/platform/schools/:schoolId/activate",signedIn,superadmin,async(req,res)=>{
+    const {data,error}=await db.from("schools").update({status:"active",updated_at:new Date().toISOString()}).eq("id",req.params.schoolId).select("id,name,status").maybeSingle();
+    if(error||!data) return fail(res,400,"School could not be activated.");
+    res.json({ok:true,school:data});
+  });
+  app.post("/api/platform/schools/:schoolId/entitlements/gift",signedIn,superadmin,async(req,res)=>{
+    try {
+      const b=req.body||{},plan=String(b.plan_code||"").trim(),agreement=String(b.agreement_reference||"").trim();
+      const days=Number(b.duration_days);
+      if(!validUuid(req.params.schoolId)||plan.length<2||plan.length>60||!Number.isInteger(days)||days<1||days>1095||agreement.length<4)
+        return fail(res,400,"Provide a plan, 1–1095 days, and the management agreement reference.");
+      const {data:school,error:schoolError}=await db.from("schools").select("id,status").eq("id",req.params.schoolId).maybeSingle();
+      if(schoolError||!school||school.status!=="active") return fail(res,404,"Activate the school before granting an entitlement.");
+      const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",
+        starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.u.id,
+        agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
+      if(error) throw error;
+      res.status(201).json({ok:true,entitlement:data});
+    } catch(error) { console.error("School gift entitlement failed",error.message); fail(res,500,"Gift entitlement could not be recorded."); }
+  });
+  app.post("/api/schools/:schoolId/claim",signedIn,async(req,res)=>{
+    try {
+      const schoolId=req.params.schoolId;
+      if(!validUuid(schoolId)) return fail(res,400,"Invalid school ID.");
+      const {data:school,error}=await db.from("schools").select("id,owner_email,status").eq("id",schoolId).maybeSingle();
+      if(error||!school||school.status!=="active") return fail(res,404,"The school is not active.");
+      if(String(req.u.email||"").toLowerCase()!==String(school.owner_email).toLowerCase()) return fail(res,403,"Sign in using the management email registered for this school.");
+      const {data,error:insertError}=await db.from("school_memberships").upsert({school_id:schoolId,user_id:req.u.id,role:"owner",status:"active",permissions:["*"]},{onConflict:"school_id,user_id"}).select("school_id,role,status").single();
+      if(insertError) throw insertError;
+      res.json({ok:true,membership:data});
+    } catch(error) { console.error("School claim failed",error.message); fail(res,500,"School workspace could not be claimed."); }
+  });
+
+  app.get("/api/schools/:schoolId/workspace",signedIn,tenant([],true),async(req,res)=>{
+    const [{data:classes},{data:subjects},{data:years},{data:students},{data:staff},{data:entitlements}] = await Promise.all([
+      db.from("school_classes").select("id,name,level,stream,active").eq("school_id",req.school.id).order("name"),
+      db.from("school_subjects").select("id,code,name,level,active").eq("school_id",req.school.id).order("name"),
+      db.from("school_academic_years").select("*").eq("school_id",req.school.id).order("starts_on",{ascending:false}),
+      db.from("school_students").select("id,admission_number,first_name,last_name,class_id,status").eq("school_id",req.school.id).limit(1000),
+      db.from("school_staff").select("id,staff_number,first_name,last_name,email,job_title,department,status").eq("school_id",req.school.id).limit(500),
+      db.from("school_entitlements").select("plan_code,source,status,starts_at,ends_at,agreement_reference").eq("school_id",req.school.id).eq("status","active").order("created_at",{ascending:false}).limit(1)
+    ]);
+    res.json({school:req.school,membership:req.schoolMembership,entitlement:req.schoolEntitlement,classes:classes||[],subjects:subjects||[],academicYears:years||[],students:students||[],staff:staff||[],entitlements:entitlements||[]});
+  });
+
+  for (const [key,config] of Object.entries(RESOURCES)) {
+    const base="/api/schools/:schoolId/"+key;
+    app.get(base,signedIn,tenant(config.roles,true),async(req,res)=>{
+      let query=db.from(config.table).select("*").eq("school_id",req.school.id).limit(1000);
+      if(req.query.class_id && ["students","attendance","assessments"].includes(key)) query=query.eq(key==="students"?"class_id":"class_id",req.query.class_id);
+      const {data,error}=await query.order("created_at",{ascending:false});
+      if(error) return fail(res,500,"Could not load "+key+".");
+      res.json({items:data||[]});
+    });
+    app.post(base,signedIn,tenant(config.roles,true),async(req,res)=>{
+      const values=clean(req.body,config.fields);
+      if(!Object.keys(values).length) return fail(res,400,"Provide at least one supported field.");
+      if(key==="classes" && !String(values.name||"").trim()) return fail(res,400,"Class name is required.");
+      if(key==="subjects" && !String(values.name||"").trim()) return fail(res,400,"Subject name is required.");
+      if(key==="students" && (!String(values.admission_number||"").trim()||!String(values.first_name||"").trim()||!String(values.last_name||"").trim())) return fail(res,400,"Admission number, first name and last name are required.");
+      const {data,error}=await db.from(config.table).insert({...values,school_id:req.school.id,...(["attendance","results"].includes(key)?{marked_by:req.u.id}:{}),...(["assessments"].includes(key)?{created_by:req.u.id}:{}),...(["results"].includes(key)?{entered_by:req.u.id}:{})}).select("*").single();
+      if(error) return fail(res,400,"Could not create "+key+" record. Check required fields and references.");
+      audit(req,"create",key,data.id); res.status(201).json({item:data});
+    });
+    app.patch(base+"/:id",signedIn,tenant(config.roles,true),async(req,res)=>{
+      if(!validUuid(req.params.id)) return fail(res,400,"Invalid record ID.");
+      const values=clean(req.body,config.fields);
+      if(!Object.keys(values).length) return fail(res,400,"No editable fields were supplied.");
+      const {data,error}=await db.from(config.table).update(values).eq("school_id",req.school.id).eq("id",req.params.id).select("*").maybeSingle();
+      if(error||!data) return fail(res,404,"Record not found in this school.");
+      audit(req,"update",key,data.id); res.json({item:data});
+    });
+    app.delete(base+"/:id",signedIn,tenant(config.roles.filter(r=>["owner","school_admin","principal"].includes(r)),true),async(req,res)=>{
+      if(!validUuid(req.params.id)) return fail(res,400,"Invalid record ID.");
+      const {data,error}=await db.from(config.table).delete().eq("school_id",req.school.id).eq("id",req.params.id).select("id").maybeSingle();
+      if(error||!data) return fail(res,404,"Record not found in this school.");
+      audit(req,"delete",key,data.id); res.json({ok:true});
+    });
+  }
+}
+module.exports={mountSchoolManagementRoutes,RESOURCES};
