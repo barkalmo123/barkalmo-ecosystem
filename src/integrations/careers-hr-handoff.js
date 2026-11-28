@@ -1,7 +1,7 @@
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const TYPES=new Set(["full_time","part_time","contract","intern","temporary"]);
-const STATUSES=new Set(["accepted","approved_for_hire"]);
+const STATUSES=new Set(["pending","accepted","approved_for_hire","declined","rejected"]);
 function validate(event){
  if(!event||typeof event!=="object"||Array.isArray(event))fail("INVALID_EVENT","A structured Careers hire event is required.");
  if(event.type!=="careers.hire.approved"||event.schemaVersion!==1)fail("UNSUPPORTED_EVENT","Only version 1 approved-hire events are accepted.");
