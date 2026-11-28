@@ -97,7 +97,7 @@ test("featured vacancy promotion does not bypass fixed-price checkout",async()=>
 
 test("candidate vacancy matching returns explainable evidence for general vacancy requirements",async()=>{
  const pool={query:async(sql)=>{
-  if(sql.includes("select profile from careers_private.candidate_profiles"))return {rows:[{profile:{education:"BSc",skills:["SQL"]}}]};
+  if(sql.includes("select profile from careers_private.candidate_profiles"))return {rows:[{profile:{education:"BSc",skills:["SQL"],hobbies:["Python"]}}]};
   if(sql.includes("select id,title,department,employment_type,location,description,requirements,closing_at"))return {rows:[{id:"v1",title:"Analyst",requirements:{items:["SQL","BSc","Python"]}}]};
   return {rows:[]};
  },connect:async()=>({})};
