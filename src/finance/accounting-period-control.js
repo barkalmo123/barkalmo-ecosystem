@@ -4,6 +4,7 @@
  */
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const txt=v=>typeof v==="string"&&v.trim().length>0;
+const validDate=v=>typeof v==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 const RIGHTS=Object.freeze({read:"finance:period:read",manage:"finance:period:manage",reopen:"finance:period:reopen"});
 export function createAccountingPeriodControl({periodRepository,authorization}={}){
  if(typeof periodRepository?.create!=="function"||typeof periodRepository?.get!=="function"||typeof periodRepository?.list!=="function"||typeof periodRepository?.close!=="function"||typeof periodRepository?.reopen!=="function"||typeof authorization!=="function")throw new TypeError("Accounting period repository, authorization and audit adapters are required.");
@@ -11,7 +12,7 @@ export function createAccountingPeriodControl({periodRepository,authorization}={
  return Object.freeze({
   permissions:RIGHTS,
   async list({actor,limit=100}){await permit(actor,RIGHTS.read);if(!Number.isInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Limit must be between 1 and 500.");return periodRepository.list({limit});},
-  async create({actor,periodStart,periodEnd,reason}){await permit(actor,RIGHTS.manage);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(periodStart??"")||!/^\\d{4}-\\d{2}-\\d{2}$/.test(periodEnd??"")||periodEnd<periodStart||!txt(reason))fail("INVALID_PERIOD","Valid non-overlapping period dates and a reason are required.");return periodRepository.create({periodStart,periodEnd,actorId:actor.accountId,reason});},
+  async create({actor,periodStart,periodEnd,reason}){await permit(actor,RIGHTS.manage);if(!validDate(periodStart)||!validDate(periodEnd)||periodEnd<periodStart||!txt(reason))fail("INVALID_PERIOD","Valid non-overlapping period dates and a reason are required.");return periodRepository.create({periodStart,periodEnd,actorId:actor.accountId,reason});},
   async close({actor,periodId,expectedVersion,reason}){await permit(actor,RIGHTS.manage);if(!txt(periodId)||!Number.isInteger(expectedVersion)||!txt(reason))fail("INVALID_CLOSE","Period, expected version and close reason are required.");const period=await periodRepository.get({periodId});if(!period||period.status!=="open"||period.version!==expectedVersion)fail("PERIOD_CONFLICT","Only the current open period can be closed.");return periodRepository.close({periodId,actorId:actor.accountId,reason,expectedVersion});},
   async reopen({actor,periodId,expectedVersion,reason}){await permit(actor,RIGHTS.reopen);if(!txt(periodId)||!Number.isInteger(expectedVersion)||!txt(reason))fail("INVALID_REOPEN","Period, expected version and documented reason are required.");const period=await periodRepository.get({periodId});if(!period||period.status!=="closed"||period.version!==expectedVersion)fail("PERIOD_REOPEN_DENIED","Only the current closed period can be reopened.");return periodRepository.reopen({periodId,actorId:actor.accountId,reason,expectedVersion});}
  });
