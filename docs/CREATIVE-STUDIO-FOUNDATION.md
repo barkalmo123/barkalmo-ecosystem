@@ -11,10 +11,11 @@ Status: **browser-based creative workspace expanded; cloud storage and productio
 - Canvas size presets for social posts, stories, presentations and A4 posters.
 - Drag-to-position layers, layer selection, duplicate, reorder, delete, undo and redo.
 - Browser-local save / restore and PNG / SVG export.
+- Account-owned cloud save / restore for CV drafts and layered designs using the existing project version API; imported images are compressed before inclusion in a project snapshot.
 
 ## Production work still required
 
-- Account-owned cloud drafts and version history.
+- A dedicated Creative Studio asset library with larger media files, quotas and malware scanning; current project snapshots have size limits.
 - Template catalogue, brand kits, reusable design elements, stickers, shapes, frames and typography controls.
 - Crop, mask, resize, background removal and advanced image editing.
 - Collaboration, comments, sharing, team folders and permissions.
