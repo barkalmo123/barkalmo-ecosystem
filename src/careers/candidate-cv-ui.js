@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let activeFileId=null,activeExtraction=null;
 async function api(path,options={}){
  const token=await auth?.getAccessToken?.();if(!token)throw new Error("Sign in to use Careers.");
- const response=await fetch(path,{...options,headers:{authorization:"Bearer "+token,...(options.headers||{})},cache:"no-store"});
+ const response=await fetch(path,{...options,headers:{authorization:"Bearer "+token,"content-type":"application/json",...(options.headers||{})},cache:"no-store"});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||data.error?.code||"Careers request failed.");return data.data;
 }
 function addPanel(){
@@ -18,6 +18,7 @@ function renderMatches(items){
  if(!target){target=document.createElement("div");target.id="careers-match-results";root.append(target);}
  target.replaceChildren();
  if(!document.getElementById("careers-match-style")){const style=document.createElement("style");style.id="careers-match-style";style.textContent=".match-card{border:1px solid #e9edf3;border-radius:9px;padding:12px;margin:8px 0}.match-card p{font-size:11px;color:#7e8a9e;line-height:1.5}";document.head.append(style);}
+ if(!items?.length){const empty=document.createElement("p");empty.className="sub";empty.textContent="No published vacancies are currently available for matching.";target.append(empty);return;}
  for(const item of items||[]){
   const card=document.createElement("article");card.className="match-card";
   const title=document.createElement("b");title.textContent=item.title||"Vacancy";card.append(title);
