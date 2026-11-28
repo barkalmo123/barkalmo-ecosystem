@@ -1385,7 +1385,9 @@ async function stopCode() {
   executionCancelledRef.current = true;
   const mode = executionModeRef.current;
   const jobToken = cloudJobRef.current;
-  executionAbortRef.current?.abort();
+  // Keep an in-flight cloud submission alive until it returns its job ID;
+  // otherwise aborting the POST could leave an unaddressable remote job.
+  if (mode !== "cloud" || jobToken) executionAbortRef.current?.abort();
   setExecutionOutput(previous => [...previous, "Execution stop requested."]);
   if (mode === "cloud" && jobToken && cloudToken) {
     try {
