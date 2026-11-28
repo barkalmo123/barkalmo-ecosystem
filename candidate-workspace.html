@@ -32,4 +32,4 @@ for(const id of fields)$(id).addEventListener('input',()=>{dirty=true;$('save-st
 $('matches').addEventListener('click',async e=>{const button=e.target.closest('[data-apply]');if(!button)return;button.disabled=true;try{await api('/api/careers/applications',{method:'POST',body:JSON.stringify({vacancyId:button.dataset.apply,answers:{}})});$('notice').textContent='Application submitted successfully.';await load()}catch(error){$('notice').textContent=error.message;button.disabled=false}});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 load();
-</script></body></html>
+</script><script type="module" src="/src/careers/candidate-cv-ui.js"></script></body></html>
