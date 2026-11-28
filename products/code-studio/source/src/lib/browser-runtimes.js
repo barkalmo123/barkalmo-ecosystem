@@ -36,7 +36,12 @@ function makeWorker(workerUrl, options = {}) {
   }
 }
 
-async function runJavaScript(source) {
+function abortError() { const error = new Error("Execution stopped by the user."); error.name = "AbortError"; return error; }
+
+function throwIfAborted(signal) { if (signal?.aborted) throw abortError(); }
+
+async function runJavaScript(source, signal) {
+  throwIfAborted(signal);
   const { worker, dispose } = makeWorker(new URL("./javascript.worker.js", import.meta.url), { type: "module" });
   return new Promise((resolve, reject) => {
     let stdout = "", stderr = "", settled = false;
@@ -44,11 +49,16 @@ async function runJavaScript(source) {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener("abort", onAbort);
       worker.terminate();
       dispose();
       if (error) reject(error); else resolve(result);
     };
     const timer = window.setTimeout(() => finish(null, new Error("JavaScript execution timed out after 10 seconds.")), 10000);
+    const onAbort = () => finish(null, abortError());
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
     worker.onmessage = event => {
       const { type, value } = event.data || {};
       if (type === "stdout") stdout += value + "\n";
@@ -63,7 +73,8 @@ async function runJavaScript(source) {
   });
 }
 
-async function runPython(source) {
+async function runPython(source, signal) {
+  throwIfAborted(signal);
   const { worker, dispose } = makeWorker(new URL("./python.worker.js", import.meta.url), { type: "module" });
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -76,6 +87,9 @@ async function runPython(source) {
       if (error) reject(error); else resolve(result);
     };
     const timer = window.setTimeout(() => finish(null, new Error("Python startup or execution exceeded 90 seconds. Retry after checking network access to the Pyodide CDN.")), 90000);
+    const onAbort = () => finish(null, abortError());
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) onAbort();
     worker.onmessage = event => finish({
       ...event.data,
       message: "Python ran with Pyodide/WebAssembly in an isolated Web Worker. The first run downloads the runtime; packages requiring native extensions may not be available."
@@ -86,13 +100,15 @@ async function runPython(source) {
   });
 }
 
-async function runTypeScript(source) {
+async function runTypeScript(source, signal) {
+  throwIfAborted(signal);
   let ts;
   try {
     ts = await import(/* @vite-ignore */ `https://esm.sh/typescript@${TYPESCRIPT_VERSION}`);
   } catch (error) {
     throw new Error("Could not load the TypeScript compiler from esm.sh. Check network access and content-security policy. " + (error?.message || ""));
   }
+  throwIfAborted(signal);
   const compiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, jsx: ts.JsxEmit.React },
     reportDiagnostics: true
@@ -102,7 +118,7 @@ async function runTypeScript(source) {
     const message = errors.map(item => ts.flattenDiagnosticMessageText(item.messageText, "\n")).join("\n");
     return { success: false, stderr: message, message: "TypeScript compilation failed." };
   }
-  const result = await runJavaScript(compiled.outputText);
+  const result = await runJavaScript(compiled.outputText, signal);
   return { ...result, message: "TypeScript was transpiled in the browser and executed in a Web Worker." };
 }
 
@@ -138,10 +154,11 @@ function htmlPreview(source, language) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${source}</style></head><body><main style="font:16px system-ui;padding:24px">CSS preview. Add an HTML file to preview a complete page.</main></body></html>`;
 }
 
-export async function runBrowserCode({ language, code }) {
-  if (language === "javascript") return runJavaScript(code);
-  if (language === "typescript") return runTypeScript(code);
-  if (language === "python") return runPython(code);
+export async function runBrowserCode({ language, code, signal }) {
+  throwIfAborted(signal);
+  if (language === "javascript") return runJavaScript(code, signal);
+  if (language === "typescript") return runTypeScript(code, signal);
+  if (language === "python") return runPython(code, signal);
   if (language === "sql") return runSql(code);
   if (language === "html" || language === "css") {
     return { success: true, previewHtml: htmlPreview(code, language), message: "HTML/CSS preview generated in the browser." };
