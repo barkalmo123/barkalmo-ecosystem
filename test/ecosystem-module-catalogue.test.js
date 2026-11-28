@@ -80,6 +80,8 @@ test("every public service has a customer enquiry route in the portal and centra
  assert.match(support,/value:item\.id/);
  assert.ok(adminSupport.includes("modules.modules.filter(item=>!item.private)"));
  assert.ok(adminSupport.includes("value:item.id"));
+ assert.match(adminSupport,/search\.addEventListener\("input",\(\)=>\{state\.query=search\.value;applyCaseFilters\(\)\}\)/);
+ assert.match(adminSupport,/function applyCaseFilters\(\)/);
  for(const item of publicModules){
   assert.ok(item.publicPath, `${item.id} must retain its public information page`);
   assert.ok(!item.private, `${item.id} must remain customer-facing`);
