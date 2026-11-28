@@ -9,10 +9,19 @@ async function load(){
  try{
   const response=await api.request("/api/public/sites/"+encodeURIComponent(slug));
   const data=response.data||{},snapshot=data.snapshot||{},fields=snapshot.contentFields||{};
-  let html=String(snapshot.html||"");
+  let html=String(snapshot.html||""),js=String(snapshot.js||"");
   for(const [key,value] of Object.entries(fields))html=html.replaceAll("{{"+key+"}}",escapeHtml(value));
+  if(html.startsWith("<!--BARKALMO_PAGES_V1-->")){
+   const pages=JSON.parse(html.slice("<!--BARKALMO_PAGES_V1-->".length));
+   if(!Array.isArray(pages)||!pages.length||pages.length>30)throw new Error("The published website page bundle is invalid.");
+   const rendered=pages.map((page,index)=>{let content=String(page.html||"");for(const [key,value] of Object.entries(page.content||{}))content=content.replaceAll("{{"+key+"}}",escapeHtml(value));return {name:String(page.name||"Page "+(index+1)),path:String(page.path||"page-"+(index+1)),html:content};});
+   const nav=rendered.map((page,index)=>'<a href="#/'+encodeURIComponent(page.path)+'" data-site-page="'+index+'">'+escapeHtml(page.name)+'</a>').join("");
+   const sections=rendered.map((page,index)=>'<section data-site-section="'+index+'" '+(index?'hidden':'')+'>'+page.html+'</section>').join("");
+   html='<nav style="display:flex;gap:16px;flex-wrap:wrap;padding:16px;background:#f3f6f8">'+nav+'</nav>'+sections;
+   js='(()=>{const pages='+JSON.stringify(rendered.map(x=>x.path))+';const go=()=>{const key=decodeURIComponent(location.hash.slice(2)||"index");const i=Math.max(0,pages.indexOf(key));document.querySelectorAll("[data-site-section]").forEach((el,n)=>el.hidden=n!==i);};window.addEventListener("hashchange",go);go();})();'+js;
+  }
   const css=String(snapshot.css||"").replace(/<\/style/gi,"<\\/style");
-  const js=String(snapshot.js||"").replace(/<\/script/gi,"<\\/script");
+  js=js.replace(/<\/script/gi,"<\\/script");
   const description=escapeHtml(fields.seoDescription||"Published with Barkalmo");
   const title=escapeHtml(fields.seoTitle||data.name||"Published website");
   const csp="default-src 'none'; img-src data: blob: https:; style-src 'unsafe-inline' https:; script-src 'unsafe-inline'; font-src data: https:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'";
