@@ -73,14 +73,15 @@
       "id": "code-studio",
       "name": "Code Studio",
       "group": "Technology",
-      "description": "Programming workspace, projects, supported runtimes and developer learning tools.",
-      "status": "planned",
+      "description": "Standalone Code Studio product integrated with central Barkalmo authentication, account-isolated cloud projects and the shared Barkalmo AI Engine. Browser/native runtime coverage and isolated cloud execution remain under staged development.",
+      "status": "foundation",
       "publicPath": "/services/code-studio/",
       "keywords": [
         "online coding workspace",
         "programming IDE",
         "learn coding Kenya"
-      ]
+      ],
+      "path": "/code-studio/"
     },
     {
       "id": "barkalmo-ai",
