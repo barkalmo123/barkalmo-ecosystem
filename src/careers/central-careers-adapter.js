@@ -16,8 +16,11 @@ function assessCandidate(profile={},requirements={}){
   for(const item of required){const found=haystack.includes(item.toLowerCase());if(found){matched++;matchedEvidence.push({category,criterion:item});}else gaps.push({category,criterion:item});}
   const score=Math.round(matched/required.length*100);components[category]={score,weight,matched,total:required.length};weighted+=score*weight;total+=weight;
  }
- const mandatory=Array.isArray(criteria.mandatory)?criteria.mandatory.filter(str):[];
  const profileText=JSON.stringify(profile||{}).toLowerCase();
+ const categorized=Object.keys(MATCH_WEIGHTS).some(key=>Array.isArray(criteria[key])&&criteria[key].some(str));
+ const generic=Array.isArray(criteria.items)?criteria.items.filter(str):Array.isArray(criteria.qualifications)?criteria.qualifications.filter(str):[];
+ if(!categorized&&generic.length){let matched=0;for(const item of generic){if(profileText.includes(item.toLowerCase())){matched++;matchedEvidence.push({category:"general",criterion:item});}else gaps.push({category:"general",criterion:item});}const score=Math.round(matched/generic.length*100);components.general={score,weight:100,matched,total:generic.length};weighted=score;total=100;}
+ const mandatory=Array.isArray(criteria.mandatory)?criteria.mandatory.filter(str):[];
  const missingMandatory=mandatory.filter(item=>!profileText.includes(item.toLowerCase()));
  return {percentage:total?Math.round(weighted/total):null,components,matchedEvidence,gaps,mandatoryCriteria:mandatory,missingMandatory,eligible:total>0&&missingMandatory.length===0&&Math.round(weighted/total)>=60,scoringNote:"Indicative evidence match only. It is not a hiring decision. Recruiters must verify evidence and apply consistent, job-related criteria."};
 }
