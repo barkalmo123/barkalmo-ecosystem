@@ -8,7 +8,7 @@ const validDate=v=>Number.isFinite(new Date(v).getTime());
  */
 export function createBankStatementImport({transactionRunner,bankStatementRepository,auditRepository,outboxRepository,maxRows=10000,maxBytes=15*1024*1024}={}){
  if(typeof transactionRunner?.withTransaction!=="function"||typeof bankStatementRepository?.createImport!=="function"||typeof bankStatementRepository?.addLines!=="function"||typeof auditRepository?.append!=="function"||typeof outboxRepository?.createIfAbsent!=="function")throw new TypeError("Transactional bank statement, audit and outbox adapters are required.");
- return Object.freeze({async importStatement({actor,scanStatus,fileBytes,bankAccountRefCiphertext,periodStart,periodEnd,lines,idempotencyKey}){
+ return Object.freeze({importStatement({actor,scanStatus,fileBytes,bankAccountRefCiphertext,periodStart,periodEnd,lines,idempotencyKey}){
   if(!actor?.accountId||scanStatus!=="clean")fail("FILE_NOT_CLEARED","A verified finance actor and clean malware-scan result are required.");
   if(!(fileBytes instanceof Uint8Array)||fileBytes.byteLength<1||fileBytes.byteLength>maxBytes)fail("INVALID_FILE","Statement file bytes are required and must be within the configured size limit.");
   if(!Buffer.isBuffer(bankAccountRefCiphertext)||!txt(idempotencyKey)||!validDate(periodStart)||!validDate(periodEnd)||new Date(periodEnd)<new Date(periodStart))fail("INVALID_IMPORT","Encrypted bank account reference, period and idempotency key are required.");
