@@ -65,7 +65,10 @@ def execute_rust(source: str, stdin: str = "", files: list[Any] | None = None,
         }
         command = [
             compiler, "--edition=2021", "--target=wasm32-wasip1", "-O",
-            "-C", "debuginfo=0", str(root / entry), "-o", str(wasm),
+            "-C", "debuginfo=0",
+            "-C", "link-arg=--initial-memory=16777216",
+            "-C", "link-arg=--max-memory=402653184",
+            str(root / entry), "-o", str(wasm),
         ]
         try:
             built = subprocess.run(
