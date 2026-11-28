@@ -27,3 +27,26 @@ test("runtime rejects unsupported languages and oversized source before upstream
  assert.equal((await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"c",source:"x".repeat(128*1024+1)}))).status,413);
  assert.equal(called,false);
 });
+
+test("multi-file submissions reject traversal, absolute paths, duplicate paths and malformed entries",async()=>{
+ let called=false;const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:"https://worker.example",BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async()=>{called=true;return new Response(JSON.stringify({job_id:"123e4567-e89b-12d3-a456-426614174000"}),{status:200});}});
+ for(const files of [
+  [{path:"../escape.c",content:"x"}],
+  [{path:"/etc/passwd",content:"x"}],
+  [{path:"src\\\\main.c",content:"x"}],
+  [{path:"src/main.c",content:"x"},{path:"src/main.c",content:"y"}],
+  [{path:"main.c"}],
+  ["not-a-file"]
+ ]){
+  const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"c",source:"int main(){}",files}));
+  assert.equal(response.status,400);
+ }
+ assert.equal(called,false);
+});
+test("multi-file submissions forward only validated relative paths and text",async()=>{
+ let sent;const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:"https://worker.example",BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async(url,options)=>{sent=JSON.parse(options.body);return new Response(JSON.stringify({job_id:"123e4567-e89b-12d3-a456-426614174000"}),{status:200});}});
+ const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"cpp",source:"int main(){}",filename:"main.cpp",files:[{name:"include/math.hpp",content:"#pragma once",ignored:"not forwarded"}]}));
+ assert.equal(response.status,202);
+ assert.deepEqual(sent.files,[{path:"include/math.hpp",content:"#pragma once"}]);
+ assert.equal(sent.filename,"main.cpp");
+});
