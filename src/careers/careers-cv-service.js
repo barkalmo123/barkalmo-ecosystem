@@ -28,7 +28,7 @@ function parseJson(textValue){
  try{return JSON.parse(raw.slice(start,end+1));}catch{fail(502,"CV_EXTRACTION_INVALID","The AI extraction response could not be parsed.");}
 }
 
-export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=fetch,idFactory=randomUUID}={}){
+export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=fetch,extractText=null,idFactory=randomUUID}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Careers CV service requires the central PostgreSQL pool.");
  const configured=!!(storage&&scanner&&typeof storage.createUploadUrl==="function"&&typeof storage.headObject==="function"&&typeof storage.createReadUrl==="function"&&typeof storage.deleteObject==="function"&&typeof scanner.scan==="function");
  async function requireInfrastructure(){if(!configured)fail(503,"CAREERS_CV_STORAGE_UNAVAILABLE","Private Careers storage and malware scanning are not configured.");}
@@ -80,7 +80,8 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
   const bytes=Buffer.from(await response.arrayBuffer());
   if(bytes.length!==Number(f.size_bytes)||bytes.length>MAX_BYTES)fail(422,"CV_FILE_VALIDATION_FAILED","The CV file size changed after scanning.");
   let extractedText="";
-  if(f.mime_type==="application/pdf"){
+  if(typeof extractText==="function")extractedText=await extractText({bytes,contentType:f.mime_type});
+  else if(f.mime_type==="application/pdf"){
    const mod=await import("pdf-parse");const parse=mod.default||mod;const parsed=await parse(bytes);extractedText=String(parsed.text||"");
   }else{
    const mod=await import("mammoth");const mammoth=mod.default||mod;const parsed=await mammoth.extractRawText({buffer:bytes});extractedText=String(parsed.value||"");
