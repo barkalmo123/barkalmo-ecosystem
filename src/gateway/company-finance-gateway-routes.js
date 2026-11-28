@@ -6,5 +6,6 @@ export const companyFinanceGatewayRoutes=Object.freeze([
  {id:"finance-budget-write",productId:"finance",pathPrefix:"/v1/finance/budgets",methods:["POST"],authenticationRequired:true,requiredCapabilities:["finance:budget:manage"]},
  {id:"finance-supplier",productId:"finance",pathPrefix:"/v1/finance/suppliers",methods:["POST"],authenticationRequired:true,requiredCapabilities:["finance:supplier:manage"]},
  {id:"finance-approval-write",productId:"finance",pathPrefix:"/v1/finance/approvals",methods:["POST"],authenticationRequired:true,requiredCapabilities:["finance:company:manage"]},
+ {id:"finance-approval-list",productId:"finance",pathPrefix:"/v1/finance/approvals",methods:["GET"],authenticationRequired:true,requiredCapabilities:["finance:company:approve"]},
  {id:"finance-dashboard",productId:"finance",pathPrefix:"/v1/finance/dashboard",methods:["GET"],authenticationRequired:true,requiredCapabilities:["finance:company:read"]}
 ]);
