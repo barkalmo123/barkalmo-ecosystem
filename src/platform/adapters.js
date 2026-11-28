@@ -93,7 +93,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
- const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl});
+ const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
  const integrationReadiness=createIntegrationReadinessDispatch({env,resolveAccess:access.resolveAccess});
  console.info("Website Builder private media runtime",{configured:Boolean(websiteAssetRuntime),storageConfigured:Boolean(websiteAssetRuntime?.storage),scannerConfigured:Boolean(websiteAssetRuntime?.scanner)});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
