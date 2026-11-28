@@ -88,5 +88,11 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   async updateChecklist({employeeId,items,updatedBy}){const old=await this.getChecklist({employeeId});if(old)return update("employee_onboarding_checklist",old.id,old.version,{items,updatedBy});return insert("employee_onboarding_checklist",{employeeId,items,createdBy:updatedBy});}
  };
  const lifecycleHistoryRepository={listForEmployee:({employeeId,limit=100})=>list("employee_lifecycle_event",{employeeId,limit})};
- return Object.freeze({workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
+ const teamWorkRepository={
+  create:({workItem})=>insert("team_work_item",{...workItem,departmentId:workItem.departmentId,status:workItem.status??"todo"}),
+  get:({workItemId})=>get("team_work_item",workItemId),
+  list:({departmentId=null,departmentIds=null,status=null,limit=100}={})=>list("team_work_item",{departmentId,departmentIds,status,limit}),
+  update:({workItemId,expectedVersion,patch})=>update("team_work_item",workItemId,expectedVersion,patch)
+ };
+ return Object.freeze({teamWorkRepository,workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
 }
