@@ -6,6 +6,7 @@ function showPanel(name){panels.forEach(id=>$(id).hidden=id!==name);$("signin-ta
 function selectTab(tab){showPanel(tab==="create"?"create-panel":"signin-panel");}
 $("signin-tab").addEventListener("click",()=>selectTab("signin"));$("create-tab").addEventListener("click",()=>selectTab("create"));
 $("forgot-open").addEventListener("click",()=>{showPanel("reset-panel");$("reset-request-form").hidden=false;$("new-password-form").hidden=true;notice("Enter your account email. We will send a secure password recovery link.");});
+$("resend-confirmation-form").addEventListener("submit",async e=>{e.preventDefault();try{const r=await window.barkalmoAuth.resendConfirmation({email:$("resend-email").value.trim()});if(r.error)throw r.error;notice("If the address has a pending registration, a fresh activation email has been requested.","success");}catch(error){notice(error.message||"Could not resend activation email.","error");}});
 $("back-signin").addEventListener("click",()=>{showPanel("signin-panel");notice("Sign in with your verified Barkalmo account.");});
 const params=new URLSearchParams(location.search),requested=params.get("mode");
 if(requested==="create")selectTab("create");
