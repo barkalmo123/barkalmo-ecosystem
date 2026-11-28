@@ -27,6 +27,7 @@ import { employeeExitRoutes } from "./employee-exit-routes.js";
 import { hrDomainRoutes } from "./hr-domain-routes.js";
 import { validateGatewayRoutes } from "./route-policy.js";
 import { aiGatewayRoutes } from "./ai-routes.js";
+import { codeStudioRuntimeRoutes } from "./code-studio-runtime-routes.js";
 import { commerceCheckoutRoutes } from "./commerce-checkout-routes.js";
 import { commercePaymentAdminRoutes } from "./commerce-payment-admin-routes.js";
 import { merchantCommerceRoutes } from "./merchant-commerce-routes.js";
@@ -46,7 +47,7 @@ import { rideDriverRoutes } from "./ride-driver-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes
+  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes, ...codeStudioRuntimeRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -73,7 +74,7 @@ const routeDispatcherIds = Object.freeze({
   "finance-budget-write":"companyFinance","finance-supplier":"companyFinance","finance-approval-write":"companyFinance","finance-dashboard":"companyFinance",
   "careers-public-vacancies":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard","admin-workspace-bootstrap":"adminWorkspace","workspace-home":"workspaceHome",
-  "ai-chat":"aiChat","ai-admin":"aiAdmin","ai-conversations":"aiConversations",
+  "ai-chat":"aiChat","ai-admin":"aiAdmin","ai-conversations":"aiConversations","code-studio-runtime-jobs":"codeStudioRuntime",
   "admin-role-permissions":"adminRolePermissions","admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
   "identity-invitation-accept":"identityAdministration","audit-event-ingest":"auditSecurity","admin-audit-events":"auditSecurity","admin-security-overview":"auditSecurity",
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
