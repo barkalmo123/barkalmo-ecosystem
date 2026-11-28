@@ -24,7 +24,7 @@ test("LMS tenant service scopes memberships and requires active entitlement",()=
  assert.match(source,/school_memberships/);
  assert.match(source,/req\.schoolMembership/);
  assert.match(source,/if\(requireEntitlement && !entitlement\)/);
- assert.match(source,/school status/);
+ assert.match(source,/school\.status/);
 });
 
 test("LMS supports paid and gifted institutional entitlements with agreement approval",()=>{assert.match(source,/subscription\/initialize/);assert.match(source,/subscription\/verify/);assert.match(source,/entitlements\/gift/);assert.match(source,/management_agreement_reference/);assert.match(schema,/school_entitlements/);assert.match(schema,/school_subscription_payments/);});
