@@ -1,44 +1,40 @@
 # Portfolio Builder
 
-Status: **interactive browser prototype**. Portfolio Builder is a distinct ecosystem service for professionals, freelancers, students, creators and job seekers. It is not the E-commerce Store Builder and does not replace the general Website Builder.
+Status: **cloud save and publication workflow connected to Website Builder project storage; deployment and public-host verification pending.** Portfolio Builder remains distinct from the general Website Builder.
 
-## Prototype capabilities
+## Supported profile formats
 
-- Dedicated page at `/portfolio-builder.html`.
-- Personal brand fields: name, professional title, biography, location, contact email and profile initials.
-- Add skills and strengths.
-- Add project entries with description and category.
-- Three layout directions: Ocean Editorial, Midnight Minimal and Warm Canvas.
-- Accent colour control.
+- Professional portfolio
+- Biography / personal profile
+- Executive profile
+- Academic and research profile
+- Creative portfolio
+- Business portfolio
+
+## Current editor
+
+- Personal brand, professional title, biography, location and contact details.
+- Skills and selected projects.
+- Three visual themes, accent colour and SEO title / description.
 - Desktop and mobile preview.
-- SEO title, description and proposed public profile slug.
-- Browser-local save and restore.
-- Ecosystem service profile route.
+- Browser-local draft recovery and standalone HTML export.
+- Authenticated cloud save to account-owned Website Builder project storage.
+- Project versioning through the existing project API.
+- Publication slug reservation and a public viewer at published-site.html?slug=...
+- Public rendering occurs in a sandboxed iframe with a restrictive content security policy.
 
-## Not connected yet
+## Remaining production gates
 
-- User authentication and cloud portfolio storage.
-- Profile photo upload, project media and document attachments.
-- Verified ownership of contact details or public profile slugs.
-- Public profile hosting, custom domains, DNS or SSL.
-- Contact-form delivery, analytics, indexing, sitemap or structured data.
-- AI-assisted portfolio content generation.
-- Paid plans, server-side free limits and usage metering.
-- Publish, unpublish, moderation, reporting and abuse controls.
-
-The Publish action is intentionally informational; it does not create a public portfolio. Local save writes to this browser only.
-
-## Production implementation sequence
-
-1. Define portfolio, skill, project, media and publication contracts.
-2. Add authenticated owner-scoped persistence and version history.
-3. Add media upload with private storage, scanning and signed preview.
-4. Validate and reserve unique public profile slugs transactionally.
-5. Build isolated, cacheable public portfolio rendering and metadata.
-6. Add custom-domain mapping only after domain ownership verification and SSL lifecycle.
-7. Add contact-form anti-spam, consent, delivery and rate limits.
-8. Connect AI generation only through the existing Barkalmo AI service contract and enforce usage entitlements server-side.
+- Apply / verify the Website Builder project and publication migrations in the connected database.
+- Configure the relevant free / paid plan and storage entitlements.
+- Verify the public API route and published viewer on the deployed Render services.
+- Complete public slug moderation, abuse reporting and unpublish controls in the user interface.
+- Configure custom domains, DNS and SSL after the planned Cloudflare stage.
+- Add profile photo / project media cloud upload, malware scanning and private file access.
+- Add verified contact-form delivery, analytics, sitemap and structured data.
+- Add AI-assisted writing through the authenticated Barkalmo AI connector with usage controls.
+- Run end-to-end account isolation, save conflict, publish, unpublish and public access tests.
 
 ## Privacy and security
 
-Public portfolios should expose only fields the owner explicitly chooses to publish. Email and other contact details need visibility controls; do not publish private account information by default. Public slugs must be normalized, reserved safely and protected against impersonation. Portfolio HTML must not execute in the ecosystem control plane.
+Only the published project snapshot is exposed by the public endpoint. Private account records and unpublished drafts are not returned. Published content is rendered in an iframe with sandbox allow-scripts and a restrictive CSP; forms and network connections are disabled in the public viewer until a separately secured form service is implemented.
