@@ -381,3 +381,21 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{if(e.target.id==='school-resource'){schoolResource=e.target.value;try{await schoolLoadItems();render()}catch(err){alert(err.message)}}});
 const renderSchoolBase=window.render;
 window.render=function(){renderSchoolBase();if(me&&me.role==='schooladmin'&&tab==='Institution setup'&&schoolId()&&!schoolWorkspaceCache){schoolLoad().then(schoolLoadItems).then(renderSchoolBase).catch(e=>{const v=document.querySelector('#v');if(v)v.insertAdjacentHTML('beforeend','<p class=bad>'+schoolEsc(e.message)+'</p>')});}else if(me&&me.role==='schooladmin'&&tab==='Institution setup'&&schoolWorkspaceCache){schoolLoadItems().then(()=>{const v=document.querySelector('#v');if(v)v.innerHTML=schoolView()}).catch(()=>{});}};
+
+/* LMS school directory and complimentary access controls for the product superadmin */
+V['Institution administration']=function(){return '<section class=card><h2>Institution administration</h2><p class=mu>Review school registrations, activate approved institutions and grant complimentary access only against a recorded management agreement.</p><button class=p id=school-admin-load>Load school directory</button><div id=school-admin-list></div></section>'};
+async function loadSchoolAdminDirectory(){
+ const box=document.getElementById('school-admin-list');if(!box)return;
+ const r=await api('GET','/platform/schools');
+ box.innerHTML='<div class=w><table><tr><th>Institution</th><th>Management email</th><th>Status</th><th>Actions</th></tr>'+
+ (r.schools||[]).map(s=>'<tr><td>'+schoolEsc(s.name)+'<div class=mu>'+schoolEsc(s.county||'')+' · '+schoolEsc(s.town||'')+'</div><small>'+schoolEsc(s.id)+'</small></td><td>'+schoolEsc(s.owner_email)+'</td><td>'+schoolEsc(s.status)+'</td><td>'+(s.status==='pending'?'<button data-school-activate="'+schoolEsc(s.id)+'">Activate</button>':'')+' <button data-school-gift="'+schoolEsc(s.id)+'">Grant gift</button></td></tr>').join('')+'</table></div>';
+}
+document.addEventListener('click',async e=>{
+ try{
+  if(e.target.id==='school-admin-load')await loadSchoolAdminDirectory();
+  if(e.target.dataset.schoolActivate){if(!confirm('Activate this institution after confirming its management agreement?'))return;await api('POST','/platform/schools/'+encodeURIComponent(e.target.dataset.schoolActivate)+'/activate',{});await loadSchoolAdminDirectory();}
+  if(e.target.dataset.schoolGift){const plan=prompt('Plan code (e.g. school-standard):','school-standard');if(!plan)return;const days=Number(prompt('Duration in days:','365'));if(!Number.isInteger(days)||days<1)return alert('Enter a valid duration.');const agreement=prompt('Management agreement reference (required):','');if(!agreement)return;const notes=prompt('Administrator note (optional):','')||'';await api('POST','/platform/schools/'+encodeURIComponent(e.target.dataset.schoolGift)+'/entitlements/gift',{plan_code:plan,duration_days:days,agreement_reference:agreement,notes});await loadSchoolAdminDirectory();alert('Complimentary entitlement recorded.');}
+ }catch(err){alert(err.message||'School administration failed.');}
+});
+const renderSchoolAdminBase=window.render;
+window.render=function(){renderSchoolAdminBase();if(me?.sa&&tab==='Institution administration')loadSchoolAdminDirectory().catch(e=>{const box=document.getElementById('school-admin-list');if(box)box.textContent=e.message;});};
