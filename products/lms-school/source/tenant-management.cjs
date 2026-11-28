@@ -98,6 +98,10 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
   app.post("/api/internal/platform/schools/:schoolId/link-account",bridgeAuth,async(req,res)=>{
     const schoolId=String(req.params.schoolId||""),accountId=String(req.body?.account_id||"").trim();
     if(!validUuid(schoolId)||accountId.length<8||accountId.length>160)return fail(res,400,"A valid school and verified ecosystem account are required.");
+    const {data:current,error:readError}=await db.from("schools").select("ecosystem_account_id").eq("id",schoolId).maybeSingle();
+    if(readError||!current)return fail(res,404,"School was not found.");
+    if(current.ecosystem_account_id&&current.ecosystem_account_id!==accountId&&req.body?.confirm_relink!==true)
+      return fail(res,409,"This school is already linked to another Barkalmo account. Confirm the account change explicitly.");
     const {data,error}=await db.from("schools").update({ecosystem_account_id:accountId,account_linked_at:new Date().toISOString(),account_linked_by:req.platformActorId,updated_at:new Date().toISOString()})
       .eq("id",schoolId).select("id,name,ecosystem_account_id,account_linked_at").maybeSingle();
     if(error||!data)return fail(res,404,"School could not be linked to that ecosystem account.");
@@ -113,18 +117,19 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     let starts,ends,grace;
     try{starts=iso(b.current_period_start,"current_period_start");ends=iso(b.current_period_end,"current_period_end");grace=iso(b.grace_ends_at,"grace_ends_at");}catch(error){return fail(res,400,error.message);}
     if(starts&&ends&&new Date(ends)<=new Date(starts))return fail(res,400,"The entitlement period end must follow its start.");
-    const {data:current,error:readError}=await db.from("ecosystem_account_entitlements").select("source_version").eq("account_id",accountId).eq("product_id","lms-school").maybeSingle();
-    if(readError)return fail(res,500,"Could not verify the current entitlement version.");
-    if(current&&version<Number(current.source_version))return fail(res,409,"A newer ecosystem entitlement snapshot is already stored.");
-    if(current&&version===Number(current.source_version)){
-      const {data:existing}=await db.from("ecosystem_account_entitlements").select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").eq("account_id",accountId).eq("product_id","lms-school").single();
-      return res.json({ok:true,unchanged:true,entitlement:existing});
+    const {data:written,error:syncError}=await db.rpc("sync_lms_account_entitlement",{
+      p_account_id:accountId,p_plan_id:String(b.plan_id||"").slice(0,80)||null,p_status:status,
+      p_current_period_start:starts,p_current_period_end:ends,p_grace_ends_at:grace,p_source_version:version
+    });
+    if(syncError)return fail(res,400,"Ecosystem entitlement could not be synchronized.");
+    let entitlement=Array.isArray(written)?written[0]:written;
+    let unchanged=false;
+    if(!entitlement){
+      const {data,error}=await db.from("ecosystem_account_entitlements").select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").eq("account_id",accountId).eq("product_id","lms-school").single();
+      if(error||!data)return fail(res,500,"Could not read the current ecosystem entitlement.");
+      entitlement=data;unchanged=true;
     }
-    const row={account_id:accountId,product_id:"lms-school",plan_id:String(b.plan_id||"").slice(0,80)||null,status,
-      current_period_start:starts,current_period_end:ends,grace_ends_at:grace,source_version:version,synced_at:new Date().toISOString()};
-    const {data,error}=await db.from("ecosystem_account_entitlements").upsert(row,{onConflict:"account_id,product_id"}).select("account_id,product_id,plan_id,status,current_period_start,current_period_end,grace_ends_at,source_version,synced_at").single();
-    if(error)return fail(res,400,"Ecosystem entitlement could not be synchronized.");
-    res.json({ok:true,entitlement:data});
+    res.json({ok:true,unchanged,entitlement});
   });
   app.get("/api/internal/platform/schools",bridgeAuth,async(req,res)=>{
     const {data,error}=await db.from("schools").select("id,name,slug,owner_email,ecosystem_account_id,status,county,town,created_at,management_agreement_reference").order("created_at",{ascending:false});
@@ -212,10 +217,11 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const ciphertext=Buffer.concat([cipher.update(JSON.stringify(value),"utf8"),cipher.final()]);
     return {credentials_ciphertext:ciphertext.toString("base64"),credentials_iv:iv.toString("base64"),credentials_tag:cipher.getAuthTag().toString("base64"),credentials_key_version:1};
   };
+  const safePublicConfig=value=>{const allowed=new Set(["bank_name","branch","account_type","paybill_number","till_number","short_code","merchant_name","country","provider_name","collection_reference"]);const out={};if(value&&typeof value==="object"&&!Array.isArray(value))for(const [k,v] of Object.entries(value))if(allowed.has(k)&&["string","number","boolean"].includes(typeof v))out[k]=String(v).slice(0,120);return out;};
   const safePaymentMethod = row => ({
     id:row.id,method_code:row.method_code,display_name:row.display_name,account_name:row.account_name,
     account_reference:row.account_reference,currency:row.currency,instructions:row.instructions,
-    enabled:row.enabled,public_config:row.public_config||{},has_credentials:Boolean(row.credentials_ciphertext),
+    enabled:row.enabled,public_config:safePublicConfig(row.public_config),has_credentials:Boolean(row.credentials_ciphertext),
     updated_at:row.updated_at
   });
   app.get("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:read"),async(req,res)=>{
@@ -232,18 +238,23 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       const method=String(item?.method_code||"");
       const name=String(item?.display_name||"").trim();
       if(!allowed.has(method)||name.length<2||name.length>100)return fail(res,400,"Each payment method needs a supported type and display name.");
+      const accountReference=String(item.account_reference||"").trim().slice(0,160);
+      const currency=String(item.currency||"KES").toUpperCase();
+      if(!/^[A-Z]{3}$/.test(currency))return fail(res,400,"Currency must be a three-letter ISO code.");
+      const {data:existing}=await db.from("school_payment_methods").select("credentials_ciphertext,credentials_iv,credentials_tag,credentials_key_version")
+        .eq("school_id",req.school.id).eq("method_code",method).eq("account_reference",accountReference).maybeSingle();
       const row={school_id:req.school.id,method_code:method,display_name:name,account_name:String(item.account_name||"").trim().slice(0,120)||null,
-        account_reference:String(item.account_reference||"").trim().slice(0,160)||null,currency:String(item.currency||"KES").toUpperCase().slice(0,3),
-        instructions:String(item.instructions||"").trim().slice(0,1000)||null,enabled:item.enabled!==false,
-        public_config:item.public_config&&typeof item.public_config==="object"&&!Array.isArray(item.public_config)?item.public_config:{},
-        updated_by:req.u.id,updated_at:new Date().toISOString()};
+        account_reference:accountReference,currency,instructions:String(item.instructions||"").trim().slice(0,1000)||null,enabled:item.enabled!==false,
+        public_config:safePublicConfig(item.public_config),updated_by:req.u.id,updated_at:new Date().toISOString()};
       if(item.credentials!==undefined){
-        if(!item.credentials||typeof item.credentials!=="object"||Array.isArray(item.credentials))return fail(res,400,"Payment credentials must be an object.");
+        if(!item.credentials||typeof item.credentials!=="object"||Array.isArray(item.credentials)||JSON.stringify(item.credentials).length>20000)return fail(res,400,"Payment credentials must be a JSON object under 20 KB.");
         Object.assign(row,encryptCredentials(item.credentials));
       }else if(item.remove_credentials===true){
         row.credentials_ciphertext=null;row.credentials_iv=null;row.credentials_tag=null;row.credentials_key_version=null;
+      }else if(existing){
+        Object.assign(row,existing);
       }
-      const {data,error}=await db.from("school_payment_methods").upsert(row,{onConflict:"school_id,method_code"}).select("*").single();
+      const {data,error}=await db.from("school_payment_methods").upsert(row,{onConflict:"school_id,method_code,account_reference"}).select("*").single();
       if(error)return fail(res,400,"A payment method could not be saved. Check the method details and encryption configuration.");
       saved.push(safePaymentMethod(data));
     }
