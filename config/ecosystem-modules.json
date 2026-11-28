@@ -86,8 +86,8 @@
       "id": "barkalmo-ai",
       "name": "Barkalmo AI",
       "group": "Technology",
-      "description": "AI assistant and approved AI-powered workflows across Barkalmo services.",
-      "status": "foundation",
+      "description": "Authenticated AI assistant connected to the independent Barkalmo AI Engine, with consent-gated chat, account-owned conversation storage and restricted administration.",
+      "status": "connected",
       "path": "/ai-assistant/",
       "publicPath": "/services/barkalmo-ai/",
       "keywords": [
