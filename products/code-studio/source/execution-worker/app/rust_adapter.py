@@ -58,7 +58,7 @@ def execute_rust(source: str, stdin: str = "", files: list[Any] | None = None,
 
         wasm = root / "program.wasm"
         env = {
-            "PATH": "/usr/local/cargo/bin:/usr/local/rustup/toolchains/1.86.0-x86_64-unknown-linux-gnu/bin:/usr/local/bin:/usr/bin:/bin",
+            "PATH": "/usr/local/cargo/bin:/usr/local/rustup/toolchains/1.100.1-x86_64-unknown-linux-gnu/bin:/usr/local/bin:/usr/bin:/bin",
             "HOME": str(root), "TMPDIR": str(root), "CARGO_HOME": str(root / ".cargo"),
             "RUSTUP_HOME": "/usr/local/rustup",
             "LC_ALL": "C",
