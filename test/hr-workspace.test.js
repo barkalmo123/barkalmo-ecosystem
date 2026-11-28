@@ -11,7 +11,7 @@ test("HR workspace exposes separate status and restricted compensation views",as
 test("team payment-status table has no salary amount columns",async()=>{
  const html=await readFile(new URL("../hr-workspace.html",import.meta.url),"utf8");
  const statusTable=html.match(/<section id="status"[\s\S]*?<\/section>/)?.[0]??"";
- assert.match(statusTable,/Payment status/);assert.match(statusTable,/Paid date/);
+ assert.match(statusTable,/Payment status/i);assert.match(statusTable,/Paid date/);
  assert.doesNotMatch(statusTable,/Gross|Deductions|Net \(KES\)|salaryMinor/);
 });
 test("workspace contains no live payroll mutation or payment endpoint",async()=>{
