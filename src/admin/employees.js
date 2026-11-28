@@ -17,7 +17,7 @@ function render(){
  const filtered=employees.filter(e=>(!q||[e.displayName,e.jobTitle,e.employeeNumber,e.departmentId].some(v=>String(v||"").toLowerCase().includes(q)))&&(dept==="all"||e.departmentId===dept)&&(status==="all"||e.status===status));
  for(const e of filtered){
   const tr=document.createElement("tr"),name=node("td"),strong=node("b",e.displayName),small=node("small",e.employeeNumber||e.id);name.append(strong,document.createElement("br"),small);
-  const role=node("td",e.jobTitle),department=node("td",departments.find(d=>d.id===e.departmentId)?.name||e.departmentId),type=node("td",e.employmentType.replaceAll("_"," ")),state=node("td"),pill=node("span",e.status.replaceAll("_"," "),"pill "+(e.status==="active"?"active":e.status==="onboarding"?"onboarding":"leave"));state.append(pill);
+  const role=node("td",e.jobTitle),department=node("td",departments.find(d=>d.id===e.departmentId)?.name||e.departmentId),type=node("td",e.employmentType.replaceAll("_"," ")),manager=employees.find(x=>x.id===e.managerEmployeeId),reportsTo=node("td",manager?.displayName||"Not assigned"),state=node("td"),pill=node("span",e.status.replaceAll("_"," "),"pill "+(e.status==="active"?"active":e.status==="onboarding"?"onboarding":"leave"));state.append(pill);
   const version=node("td",e.version),actions=node("td");
   const actionWrap=node("div",undefined,"row-actions");
   const statusForm=node("form",undefined,"inline-form"),next=node("select"),date=node("input"),reason=node("input"),save=node("button","Update status");
@@ -29,9 +29,9 @@ function render(){
   fillDepartmentSelect(target);target.value=e.departmentId;transferReason.placeholder="Transfer reason";transferReason.required=true;move.type="submit";
   transferForm.append(target,transferReason,move);
   transferForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!target.value||target.value===e.departmentId)return;move.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/department",{method:"PATCH",body:{departmentId:target.value,reason:transferReason.value,expectedVersion:e.version}});await refresh();message("Department transfer saved and audit recorded.");}catch(err){message(err.message||"Could not transfer employee.",true);}finally{move.disabled=false;}});
-  actionWrap.append(statusForm,transferForm);actions.append(actionWrap);tr.append(name,role,department,type,state,version,actions);rows.append(tr);
+  actionWrap.append(statusForm,transferForm);actions.append(actionWrap);tr.append(name,role,department,type,reportsTo,state,version,actions);rows.append(tr);
  }
- if(!filtered.length){const tr=node("tr"),td=node("td",employees.length?"No matching employees.":"No employee records have been created yet.");td.colSpan=7;tr.append(td);rows.append(tr);}
+ if(!filtered.length){const tr=node("tr"),td=node("td",employees.length?"No matching employees.":"No employee records have been created yet.");td.colSpan=8;tr.append(td);rows.append(tr);}
  const tree=$("tree");tree.replaceChildren();for(const e of employees){const card=node("article",undefined,"person"),manager=employees.find(x=>x.id===e.managerEmployeeId);card.append(node("b",e.displayName),node("span",e.jobTitle),node("p",(departments.find(d=>d.id===e.departmentId)?.name||e.departmentId)+" · reports to "+(manager?.displayName||"Not assigned"),"muted"));tree.append(card);}if(!employees.length)tree.append(node("p","No reporting relationships are available yet.","muted"));
 }
 async function refresh(){
