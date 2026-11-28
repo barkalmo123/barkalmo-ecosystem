@@ -17,13 +17,13 @@ test("dispatch derives actor only from verified gateway identity",async()=>{
 test("dispatch rejects unknown query parameters and missing identity",async()=>{
  const dispatch=createPayrollVisibilityDispatch({payrollVisibilityService:{teamPaymentStatus:async()=>[]}});
  const route=payrollVisibilityRoutes[0];
- const bad=await dispatch(route,{identity:{subject:"acct"},search:"?payPeriod=2026-11&accountId=other",requestId:"request-123"});
+ const bad=await dispatch(route,{identity:{subject:"acct"},search:"?payPeriod=2026-11&accountId=other",pathname:"/v1/hr/payroll/payment-status",method:"GET",requestId:"request-123"});
  assert.equal(bad.status,400);
- const unauth=await dispatch(route,{identity:null,search:"?payPeriod=2026-11",requestId:"request-124"});
+ const unauth=await dispatch(route,{identity:null,search:"?payPeriod=2026-11",pathname:"/v1/hr/payroll/payment-status",method:"GET",requestId:"request-124"});
  assert.equal(unauth.status,401);
 });
 test("compensation audit failure is returned as unavailable, not salary data",async()=>{
  const dispatch=createPayrollVisibilityDispatch({payrollVisibilityService:{compensationAmounts:async()=>{throw new Error("audit unavailable");}}});
- const response=await dispatch(payrollVisibilityRoutes[1],{identity:{subject:"finance"},search:"?payPeriod=2026-11",requestId:"request-125"});
+ const response=await dispatch(payrollVisibilityRoutes[1],{identity:{subject:"finance"},search:"?payPeriod=2026-11",pathname:"/v1/hr/payroll/compensation",method:"GET",requestId:"request-125"});
  assert.equal(response.status,500);const body=await response.json();assert.equal(body.error.code,"PAYROLL_READ_FAILED");
 });
