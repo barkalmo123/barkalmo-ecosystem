@@ -32,11 +32,12 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Careers CV service requires the central PostgreSQL pool.");
  const configured=!!(storage&&scanner&&typeof storage.createUploadUrl==="function"&&typeof storage.headObject==="function"&&typeof storage.createReadUrl==="function"&&typeof storage.deleteObject==="function"&&typeof scanner.scan==="function");
  async function requireInfrastructure(){if(!configured)fail(503,"CAREERS_CV_STORAGE_UNAVAILABLE","Private Careers storage and malware scanning are not configured.");}
- async function createUpload({ownerId,fileName,contentType,sizeBytes}={}){
+ async function createUpload({ownerId,fileName,contentType,sizeBytes,consent}={}){
   await requireInfrastructure();
+  if(consent!==true)fail(400,"CV_CONSENT_REQUIRED","Candidate consent is required before private CV upload and scanning.");
   if(!text(ownerId)||!text(fileName)||!MIME.has(contentType)||!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>MAX_BYTES)fail(400,"INVALID_CV_FILE","Upload a PDF or DOCX file no larger than 8 MB.");
   const id=idFactory(),safe=cleanName(fileName),objectPath="website-assets/"+encodeURIComponent(ownerId)+"/careers-cv/"+id+"/"+safe;
-  await pool.query("insert into careers_private.candidate_cv_files(id,owner_account_id,object_path,original_filename,mime_type,size_bytes,status) values($1,$2,$3,$4,$5,$6,'pending_upload')",[id,ownerId,objectPath,safe,contentType,sizeBytes]);
+  await pool.query("insert into careers_private.candidate_cv_files(id,owner_account_id,object_path,original_filename,mime_type,size_bytes,status,consented_at,consent_version) values($1,$2,$3,$4,$5,$6,'pending_upload',now(),'careers-cv-v1')",[id,ownerId,objectPath,safe,contentType,sizeBytes]);
   try{
    const signed=await storage.createUploadUrl({objectKey:objectPath,contentType,maxBytes:sizeBytes,expiresInSeconds:300});
    return {fileId:id,uploadUrl:signed.url,expiresAt:signed.expiresAt,method:"PUT",headers:{"content-type":contentType},maxBytes:sizeBytes};
@@ -92,7 +93,7 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
   const ai=await aiClient.chat({userId:ownerId,message:prompt});
   const result=parseJson(ai.text),sections=parseSections(result.sections);
   const confidence=Number.isFinite(result.confidence)?Math.max(0,Math.min(1,result.confidence)):null;
-  const saved=await pool.query("insert into careers_private.candidate_cv_extractions(file_id,owner_account_id,extracted_sections,confidence,status) values($1,$2,$3::jsonb,$4,'awaiting_candidate_confirmation') returning id,created_at",[f.id,ownerId,JSON.stringify(sections),confidence]);
+  const saved=await pool.query("insert into careers_private.candidate_cv_extractions(file_id,owner_account_id,extracted_sections,confidence,status,ai_processing_consented_at) values($1,$2,$3::jsonb,$4,'awaiting_candidate_confirmation',now()) returning id,created_at",[f.id,ownerId,JSON.stringify(sections),confidence]);
   return {extractionId:saved.rows[0].id,fileId:f.id,filename:f.original_filename,sections,confidence,status:"awaiting_candidate_confirmation",createdAt:saved.rows[0].created_at,profileVersion:(await pool.query("select version from careers_private.candidate_profiles where account_id=$1",[ownerId])).rows[0]?.version||0};
  }
  async function confirm({ownerId,extractionId,sections,expectedVersion}={}){
