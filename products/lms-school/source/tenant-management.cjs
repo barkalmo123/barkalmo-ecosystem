@@ -128,6 +128,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const {data:school,error:schoolError}=await db.from("schools").select("id,status,management_agreement_reference").eq("id",req.params.schoolId).maybeSingle();
     if(schoolError||!school||school.status!=="active")return fail(res,404,"Activate the school before granting a complimentary entitlement.");
     if(school.management_agreement_reference!==agreement)return fail(res,409,"The agreement reference must match the one recorded at activation.");
+    const {data:giftPlan,error:giftPlanError}=await db.from("school_plans").select("plan_code").eq("plan_code",plan).maybeSingle();if(giftPlanError||!giftPlan)return fail(res,404,"The selected school plan does not exist.");
     const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.platformActorId,agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
     if(error)return fail(res,400,"Complimentary entitlement could not be recorded.");
     res.status(201).json({ok:true,entitlement:data});
@@ -171,8 +172,10 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       const days=Number(b.duration_days);
       if(!validUuid(req.params.schoolId)||plan.length<2||plan.length>60||!Number.isInteger(days)||days<1||days>1095||agreement.length<4)
         return fail(res,400,"Provide a plan, 1–1095 days, and the management agreement reference.");
-      const {data:school,error:schoolError}=await db.from("schools").select("id,status").eq("id",req.params.schoolId).maybeSingle();
+      const {data:school,error:schoolError}=await db.from("schools").select("id,status,management_agreement_reference").eq("id",req.params.schoolId).maybeSingle();
       if(schoolError||!school||school.status!=="active") return fail(res,404,"Activate the school before granting an entitlement.");
+      if(school.management_agreement_reference!==agreement)return fail(res,409,"The agreement reference must match the one recorded at activation.");
+      const {data:giftPlan,error:giftPlanError}=await db.from("school_plans").select("plan_code").eq("plan_code",plan).maybeSingle();if(giftPlanError||!giftPlan)return fail(res,404,"The selected school plan does not exist.");
       const {data,error}=await db.from("school_entitlements").insert({school_id:school.id,plan_code:plan,status:"active",source:"gift",
         starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+days*86400000).toISOString(),granted_by:req.u.id,
         agreement_reference:agreement,notes:String(b.notes||"").slice(0,1000)}).select("id,school_id,plan_code,status,source,starts_at,ends_at,agreement_reference").single();
