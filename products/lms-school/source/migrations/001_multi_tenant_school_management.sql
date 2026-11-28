@@ -181,7 +181,7 @@ create index if not exists school_audit_events_school_created_idx on public.scho
 -- Client-side/anon access is intentionally denied. The LMS server uses its service key
 -- and enforces membership, role, entitlement and school_id on every tenant operation.
 do $$ declare t text; begin
- foreach t in array array['schools','school_memberships','school_entitlements','school_academic_years','school_terms','school_classes','school_subjects','school_fee_structures','school_students','school_staff','school_attendance','school_assessments','school_results','school_invoices','school_payment_records','school_audit_events'] loop
+ foreach t in array array['schools','school_memberships','school_entitlements','ecosystem_account_entitlements','school_payment_methods','school_academic_years','school_terms','school_classes','school_subjects','school_fee_structures','school_students','school_staff','school_attendance','school_assessments','school_results','school_invoices','school_payment_records','school_audit_events'] loop
   execute format('alter table public.%I enable row level security',t);
  end loop;
 end $$;
