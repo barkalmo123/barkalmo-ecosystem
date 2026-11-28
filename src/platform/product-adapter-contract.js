@@ -28,6 +28,7 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "hybridCyber",
   "websiteBuilder",
   "lmsSchoolAdmin",
+  "lmsSchoolBilling",
   "professionalServices",
   "academy",
   "academyOperations",
