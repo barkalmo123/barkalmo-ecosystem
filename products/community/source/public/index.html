@@ -796,8 +796,10 @@ function renderSettings() {
   const navMotion = sel('navMotion', [['left','Slide from left'],['right','Slide from right'],['up','Slide upwards'],['down','Slide downwards']], cfg.navMotion || 'left');
   const dn = el('input', { value: me.display_name || '', maxLength: 40 }), ph = el('input', { value: me.phone || '', placeholder: '+254 7XX XXX XXX', maxLength: 20 }), bio = el('textarea', { value: me.bio || '', maxLength: 300, rows: 3 });
   const aiAuto = el('input',{type:'checkbox',checked:!!me.ai_auto_reply,disabled:!isOnline(),onchange:async()=>{try{const r=await api('/api/ai/settings','PUT',{autoReply:aiAuto.checked});me.ai_auto_reply=r.autoReply;toast(r.autoReply?'Barkalmo AI auto-reply is on.':'Barkalmo AI auto-reply is off.');}catch(e){aiAuto.checked=!aiAuto.checked;toast(e.message);}}});
-  $('sbody').replaceChildren(...(offlineNote ? [offlineNote] : []),
-    el('div',{className:'card'},el('h3',{},'Barkalmo AI'),el('label',{className:'chk'},aiAuto,'Enable AI auto-reply for my private messages'),el('p',{className:'muted'},'When enabled, Barkalmo AI replies automatically to private messages sent to you, even when you are offline. Replies are sent from your account and are identified as AI-generated.')),
+  const aiStatus=el('p',{className:'muted','aria-live':'polite'},isOnline()?'Checking the Barkalmo AI connection…':'AI connection status is unavailable offline.');
+  const refreshAIStatus=async()=>{if(!isOnline()){aiStatus.textContent='Connect to the internet to check Barkalmo AI.';return;}try{const s=await api('/api/ai/status');aiStatus.textContent=s.configured?'AI connection settings are present. Private chat, group mentions and private auto-replies are enabled.':'AI connection is incomplete. Missing Render settings: '+s.missing.join(', ')+'.';aiStatus.style.color=s.configured?'':'var(--danger)';}catch(e){aiStatus.textContent='Could not check the AI connection: '+(e.message||'try again');}};
+  const aiCard=el('div',{className:'card'},el('h3',{},'Barkalmo AI'),el('label',{className:'chk'},aiAuto,'Enable AI auto-reply for my private messages'),el('p',{className:'muted'},'When enabled, Barkalmo AI replies automatically to private messages sent to you, even when you are offline. Replies are labelled as AI-generated.'),aiStatus,el('button',{type:'button',disabled:!isOnline(),onclick:refreshAIStatus},'Check AI connection'));
+  $('sbody').replaceChildren(...(offlineNote ? [offlineNote] : []),aiCard,
     el('div', { className: 'card' }, el('h3', {}, 'Appearance'),
       el('label', {}, 'Theme', sel('theme', [['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']], cfg.theme)),
       el('label', {}, 'Font', sel('font', Object.keys(FONTS).map(k => [k, k]), cfg.font)),
@@ -1422,6 +1424,7 @@ async function sendCurrentMessage(e) {
       const result = await api('/api/groups/' + groupId + '/messages', 'POST', { kind:'text', body, replyToId: replyTarget ? replyTarget.id : null });
       if (result.message) appendMessageForGroup(result.message, groupId);
       if (result.aiResponse) appendMessageForGroup(result.aiResponse, groupId);
+      if (result.aiError) { toast(result.aiError); say($('gmsg'),result.aiError); }
     }
     window.__bkChatDiagUpdate?.('SERVER ACCEPTED MESSAGE — rendering it in this conversation.');
     window.__bkChatDiagUpdate?.('MESSAGE SENT — server accepted the message.');
