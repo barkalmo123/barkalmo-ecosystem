@@ -11,7 +11,7 @@ const first=r=>r?.rows?.[0]??null;
 const periodRange=p=>{if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(p??""))fail("INVALID_PERIOD","Period must use YYYY-MM.");return {start:p+"-01",end:new Date(Date.UTC(Number(p.slice(0,4)),Number(p.slice(5,7)),0)).toISOString().slice(0,10)};};
 const entryView=r=>r?({...r,id:r.id,type:r.entry_type,sourceScope:r.source_scope,sourceReference:r.source_reference,departmentId:r.department_id,amountMinor:Number(r.amount_minor),occurredAt:r.occurred_at,createdBy:r.created_by}):null;
 const budgetView=r=>r?({...r,id:r.id,departmentId:r.department_id,periodStart:r.period_start,amountMinor:Number(r.amount_minor),version:Number(r.version)}):null;
-const approvalView=r=>r?({...r,id:r.id,departmentId:r.department_id,referenceId:r.reference_id,amountMinor:Number(r.amount_minor),requestedBy:r.requested_by,version:Number(r.version)}):null;
+const approvalView=r=>r?({id:r.id,kind:r.request_kind,departmentId:r.department_id,referenceId:r.reference_id,amountMinor:Number(r.amount_minor),currency:r.currency,requestedBy:r.requested_by,status:r.status,version:Number(r.version),requestedAt:r.requested_at}):null;
 
 export function createPostgresCompanyFinanceControl({pool,operationalRepositories,authorization,scopeResolver,encryptSupplierReference,clock=()=>new Date()}={}){
  if(!pool?.query||!pool?.connect||!operationalRepositories?.transactionRunner?.withTransaction)throw new TypeError("PostgreSQL pool and operational repositories are required.");
@@ -41,6 +41,7 @@ export function createPostgresCompanyFinanceControl({pool,operationalRepositorie
  const approvalRepository={
   async create(input){return withTransaction(async tx=>{const saved=approvalView(await operationalRepositories.approvalRepository.create({tx,request:input}));await commitEvent({tx,actorId:input.requestedBy,eventType:"finance.approval.requested",targetType:"approval_request",targetId:saved.id,reason:input.reason,idempotencyKey:input.idempotencyKey,payload:{kind:input.kind,departmentId:input.departmentId}});return saved;});},
   async get(input){return approvalView(await operationalRepositories.approvalRepository.get(input));},
+  async list({scope="barkalmo_company",departmentIds=null,status="submitted",limit=100}={}){if(scope!=="barkalmo_company")fail("INVALID_SCOPE","Only company approvals are available.");return (await operationalRepositories.approvalRepository.list({scope,departmentIds,status,limit})).map(approvalView);},
   async decide(input){return withTransaction(async tx=>{const saved=approvalView(await operationalRepositories.approvalRepository.decide({tx,approvalId:input.approvalId,expectedVersion:input.expectedVersion,actorId:input.decidedBy,decision:input.decision,reason:input.reason}));await commitEvent({tx,actorId:input.decidedBy,eventType:"finance.approval."+input.decision,targetType:"approval_request",targetId:input.approvalId,reason:input.reason,idempotencyKey:"approval-decision:"+input.approvalId+":"+input.expectedVersion,payload:{decision:input.decision},version:saved.version});return saved;});}
  };
  const settlementRepository={
