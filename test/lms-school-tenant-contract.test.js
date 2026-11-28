@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {execFileSync} from "node:child_process";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const modulePath=path.join(root,"products/lms-school/source/tenant-management.cjs");
 const source=fs.readFileSync(modulePath,"utf8");
@@ -48,4 +49,10 @@ test("School workspace supports institution profile and staff permission adminis
 test("LMS server no longer handles subscription payments locally",()=>{
  assert.doesNotMatch(server,/school_subscription_payments/);
  assert.doesNotMatch(server,/m\.type==='school_subscription'/);
+});
+
+test("LMS source files pass Node syntax checks before they are copied to the standalone service",()=>{
+ for(const file of ["server.js","tenant-management.cjs","security.cjs","exams.js"])
+  execFileSync(process.execPath,["--check",path.join(root,"products/lms-school/source",file)],{stdio:"pipe"});
+ execFileSync(process.execPath,["--input-type=module","--check"],{input:fs.readFileSync(path.join(root,"products/lms-school/source/public/api.js"),"utf8"),stdio:["pipe","pipe","pipe"]});
 });
