@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Data Analysis Classroom describes practical tool tracks and uses a real enquiry route", async () => {
+  const html = await read("../public/services/data-analysis-classroom/index.html");
+  for (const term of ["R & statistics", "Python analytics", "Stata & SPSS", "Machine learning", "service=data-analysis-classroom"]) {
+    assert.ok(html.includes(term), "Missing classroom item: " + term);
+  }
+  assert.match(html, /not yet activated|not yet being integrated/i);
+});
+
+test("Cybersecurity service intake requires explicit authorization and a defined scope", async () => {
+  const html = await read("../public/services/cybersecurity/index.html");
+  assert.match(html, /written authorization/i);
+  assert.match(html, /defined asset list/i);
+  assert.ok(html.includes("service=cybersecurity"));
+});
+
+test("Digital Marketing explains client approvals and has a customer request route", async () => {
+  const html = await read("../public/services/digital-marketing/index.html");
+  for (const term of ["Search visibility", "Social media", "Campaigns", "Performance", "client approval", "service=digital-marketing"]) {
+    assert.ok(html.toLowerCase().includes(term.toLowerCase()), "Missing marketing detail: " + term);
+  }
+});
+
+test("Investor Platform does not advertise an unapproved offer or collect funds", async () => {
+  const html = await read("../public/services/investor-platform/index.html");
+  assert.match(html, /No public fundraising/i);
+  assert.match(html, /legal, regulatory and internal approval/i);
+  assert.ok(html.includes("service=investor-platform"));
+});
+
+test("Creative Studio CV drafts are explicitly saved and restored locally", async () => {
+  const source = await read("../src/studio/main.js");
+  assert.ok(source.includes("barkalmo.creative-studio.cv.v1"));
+  assert.ok(source.includes('id="cv-save"'));
+  assert.ok(source.includes('id="cv-restore"'));
+});
+
+test("Portfolio Builder exports a standalone HTML draft without pretending to publish", async () => {
+  const html = await read("../portfolio-builder.html");
+  assert.ok(html.includes('id="export"'));
+  assert.match(html, /createHTMLDocument/);
+  assert.match(html, /Publishing is not connected/i);
+  assert.match(html, /not published online/i);
+});
+
+test("Offline Company System remains separate from the experimental Barkalmo DB", async () => {
+  const doc = await read("../products/offline-company-system/README.md");
+  assert.match(doc, /separate Barkalmo product/i);
+  assert.match(doc, /offline mode is read-only/i);
+  assert.match(doc, /Barkalmo DB v0.3 remains a separate, experimental product/i);
+  assert.match(doc, /connector remains disabled/i);
+});
