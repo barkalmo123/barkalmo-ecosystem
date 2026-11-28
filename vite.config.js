@@ -42,6 +42,8 @@ export default defineConfig({
         "hr-payroll-tax-profile.html",
         "hr-payroll-tax-review.html",
         "candidate-workspace.html",
+        "careers/index.html",
+        "careers/recruiter/index.html",
         "builder.html",
         "service-request.html",
         "hybrid-cyber.html",
