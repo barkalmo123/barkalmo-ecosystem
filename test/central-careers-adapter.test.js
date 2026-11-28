@@ -119,7 +119,7 @@ test("new applications queue candidate and recruiter notifications through the s
  const statements=[];
  const client={async query(sql,values=[]){statements.push({sql,values});
   if(sql.includes("select profile from careers_private.candidate_profiles"))return {rows:[{profile:{personal:{fullName:"Candidate",email:"candidate@example.com"},education:"BSc",professional:{summary:"Analyst"},experience:"2 years",skills:["SQL"]}}],rowCount:1};
-  if(sql.includes("select id from careers_private.vacancies"))return {rows:[{id:"v1"}],rowCount:1};
+  if(sql.includes("select id from careers_private.vacancies"))return {rows:[{id:"v1",status:"published",closing_at:"2099-12-31T00:00:00.000Z"}],rowCount:1};
   if(sql.includes("insert into careers_private.applications"))return {rows:[{id:"app1",stage:"submitted",version:1,submitted_at:new Date()}],rowCount:1};
   if(sql.includes("select u.email"))return {rows:[{email:"candidate@example.com",display_name:"Candidate"}],rowCount:1};
   if(sql.includes("select distinct a.id as account_id"))return {rows:[{account_id:"recruiter-1",email:"recruiter@example.com"}],rowCount:1};
