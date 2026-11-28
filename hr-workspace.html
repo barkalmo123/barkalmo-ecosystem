@@ -6,6 +6,27 @@
 <section id="employees" class="hidden"><div class="panel"><div class="panel-head"><h2>Employee directory</h2><p class="muted tiny">This workspace is read-only for employee records; use the Employee Directory administration page to create or change employee records.</p><input id="employeeSearch" placeholder="Search employee or department"></div><div class="scroll"><table><thead><tr><th>Employee</th><th>Department</th><th>Position</th><th>Employment</th><th>Joined</th></tr></thead><tbody id="employeeRows"></tbody></table></div></div></section>
 <section id="status" class="hidden"><div class="panel"><div class="panel-head"><h2>Team Payment Status</h2><span class="pill">No amounts displayed</span></div><div class="scroll"><table><thead><tr><th>Employee</th><th>Department</th><th>Position</th><th>Pay period</th><th>Status</th><th>Paid date</th></tr></thead><tbody id="statusRows"></tbody></table></div></div></section>
 <section id="amounts" class="hidden"><div class="panel"><div class="panel-head"><h2>Compensation access</h2><span id="amountScope" class="pill">Restricted</span></div><div id="amountDenied" class="empty">Your signed-in account does not have permission to view compensation amounts.</div><div id="amountAllowed" class="hidden"><p class="muted tiny">Live authorized salary values. Compensation reads are permission checked and audit logged.</p><div class="scroll"><table><thead><tr><th>Employee</th><th>Department</th><th>Gross (KES)</th><th>Deductions (KES)</th><th>Net (KES)</th></tr></thead><tbody id="amountRows"></tbody></table></div></div></div></section>
-<section id="payroll" class="hidden"><div class="panel"><h2>Payroll preparation workspace</h2><p class="muted tiny">Payroll draft preparation is connected to approved HR inputs. It remains fail-closed until effective compensation, approved attendance, reconciled leave and a verified Kenya statutory calculator are configured. no payment is initiated here.</p></div><div class="panel"><h2>Workflow separation</h2><div class="permission">Payroll preparation · compensation permission</div><div class="permission">Payroll approval · separate approval permission</div><div class="permission">Payment execution · deferred until provider configuration is completed</div></div></section>
+<section id="payroll" class="hidden">
+<div class="panel">
+ <div class="panel-head"><h2>Prepare payroll draft</h2><span class="pill">Approved inputs only</span></div>
+ <p class="muted tiny">Create a draft only after compensation, approved attendance, reconciled leave and verified employee tax profiles are available. The system calculates statutory deductions using the configured policy engine. This workflow does not transfer money.</p>
+ <div class="formrow">
+  <label class="tiny" for="payrollPeriod">Pay period</label><input id="payrollPeriod" type="month">
+  <label class="tiny" for="payrollReason">Preparation reason</label><input id="payrollReason" placeholder="e.g. November payroll preparation" maxlength="500">
+ </div>
+ <label class="tiny" for="payrollEmployees">Employees in your authorized scope</label>
+ <select id="payrollEmployees" multiple size="6" aria-describedby="payrollEmployeeHelp" style="width:100%;min-height:120px"></select>
+ <p id="payrollEmployeeHelp" class="muted tiny">Select one or more employees from your permission-scoped directory. No salary values are displayed in this selection.</p>
+ <div class="formrow"><button id="payrollPrepare" class="btn" type="button">Prepare draft</button><button id="payrollDraftsRefresh" class="action" type="button">Refresh drafts</button></div>
+ <p id="payrollStatus" class="muted tiny" role="status" aria-live="polite">Payroll actions require the appropriate HR payroll permissions.</p>
+</div>
+<div class="panel">
+ <div class="panel-head"><h2>Draft review and submission</h2><span class="pill">No payment execution</span></div>
+ <label class="tiny" for="payrollActionReason">Review / submission reason</label>
+ <input id="payrollActionReason" placeholder="Enter an audit reason for the selected action" maxlength="500">
+ <div class="scroll"><table><thead><tr><th>Draft</th><th>Period</th><th>Employees</th><th>Status</th><th>Version</th><th>Actions</th></tr></thead><tbody id="payrollDraftRows"><tr><td colspan="6">Open this view to load authorized payroll drafts.</td></tr></tbody></table></div>
+ <p class="muted tiny">Approving a draft and submitting it for finance approval are separate audited actions. Payment execution remains disabled and is not initiated from this workspace.</p>
+</div>
+</section>
 <section id="audit" class="hidden"><div class="panel"><h2>Compensation access audit</h2><p class="muted tiny">Live audit events from the dedicated HR database.</p><div class="scroll"><table><thead><tr><th>Event</th><th>Actor role</th><th>Scope</th><th>Period</th><th>Records</th><th>Time</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section><div class="foot">Barkalmo · People & Teams · Live HR data with server-enforced permissions</div></main></div>
 <script type="module" src="./src/hr/hr-workspace-live.js"></script></body></html>
