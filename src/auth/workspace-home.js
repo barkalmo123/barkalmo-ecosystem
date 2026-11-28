@@ -13,6 +13,12 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
   if(!response.ok)throw new Error(response.status===401?"Your session is not valid. Please sign in again.":response.status===403?"Your account does not have access to this workspace.":"Workspace access could not be checked right now.");
   const data=payload?.data;
   if(!data||!Array.isArray(data.workspaces)||!Array.isArray(data.roles))throw new Error("The workspace response was incomplete.");
+  const superAdmin=data.roles.some(role=>role?.key==="super-admin");
+  if(superAdmin){
+   const adminWorkspace=data.workspaces.find(item=>item.id==="admin"&&safeHref(item.href));
+   const target=safeHref(adminWorkspace?.href)||"/admin-dashboard.html";
+   location.replace(target);return;
+  }
   if(data.landingHref){const target=safeHref(data.landingHref);if(target){location.replace(target);return;}}
   grid.replaceChildren();
   if(!data.workspaces.length){setStatus("Your account is signed in, but no approved role-specific workspace has been assigned. Ask an authorized Barkalmo administrator to review your onboarding. No administrator access has been granted.");return;}
