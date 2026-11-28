@@ -96,7 +96,8 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit }) {
     res.json({schools:data||[]});
   });
   app.post("/api/platform/schools/:schoolId/activate",signedIn,superadmin,async(req,res)=>{
-    const {data,error}=await db.from("schools").update({status:"active",updated_at:new Date().toISOString()}).eq("id",req.params.schoolId).select("id,name,status").maybeSingle();
+    const agreement=String(req.body?.agreement_reference||"").trim();if(agreement.length<4)return fail(res,400,"Record the signed management agreement reference before activation.");
+    const {data,error}=await db.from("schools").update({status:"active",management_agreement_reference:agreement,activated_by:req.u.id,activated_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",req.params.schoolId).select("id,name,status,management_agreement_reference").maybeSingle();
     if(error||!data) return fail(res,400,"School could not be activated.");
     res.json({ok:true,school:data});
   });
