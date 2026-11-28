@@ -55,6 +55,20 @@ function abortError() { const error = new Error("Execution stopped by the user."
 
 function throwIfAborted(signal) { if (signal?.aborted) throw abortError(); }
 
+function awaitWithAbort(promise, signal) {
+  throwIfAborted(signal);
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const onAbort = () => { cleanup(); reject(abortError()); };
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(promise).then(
+      value => { cleanup(); resolve(value); },
+      error => { cleanup(); reject(error); }
+    );
+  });
+}
+
 async function runJavaScript(source, signal) {
   throwIfAborted(signal);
   const { worker, dispose } = makeWorker(new URL("./javascript.worker.js", import.meta.url), { type: "module" });
@@ -142,9 +156,9 @@ async function runSql(source, signal) {
   await loadScript(`https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/sql-wasm.js`, signal);
   throwIfAborted(signal);
   if (typeof window.initSqlJs !== "function") throw new Error("SQLite runtime script loaded, but initSqlJs was not exposed.");
-  const SQL = await window.initSqlJs({
+  const SQL = await awaitWithAbort(window.initSqlJs({
     locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/${SQLJS_VERSION}/${file}`
-  });
+  }), signal);
   throwIfAborted(signal);
   const db = new SQL.Database();
   try {
