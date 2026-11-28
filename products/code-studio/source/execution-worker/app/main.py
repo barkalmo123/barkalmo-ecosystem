@@ -305,7 +305,10 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
     if language not in {"wat", "webassembly-text", "c", "cpp", "c++", "cxx", "go", "golang", "rust", "rs"}:
         raise HTTPException(status_code=422, detail="This worker supports C, C++, Go, Rust, and WAT. Other language adapters are not installed yet.")
 
-    if not payload.owner_id or len(payload.owner_id.strip()) < 8:\n        raise HTTPException(status_code=400, detail="A verified account owner is required for runtime jobs.")\n\n    if not _job_slots.acquire(blocking=False):
+    if not payload.owner_id or len(payload.owner_id.strip()) < 8:
+        raise HTTPException(status_code=400, detail="A verified account owner is required for runtime jobs.")
+
+    if not _job_slots.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="The runtime worker is at capacity. Retry shortly.")
     try:
         # Wasmtime execution is synchronous; move it off the ASGI event loop so
@@ -335,10 +338,14 @@ async def create_job(payload: JobRequest, authorization: str | None = Header(def
 
 
 @app.get("/v1/jobs/{job_id}")
-async def get_job(job_id: str, authorization: str | None = Header(default=None)):
+async def get_job(
+    job_id: str,
+    authorization: str | None = Header(default=None),
+    x_barkalmo_owner_id: str | None = Header(default=None),
+):
     _authorized(authorization)
     with _jobs_lock:
         job = _jobs.get(job_id)
-        if not job:
+        if not job or not x_barkalmo_owner_id or job.get("owner_id") != x_barkalmo_owner_id:
             raise HTTPException(status_code=404, detail="Runtime job was not found or has expired.")
-        return {key: value for key, value in job.items() if key != "created_at"}
+        return {key: value for key, value in job.items() if key not in {"created_at", "owner_id"}}
