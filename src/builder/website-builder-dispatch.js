@@ -75,7 +75,7 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now,asse
       ) update builder.website_projects p set status='published',updated_at=now()
        from publication where p.project_id=publication.project_id and p.owner_account_id=publication.owner_account_id
        returning publication.site_slug,publication.published_version,publication.published_at`,[projectId,subject,slug,project.currentVersion]);
-     return reply(200,{data:{...saved.rows[0],url:"https://"+slug+"."+((process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke").replace(/^\\.+|\\.+$/g,""))}});
+     return reply(200,{data:{...saved.rows[0],url:"https://barkalmo.co.ke/published-site.html?slug="+encodeURIComponent(slug)}});
     }catch(error){if(error?.code==="23505")return fail(409,"SITE_SLUG_TAKEN","That website address is already in use. Choose another subdomain.");throw error;}
    }
    if(match[2]==="unpublish"){
