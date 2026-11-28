@@ -39,23 +39,6 @@ create table if not exists public.school_memberships (
 );
 create index if not exists school_memberships_user_idx on public.school_memberships(user_id,status);
 
-create table if not exists public.school_entitlements (
-  id uuid primary key default gen_random_uuid(),
-  school_id uuid not null references public.schools(id) on delete cascade,
-  plan_code text not null,
-  status text not null check (status in ('active','expired','revoked','pending_payment')),
-  source text not null check (source in ('paid','gift','manual_legacy')),
-  starts_at timestamptz not null default now(),
-  ends_at timestamptz,
-  granted_by uuid,
-  agreement_reference text,
-  payment_reference text,
-  limits jsonb not null default '{}'::jsonb,
-  notes text,
-  created_at timestamptz not null default now()
-);
-create index if not exists school_entitlements_active_idx on public.school_entitlements(school_id,status,ends_at);
-
 create table if not exists public.school_academic_years (
   id uuid primary key default gen_random_uuid(), school_id uuid not null references public.schools(id) on delete cascade,
   name text not null, starts_on date, ends_on date, is_current boolean not null default false,
@@ -181,7 +164,7 @@ create index if not exists school_audit_events_school_created_idx on public.scho
 -- Client-side/anon access is intentionally denied. The LMS server uses its service key
 -- and enforces membership, role, entitlement and school_id on every tenant operation.
 do $$ declare t text; begin
- foreach t in array array['schools','school_memberships','school_entitlements','ecosystem_account_entitlements','school_payment_methods','school_academic_years','school_terms','school_classes','school_subjects','school_fee_structures','school_students','school_staff','school_attendance','school_assessments','school_results','school_invoices','school_payment_records','school_audit_events'] loop
+ foreach t in array array['schools','school_memberships','ecosystem_account_entitlements','school_payment_methods','school_academic_years','school_terms','school_classes','school_subjects','school_fee_structures','school_students','school_staff','school_attendance','school_assessments','school_results','school_invoices','school_payment_records','school_audit_events'] loop
   execute format('alter table public.%I enable row level security',t);
  end loop;
 end $$;
