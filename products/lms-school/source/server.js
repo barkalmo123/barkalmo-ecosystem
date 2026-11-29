@@ -193,11 +193,21 @@ app.get('/api/state',auth,async(q,s)=>{let u=q.u;
   req:r.includes('admin')?rq:[],
   att:at.filter(a=>fam?(a.kind=='student'&&a.ref==kid.reg_no):(ad||r.includes('deputy')?true:a.kind=='student')).map(a=>({kind:a.kind,ref:a.ref,date:d10(a.date),status:a.status,by:a.marked_by,at:a.marked_at}))})});
 
+let lmsScannerPromise;
+async function scanLmsUpload(bytes, contentType) {
+ const apiKey=process.env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN;
+ if(!apiKey)throw new Error('Secure file scanning is unavailable. Uploads are temporarily disabled.');
+ lmsScannerPromise ||= import('../../../src/builder/bouncer-website-asset-scanner.js').then(({createBouncerWebsiteAssetScanner})=>createBouncerWebsiteAssetScanner({
+  endpoint:process.env.BARKALMO_WEBSITE_ASSET_SCANNER_URL||'https://api.usebouncer.dev',apiKey,fetchImpl:fetch
+ }));
+ const result=await (await lmsScannerPromise).scan({bytes:new Uint8Array(bytes),contentType,sizeBytes:bytes.length});
+ if(result?.clean!==true)throw new Error('The file did not pass malware scanning and was not saved.');
+}
 const BK='avatars';
 db.storage.createBucket(BK,{public:true,fileSizeLimit:1048576,allowedMimeTypes:['image/jpeg','image/png','image/webp']}).catch(()=>{});
 // Images live in Supabase Storage; the database keeps only the public URL
 const up=async(path,dataUrl,max)=>{const m=/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl||'');if(!m)throw new Error('Invalid image');
- const buf=Buffer.from(m[2],'base64');if(buf.length>max)throw new Error('Image too large');
+ const buf=Buffer.from(m[2],'base64');if(buf.length>max)throw new Error('Image too large');await scanLmsUpload(buf,m[1]);
  const{error}=await db.storage.from(BK).upload(path,buf,{contentType:m[1],upsert:true,cacheControl:'3600'});if(error)throw error;
  return db.storage.from(BK).getPublicUrl(path).data.publicUrl+'?v='+Date.now()};
 app.post('/api/me/avatar',auth,async(q,s)=>{try{const a=q.body.avatar,p=`avatars/${q.u.id}.jpg`;let url=null;
@@ -211,7 +221,7 @@ db.storage.createBucket(FB,{public:false,fileSizeLimit:5242880}).catch(()=>{});
 app.post('/api/upload',auth,async(q,s)=>{try{const{kind,homework_id,reg_no,name,data}=q.body,r=roles(q.u);
  const m=/^data:([\w.+\/-]+);base64,(.+)$/.exec(data||'');if(!m)throw new Error('Invalid file');
  if(!/^(image\/(jpeg|png|webp)|application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|text\/plain)$/.test(m[1]))throw new Error('File type not allowed');
- const buf=Buffer.from(m[2],'base64');if(buf.length>5242880)throw new Error('File too large (max 5 MB)');
+ const buf=Buffer.from(m[2],'base64');if(buf.length>5242880)throw new Error('File too large (max 5 MB)');await scanLmsUpload(buf,m[1]);
  const{data:h}=await db.from('homework').select('teacher_id,cls,str').eq('id',homework_id).single();if(!h)throw new Error('Unknown homework');
  if(kind=='sub'){if(q.u.role!='student'||h.cls!=q.u.cls||h.str!=q.u.str)return s.sendStatus(403)}
  else if(!r.includes('admin')&&h.teacher_id!=q.u.id)return s.sendStatus(403);
