@@ -11,6 +11,32 @@ const { createClient } = require('@supabase/supabase-js');
 types.setTypeParser(20, v => parseInt(v, 10)); // BIGINT -> number
 
 const E = process.env;
+let communityScannerPromise;
+async function scanCommunityUpload(bytes, contentType) {
+  const apiKey = E.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN;
+  if (!apiKey) {
+    const error = new Error('Secure file scanning is unavailable. Uploads are temporarily disabled.');
+    error.status = 503;
+    throw error;
+  }
+  communityScannerPromise ||= import('../../../src/builder/bouncer-website-asset-scanner.js').then(({ createBouncerWebsiteAssetScanner }) =>
+    createBouncerWebsiteAssetScanner({
+      endpoint: E.BARKALMO_WEBSITE_ASSET_SCANNER_URL || 'https://api.usebouncer.dev',
+      apiKey,
+      fetchImpl: fetch
+    })
+  );
+  const result = await (await communityScannerPromise).scan({
+    bytes: new Uint8Array(bytes),
+    contentType,
+    sizeBytes: bytes.length
+  });
+  if (result?.clean !== true) {
+    const error = new Error('The file did not pass malware scanning and was not saved.');
+    error.status = 422;
+    throw error;
+  }
+}
 const SUPABASE_URL = E.SUPABASE_URL || '';
 const SUPABASE_SERVICE_ROLE_KEY = E.SUPABASE_SERVICE_ROLE_KEY || '';
 const homeMediaStore = SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY ? createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
@@ -295,6 +321,8 @@ app.post('/api/admin/homepage-media', auth, need('content'), express.raw({ type:
   const ext=({ 'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/avif':'avif','image/bmp':'bmp','image/tiff':'tif','image/heic':'heic','image/heif':'heif','video/mp4':'mp4','video/webm':'webm','video/ogg':'ogv','video/quicktime':'mov','video/x-m4v':'m4v','video/x-matroska':'mkv','video/x-msvideo':'avi','video/x-ms-wmv':'wmv','video/x-flv':'flv','video/3gpp':'3gp','video/3gpp2':'3g2' })[mime];
   if (!ext) return res.status(415).json({error:'Supported formats: JPG, PNG, WEBP, GIF, AVIF, BMP, TIFF, HEIC, HEIF, MP4, WEBM, OGV, MOV, M4V, MKV, AVI, WMV, FLV and 3GP.'});
   const key='homepage/'+Date.now()+'-'+crypto.randomUUID()+'.'+ext;
+  try { await scanCommunityUpload(req.body, mime); }
+  catch (scanError) { return res.status(scanError.status || 503).json({error:scanError.message || 'Media scanning is unavailable.'}); }
   const {error}=await homeMediaStore.storage.from(HOME_MEDIA_BUCKET).upload(key,req.body,{contentType:mime,upsert:false,cacheControl:'31536000'});
   if(error){console.error('[homepage media upload]',error.message);return res.status(502).json({error:'Supabase could not store this file. Check the media bucket configuration.'});}
   const {data}=homeMediaStore.storage.from(HOME_MEDIA_BUCKET).getPublicUrl(key);
@@ -700,11 +728,15 @@ app.delete('/api/files/:fid', auth, h(async (req, res) => {
 
 /* ---------- file sharing: bytes go to Cloudflare R2, only the details are kept in PostgreSQL ---------- */
 const OK_TYPES = /\.(pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|gif|webp|avif|zip|mp3|m4a|mp4|webm|ogg|wav|mov|m4v|ogv)$/i;
-app.post('/api/groups/:id/files', auth, express.raw({ type: () => true, limit: '15mb' }), h(async (req, res) => {
+const COMMUNITY_FILE_MIME = {pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',txt:'text/plain',csv:'text/csv',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',zip:'application/zip',mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'video/mp4',webm:'video/webm',ogg:'audio/ogg',wav:'audio/wav',mov:'video/quicktime',m4v:'video/x-m4v',ogv:'video/ogg'};
+app.post('/api/groups/:id/files', auth, express.raw({ type: () => true, limit: '8mb' }), h(async (req, res) => {
   const gid = +req.params.id;
   if (!(await isMember(gid, req.user.id))) return res.status(403).json({ error: 'Join the group first.' });
   const name = clean(req.query.name, 120).replace(/[^\w. -]/g, '_');
   if (!OK_TYPES.test(name) || !req.body || !req.body.length) return res.status(400).json({ error: 'That file type is not allowed, or the file is empty.' });
+  const ext = path.extname(name).slice(1).toLowerCase();
+  try { await scanCommunityUpload(req.body, COMMUNITY_FILE_MIME[ext] || 'application/octet-stream'); }
+  catch (scanError) { return res.status(scanError.status || 503).json({ error: scanError.message || 'File scanning is unavailable.' }); }
   const fid = crypto.randomUUID(), size = req.body.length, ts = Date.now();
   if (r2) {
     try { await r2.send(new PutObjectCommand({ Bucket: BUCKET, Key: `groups/${gid}/${fid}`, Body: req.body, ContentType: 'application/octet-stream' })); }

@@ -1,0 +1,60 @@
+name: Shared upload security checks
+
+on:
+  pull_request:
+    paths:
+      - "src/builder/**"
+      - "src/hr/private-document-adapter.js"
+      - "src/academy/academy-file-http.js"
+      - "src/platform/adapters.js"
+      - "src/careers/**"
+      - "products/careers/source/server.js"
+      - "products/community/source/server.js"
+      - "products/lms-school/source/server.js"
+      - "products/ordering/source/server.js"
+      - "test/bouncer-website-asset-scanner.test.js"
+      - "test/academy-file-http.test.js"
+      - "test/careers-cv-service.test.js"
+      - "test/private-hr-document-adapter.test.js"
+      - "test/s3-compatible-asset-storage.test.js"
+      - ".github/workflows/shared-upload-security.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/builder/**"
+      - "src/hr/private-document-adapter.js"
+      - "src/academy/academy-file-http.js"
+      - "src/platform/adapters.js"
+      - "src/careers/**"
+      - "products/careers/source/server.js"
+      - "products/community/source/server.js"
+      - "products/lms-school/source/server.js"
+      - "products/ordering/source/server.js"
+      - "test/bouncer-website-asset-scanner.test.js"
+      - "test/academy-file-http.test.js"
+      - "test/careers-cv-service.test.js"
+      - "test/private-hr-document-adapter.test.js"
+      - "test/s3-compatible-asset-storage.test.js"
+      - ".github/workflows/shared-upload-security.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  security-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install root dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test shared scanner, Academy, Careers, HR and S3 adapters
+        run: node --test test/bouncer-website-asset-scanner.test.js test/academy-file-http.test.js test/careers-cv-service.test.js test/private-hr-document-adapter.test.js test/s3-compatible-asset-storage.test.js
+      - name: Syntax-check separately deployed upload services
+        run: |
+          node --check products/careers/source/server.js
+          node --check products/community/source/server.js
+          node --check products/lms-school/source/server.js
+          node --check products/ordering/source/server.js

@@ -15,9 +15,6 @@ export function createBouncerWebsiteAssetScanner({
   if (typeof apiKey !== "string" || !apiKey.startsWith("bnc_live_")) {
     throw new Error("A valid Bouncer API key is required.");
   }
-  if (!objectStorage || typeof objectStorage.createReadUrl !== "function") {
-    throw new TypeError("Private object storage is required for malware scanning.");
-  }
   const base = new URL(endpoint);
   if (base.protocol !== "https:" || base.hostname !== "api.usebouncer.dev") {
     throw new Error("Bouncer scanner endpoint must be https://api.usebouncer.dev.");
@@ -30,24 +27,35 @@ export function createBouncerWebsiteAssetScanner({
   });
 
   return Object.freeze({
-    async scan({ objectKey, contentType, sizeBytes }) {
+    async scan({ objectKey, contentType, sizeBytes, bytes: suppliedBytes }) {
       if (!Number.isInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > MAX_FILE_BYTES) {
-        throw new Error("Website media exceeds the configured 8 MiB scan limit.");
+        throw new Error("Uploaded media exceeds the configured 8 MiB scan limit.");
       }
-      const signed = await objectStorage.createReadUrl({
-        objectKey,
-        fileName: "website-media-upload",
-        contentType,
-        expiresInSeconds: 300
-      });
-      const source = await fetchImpl(signed.url, {
-        method: "GET",
-        signal: AbortSignal.timeout(25_000)
-      });
-      if (!source.ok) throw new Error("Private media could not be retrieved for scanning.");
-      const bytes = await source.arrayBuffer();
+      let bytes;
+      if (suppliedBytes !== undefined && suppliedBytes !== null) {
+        if (!(suppliedBytes instanceof Uint8Array) && !(suppliedBytes instanceof ArrayBuffer)) {
+          throw new TypeError("Scanner input bytes must be a Uint8Array or ArrayBuffer.");
+        }
+        bytes = suppliedBytes instanceof ArrayBuffer ? new Uint8Array(suppliedBytes) : suppliedBytes;
+      } else {
+        if (!objectStorage || typeof objectStorage.createReadUrl !== "function" || typeof objectKey !== "string" || !objectKey) {
+          throw new TypeError("Private object storage or direct upload bytes are required for malware scanning.");
+        }
+        const signed = await objectStorage.createReadUrl({
+          objectKey,
+          fileName: "website-media-upload",
+          contentType,
+          expiresInSeconds: 300
+        });
+        const source = await fetchImpl(signed.url, {
+          method: "GET",
+          signal: AbortSignal.timeout(25_000)
+        });
+        if (!source.ok) throw new Error("Private media could not be retrieved for scanning.");
+        bytes = new Uint8Array(await source.arrayBuffer());
+      }
       if (bytes.byteLength !== sizeBytes || bytes.byteLength > MAX_FILE_BYTES) {
-        throw new Error("Private media size did not match its recorded upload size.");
+        throw new Error("Uploaded media size did not match its recorded size.");
       }
 
       const createResponse = await request("/v2/scan", {

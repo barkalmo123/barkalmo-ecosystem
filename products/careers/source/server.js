@@ -86,9 +86,38 @@ async function extract(file) {
   return txt(t, 30000);
 }
 const EXT = { "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "image/png": "png", "image/jpeg": "jpg" };
+let careersBouncerScannerPromise;
+async function scanCareersUpload(file) {
+  const apiKey = process.env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN;
+  if (!apiKey) {
+    const error = new Error("Secure file scanning is temporarily unavailable. Please try again later.");
+    error.status = 503;
+    throw error;
+  }
+  careersBouncerScannerPromise ||= import("../../../src/builder/bouncer-website-asset-scanner.js").then(({ createBouncerWebsiteAssetScanner }) =>
+    createBouncerWebsiteAssetScanner({
+      endpoint: process.env.BARKALMO_WEBSITE_ASSET_SCANNER_URL || "https://api.usebouncer.dev",
+      apiKey,
+      fetchImpl: fetch
+    })
+  );
+  const scanner = await careersBouncerScannerPromise;
+  const result = await scanner.scan({
+    bytes: file.buffer,
+    contentType: file.mimetype,
+    sizeBytes: file.size
+  });
+  if (!result?.clean) {
+    const error = new Error("This file did not pass malware scanning and was not saved.");
+    error.status = 422;
+    throw error;
+  }
+}
 async function storeFile(uid, file, kind) {
   const p = `${uid}/${kind}-${crypto.randomUUID()}.${EXT[file.mimetype]}`;
   if (DEMO) return p;
+  // Scan the exact in-memory upload before it is written to the private bucket.
+  await scanCareersUpload(file);
   const { error } = await sb.storage.from(BUCKET).upload(p, file.buffer, { contentType: file.mimetype, upsert: false });
   if (error) throw error; return p;
 }

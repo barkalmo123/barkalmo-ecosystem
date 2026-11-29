@@ -47,3 +47,37 @@ test("Bouncer scanner rejects missing credentials and mismatched size", async ()
   const scanner = createBouncerWebsiteAssetScanner({ apiKey: "bnc_live_test", objectStorage: f.objectStorage, fetchImpl: f.fetchImpl });
   await assert.rejects(scanner.scan({ objectKey: "x", contentType: "image/png", sizeBytes: 9 }), /size did not match/);
 });
+
+test("Bouncer scanner accepts buffered files before they are stored", async () => {
+  const f = fixture("clean");
+  const scanner = createBouncerWebsiteAssetScanner({
+    apiKey: "bnc_live_test",
+    fetchImpl: f.fetchImpl,
+    sleep: async () => {}
+  });
+  const result = await scanner.scan({
+    bytes: new TextEncoder().encode("image"),
+    contentType: "image/png",
+    sizeBytes: 5
+  });
+  assert.equal(result.clean, true);
+  assert.equal(f.calls.length, 3);
+  assert.equal(f.calls[0].url, "https://api.usebouncer.dev/v2/scan");
+  assert.equal(f.calls[1].url, "https://uploads.example/signed");
+  assert.equal(f.calls[2].url, "https://api.usebouncer.dev/v2/scan/scan_123");
+});
+
+test("Bouncer scanner rejects buffered uploads whose recorded size does not match", async () => {
+  const f = fixture("clean");
+  const scanner = createBouncerWebsiteAssetScanner({
+    apiKey: "bnc_live_test",
+    fetchImpl: f.fetchImpl,
+    sleep: async () => {}
+  });
+  await assert.rejects(scanner.scan({
+    bytes: new TextEncoder().encode("image"),
+    contentType: "image/png",
+    sizeBytes: 6
+  }), /size did not match/);
+  assert.equal(f.calls.length, 0);
+});
