@@ -3,6 +3,8 @@
 -- {"barkalmo_provisioning_source":"supabase_dashboard"} (in protected app_metadata, not user_metadata)
 begin;
 
+create unique index if not exists roles_role_key_unique on access_private.roles(role_key);
+
 insert into access_private.roles(role_key,name,description,scope,system_managed)
 values(
   'admin',
