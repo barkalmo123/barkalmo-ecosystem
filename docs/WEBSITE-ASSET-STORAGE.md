@@ -52,4 +52,8 @@ The scanner is mandatory. Do not mark an asset ready when scanning is unavailabl
 
 ## Current status
 
-The service, PostgreSQL asset repository, S3-compatible storage adapter, scan-gated signed preview flow, asset contract and proposed migration are source-code foundations. No cloud bucket, SDK client, scanner, database migration, API route or upload UI is connected. The migration remains unapplied. The repository adapter uses per-account PostgreSQL advisory transaction locks to serialize quota reservations and checks project ownership before inserting an asset. Do not describe uploads as live until infrastructure is configured and end-to-end tests pass.
+The Website Builder API runtime composes the PostgreSQL asset repository, private S3-compatible storage adapter and Bouncer scanner from server-side environment variables. The same runtime is injected into the central Careers CV service. The upload lifecycle is implemented with owner/project scoping, quota reservation, private signed URLs, metadata verification, mandatory clean scan and ready-only preview.
+
+The Bouncer scanner also supports scanning buffered uploads before storage. It is reused by the standalone Careers, Academy, HR, Community Hub, LMS School and Ride/Food Ordering upload paths. See [Shared Private-File Security](./SHARED-UPLOAD-SECURITY.md) for module coverage, environment requirements and file-size limits.
+
+Do not treat configuration as verified merely because code can read environment variable names. Each separately deployed service must have the scanner token configured server-side, and its storage bucket and credentials must be reachable. GitHub tests cover the scanner buffer contract and selected quarantine behavior; live storage/scanner verification still requires deployment environment access and a real non-production upload test.
