@@ -46,7 +46,7 @@ jobs:
           elif [ "${{ matrix.platform }}" = "macos" ]; then
             npx electron-builder --mac dmg --x64 --publish never
           else
-            npx electron-builder --linux AppImage deb --x64 --publish never
+            npx electron-builder --linux AppImage --x64 --publish never
           fi
       - name: Upload validation artifact (not a customer release)
         uses: actions/upload-artifact@v4
