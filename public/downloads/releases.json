@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "product": "Barkalmo",
+  "updated_at": "2026-11-29T00:00:00Z",
+  "polling_seconds": 300,
+  "apps": [
+    {
+      "id": "community-hub",
+      "name": "Community Hub",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "build-existing-publish-required",
+          "format": "EXE"
+        },
+        "macos": {
+          "status": "planned",
+          "format": "DMG"
+        },
+        "linux": {
+          "status": "planned",
+          "format": "AppImage / DEB"
+        },
+        "android": {
+          "status": "build-existing-publish-required",
+          "format": "APK"
+        }
+      },
+      "releases": {}
+    },
+    {
+      "id": "code-studio",
+      "name": "Code Studio",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "build-existing-publish-required",
+          "format": "EXE / MSI"
+        },
+        "macos": {
+          "status": "planned",
+          "format": "DMG"
+        },
+        "linux": {
+          "status": "planned",
+          "format": "AppImage / DEB"
+        },
+        "android": {
+          "status": "build-existing-publish-required",
+          "format": "APK"
+        }
+      },
+      "releases": {}
+    },
+    {
+      "id": "ecommerce",
+      "name": "E-commerce Builder",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "macos": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "linux": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "android": {
+          "status": "web-install",
+          "format": "PWA / APK planned"
+        }
+      },
+      "releases": {}
+    },
+    {
+      "id": "eshop",
+      "name": "Business E-shop",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "macos": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "linux": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "android": {
+          "status": "web-install",
+          "format": "PWA / APK planned"
+        }
+      },
+      "releases": {}
+    },
+    {
+      "id": "lms-school",
+      "name": "LMS School",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "macos": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "linux": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "android": {
+          "status": "web-install",
+          "format": "PWA / APK planned"
+        }
+      },
+      "releases": {}
+    },
+    {
+      "id": "ride-booking",
+      "name": "Ride Booking",
+      "version": null,
+      "channel": "stable",
+      "platforms": {
+        "windows": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "macos": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "linux": {
+          "status": "web-install",
+          "format": "PWA"
+        },
+        "android": {
+          "status": "web-install",
+          "format": "PWA / APK planned"
+        }
+      },
+      "releases": {}
+    }
+  ]
+}
