@@ -1,0 +1,10 @@
+{
+  "name": "Barkalmo LMS School",
+  "short_name": "Barkalmo LMS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1f4fd8",
+  "description": "School management and learning portal"
+}
