@@ -30,7 +30,7 @@ function categoryFor(service) {
 }
 function serviceIcon(id) {
   const icons = {
-    "hybrid-cyber":"💻","academy":"🎓","lms-school":"🏫","code-studio":"⌘",
+    "main-platform":"🏛️","hybrid-cyber":"💻","academy":"🎓","lms-school":"🏫","code-studio":"⌘",
     "community-hub":"👥","barkalmo-ai":"✦","careers":"💼","ordering":"🛒",
     "investor-platform":"📈","data-analytics":"📊","cybersecurity":"🛡️",
     "building-with-barkalmo":"🌐","website-builder":"🌐","barkalmo-creative-studio":"🎨",
