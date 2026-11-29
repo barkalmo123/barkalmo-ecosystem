@@ -1,6 +1,10 @@
 name: Build Code Studio installers
 
 on:
+  pull_request:
+    paths:
+      - "products/code-studio/source/**"
+      - ".github/workflows/code-studio-installers.yml"
   push:
     branches: [main]
     paths:
@@ -11,84 +15,87 @@ on:
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: products/code-studio/source
-
 jobs:
-  windows:
-    name: Windows EXE and MSI
-    runs-on: windows-latest
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            bundles: nsis,msi
+            artifact: exe-msi
+          - os: macos-latest
+            platform: macos
+            bundles: dmg
+            artifact: dmg
+          - os: ubuntu-latest
+            platform: linux
+            bundles: appimage,deb
+            artifact: appimage-deb
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: products/code-studio/source/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
-      - name: Install shared Ecosystem dependencies
-        working-directory: .
+      - name: Install Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libwebkit2gtk-4.1-dev
+      - name: Install ecosystem dependencies
         run: npm install --no-audit --no-fund
       - name: Install Code Studio dependencies
+        working-directory: products/code-studio/source
         run: npm install --no-audit --no-fund
-      - name: Build NSIS and MSI installers
-        run: npm run tauri build -- --bundles nsis,msi
-      - name: Upload Windows installers
+      - name: Build desktop package
+        working-directory: products/code-studio/source
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+      - name: Upload unsigned validation packages
         uses: actions/upload-artifact@v4
         with:
-          name: code-studio-windows-installers
-          path: |
-            products/code-studio/source/src-tauri/target/release/bundle/nsis/*.exe
-            products/code-studio/source/src-tauri/target/release/bundle/msi/*.msi
+          name: code-studio-${{ matrix.artifact }}-unsigned-validation
+          path: products/code-studio/source/src-tauri/target/release/bundle/**/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
   android:
-    name: Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: products/code-studio/source/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
       - uses: android-actions/setup-android@v3
-        with:
-          packages: ''
-      - name: Install shared Ecosystem dependencies
-        working-directory: .
-        run: npm install --no-audit --no-fund
       - name: Install Android SDK components
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - name: Install ecosystem dependencies
+        run: npm install --no-audit --no-fund
       - name: Install Code Studio dependencies
+        working-directory: products/code-studio/source
         run: npm install --no-audit --no-fund
       - name: Initialize Tauri Android project
+        working-directory: products/code-studio/source
         run: npm run tauri android init
-      - name: Build debug APK
+      - name: Build debug APK for validation only
+        working-directory: products/code-studio/source
         run: npm run tauri android build -- --apk --debug
-      - name: Collect APK
-        shell: bash
-        run: |
-          mkdir -p release-apk
-          find src-tauri/gen/android -type f -name "*.apk" -path "*/outputs/apk/*" -exec cp {} release-apk/ \;
-          test -n "$(find release-apk -type f -name '*.apk' -print -quit)"
-      - name: Upload Android APK
+      - name: Upload debug APK validation artifact
         uses: actions/upload-artifact@v4
         with:
-          name: code-studio-android-apk
-          path: products/code-studio/source/release-apk/*.apk
+          name: code-studio-android-debug-validation
+          path: products/code-studio/source/src-tauri/gen/android/**/outputs/apk/**/*.apk
           if-no-files-found: error
-          retention-days: 14
-
+          retention-days: 7
