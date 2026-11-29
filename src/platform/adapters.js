@@ -105,7 +105,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const academyEnrollmentOperations=createAcademyEnrollmentOperationsDispatch({pool,resolveAccess:access.resolveAccess});
  const academyAssessments=createAcademyAssessmentDispatch({pool,resolveAccess:access.resolveAccess});
  const academySchedules=createAcademyScheduleDispatch({pool,resolveAccess:access.resolveAccess});
- const academyFiles=createAcademyFileDispatch({pool,resolveAccess:access.resolveAccess,env});
+ const academyFiles=createAcademyFileDispatch({pool,resolveAccess:access.resolveAccess,env,scanner:websiteAssetRuntime?.scanner||null});
  const servicePricing=createServicePricingDispatch({pool,resolveAccess:access.resolveAccess});
  const paymentProviderSettings=createPaymentProviderSettingsDispatch({pool,resolveAccess:access.resolveAccess,env,fetchImpl});
  const routeProvider=createOsrmRouteProvider({baseUrl:env.BARKALMO_ROUTING_API_URL,accessToken:env.BARKALMO_ROUTING_API_TOKEN,fetchImpl});
