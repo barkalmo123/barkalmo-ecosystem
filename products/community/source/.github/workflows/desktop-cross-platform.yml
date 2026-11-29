@@ -25,7 +25,7 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - name: Build macOS installer
-        run: npx electron-builder --mac dmg --x64
+        run: npx electron-builder --mac dmg --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: barkalmo-community-macos
@@ -44,7 +44,7 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - name: Build Linux installers
-        run: npx electron-builder --linux AppImage deb --x64
+        run: npx electron-builder --linux AppImage deb --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: barkalmo-community-linux
