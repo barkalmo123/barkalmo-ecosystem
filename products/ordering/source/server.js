@@ -1,6 +1,17 @@
 require('dotenv').config();
 const express=require('express'),cors=require('cors'),Database=require('better-sqlite3'),bcrypt=require('bcryptjs'),jwt=require('jsonwebtoken'),multer=require('multer'),nodemailer=require('nodemailer'),crypto=require('crypto'),fs=require('fs');
 const {JWT_SECRET,PAYSTACK_SECRET,PLATFORM_EMAIL,SUPER_ADMIN_EMAIL,PORT=3000}=process.env;
+let orderingScannerPromise;
+async function scanOrderingUpload(file) {
+  const apiKey=process.env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN;
+  if(!apiKey)throw new Error('Secure file scanning is unavailable. Uploads are temporarily disabled.');
+  orderingScannerPromise ||= import('../../../src/builder/bouncer-website-asset-scanner.js').then(({createBouncerWebsiteAssetScanner})=>createBouncerWebsiteAssetScanner({
+    endpoint:process.env.BARKALMO_WEBSITE_ASSET_SCANNER_URL||'https://api.usebouncer.dev',apiKey,fetchImpl:fetch
+  }));
+  const bytes=fs.readFileSync(file.path);
+  const result=await (await orderingScannerPromise).scan({bytes,contentType:file.mimetype,sizeBytes:bytes.length});
+  if(result?.clean!==true)throw new Error('The image did not pass malware scanning and was not saved.');
+}
 if(!JWT_SECRET)throw new Error('Set JWT_SECRET in the environment settings');
 if(!PAYSTACK_SECRET)console.warn('[warn] PAYSTACK_SECRET is not set: the site starts, but payments will not work until you add it');
 const KITCHEN={lat:+process.env.KITCHEN_LAT||1.0157,lng:+process.env.KITCHEN_LNG||35.0062};
@@ -115,10 +126,11 @@ app.post('/api/items',auth('admin'),(req,res)=>{
 });
 
 // ---- Item photos: image up to 50KB. Admins' photos wait for super admin approval, like other menu changes.
-app.post('/api/items/:id/image',auth('admin'),up.single('file'),(req,res)=>{
+app.post('/api/items/:id/image',auth('admin'),up.single('file'),async(req,res)=>{
   const bad=m=>{if(req.file)try{fs.unlinkSync(req.file.path)}catch{};return res.status(m[0]).json({error:m[1]})};
   if(!can(req.user,'items'))return bad([403,'No items right']);
   if(!req.file)return res.status(400).json({error:'Image up to 50KB required (png, jpg, webp or gif)'});
+  try{await scanOrderingUpload(req.file)}catch(e){const status=e.message.includes('unavailable')?503:422;return bad([status,e.message])}
   if(!db.prepare('SELECT 1 FROM items WHERE id=?').get(req.params.id))return bad([404,'Item not found']);
   const p={id:+req.params.id,file:req.file.filename};
   if(req.user.role==='super'){apply({kind:'set_image',payload:JSON.stringify(p)});return res.json({applied:true})}
