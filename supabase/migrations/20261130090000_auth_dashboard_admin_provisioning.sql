@@ -1,6 +1,6 @@
 -- Dashboard-provisioned Auth users receive a limited, revocable admin role.
 -- Marker must be set in Supabase Auth user metadata at creation:
--- {"barkalmo_provisioning_source":"supabase_dashboard"}
+-- {"barkalmo_provisioning_source":"supabase_dashboard"} (in protected app_metadata, not user_metadata)
 begin;
 
 insert into access_private.roles(role_key,name,description,scope,system_managed)
@@ -68,7 +68,7 @@ begin
 
   if tg_op='INSERT' then
     provisioned_from_dashboard :=
-      new.raw_user_meta_data->>'barkalmo_provisioning_source' = 'supabase_dashboard';
+      new.raw_app_meta_data->>'barkalmo_provisioning_source' = 'supabase_dashboard';
     target_role_key := case when provisioned_from_dashboard then 'admin' else 'customer' end;
 
     if not exists(
