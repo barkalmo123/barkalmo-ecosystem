@@ -58,7 +58,7 @@ table{width:100%;border-collapse:collapse;font-size:.88rem}td,th{padding:8px 6px
 .auth{max-width:420px;margin:20px auto}.empty{text-align:center;color:var(--mu);padding:16px}
 footer{margin-top:24px;padding:22px 14px;background:var(--card);border-top:1px solid var(--bd);text-align:center;color:var(--mu);font-size:.85rem}footer b{color:var(--tx)}
 body.guest #side,body.guest #burger{display:none}td select,td input{width:auto;max-width:170px}.fl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;align-items:end}.fl label{font-size:.8rem;color:var(--mu)}
-</style></head><body>
+</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#e8590c"></head><body>
 <header class="top"><div class="l"><button id="burger" onclick="menu()" aria-label="Menu">☰</button><div class="brand" onclick="go('home')">🍽️🚗 <b>Barkalmo</b></div></div><div id="who"></div></header>
 <nav id="side"></nav><div id="ov" onclick="menu()"></div>
 <div class="shell"><main id="app"></main></div>
@@ -304,4 +304,4 @@ setInterval(async()=>{if(!U)return;try{const m=await api('/me');if(m.role!==U.ro
  first=false;if(chg&&!document.activeElement.matches('input,select,textarea'))render()}catch{}},8000);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(SET.theme==='auto')applySet()});
 boot();
-</script></body></html>
+</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>
