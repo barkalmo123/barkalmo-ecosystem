@@ -1,0 +1,57 @@
+name: Build Community Hub desktop installers
+
+on:
+  pull_request:
+    paths:
+      - "products/community/source/**"
+      - ".github/workflows/community-installers.yml"
+  push:
+    branches: [main]
+    paths:
+      - "products/community/source/**"
+      - ".github/workflows/community-installers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Community Hub desktop (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Community Hub dependencies
+        working-directory: products/community/source
+        run: npm install --no-audit --no-fund
+      - name: Build desktop installer
+        working-directory: products/community/source
+        shell: bash
+        run: |
+          if [ "${{ matrix.platform }}" = "windows" ]; then
+            npx electron-builder --win nsis --x64 --publish never
+          elif [ "${{ matrix.platform }}" = "macos" ]; then
+            npx electron-builder --mac dmg --x64 --publish never
+          else
+            npx electron-builder --linux AppImage --x64 --publish never
+          fi
+      - name: Upload validation artifact (not a customer release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: community-hub-${{ matrix.platform }}-unsigned-validation
+          path: products/community/source/dist/*
+          if-no-files-found: error
+          retention-days: 7

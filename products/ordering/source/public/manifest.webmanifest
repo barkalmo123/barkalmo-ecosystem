@@ -1,0 +1,10 @@
+{
+  "name": "Barkalmo Ride Booking",
+  "short_name": "Barkalmo Rides",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#e8590c",
+  "description": "Book rides and track orders"
+}

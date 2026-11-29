@@ -1,0 +1,10 @@
+{
+  "name": "Barkalmo Installation Centre",
+  "short_name": "Barkalmo Apps",
+  "start_url": "/downloads/",
+  "scope": "/downloads/",
+  "display": "standalone",
+  "background_color": "#08111f",
+  "theme_color": "#101b32",
+  "description": "Official Barkalmo app installers and release updates."
+}
