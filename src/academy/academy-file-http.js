@@ -1,7 +1,7 @@
 import {randomUUID} from "node:crypto";
 import {createClient} from "@supabase/supabase-js";
 
-const BUCKET="academy-private",MAX_BYTES=25*1024*1024;
+const BUCKET="academy-private",MAX_BYTES=8*1024*1024;
 const MIME=new Set(["application/pdf","image/jpeg","image/png","video/mp4"]);
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const send=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
@@ -11,7 +11,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 function body(req){if(!(req.body instanceof Uint8Array)||req.body.length>12000)return null;try{const v=JSON.parse(new TextDecoder().decode(req.body));return v&&typeof v==="object"&&!Array.isArray(v)?v:null;}catch{return null;}}
 function safeName(value){return value.trim().replace(/[^a-zA-Z0-9._-]/g,"_").replace(/^\.+/,"").slice(0,120)||"file";}
 
-export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,storageClient=null}={}){
+export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,storageClient=null,scanner=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy file storage requires the shared database and trusted access resolver.");
  const configured=Boolean(env.SUPABASE_URL&&env.SUPABASE_SERVICE_ROLE_KEY);
  const storage=storageClient||(configured?createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):null);
@@ -22,7 +22,7 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
    const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
    const admin=caps.includes("admin:academy:courses:manage"),finance=caps.includes("admin:academy:payments:verify");
    if(route.id==="academy-file-upload-init"&&req.method==="POST"){
-    const b=body(req);if(!b||!["lesson_material","payment_receipt"].includes(b.purpose)||!text(b.filename)||b.filename.length>180||!MIME.has(b.mimeType)||!Number.isInteger(b.sizeBytes)||b.sizeBytes<1||b.sizeBytes>MAX_BYTES)return fail(400,"INVALID_FILE","Provide a supported PDF, JPEG, PNG or MP4 file no larger than 25 MB.");
+    const b=body(req);if(!b||!["lesson_material","payment_receipt"].includes(b.purpose)||!text(b.filename)||b.filename.length>180||!MIME.has(b.mimeType)||!Number.isInteger(b.sizeBytes)||b.sizeBytes<1||b.sizeBytes>MAX_BYTES)return fail(400,"INVALID_FILE","Provide a supported PDF, JPEG, PNG or MP4 file no larger than 8 MB.");
     let courseId=null,lessonId=null,enrollmentId=null,paymentSubmissionId=null;
     if(b.purpose==="lesson_material"){
      if(!UUID.test(b.lessonId||""))return fail(400,"INVALID_LESSON","A valid lesson is required.");
@@ -73,6 +73,9 @@ export function createAcademyFileDispatch({pool,resolveAccess,env=process.env,st
      "video/mp4":bytes.length>=12&&String.fromCharCode(...bytes.slice(4,8))==="ftyp"
     };
     if(bytes.length!==Number(f.size_bytes)||actualType!==f.mime_type||!signatures[f.mime_type]){await storage.storage.from(BUCKET).remove([f.object_path]);await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(422,"FILE_VALIDATION_FAILED","The uploaded file failed size, MIME or file-signature validation and was quarantined.");}
+    if(!scanner||typeof scanner.scan!=="function"){await storage.storage.from(BUCKET).remove([f.object_path]);await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(503,"FILE_SCANNER_UNAVAILABLE","Academy files cannot be released until malware scanning is configured.");}
+    let verdict;try{verdict=await scanner.scan({bytes,contentType:f.mime_type,sizeBytes:bytes.length});}catch{await storage.storage.from(BUCKET).remove([f.object_path]);await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(503,"FILE_SCAN_FAILED","Malware scanning did not complete; the file was removed from private storage.");}
+    if(verdict?.clean!==true){await storage.storage.from(BUCKET).remove([f.object_path]);await pool.query("update academy_private.file_assets set status='quarantined',updated_at=now() where id=$1",[f.id]);return fail(422,"FILE_MALWARE_REJECTED","The file did not pass malware scanning and was removed from private storage.");}
     await pool.query("update academy_private.file_assets set status='available',updated_at=now() where id=$1",[f.id]);
     return send(200,{data:{fileId:f.id,status:"available"}});
    }
