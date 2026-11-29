@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "product": "Barkalmo",
-  "updated_at": "2026-11-29T00:00:00Z",
+  "updated_at": "2026-11-29T12:30:00Z",
   "polling_seconds": 300,
   "apps": [
     {
@@ -15,11 +15,11 @@
           "format": "EXE"
         },
         "macos": {
-          "status": "planned",
+          "status": "build-existing-publish-required",
           "format": "DMG"
         },
         "linux": {
-          "status": "planned",
+          "status": "build-existing-publish-required",
           "format": "AppImage / DEB"
         },
         "android": {
@@ -40,11 +40,11 @@
           "format": "EXE / MSI"
         },
         "macos": {
-          "status": "planned",
+          "status": "build-existing-publish-required",
           "format": "DMG"
         },
         "linux": {
-          "status": "planned",
+          "status": "build-existing-publish-required",
           "format": "AppImage / DEB"
         },
         "android": {
@@ -61,19 +61,19 @@
       "channel": "stable",
       "platforms": {
         "windows": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "macos": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "linux": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "android": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA / APK planned"
         }
       },
@@ -86,19 +86,19 @@
       "channel": "stable",
       "platforms": {
         "windows": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "macos": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "linux": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA"
         },
         "android": {
-          "status": "web-install",
+          "status": "planned",
           "format": "PWA / APK planned"
         }
       },
