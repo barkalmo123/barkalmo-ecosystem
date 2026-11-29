@@ -27,7 +27,8 @@
           "format": "APK"
         }
       },
-      "releases": {}
+      "releases": {},
+      "web_app_url": "https://community.barkalmo.co.ke"
     },
     {
       "id": "code-studio",
