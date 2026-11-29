@@ -5,7 +5,7 @@ const fail=(code,message)=>Object.assign(new Error(message),{code});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const safePath=value=>typeof value==="string"&&value.length<=512&&!value.startsWith("/")&&!value.includes("\\")&&value.split("/").every(part=>part&&part!=="."&&part!==".."&&/^[A-Za-z0-9._-]+$/.test(part));
 const encodedPath=value=>value.split("/").map(encodeURIComponent).join("/");
-const MAX_BYTES=10*1024*1024;
+const MAX_BYTES=8*1024*1024;
 
 /**
  * Server-only HR private-file verifier.
@@ -73,7 +73,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   const signature=ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))==="%PDF-":bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
   if(!signature)throw fail("DOCUMENT_CONTENT_INVALID","The uploaded file does not match its permitted document type.");
   if(bouncerScanner){
-   let verdict;try{verdict=await bouncerScanner.scan({objectKey:fileId,contentType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});}catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable or the file exceeds the scanner limit; the document remains blocked.");}
+   let verdict;try{verdict=await bouncerScanner.scan({objectKey:fileId,bytes,contentType:ext==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",sizeBytes:bytes.length});}catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable or the file exceeds the scanner limit; the document remains blocked.");}
    if(verdict?.clean!==true)throw fail("DOCUMENT_MALWARE_DETECTED","The document was blocked by malware scanning.");
   }else{
    let scanned;try{scanned=await fetchImpl(scannerUrl.toString()+"/v1/scan",{method:"POST",headers:{"content-type":"application/octet-stream","x-api-key":scannerKey,"x-file-name":fileId.split("/").pop(),"x-file-sha256":await digest(bytes)},body:bytes,signal:AbortSignal.timeout(60000)});}catch{throw fail("DOCUMENT_SCAN_UNAVAILABLE","Malware scanning is unavailable; the document remains blocked.");}
