@@ -77,7 +77,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const payrollRepository={createDraft:unavailable,get:unavailable,submitForApproval:unavailable,recordApprovedPayment:unavailable};
  const employeeOperations=createEmployeeOperations({
   employeeRepository:repositories.employeeRepository,payrollRepository,
-  departmentRepository:repositories.departmentRepository,authorization,audit,
+  departmentRepository:repositories.departmentRepository,positionRepository:domainRepositories.workforceRepository,authorization,audit,
   directoryScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})
  });
  const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});

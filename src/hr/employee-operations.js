@@ -16,7 +16,7 @@ const PERMISSIONS=Object.freeze({
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
+export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,positionRepository=null,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||!departmentRepository||typeof departmentRepository.get!=="function"||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
  for(const m of ["create","get","list","updateLifecycle","transferDepartment"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
@@ -37,6 +37,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    if(employee.startDate!==undefined&&(!/^\d{4}-\d{2}-\d{2}$/.test(employee.startDate)||!Number.isFinite(Date.parse(employee.startDate+"T00:00:00Z"))||new Date(employee.startDate+"T00:00:00Z").toISOString().slice(0,10)!==employee.startDate))fail("INVALID_EMPLOYEE","Start date must be a valid YYYY-MM-DD date.");
    for(const key of ["positionId","managerEmployeeId"])if(employee[key]!==undefined&&!nonempty(employee[key]))fail("INVALID_EMPLOYEE",key+" must be a non-empty identifier.");
    const department=await departmentRepository.get({departmentId:employee.departmentId});if(!department)fail("DEPARTMENT_NOT_FOUND","The selected department does not exist.");if(department.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be assigned to active departments.");
+   if(positionRepository){if(!employee.positionId)fail("POSITION_REQUIRED","Choose an approved job title before creating an employee.");const position=await positionRepository.getPosition({positionId:employee.positionId});if(!position||position.status!=="active")fail("POSITION_NOT_FOUND","The selected job title is unavailable or archived.");if(position.departmentId!==employee.departmentId)fail("POSITION_DEPARTMENT_MISMATCH","The selected job title does not belong to the selected department.");if(position.title!==employee.jobTitle)fail("POSITION_TITLE_MISMATCH","Job title must match the approved position catalogue.");}
    if(employee.managerEmployeeId){const manager=await employeeRepository.get({employeeId:employee.managerEmployeeId});if(!manager||manager.status!=="active")fail("INVALID_MANAGER","Reporting manager must be an active employee.");}
    // Account linking and Careers handoff IDs are intentionally excluded here;
    // only a separately verified onboarding handoff may attach an identity.
