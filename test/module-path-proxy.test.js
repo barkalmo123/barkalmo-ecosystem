@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createModulePathProxy, resolveModuleTarget } from "../src/platform/module-path-proxy.js";
+import { createModulePathProxy, resolveModuleTarget, rewriteModuleText } from "../src/platform/module-path-proxy.js";
 
 test("module paths resolve to configured upstreams while preserving nested paths and queries", () => {
   const route = resolveModuleTarget("/digital/lms-school/admin/users", "?page=2", {
@@ -74,4 +74,13 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     if (module.publicPath) assert.equal(module.publicPath, path, id + " publicPath");
     assert.doesNotMatch(module.path, /^https?:\\/\\//, id + " must not use an external hostname");
   }
+});
+
+test("frontend document and script paths are rebased beneath the module directory", () => {
+  const html = rewriteModuleText('<html><head></head><script src="/assets/app.js"></script><a href="/login">Sign in</a><script>fetch("/api/me")</script><img src="//cdn.example.test/logo.svg"></html>', "text/html; charset=utf-8", "/digital/community");
+  assert.match(html, /<base href="\\/digital\\/community\\/">/);
+  assert.match(html, /src="\\/digital\\/community\\/assets\\/app.js"/);
+  assert.match(html, /href="\\/digital\\/community\\/login"/);
+  assert.match(html, /fetch\\("\\/digital\\/community\\/api\\/me"\\)/);
+  assert.match(html, /src="\\/\\/cdn\\.example\\.test\\/logo\\.svg"/);
 });
