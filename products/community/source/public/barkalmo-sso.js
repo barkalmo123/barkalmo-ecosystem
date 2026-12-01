@@ -1,7 +1,7 @@
 (() => {
   const button=document.getElementById("barkalmo-sso");
   const message=document.getElementById("amsg");
-  const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo.co.ke/account.html";
+  const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo-ecosystem-preview.onrender.com/account.html";
   const redirectUri=location.origin+"/auth/barkalmo/callback";
   const show=text=>{if(message){message.textContent=text;message.classList.remove("ok");}};
   const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
