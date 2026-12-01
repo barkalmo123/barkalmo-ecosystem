@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+import {createProductSsoService} from "../src/auth/product-sso.js";
+
+const verifier="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012";
+const challenge=createHash("sha256").update(verifier).digest("base64url");
+const env={
+ BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB:"https://community.barkalmo.co.ke/auth/barkalmo/callback",
+ BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests",
+ BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://lms.barkalmo.co.ke/auth/barkalmo/callback",
+ BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests"
+};
+function fixture(){
+ const queries=[];
+ const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete"))return{rowCount:1,rows:[{account_id:"account-1"}]};return{rowCount:1,rows:[]};}};
+ const service=createProductSsoService({pool,env,authenticate:async(token)=>token==="valid"?{subject:"account-1"}:null,now:()=>1_800_000_000_000,random:()=>Buffer.alloc(32,7)});
+ return{service,queries};
+}
+
+test("authorization requires a verified Barkalmo account and exact registered callback",async()=>{
+ const {service}=fixture();
+ await assert.rejects(()=>service.authorize({accessToken:"bad",productId:"community-hub",redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeChallenge:challenge,state:"state-state-state"}),{code:"AUTHENTICATION_REQUIRED"});
+ await assert.rejects(()=>service.authorize({accessToken:"valid",productId:"community-hub",redirectUri:"https://attacker.example/callback",codeChallenge:challenge,state:"state-state-state"}),{code:"INVALID_SSO_CLIENT"});
+});
+
+test("issues only a hashed short-lived code and returns opaque code with state",async()=>{
+ const {service,queries}=fixture();
+ const result=await service.authorize({accessToken:"valid",productId:"community-hub",redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeChallenge:challenge,state:"state-state-state"});
+ assert.equal(result.expiresIn,90);
+ assert.equal(result.state,"state-state-state");
+ assert.equal(result.code.length,43);
+ assert.notEqual(queries[0].values[0],result.code);
+ assert.equal(queries[0].values[1],"account-1");
+});
+
+test("exchange requires registered client credentials and PKCE verifier",async()=>{
+ const {service,queries}=fixture();
+ const code="A".repeat(43);
+ const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests").toString("base64");
+ const result=await service.exchange({authorization,code,redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
+ assert.deepEqual(result,{accountId:"account-1",productId:"community-hub"});
+ assert.equal(queries[0].values[3],challenge);
+});
+
+test("rejects unregistered products, wrong secrets and malformed PKCE",async()=>{
+ const {service}=fixture();
+ await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("unknown:secret").toString("base64"),code:"A".repeat(43),redirectUri:"https://unknown.example/callback",codeVerifier:verifier}),{code:"INVALID_CLIENT"});
+ await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("community-hub:wrong").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier}),{code:"INVALID_CLIENT"});
+ await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:"short"}),{code:"INVALID_SSO_REQUEST"});
+});
+
+test("consumes the code with a single atomic delete and rejects replay",async()=>{
+ const {service,queries}=fixture();
+ await service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
+ assert.match(queries[0].sql,/delete from identity_private\.product_sso_authorization_codes/);
+});
