@@ -17,7 +17,12 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   updatePosition:({positionId,patch,expectedVersion,updatedBy,updatedAt})=>update("workforce_position",positionId,expectedVersion,{...patch,updatedBy,updatedAt}),
   createBudget:({budget})=>insert("workforce_budget",budget),getBudget:({budgetId})=>get("workforce_budget",budgetId),
   listBudgets:({period,departmentIds})=>list("workforce_budget",{period,departmentIds,limit:500}),
-  createRequisitionLink:({idempotencyKey,...data})=>insert("workforce_requisition",{...data,idempotencyKey}),
+  async createRequisitionLink({idempotencyKey,...data}){
+   const id=idFactory(),payload={...data,id,idempotencyKey,version:1};
+   const q=await pool.query("insert into hr_private.domain_records(domain_key,record_id,department_id,status,version,payload,created_by) values('workforce_requisition',$1::uuid,$2::uuid,$3,$4,$5::jsonb,$6::uuid) on conflict ((payload->>'idempotencyKey')) where domain_key='workforce_requisition' do nothing returning *",[id,payload.departmentId??null,payload.status??null,1,JSON.stringify(payload),payload.createdBy??payload.updatedBy??null]);
+   if(q.rows?.[0])return row(q.rows[0]);
+   return getRequisitionLink({idempotencyKey});
+  },
   async getRequisitionLink({idempotencyKey,positionId}){const q=await pool.query("select * from hr_private.domain_records where domain_key='workforce_requisition' and (($1::text is not null and payload->>'idempotencyKey'=$1) or ($1::text is null and payload->>'positionId'=$2)) order by created_at desc limit 1",[idempotencyKey??null,positionId??null]);return row(q.rows?.[0]);},
   updateRequisitionLink:async({id,...patch})=>{const q=await pool.query("select version from hr_private.domain_records where domain_key='workforce_requisition' and record_id=$1::uuid",[id]);return q.rows?.[0]?update("workforce_requisition",id,q.rows[0].version,patch):null;},
   listOpenRequisitions:({departmentIds})=>list("workforce_requisition",{departmentIds,limit:500})
