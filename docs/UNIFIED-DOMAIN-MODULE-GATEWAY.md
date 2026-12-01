@@ -18,6 +18,18 @@ The platform API can mount independently deployed product services below the pub
 
 Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. There is no public AI Engine upstream variable because the AI Engine is called internally by the ecosystem AI workspace. For any existing product custom hostname, optionally set the matching `BARKALMO_MODULE_<PRODUCT>_LEGACY_HOSTS` variable to a comma-separated list of its hostnames so absolute redirects from that hostname are rewritten back into the module path. Leave an upstream variable unset until that product's service has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
 
+## Cloudflare deployment
+
+The repository workflow `.github/workflows/deploy-cloudflare-digital-gateway.yml` can deploy the Worker after credentials are configured.
+
+1. In Cloudflare, create the Worker once as `barkalmo-digital-path-gateway` (or grant the initial deployment token Workers product Admin only for that first creation).
+2. Create a least-privilege API token for subsequent deployments with Editor access to this Worker and Workers Routes Write for the `barkalmo.co.ke` zone.
+3. Add GitHub repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Never paste the token into source files or chat.
+4. Confirm the apex and `www` DNS records are proxied through Cloudflare, and disable/replace the old `/community*` redirect to the Community subdomain.
+5. Run the GitHub Actions workflow **Deploy Barkalmo digital path gateway**.
+
+Cloudflare's current permission guidance distinguishes creating a new Worker (Workers product Admin) from deploying an existing Worker (Editor); route changes also require Workers Routes Write on the affected zone. See the [Cloudflare Workers roles and permissions guide](https://developers.cloudflare.com/workers/authorization/workers/).
+
 ## Path-only edge routing (preserves Pory)
 
 - Cloudflare Worker source: `infra/cloudflare/digital-path-proxy.js`.
