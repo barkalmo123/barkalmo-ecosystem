@@ -1,5 +1,6 @@
 const ALLOWED_STATUSES = new Set(["planned", "in-progress", "available", "maintenance", "retired"]);
-const ALLOWED_MODES = new Set(["link", "embedded-sdk", "server-api", "webhook", "manual"]);
+// "native" represents capabilities served directly by the Barkalmo platform itself.
+const ALLOWED_MODES = new Set(["native", "link", "embedded-sdk", "server-api", "webhook", "manual"]);
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{1,62}$/;
 const FLAG_PATTERN = /^[A-Z][A-Z0-9_]{2,63}$/;
 
