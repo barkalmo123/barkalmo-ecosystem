@@ -8,7 +8,7 @@ html{scroll-behavior:smooth}
 body{font-family:"DM Sans",Inter,system-ui,sans-serif!important;color:var(--bk-ink)!important;background:radial-gradient(ellipse at 12% 0%,rgba(8,151,165,.10),transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(18,52,91,.08),transparent 32%),var(--bk-bg)!important}
 h1,h2,h3,h4,.brand,header b{font-family:Manrope,"DM Sans",sans-serif}
 button,input,select,textarea{font:inherit}
-:where(input,select,textarea){border:1px solid #e3ddf2!important;border-radius:11px!important;background:rgba(255,255,255,.92)!important;color:#302a45!important}
+:where(input,select,textarea){border:1px solid #b8dfe3!important;border-radius:11px!important;background:rgba(255,255,255,.92)!important;color:#12345b!important}
 :where(input,select,textarea):focus-visible,button:focus-visible,a:focus-visible{outline:none!important;box-shadow:var(--bk-focus)!important}
 :where(button,.btn,a.btn){border-radius:11px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 :where(button.primary,button.p,nav button.on,.button-primary,.button.primary){background:linear-gradient(115deg,#087f9a,#12345b)!important;color:#fff!important;border:1px solid transparent!important;box-shadow:0 8px 20px rgba(8,127,154,.2)}
@@ -20,8 +20,8 @@ button,input,select,textarea{font:inherit}
 :where(nav){gap:7px}
 :where(nav button){border-radius:10px!important}
 :where(.muted,.mu,.small,.hint){color:var(--bk-muted)}
-:where(th){background:#f7f4ff!important;color:#77708f!important}
-:where(td,th){border-color:#eee9f7!important}
+:where(th){background:#eaf6f7!important;color:#12345b!important}
+:where(td,th){border-color:#d7e8ec!important}
 :where(.pill,.badge,.tag,.state){border-radius:999px!important}
 :where(.notice,.status){border-radius:12px}
 @keyframes bk-fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
@@ -30,3 +30,11 @@ button,input,select,textarea{font:inherit}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 .hero{background:linear-gradient(125deg,#12345b,#087f9a 65%,#13a7aa)!important}.service{border-radius:18px!important;box-shadow:var(--bk-shadow)!important;border:1px solid var(--bk-line)!important}
+
+/* High-contrast Barkalmo brand typography: stable against module-level theme overrides. */
+:where(body,body *){text-decoration-color:#087f9a}
+:where(body h1,body h2,body h3,body h4,body p,body li,body label,body small,body th,body td,body .muted,body .hint){color:#12345b!important}
+:where(body a:not(.platform-primary-button):not(.platform-header-cta),body .platform-secondary-link){color:#087f9a!important}
+:where(body button,body .platform-primary-button,body .platform-header-cta,body .button-primary){color:#fff!important}
+:where(body input,body select,body textarea){color:#12345b!important;border-color:#b8dfe3!important}
+:where(body :focus-visible){outline:3px solid #13a7aa!important;outline-offset:2px}
