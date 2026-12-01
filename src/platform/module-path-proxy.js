@@ -52,13 +52,12 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
 }
 
 export function rewriteModuleText(body, contentType, prefix) {
-  if (!/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript))\\b/i.test(String(contentType || ""))) return body;
-  let rewritten = String(body).replace(/(["'`])\\/(?!\\/)/g, "$1" + prefix + "/");
-  rewritten = rewritten.replace(/(\\b(?:href|src|action|poster|data-[\\w-]+)\\s*=\\s*)\\/(?!\\/)/gi, "$1" + prefix + "/");
-  rewritten = rewritten.replace(/(url\\(\\s*)\\/(?!\\/)/gi, "$1" + prefix + "/");
+  if (!/^(text\/html|text\/css|text\/javascript|application\/(?:javascript|x-javascript))\b/i.test(String(contentType || ""))) return body;
+  let rewritten = String(body).replace(/([\x22\x27\x60])\/(?!\/)/g, "$1" + prefix + "/");
+  rewritten = rewritten.replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)\/(?!\/)/gi, "$1" + prefix + "/");
+  rewritten = rewritten.replace(/(\burl\(\s*)\/(?!\/)/gi, "$1" + prefix + "/");
   return rewritten;
 }
-
 function transportFor(url) {
   return url.protocol === "https:" ? https : http;
 }
@@ -131,7 +130,7 @@ export function createModulePathProxy({ env = process.env, logger = console } = 
     }, upstreamResponse => {
       const headers = rewriteResponseHeaders(upstreamResponse.headers, route.target, prefix);
       const contentType = String(upstreamResponse.headers["content-type"] || "");
-      if (/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript))\\b/i.test(contentType)) {
+      if (/^(text\/html|text\/css|text\/javascript|application\/(?:javascript|x-javascript))\b/i.test(contentType)) {
         const chunks = [];
         let size = 0;
         upstreamResponse.on("data", chunk => {
