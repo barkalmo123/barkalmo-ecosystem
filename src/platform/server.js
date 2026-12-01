@@ -163,7 +163,7 @@ try {
    if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
   } catch(error) {if(url.pathname==="/health/ready"){console.error("Platform readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN",missingGatewayRoutes:dispatcherCoverage.missingRouteIds,staleGatewayMappings:dispatcherCoverage.staleMappingIds});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
  });
- server.on("upgrade",(req,socket,head)=>{if(!modulePathProxy.handleUpgrade(req,socket,head))socket.end("HTTP/1.1 404 Not Found\\r\\nConnection: close\\r\\n\\r\\n");});
+ server.on("upgrade",(req,socket,head)=>{if(!modulePathProxy.handleUpgrade(req,socket,head))socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");});
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
  let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
