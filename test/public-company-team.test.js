@@ -38,3 +38,15 @@ test("Superadmin can clear an assignment but unsupported roles and stale version
  const stale=await dispatch({id:"admin-company-team"},request("PATCH",base,who,{roleKey:null,reason:"Remove appointment",expectedVersion:2}));
  assert.equal(stale.status,409);assert.equal(params[0],null);
 });
+
+test("staff leadership roles cannot be inserted through the manual directory editor",async()=>{
+ let called=false;
+ const dispatch=createPublicCompanyTeamDispatch({pool:{query:async()=>{called=true;return {rows:[]};}},resolveAccess:async()=>({capabilities:["admin:accounts:manage"]})});
+ const res=await dispatch({id:"admin-company-team"},request("POST","/v1/admin/company/team",{subject:"00000000-0000-0000-0000-000000000001"},{roleKey:"department_head",displayName:"Person",jobTitle:"Head",departmentName:"Technology"}));
+ assert.equal(res.status,400);assert.equal(called,false);
+});
+test("employee public role assignment is denied without Superadmin capability",async()=>{
+ const dispatch=createPublicCompanyTeamDispatch({pool:{query:async()=>({rows:[]})},resolveAccess:async()=>({capabilities:[]})});
+ const res=await dispatch({id:"admin-company-team"},request("PATCH","/v1/admin/company/team/employees/00000000-0000-0000-0000-000000000002/role",{subject:"00000000-0000-0000-0000-000000000001"},{roleKey:"department_head",reason:"Appointment",expectedVersion:1}));
+ assert.equal(res.status,403);
+});
