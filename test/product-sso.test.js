@@ -7,9 +7,9 @@ const verifier="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012";
 const challenge=createHash("sha256").update(verifier).digest("base64url");
 const env={
  BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB:"https://community.barkalmo.co.ke/auth/barkalmo/callback",
- BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests",
+ BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://lms.barkalmo.co.ke/auth/barkalmo/callback",
- BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests"
+ BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests-that-is-long-enough-43chars"
 };
 function fixture(){
  const queries=[];
