@@ -41,8 +41,8 @@ test("completed Academy is published with learner, tutor, admin and finance page
  const academy=catalogue.modules.find(item=>item.id==="academy");
  assert.ok(academy);
  assert.equal(academy.status,"live");
- assert.equal(academy.path,"/academy.html");
- for(const [id,path] of [["hybrid-cyber","/hybrid-cyber.html"],["website-builder","/builder.html"],["ecommerce-builder","/store-builder.html"],["business-eshops","/business-eshops.html"],["merchant-portal","/merchant-workspace.html"]]){
+ assert.equal(academy.path,"/digital/academy/");
+ for(const [id,path] of [["hybrid-cyber","/digital/hybrid-cyber/"],["website-builder","/digital/website-builder/"],["ecommerce-builder","/digital/ecommerce-builder/"],["business-eshops","/digital/business-eshops/"],["merchant-portal","/digital/merchant-portal/"]]){
   const item=catalogue.modules.find(entry=>entry.id===id);
   assert.ok(item,`missing completed module: ${id}`);
   assert.equal(item.status,"live",`${id} should be published as live`);
@@ -59,7 +59,7 @@ test("Careers is published with candidate and recruiter workspaces in the produc
  const careers=catalogue.modules.find(item=>item.id==="careers");
  assert.ok(careers);
  assert.equal(careers.status,"live");
- assert.equal(careers.path,"/candidate-workspace.html");
+ assert.equal(careers.path,"/digital/careers/");
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
  for(const page of ["candidate-workspace.html","careers/index.html","careers/recruiter/index.html"]){
   assert.ok(existsSync(resolve(root,page)),`missing Careers page: ${page}`);
