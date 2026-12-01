@@ -7,7 +7,7 @@ const groqText = data => String(data?.choices?.[0]?.message?.content || "").trim
 async function callGemini({messages,system,image,maxTokens,env,fetchImpl}) {
   const key=env.GEMINI_API_KEY||env.GOOGLE_API_KEY||env.BARKALMO_GEMINI_API_KEY;
   if(!key)throw new Error("Gemini is not configured.");
-  const model=env.GEMINI_MODEL||"gemini-2.5-flash";
+  const model=env.GEMINI_MODEL||"gemini-3.8-flash";
   const contents=messages.map((m,i)=>({role:m.role==="assistant"?"model":"user",parts:[{text:String(m.content||"")},...(image&&i===messages.length-1?[{inline_data:{mime_type:image.mimeType,data:image.data}}]:[])]}));
   const response=await fetchImpl("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{
     method:"POST",headers:{"content-type":"application/json"},
@@ -21,7 +21,7 @@ async function callGemini({messages,system,image,maxTokens,env,fetchImpl}) {
 async function callGroq({messages,system,image,maxTokens,env,fetchImpl}) {
   const key=env.GROQ_API_KEY||env.BARKALMO_GROQ_API_KEY;
   if(!key)throw new Error("Groq is not configured.");
-  const model=image?(env.GROQ_VISION_MODEL||"meta-llama/llama-4-scout-17b-16e-instruct"):(env.GROQ_MODEL||"openai/gpt-oss-20b");
+  const model=image?(env.GROQ_VISION_MODEL||"qwen/qwen3.8-27b"):(env.GROQ_MODEL||"openai/gpt-oss-20b");
   const bodyMessages=[];if(system)bodyMessages.push({role:"system",content:system});
   messages.forEach((m,i)=>bodyMessages.push(image&&i===messages.length-1?{role:"user",content:[{type:"text",text:String(m.content||"")},{type:"image_url",image_url:{url:"data:"+image.mimeType+";base64,"+image.data}}]}:{role:m.role==="assistant"?"assistant":"user",content:String(m.content||"")}));
   const response=await fetchImpl("https://api.groq.com/openai/v1/chat/completions",{
