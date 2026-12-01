@@ -25,7 +25,7 @@ function moduleMatch(pathname) {
   const id = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
   const suffix = slash < 0 ? "/" : rest.slice(slash);
   let envKey = MODULES[id];
-  if (id === "code-studio" && (/^\\/api(?:\\/|$)/.test(suffix) || /^\\/(?:ws|socket\\.io)(?:\\/|$)/.test(suffix))) {
+  if (id === "code-studio" && (/^\/api(?:\/|$)/.test(suffix) || /^\/(?:ws|socket\.io)(?:\/|$)/.test(suffix))) {
     envKey = "BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM";
   }
   return envKey ? { id, envKey, legacyEnvKey: envKey.replace(/_UPSTREAM$/, "_LEGACY_HOSTS"), suffix } : null;
