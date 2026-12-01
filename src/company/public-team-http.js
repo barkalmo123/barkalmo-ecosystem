@@ -21,7 +21,7 @@ export function createPublicCompanyTeamDispatch({pool,resolveAccess}={}){
    }
    if(request.method==="POST"){
     const b=await body(request.body),roleKey=clean(b.roleKey),displayName=clean(b.displayName),jobTitle=clean(b.jobTitle),departmentName=clean(b.departmentName);
-    if(!allowedRoles.has(roleKey)||!displayName||displayName.length>120||!jobTitle||jobTitle.length>160||departmentName.length>100||!Number.isSafeInteger(b.sortOrder??100)||typeof (b.published??true)!=="boolean")return reply(400,{error:{code:"INVALID_TEAM_MEMBER",requestId:request.requestId}});
+    if(!["system_administrator","ceo_director"].includes(roleKey)||!displayName||displayName.length>120||!jobTitle||jobTitle.length>160||departmentName.length>100||!Number.isSafeInteger(b.sortOrder??100)||typeof (b.published??true)!=="boolean")return reply(400,{error:{code:"INVALID_TEAM_MEMBER",requestId:request.requestId}});
     const q=await pool.query("insert into company_public_team(role_key,display_name,job_title,department_name,sort_order,published,updated_by) values($1,$2,$3,$4,$5,$6,$7::uuid) returning id,role_key as \"roleKey\",display_name as \"displayName\",job_title as \"jobTitle\",department_name as \"departmentName\",sort_order as \"sortOrder\",published",[roleKey,displayName,jobTitle,departmentName,b.sortOrder??100,b.published??true,request.identity.subject]);
     return reply(201,{data:{member:q.rows[0]}});
    }
@@ -53,14 +53,14 @@ export function createPublicCompanyTeamDispatch({pool,resolveAccess}={}){
    const match=request.pathname.match(/^\/v1\/admin\/company\/team\/([0-9a-f-]{36})$/);
    if(!match)return reply(404,{error:{code:"NOT_FOUND",requestId:request.requestId}});
    if(request.method==="PATCH"){
-    const b=await body(request.body),fields=["roleKey","displayName","jobTitle","departmentName","sortOrder","published"];
+    const b=await body(request.body),fields=["displayName","jobTitle","departmentName","sortOrder","published"];
     if(Object.keys(b).some(k=>!fields.includes(k)))return reply(400,{error:{code:"INVALID_TEAM_MEMBER",requestId:request.requestId}});
-    if(b.roleKey!==undefined&&!allowedRoles.has(b.roleKey)||b.displayName!==undefined&&(!clean(b.displayName)||b.displayName.length>120)||b.jobTitle!==undefined&&(!clean(b.jobTitle)||b.jobTitle.length>160)||b.departmentName!==undefined&&clean(b.departmentName).length>100||b.sortOrder!==undefined&&!Number.isSafeInteger(b.sortOrder)||b.published!==undefined&&typeof b.published!=="boolean")return reply(400,{error:{code:"INVALID_TEAM_MEMBER",requestId:request.requestId}});
+    if(b.displayName!==undefined&&(!clean(b.displayName)||b.displayName.length>120)||b.jobTitle!==undefined&&(!clean(b.jobTitle)||b.jobTitle.length>160)||b.departmentName!==undefined&&clean(b.departmentName).length>100||b.sortOrder!==undefined&&!Number.isSafeInteger(b.sortOrder)||b.published!==undefined&&typeof b.published!=="boolean")return reply(400,{error:{code:"INVALID_TEAM_MEMBER",requestId:request.requestId}});
     const q=await pool.query("update company_public_team set role_key=coalesce($2,role_key),display_name=coalesce($3,display_name),job_title=coalesce($4,job_title),department_name=coalesce($5,department_name),sort_order=coalesce($6,sort_order),published=coalesce($7,published),updated_by=$8::uuid,updated_at=now() where id=$1::uuid returning id,role_key as \"roleKey\",display_name as \"displayName\",job_title as \"jobTitle\",department_name as \"departmentName\",sort_order as \"sortOrder\",published",[match[1],b.roleKey??null,b.displayName??null,b.jobTitle??null,b.departmentName??null,b.sortOrder??null,b.published??null,request.identity.subject]);
     return q.rowCount?reply(200,{data:{member:q.rows[0]}}):reply(404,{error:{code:"NOT_FOUND",requestId:request.requestId}});
    }
    if(request.method==="DELETE"){
-    const q=await pool.query("delete from company_public_team where id=$1::uuid returning id",[match[1]]);
+    const q=await pool.query("delete from company_public_team where id=$1::uuid and source_employee_id is null returning id",[match[1]]);
     return q.rowCount?reply(200,{data:{deleted:true}}):reply(404,{error:{code:"NOT_FOUND",requestId:request.requestId}});
    }
    return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
