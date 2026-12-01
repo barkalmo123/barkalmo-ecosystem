@@ -22,14 +22,14 @@ test("unknown paths are not captured and missing upstreams fail closed", () => {
 
 test("HTTP proxy preserves same-origin routing and rewrites root cookies and redirects", async t => {
   const upstream = createServer((req, res) => {
-    res.setHeader("set-cookie", "session=abc; Path=/; HttpOnly; SameSite=Lax");
-    res.setHeader("location", "/login");
+    res.setHeader("set-cookie", "session=abc; Domain=community.barkalmo.co.ke; Path=/; HttpOnly; SameSite=Lax");
+    res.setHeader("location", "https://community.barkalmo.co.ke/login");
     res.end(req.url);
   });
   await new Promise(resolve => upstream.listen(0, "127.0.0.1", resolve));
   const upstreamPort = upstream.address().port;
   const proxy = createModulePathProxy({
-    env: { BARKALMO_MODULE_COMMUNITY_UPSTREAM: "http://127.0.0.1:" + upstreamPort },
+    env: { BARKALMO_MODULE_COMMUNITY_UPSTREAM: "http://127.0.0.1:" + upstreamPort, BARKALMO_MODULE_COMMUNITY_LEGACY_HOSTS: "community.barkalmo.co.ke" },
     logger: { error() {} }
   });
   const gateway = createServer((req, res) => {
