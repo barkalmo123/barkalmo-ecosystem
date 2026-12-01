@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createModulePathProxy, resolveModuleTarget } from "../src/platform/module-path-proxy.js";
 
@@ -51,4 +52,25 @@ test("HTTP proxy preserves same-origin routing and rewrites root cookies and red
   assert.equal(response.body, "/chat?room=1");
   assert.equal(response.headers.location, "/digital/community/login");
   assert.match(response.headers["set-cookie"][0], /Path=\/digital\/community\//);
+});
+
+test("standalone product catalogue links stay on the unified /digital path", async () => {
+  const catalogue = JSON.parse(await readFile(new URL("../config/ecosystem-modules.json", import.meta.url), "utf8"));
+  const expected = {
+    "community-hub": "/digital/community/",
+    "lms-school": "/digital/lms-school/",
+    "code-studio": "/digital/code-studio/",
+    "barkalmo-ai": "/digital/ai/",
+    "careers": "/digital/careers/",
+    "ordering": "/digital/ordering/",
+    "barkalmo-database": "/digital/barkalmo-db/",
+    "barkalmo-family-system": "/digital/family/"
+  };
+  for (const [id, path] of Object.entries(expected)) {
+    const module = catalogue.modules.find(item => item.id === id);
+    assert.ok(module, "missing module " + id);
+    assert.equal(module.path, path, id + " path");
+    if (module.publicPath) assert.equal(module.publicPath, path, id + " publicPath");
+    assert.doesNotMatch(module.path, /^https?:\\/\\//, id + " must not use an external hostname");
+  }
 });
