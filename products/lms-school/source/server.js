@@ -58,7 +58,7 @@ async function barkalmoAI({ userId, message, history = [], image = null, system 
  const messages=[...(Array.isArray(history)?history.slice(-12):[]),{role:"user",content:prompt}];
  // Text chat uses the shared Barkalmo AI Engine (Gemini/Groq policy and provider failover).
  // Image requests use direct Gemini/Groq vision because the shared chat contract is text-only.
- const base=String(process.env.BARKALMO_AI_ENGINE_URL||"").replace(/\\/+$/,"");
+ const base=String(process.env.BARKALMO_AI_ENGINE_URL||"").replace(/\/+$/,"");
  const appId=process.env.BARKALMO_AI_APP_ID,key=process.env.BARKALMO_AI_APP_KEY,secret=process.env.BARKALMO_AI_CONTEXT_SECRET;
  if(!image&&base&&appId&&key&&typeof secret==="string"&&secret.length>=32){
   try{
