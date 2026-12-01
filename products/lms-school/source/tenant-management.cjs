@@ -85,6 +85,24 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       req.school=school; req.schoolMembership=member; req.schoolEntitlement=entitlement; next();
     } catch(error) { console.error("LMS tenant access failed",error.message); fail(res,500,"Could not verify school access."); }
   };
+  // Pending schools may prepare their own payment settings before approval.
+  // This never grants tenant portal access or permits collection before activation.
+  const paymentConfigAccess = (allowed=[], capability="lms:payments:configure") => async (req,res,next) => {
+    try {
+      const schoolId=String(req.params.schoolId||"");
+      if(!validUuid(schoolId)) return fail(res,400,"A valid school ID is required.");
+      const {data:school,error}=await db.from("schools").select("*").eq("id",schoolId).maybeSingle();
+      if(error) throw error;
+      if(!school) return fail(res,404,"School not found.");
+      if(school.status==="pending" && String(req.u?.email||"").trim().toLowerCase()===String(school.owner_email||"").trim().toLowerCase()){
+        req.school=school;
+        req.schoolMembership={role:"owner",permissions:Array.isArray(capability)?capability:[capability]};
+        req.schoolEntitlement=null;
+        return next();
+      }
+      return tenant(allowed,true,capability)(req,res,next);
+    } catch(error) { console.error("LMS payment setup access failed",error.message); return fail(res,500,"Could not verify school payment setup access."); }
+  };
   const audit = (req,action,resource,resourceId,details={}) => db.from("school_audit_events")
     .insert({school_id:req.school?.id||null,actor_user_id:req.u?.id||null,action,resource,resource_id:resourceId||null,details}).then(()=>{},()=>{});
 
@@ -240,12 +258,12 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     enabled:row.enabled,public_config:safePublicConfig(row.public_config),has_credentials:Boolean(row.credentials_ciphertext),
     updated_at:row.updated_at
   });
-  app.get("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin","bursar"],true,["lms:payments:read","lms:payments:configure"]),async(req,res)=>{
+  app.get("/api/schools/:schoolId/payment-methods",signedIn,paymentConfigAccess(["owner","school_admin","bursar"],["lms:payments:read","lms:payments:configure"]),async(req,res)=>{
     const {data,error}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).order("created_at");
     if(error)return fail(res,500,"Could not load school payment methods.");
     res.json({items:(data||[]).map(safePaymentMethod)});
   });
-  app.put("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin"],true,"lms:payments:configure"),async(req,res)=>{
+  app.put("/api/schools/:schoolId/payment-methods",signedIn,paymentConfigAccess(["owner","school_admin"],"lms:payments:configure"),async(req,res)=>{
     const items=Array.isArray(req.body?.items)?req.body.items:[];
     if(items.length>20)return fail(res,400,"A school can configure up to 20 payment methods.");
     const allowed=new Set(["mpesa_paybill","mpesa_till","bank_transfer","cash","cheque","online_provider","other"]);
