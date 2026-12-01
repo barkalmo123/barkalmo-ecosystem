@@ -68,6 +68,8 @@ ALTER TABLE chat_groups ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAU
 ALTER TABLE chat_groups ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE chat_groups ADD COLUMN IF NOT EXISTS ai_assistant BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_auto_reply BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS barkalmo_account_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS users_barkalmo_account_id_idx ON users(barkalmo_account_id) WHERE barkalmo_account_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS dm_messages(id BIGSERIAL PRIMARY KEY, sender_id INT NOT NULL, recipient_id INT NOT NULL, body TEXT NOT NULL, ts BIGINT NOT NULL, ai_generated BOOLEAN NOT NULL DEFAULT false);
 CREATE INDEX IF NOT EXISTS dm_messages_pair ON dm_messages(sender_id,recipient_id,id);
 CREATE TABLE IF NOT EXISTS ai_private_messages(id BIGSERIAL PRIMARY KEY,user_id INT NOT NULL,role TEXT NOT NULL CHECK(role IN ('user','assistant')),body TEXT NOT NULL,ts BIGINT NOT NULL);
@@ -393,6 +395,42 @@ app.post('/api/login', authLimit, h(async (req, res) => {
 }));
 
 // Single sign-on: barkalmo.co.ke signs {email,name,role} with SSO_SECRET (HS256, 5 min) and redirects to BASE/sso?token=...
+async function exchangeCentralBarkalmoCode({code,redirectUri,codeVerifier}){
+  const secret=String(E.BARKALMO_SSO_CLIENT_SECRET||'');
+  const configuredRedirect=String(E.BARKALMO_SSO_REDIRECT_URI||'');
+  if(secret.length<43||!configuredRedirect)return Object.assign(new Error('Central Barkalmo sign-in is not configured on this Community service.'),{status:503});
+  if(redirectUri!==configuredRedirect||typeof code!=='string'||code.length<32||code.length>128||typeof codeVerifier!=='string'||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))return Object.assign(new Error('The central sign-in response is invalid.'),{status:400});
+  const apiBase=String(E.BARKALMO_SSO_API_URL||'https://barkalmo-ecosystem-api.onrender.com').replace(/\/+$/,'');
+  const response=await fetch(apiBase+'/api/sso/exchange',{method:'POST',headers:{'content-type':'application/json',authorization:'Basic '+Buffer.from('community-hub:'+secret).toString('base64')},body:JSON.stringify({code,redirectUri,codeVerifier}),signal:AbortSignal.timeout(10000)});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok||!payload.data?.accountId)throw Object.assign(new Error(payload.error?.message||'Central account verification failed.'),{status:response.status>=500?503:401});
+  return String(payload.data.accountId);
+}
+app.post('/api/sso/login',authLimit,h(async(req,res)=>{
+  const accountId=await exchangeCentralBarkalmoCode({code:req.body?.code,redirectUri:req.body?.redirectUri,codeVerifier:req.body?.codeVerifier});
+  const u=await one('SELECT id,username,role,perms FROM users WHERE barkalmo_account_id=$1',[accountId]);
+  if(!u){
+    const ticket=jwt.sign({purpose:'barkalmo-account-link',accountId},E.JWT_SECRET,{algorithm:'HS256',expiresIn:'5m',issuer:'barkalmo-community-sso'});
+    return res.status(409).json({code:'ACCOUNT_LINK_REQUIRED',ticket,message:'Sign in once with your existing Community username and password to securely link this Barkalmo account. Your Community groups and permissions will be preserved.'});
+  }
+  await q('UPDATE users SET last_login=$1 WHERE id=$2',[Date.now(),u.id]);
+  await q('INSERT INTO login_events(user_id,identifier,success,ts,user_agent) VALUES($1,$2,true,$3,$4)',[u.id,'barkalmo-account',Date.now(),clean(req.headers['user-agent'],240)]);
+  await recordAudit(u,'auth.login','user',u.id,{method:'barkalmo-central-sso'});
+  res.json({token:sign(u),user:{id:u.id,username:u.username,role:u.role}});
+}));
+app.post('/api/sso/link-confirm',auth,h(async(req,res)=>{
+  let ticket;
+  try{ticket=jwt.verify(String(req.body?.ticket||''),E.JWT_SECRET,{algorithms:['HS256'],issuer:'barkalmo-community-sso'});}catch{return res.status(401).json({error:'The account-link confirmation expired. Start central sign-in again.'});}
+  if(ticket.purpose!=='barkalmo-account-link'||typeof ticket.accountId!=='string'||!ticket.accountId)return res.status(400).json({error:'The account-link confirmation is invalid.'});
+  try{
+    const linked=await one('UPDATE users SET barkalmo_account_id=$1 WHERE id=$2 AND (barkalmo_account_id IS NULL OR barkalmo_account_id=$1) RETURNING id',[ticket.accountId,req.user.id]);
+    if(!linked)return res.status(409).json({error:'This Community account is already linked to a different Barkalmo account.'});
+    await recordAudit(req.user,'auth.account.link','user',req.user.id,{provider:'barkalmo-central-account'});
+    res.json({ok:true,linked:true});
+  }catch(error){if(error.code==='23505')return res.status(409).json({error:'That Barkalmo account is already linked to another Community account.'});throw error;}
+}));
+app.get('/auth/barkalmo/callback',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+
 app.get('/sso', h(async (req, res) => {
   if (!E.SSO_SECRET) return res.status(503).send('SSO is not configured.');
   let c; try { c = jwt.verify(String(req.query.token || ''), E.SSO_SECRET, { algorithms: ['HS256'] }); }
