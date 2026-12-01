@@ -56,24 +56,24 @@ async function barkalmoAI({ userId, message, history = [], image = null, system 
  const prompt=String(message||"").trim();
  if(!prompt||prompt.length>8000)throw new Error("Message must contain 1–8000 characters.");
  const messages=[...(Array.isArray(history)?history.slice(-12):[]),{role:"user",content:prompt}];
- // Text chat uses the shared Barkalmo AI Engine (Gemini/Groq policy and provider failover).
- // Image requests use direct Gemini/Groq vision because the shared chat contract is text-only.
+ // The shared AI Engine owns provider selection and Gemini/Groq failover, including vision.
  const base=String(process.env.BARKALMO_AI_ENGINE_URL||"").replace(/\/+$/,"");
  const appId=process.env.BARKALMO_AI_APP_ID,key=process.env.BARKALMO_AI_APP_KEY,secret=process.env.BARKALMO_AI_CONTEXT_SECRET;
- if(!image&&base&&appId&&key&&typeof secret==="string"&&secret.length>=32){
+ if(base&&appId&&key&&typeof secret==="string"&&secret.length>=32){
   try{
    const now=Math.floor(Date.now()/1000),payload=Buffer.from(JSON.stringify({aud:appId,sub:String(userId),iat:now,exp:now+300})).toString("base64url");
    const signature=crypto.createHmac("sha256",secret).update(payload).digest("base64url");
-   const gatewayMessages=system?[{role:"user",content:"System guidance for this response: "+system},...messages]:messages;
-   const response=await fetch(base+"/v1/chat",{method:"POST",headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":payload+"."+signature},body:JSON.stringify({messages:gatewayMessages,max_tokens:1200,temperature:0.2}),signal:AbortSignal.timeout(100000)});
+   const gatewayMessages=image?[{role:"user",content:(system?system+"\n\n":"")+prompt}]:[...(system?[{role:"user",content:"System guidance for this response: "+system}]:[]),...messages];
+   const route=image?"/v1/vision":"/v1/chat";
+   const body=image?{messages:gatewayMessages,image:{mime_type:image.mimeType,data:image.data},max_tokens:1800,temperature:0.2}:{messages:gatewayMessages,max_tokens:1200,temperature:0.2};
+   const response=await fetch(base+route,{method:"POST",headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":payload+"."+signature},body:JSON.stringify(body),signal:AbortSignal.timeout(100000)});
    const data=await response.json().catch(()=>({}));
    if(response.ok&&typeof data.text==="string"&&data.text.trim())return{text:data.text,provider:data.provider||"shared-engine",model:data.model||"configured",fallback_used:!!data.fallback_used,request_id:data.request_id};
-   console.warn("Shared Barkalmo AI Engine returned an unusable response; trying Gemini/Groq.");
-  }catch(error){console.warn("Shared Barkalmo AI Engine unavailable; trying Gemini/Groq.",error.message);}
+   console.warn("Shared Barkalmo AI Engine returned an unusable response; trying direct Gemini/Groq fallback.");
+  }catch(error){console.warn("Shared Barkalmo AI Engine unavailable; trying direct Gemini/Groq fallback.",error.message);}
  }
- return generateWithProviders({messages,system,image,maxTokens:1200});
+ return generateWithProviders({messages,system,image,maxTokens:image?1800:1200});
 }
-
 app.post('/api/register',registrationLimit,async(q,s)=>{const{role,name,email,cls,str,child_reg}=q.body||{};
  if(!['student','parent','teacher','board','schooladmin'].includes(role)||typeof name!=='string'||name.trim().length<2||name.trim().length>120||!isValidEmail(email))return s.status(400).json({error:'Provide a valid name, email and registration role.'});
  const normalizedEmail=email.trim().toLowerCase();
