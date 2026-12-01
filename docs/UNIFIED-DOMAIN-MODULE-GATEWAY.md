@@ -9,10 +9,11 @@ The platform API can mount independently deployed product services below the pub
 | `/digital/community/` | `BARKALMO_MODULE_COMMUNITY_UPSTREAM` | Community Hub |
 | `/digital/lms-school/` | `BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM` | LMS School |
 | `/digital/careers/` | `BARKALMO_MODULE_CAREERS_UPSTREAM` | Careers |
-| `/digital/code-studio/` | `BARKALMO_MODULE_CODE_STUDIO_UPSTREAM` | Code Studio |
+| `/digital/code-studio/` | `BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM` and `BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM` for `/api` and `/ws` | Code Studio |
 | `/digital/ordering/` and `/digital/rides/` | `BARKALMO_MODULE_ORDERING_UPSTREAM` | Ordering and ride booking |
 | `/digital/barkalmo-db/` and `/digital/database/` | `BARKALMO_MODULE_DATABASE_UPSTREAM` | Independent Barkalmo DB |
 | `/digital/family/` | `BARKALMO_MODULE_FAMILY_UPSTREAM` | Barkalmo Family System |
+| `/digital/investor-platform/` | `BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM` | Investor Platform / Money Market |
 | `/digital/ai/` | Served by the ecosystem frontend | Barkalmo AI workspace (the AI Engine remains an internal backend) |
 
 Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. There is no public AI Engine upstream variable because the AI Engine is called internally by the ecosystem AI workspace. For any existing product custom hostname, optionally set the matching `BARKALMO_MODULE_<PRODUCT>_LEGACY_HOSTS` variable to a comma-separated list of its hostnames so absolute redirects from that hostname are rewritten back into the module path. Leave an upstream variable unset until that product's service has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
