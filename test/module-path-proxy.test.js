@@ -106,3 +106,13 @@ test("frontend document and script paths are rebased beneath the module director
   assert.match(html, /fetch\\("\\/digital\\/community\\/api\\/me"\\)/);
   assert.match(html, /src="\\/\\/cdn\\.example\\.test\\/logo\\.svg"/);
 });
+
+test("Code Studio frontend and API requests use their separate upstream services", () => {
+  const env = {
+    BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM: "https://studio-web.example.test",
+    BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM: "https://studio-api.example.test"
+  };
+  assert.equal(resolveModuleTarget("/digital/code-studio/", "", env).target.origin, "https://studio-web.example.test");
+  assert.equal(resolveModuleTarget("/digital/code-studio/api/projects", "", env).target.href, "https://studio-api.example.test/api/projects");
+  assert.equal(resolveModuleTarget("/digital/code-studio/ws", "", env).target.origin, "https://studio-api.example.test");
+});
