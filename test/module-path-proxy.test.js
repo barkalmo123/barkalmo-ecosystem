@@ -65,7 +65,29 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     "careers": "/digital/careers/",
     "ordering": "/digital/ordering/",
     "barkalmo-database": "/digital/barkalmo-db/",
-    "barkalmo-family-system": "/digital/family/"
+    "barkalmo-family-system": "/digital/family/",
+    "hybrid-cyber": "/digital/hybrid-cyber/",
+    "academy": "/digital/academy/",
+    "website-builder": "/digital/website-builder/",
+    "ecommerce-builder": "/digital/ecommerce-builder/",
+    "portfolio-builder": "/digital/portfolio-builder/",
+    "creative-studio": "/digital/creative-studio/",
+    "business-eshops": "/digital/business-eshops/",
+    "merchant-portal": "/digital/merchant-portal/",
+    "hr-workspace": "/digital/hr-workspace/",
+    "payroll": "/digital/payroll/",
+    "company-finance": "/digital/company-finance/",
+    "admin-control-centre": "/digital/admin-control-centre/",
+    "team-operations": "/digital/team-operations/",
+    "admin-accounts": "/digital/admin-accounts/",
+    "admin-permissions": "/digital/admin-permissions/",
+    "admin-audit": "/digital/admin-audit/",
+    "admin-organization": "/digital/admin-organization/",
+    "admin-employees": "/digital/admin-employees/",
+    "admin-departments": "/digital/admin-departments/",
+    "admin-employee-lifecycle": "/digital/admin-employee-lifecycle/",
+    "admin-workforce": "/digital/admin-workforce/",
+    "employee-self-service": "/digital/employee-self-service/"
   };
   for (const [id, path] of Object.entries(expected)) {
     const module = catalogue.modules.find(item => item.id === id);
