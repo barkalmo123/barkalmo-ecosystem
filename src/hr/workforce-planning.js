@@ -40,7 +40,7 @@ export function createWorkforcePlanning({repository,departmentRepository,employe
    if(!gap||gap.uncoveredGap<1)fail("NO_UNCOVERED_VACANCY","No uncovered approved vacancy exists for this position.");
    if(!careersAdapter||typeof careersAdapter.createDraft!=="function")fail("CAREERS_ADAPTER_UNAVAILABLE","Careers draft adapter is not configured.");
    const draft=await careersAdapter.createDraft({idempotencyKey,positionId,departmentId:p.departmentId,title:p.title,employmentType:p.employmentType,approvedHeadcount:p.approvedHeadcount,reason,status:"draft"});
-   const link=await repository.createRequisitionLink({idempotencyKey,positionId,departmentId:p.departmentId,careersRequisitionId:draft.id,status:"draft_pending_hr_approval",createdBy:actor.accountId});
+   const link=await repository.createRequisitionLink({idempotencyKey:draft.idempotencyKey||idempotencyKey,positionId,departmentId:p.departmentId,careersRequisitionId:draft.id,status:"draft_pending_hr_approval",createdBy:actor.accountId});
    await log(actor,"hr.workforce.requisition_draft_created",positionId,reason);
    return link;
   },
