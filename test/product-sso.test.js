@@ -13,7 +13,7 @@ const env={
 };
 function fixture(){
  const queries=[];let consumed=false;
- const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"account-1"}]};}if(sql.startsWith("select lower(email)"))return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User"}]};return{rowCount:1,rows:[]};}};
+ const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"account-1"}]};}if(sql.startsWith("select lower(email)"))return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User",is_super_admin:true}]};return{rowCount:1,rows:[]};}};
  const service=createProductSsoService({pool,env,authenticate:async(token)=>token==="valid"?{subject:"account-1"}:null,now:()=>1_800_000_000_000,random:()=>Buffer.alloc(32,7)});
  return{service,queries};
 }
@@ -39,7 +39,7 @@ test("exchange requires registered client credentials and PKCE verifier",async()
  const code="A".repeat(43);
  const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64");
  const result=await service.exchange({authorization,code,redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
- assert.deepEqual(result,{accountId:"account-1",productId:"community-hub",email:"verified@example.test",displayName:"Verified User"});
+ assert.deepEqual(result,{accountId:"account-1",productId:"community-hub",email:"verified@example.test",displayName:"Verified User",isSuperAdmin:true});
  assert.equal(queries[0].values[3],challenge);
 });
 
