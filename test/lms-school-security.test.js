@@ -53,6 +53,8 @@ test("LMS server wires security controls into login and registration and retires
   assert.match(server, /app\.post\('\/api\/login',loginLimit/);
   assert.match(server, /app\.post\('\/api\/register',registrationLimit/);
   assert.match(server, /jwt\.verify\(header\.slice\(7\),process\.env\.JWT_SECRET,\{algorithms:\['HS256'\]\}\)/);
-  assert.match(server, /safeCompareHex\(signature,expected\)/);
+  assert.ok(server.includes("crypto.timingSafeEqual(stored,submitted)"));
+  assert.ok(server.includes("status(410)"));
+  assert.ok(server.includes("school-specific webhook URL"));
   assert.match(server, /String\(m\.reg_no\)!==String\(expectedReg\)/);
 });
