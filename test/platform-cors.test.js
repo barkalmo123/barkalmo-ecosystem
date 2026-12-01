@@ -8,6 +8,8 @@ test("CORS preflight is granted only to the configured application origin",()=>{
  assert.equal(allowed.status,204);
  assert.equal(allowed.headers.get("access-control-allow-origin"),"https://barkalmo-ecosystem-preview.onrender.com");
  assert.match(allowed.headers.get("access-control-allow-headers"),/Authorization/);
+ assert.match(allowed.headers.get("access-control-allow-headers"),/X-Request-Id/);
+ assert.match(allowed.headers.get("access-control-allow-headers"),/Cache-Control/);
  assert.equal(cors.preflight("https://attacker.example"),null);
 });
 
