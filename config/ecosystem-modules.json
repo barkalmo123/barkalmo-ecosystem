@@ -9,14 +9,14 @@
       "group": "Cyber & ICT",
       "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
       "status": "live",
-      "publicPath": "/services/hybrid-cyber/",
+      "publicPath": "/digital/hybrid-cyber/",
       "keywords": [
         "cyber cafe",
         "computer services",
         "online cyber services",
         "ICT support Kenya"
       ],
-      "path": "/hybrid-cyber.html"
+      "path": "/digital/hybrid-cyber/"
     },
     {
       "id": "cybersecurity",
@@ -37,13 +37,13 @@
       "group": "Learning",
       "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
       "status": "live",
-      "publicPath": "/services/academy/",
+      "publicPath": "/digital/academy/",
       "keywords": [
         "online courses Kenya",
         "digital skills training",
         "Barkalmo Academy"
       ],
-      "path": "/academy.html"
+      "path": "/digital/academy/"
     },
     {
       "id": "lms-school",
@@ -155,8 +155,8 @@
       "group": "Create & Build",
       "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
       "status": "live",
-      "path": "/builder.html",
-      "publicPath": "/services/website-builder/",
+      "path": "/digital/website-builder/",
+      "publicPath": "/digital/website-builder/",
       "keywords": [
         "website builder Kenya",
         "create business website",
@@ -169,8 +169,8 @@
       "group": "Create & Build",
       "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
       "status": "live",
-      "path": "/store-builder.html",
-      "publicPath": "/services/ecommerce-builder/",
+      "path": "/digital/ecommerce-builder/",
+      "publicPath": "/digital/ecommerce-builder/",
       "keywords": [
         "ecommerce website builder",
         "online shop builder Kenya"
@@ -182,8 +182,8 @@
       "group": "Create & Build",
       "description": "Professional and student portfolio editor with account-owned cloud drafts, versioned project storage and website publication workflow. Custom-domain automation and final production acceptance remain.",
       "status": "foundation",
-      "path": "/portfolio-builder.html",
-      "publicPath": "/services/portfolio-builder/",
+      "path": "/digital/portfolio-builder/",
+      "publicPath": "/digital/portfolio-builder/",
       "keywords": [
         "online portfolio builder",
         "professional portfolio website"
@@ -195,8 +195,8 @@
       "group": "Create & Build",
       "description": "CV/resume builder, application-letter workspace, image editor and design canvas with local drafts and account cloud saving for supported documents. AI media generation, full asset sync and usage controls remain.",
       "status": "foundation",
-      "path": "/studio.html",
-      "publicPath": "/services/creative-studio/",
+      "path": "/digital/creative-studio/",
+      "publicPath": "/digital/creative-studio/",
       "keywords": [
         "CV builder Kenya",
         "resume builder",
@@ -209,8 +209,8 @@
       "group": "Commerce",
       "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
       "status": "live",
-      "path": "/business-eshops.html",
-      "publicPath": "/services/business-eshops/",
+      "path": "/digital/business-eshops/",
+      "publicPath": "/digital/business-eshops/",
       "keywords": [
         "online shops Kenya",
         "business ecommerce storefronts"
@@ -222,8 +222,8 @@
       "group": "Commerce",
       "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
       "status": "live",
-      "path": "/merchant-workspace.html",
-      "publicPath": "/services/merchant-portal/",
+      "path": "/digital/merchant-portal/",
+      "publicPath": "/digital/merchant-portal/",
       "keywords": [
         "merchant portal",
         "business ecommerce dashboard"
@@ -298,7 +298,7 @@
       "group": "Internal Operations",
       "description": "Employee records, onboarding, employee exit, departments and workforce administration.",
       "status": "connected",
-      "path": "/hr-workspace.html",
+      "path": "/digital/hr-workspace/",
       "private": true,
       "keywords": []
     },
@@ -308,7 +308,7 @@
       "group": "Internal Operations",
       "description": "Payroll preparation, restricted compensation visibility and approval controls.",
       "status": "foundation",
-      "path": "/hr-workspace.html",
+      "path": "/digital/payroll/",
       "private": true,
       "keywords": []
     },
@@ -318,7 +318,7 @@
       "group": "Internal Operations",
       "description": "Company finance controls, budgets, accounting periods, journals and reconciliation foundations.",
       "status": "foundation",
-      "path": "/finance-dashboard.html",
+      "path": "/digital/company-finance/",
       "private": true,
       "keywords": []
     },
@@ -328,7 +328,7 @@
       "group": "Administration",
       "description": "Ecosystem administration, accounts, permissions, audit, organization and product controls.",
       "status": "foundation",
-      "path": "/admin-dashboard.html",
+      "path": "/digital/admin-control-centre/",
       "private": true,
       "keywords": []
     },
@@ -338,7 +338,7 @@
       "group": "Administration",
       "description": "Team operations, employee lifecycle, departments and workforce planning.",
       "status": "foundation",
-      "path": "/admin-team-operations.html",
+      "path": "/digital/team-operations/",
       "private": true,
       "keywords": []
     },
@@ -378,7 +378,7 @@
       "description": "Manage existing accounts, invitations, role assignments and access reviews.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-accounts.html",
+      "path": "/digital/admin-accounts/",
       "keywords": []
     },
     {
@@ -388,7 +388,7 @@
       "description": "Manage role grants and permission policies with audit controls.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-permissions.html",
+      "path": "/digital/admin-permissions/",
       "keywords": []
     },
     {
@@ -398,7 +398,7 @@
       "description": "Review security events, audit trails and access operations.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-audit.html",
+      "path": "/digital/admin-audit/",
       "keywords": []
     },
     {
@@ -408,7 +408,7 @@
       "description": "Manage organizational structure and assigned administrative scopes.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-organization.html",
+      "path": "/digital/admin-organization/",
       "keywords": []
     },
     {
@@ -418,7 +418,7 @@
       "description": "Manage employee directory records and authorized employee administration.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-employees.html",
+      "path": "/digital/admin-employees/",
       "keywords": []
     },
     {
@@ -428,7 +428,7 @@
       "description": "Manage departments and department-level permissions.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-hr-departments.html",
+      "path": "/digital/admin-departments/",
       "keywords": []
     },
     {
@@ -438,7 +438,7 @@
       "description": "Manage employee lifecycle, onboarding and exit processes.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-employee-lifecycle.html",
+      "path": "/digital/admin-employee-lifecycle/",
       "keywords": []
     },
     {
@@ -448,7 +448,7 @@
       "description": "Plan positions, budgets and workforce requirements.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-workforce.html",
+      "path": "/digital/admin-workforce/",
       "keywords": []
     },
     {
@@ -458,7 +458,7 @@
       "description": "Employee-facing workspace for authorized personal records and HR actions.",
       "status": "foundation",
       "private": true,
-      "path": "/employee-dashboard.html",
+      "path": "/digital/employee-self-service/",
       "keywords": []
     }
   ],
