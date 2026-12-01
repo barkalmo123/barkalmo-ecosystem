@@ -112,6 +112,7 @@ app.post('/api/login',loginLimit,async(q,s)=>{const id=String(q.body?.username||
  let{data:u}=await db.from('users').select('*').eq('reg_no',id.toUpperCase()).eq('status','approved').maybeSingle();
  if(!u)({data:u}=await db.from('users').select('*').eq('email',id.toLowerCase()).eq('status','approved').maybeSingle());
  if(!u||!await bcrypt.compare(pw,u.pw_hash))return s.status(401).json({error:'Wrong registration number or password'});
+ const{data:centralLink,error:centralLinkError}=await db.from('barkalmo_account_links').select('ecosystem_account_id').eq('user_id',u.id).maybeSingle();if(centralLinkError)return s.status(503).json({error:'Could not verify central account status'});if(centralLink)return s.status(403).json({code:'USE_CENTRAL_ACCOUNT',error:'This LMS account is linked to Barkalmo. Continue through the central Account Centre.'});
  log(u,'login','');s.json({token:sign(u),user:{...u,pw_hash:undefined}})});
 app.post('/api/change-password',auth,async(q,s)=>{const{current,password}=q.body;
  if(!await bcrypt.compare(current||'',q.u.pw_hash))return s.status(400).json({error:'Current password is wrong'});
