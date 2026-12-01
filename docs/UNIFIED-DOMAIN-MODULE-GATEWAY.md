@@ -1,6 +1,6 @@
 # Unified-domain module gateway
 
-The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
+The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The same Node service also serves the built portal frontend from `dist/`, so the eventual public domain can use one origin for the shell, API and module proxy. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
 
 ## Supported route prefixes
 
@@ -32,6 +32,6 @@ Do not mark a module migrated merely because its HTML responds. Acceptance requi
 
 ## Rollout safety
 
-This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the platform API and this gateway). DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
+This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the built portal frontend, platform API and this gateway). The Render static site remains a preview during migration. DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
 
 No upstream environment variables are added automatically by this code change. Configure them only after the upstream has been checked and its base-path support is confirmed.
