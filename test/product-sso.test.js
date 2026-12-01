@@ -37,7 +37,7 @@ test("issues only a hashed short-lived code and returns opaque code with state",
 test("exchange requires registered client credentials and PKCE verifier",async()=>{
  const {service,queries}=fixture();
  const code="A".repeat(43);
- const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars-that-is-long-enough-43chars").toString("base64");
+ const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64");
  const result=await service.exchange({authorization,code,redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
  assert.deepEqual(result,{accountId:"account-1",productId:"community-hub"});
  assert.equal(queries[0].values[3],challenge);
@@ -47,11 +47,11 @@ test("rejects unregistered products, wrong secrets and malformed PKCE",async()=>
  const {service}=fixture();
  await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("unknown:secret").toString("base64"),code:"A".repeat(43),redirectUri:"https://unknown.example/callback",codeVerifier:verifier}),{code:"INVALID_CLIENT"});
  await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("community-hub:wrong").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier}),{code:"INVALID_CLIENT"});
- await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:"short"}),{code:"INVALID_SSO_REQUEST"});
+ await assert.rejects(()=>service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:"short"}),{code:"INVALID_SSO_REQUEST"});
 });
 
 test("consumes the code with a single atomic delete and rejects replay",async()=>{
  const {service,queries}=fixture();
- await service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
+ await service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
  assert.match(queries[0].sql,/delete from identity_private\.product_sso_authorization_codes/);
 });
