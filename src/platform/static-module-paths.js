@@ -33,10 +33,10 @@ export function resolveStaticModulePath(pathname) {
   if (!prefix) return null;
   const suffix = pathname.slice(prefix.length);
   if (suffix === "/api" || suffix.startsWith("/api/")) {
-    return { prefix, kind: "api", targetPath: "/api" + suffix.slice(4), suffix };
+    return { prefix, kind: "api", targetPath: "/api" + suffix.slice(4), entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
   }
   if (!suffix || suffix === "/") {
-    return { prefix, kind: "entry", targetPath: STATIC_MODULE_ALIASES[prefix], suffix };
+    return { prefix, kind: "entry", targetPath: STATIC_MODULE_ALIASES[prefix], entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
   }
-  return { prefix, kind: "file", targetPath: suffix, suffix };
+  return { prefix, kind: "file", targetPath: suffix, entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
 }
