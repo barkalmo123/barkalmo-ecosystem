@@ -2,6 +2,21 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "/",
+  plugins: [
+    {
+      name: "barkalmo-low-vision-accessibility",
+      transformIndexHtml: {
+        order: "pre",
+        handler() {
+          return [{
+            tag: "link",
+            attrs: { rel: "stylesheet", href: "/src/ui/accessibility.css" },
+            injectTo: "head"
+          }];
+        }
+      }
+    }
+  ],
   build: {
     outDir: "dist",
     sourcemap: true,
