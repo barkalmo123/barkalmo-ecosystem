@@ -103,6 +103,7 @@ function rewriteLocation(value, target, prefix, upstreamBasePath) {
 function rewriteResponseHeaders(headers, target, prefix) {
   const result = { ...headers };
   if (result.location) result.location = rewriteLocation(result.location, target, prefix, target._upstreamBasePath || "");
+  if (typeof result["content-security-policy"] === "string") result["content-security-policy"] = result["content-security-policy"].replace(/base-uri\s+'none'/gi, "base-uri 'self'");
   const cookies = result["set-cookie"];
   if (Array.isArray(cookies)) {
     result["set-cookie"] = cookies.map(cookie => {
