@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>School Learning Management System</title>
+<title>Barkalmo LMS School</title><meta name="barkalmo-account-centre" content="https://barkalmo.co.ke/account.html">
 <style>
 :root{--bg:#f5f7fb;--card:#fff;--tx:#1b2433;--mu:#667085;--pr:#1f4fd8;--bd:#dfe4ee;--ok:#12803c;--bad:#c0332b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1420;--card:#18202f;--tx:#e8ecf4;--mu:#98a2b8;--pr:#6c8cff;--bd:#2a3448;--ok:#4cc27a;--bad:#ff7a70}}
@@ -51,7 +51,7 @@ ${reg?`<div class=row><select id=r1><option value=parent>Parent</option><option 
 <div class=row><select id=r4>${opt(CL)}</select><select id=r5>${opt(ST)}</select></div><div class=mu>Class/stream: for parents, your child's class and stream.</div>
 <div class=row><input id=r6 placeholder="Child's reg. no (parents only)"></div><div class=row><button class=p onclick=register()>Submit for approval</button><button onclick="mode='login';auth()">Back to login</button></div>`
 :`<div class=row><input id=e placeholder="Username (your registration number)" style="flex:1"></div><div class=row><input id=pw type=password placeholder="Password (same as username until you change it)" style="flex:1"></div>
-<div class=row><button class=p onclick=login()>Login</button><button onclick="mode='reg';auth()">Register</button></div><p class=mu>Your username is your registration number. Your password is the same number until you change it in Settings.</p>`}</div><p class=mu><a href="/school-onboarding.html">Register a school / institution</a></p></main>`}
+<div class=row><button class=p onclick=login()>Login</button><button onclick="mode='reg';auth()">Register</button></div><div class=row><button id="barkalmo-sso" class=p type=button style="width:100%">Continue with Barkalmo Account</button></div><p class=mu>Your username is your registration number. Your password is the same number until you change it in Settings.</p>`}</div><p class=mu><a href="/school-onboarding.html">Register a school / institution</a></p></main>`}
 function register(){const g=i=>$('#'+i).value.trim();if(!g('r2')||!g('r3'))return alert('Name and email required');DB.pend.push({id:++DB.n+100,role:g('r1'),name:g('r2'),email:g('r3').toLowerCase(),cls:g('r4'),str:g('r5'),child:g('r6')});save();alert('Registration submitted. Wait for admin approval email.');mode='login';auth()}
 function login(){const e=$('#e').value.trim().toLowerCase(),p=$('#pw').value,u=DB.users.find(x=>x.email==e);if(!u)return alert('Unknown account');
 if(u.pw==p&&u.reg==p&&!u.used){const n=prompt('Registration number accepted (one-time). Set a new password:');if(!n||n==u.reg)return alert('Choose a different password');u.pw=n;u.used=true;save()}
@@ -107,4 +107,4 @@ function addLes(){DB.les.push({t:$('#lt').value,c:$('#lc').value,s:$('#ls').valu
 function addMeet(){DB.meet.push({t:$('#mt').value,a:$('#ma').value,l:$('#ml').value});save();render()}
 function pay(reg){const a=+$('#pa').value;if(!(a>0))return;if(!confirm(`Paystack (DEMO checkout)\nPay ${KES(a)}?`))return;const k=byReg(reg);DB.pay.push({reg,name:k.name,amt:a,term:DB.term,date:today(),ref:'PSK-'+Date.now().toString(36).toUpperCase()});save();render()}
 auth();
-</script><script src="api.js"></script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>
+</script><script src="api.js"></script><script src="./barkalmo-sso.js"></script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});</script></body></html>
