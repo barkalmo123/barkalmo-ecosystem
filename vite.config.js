@@ -93,8 +93,7 @@ export default defineConfig({
         "admin-ride-drivers.html",
         "admin-ride-operations.html",
         "studio.html",
-        "services/hybrid-cyber/index.html",
-        "services/lms-school/index.html"
+        "services/hybrid-cyber/index.html"
       ]
     }
   }
