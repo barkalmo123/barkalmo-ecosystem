@@ -19,7 +19,7 @@ Set each value to the corresponding service's HTTPS origin in the ecosystem API 
 
 ## Upstream application contract
 
-Every upstream must support a configurable base path. The gateway forwards `X-Forwarded-Prefix`, `X-Forwarded-Host` and `X-Forwarded-Proto`; each product must use these when generating asset URLs, API URLs, redirects, callback URLs and service-worker scopes. WebSocket upgrades are forwarded on the same prefix. Same-origin redirects and cookie paths are rewritten by the gateway, and legacy cookie Domain attributes are removed.
+The gateway rewrites root-relative paths in HTML, CSS, JavaScript and web manifests, injects a module-scoped `<base>` element when needed, and forwards `X-Forwarded-Prefix`, `X-Forwarded-Host` and `X-Forwarded-Proto`. Each product must still use the forwarded prefix when generating server-side absolute URLs, OAuth/payment callback URLs and dynamic redirects. WebSocket upgrades are forwarded on the same prefix. Same-origin and configured legacy-host redirects are rewritten by the gateway; cookie paths are scoped beneath the module directory and legacy cookie Domain attributes are removed. Text responses larger than 5 MB are rejected rather than passed through with broken paths.
 
 Do not mark a module migrated merely because its HTML responds. Acceptance requires:
 - page and nested-route refreshes work below the prefix;
