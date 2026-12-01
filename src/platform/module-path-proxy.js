@@ -1,0 +1,161 @@
+import http from "node:http";
+import https from "node:https";
+
+const MODULES = Object.freeze({
+  "community": "BARKALMO_MODULE_COMMUNITY_UPSTREAM",
+  "community-hub": "BARKALMO_MODULE_COMMUNITY_UPSTREAM",
+  "lms-school": "BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM",
+  "careers": "BARKALMO_MODULE_CAREERS_UPSTREAM",
+  "code-studio": "BARKALMO_MODULE_CODE_STUDIO_UPSTREAM",
+  "ordering": "BARKALMO_MODULE_ORDERING_UPSTREAM",
+  "rides": "BARKALMO_MODULE_ORDERING_UPSTREAM",
+  "barkalmo-db": "BARKALMO_MODULE_DATABASE_UPSTREAM",
+  "database": "BARKALMO_MODULE_DATABASE_UPSTREAM",
+  "family": "BARKALMO_MODULE_FAMILY_UPSTREAM",
+  "ai": "BARKALMO_MODULE_AI_UPSTREAM"
+});
+
+const PREFIX = "/digital/";
+
+function moduleMatch(pathname) {
+  if (typeof pathname !== "string" || !pathname.startsWith(PREFIX)) return null;
+  const rest = pathname.slice(PREFIX.length);
+  const slash = rest.indexOf("/");
+  const id = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
+  const envKey = MODULES[id];
+  return envKey ? { id, envKey, suffix: slash < 0 ? "/" : rest.slice(slash) } : null;
+}
+
+function joinPath(basePath, suffix) {
+  const left = basePath.endsWith("/") ? basePath.slice(0, -1) : basePath;
+  const right = suffix.startsWith("/") ? suffix : "/" + suffix;
+  return (left || "") + right;
+}
+
+export function resolveModuleTarget(pathname, search = "", env = process.env) {
+  const match = moduleMatch(pathname);
+  if (!match) return null;
+  const configured = env[match.envKey];
+  if (!configured) return { ...match, unavailable: true, target: null };
+  let upstream;
+  try { upstream = new URL(configured); }
+  catch { return { ...match, invalid: true, target: null }; }
+  if (upstream.protocol !== "http:" && upstream.protocol !== "https:") {
+    return { ...match, invalid: true, target: null };
+  }
+  upstream.pathname = joinPath(upstream.pathname, match.suffix);
+  upstream.search = search || "";
+  upstream.hash = "";
+  return { ...match, target: upstream };
+}
+
+function transportFor(url) {
+  return url.protocol === "https:" ? https : http;
+}
+
+function forwardedHeaders(headers, target, prefix, host) {
+  const result = { ...headers };
+  delete result.host;
+  delete result.connection;
+  result.host = target.host;
+  result["x-forwarded-host"] = host || "";
+  result["x-forwarded-proto"] = "https";
+  result["x-forwarded-prefix"] = prefix;
+  return result;
+}
+
+function rewriteLocation(value, target, prefix) {
+  if (!value) return value;
+  try {
+    const resolved = new URL(value, target);
+    if (resolved.origin === target.origin) {
+      const suffix = resolved.pathname.startsWith(target.pathname.replace(/\/$/, ""))
+        ? resolved.pathname.slice(target.pathname.replace(/\/$/, "").length)
+        : resolved.pathname;
+      return prefix + (suffix.startsWith("/") ? suffix : "/" + suffix) + resolved.search + resolved.hash;
+    }
+    return value;
+  } catch {
+    return value.startsWith("/") ? prefix + value : value;
+  }
+}
+
+function rewriteResponseHeaders(headers, target, prefix) {
+  const result = { ...headers };
+  if (result.location) result.location = rewriteLocation(result.location, target, prefix);
+  const cookies = result["set-cookie"];
+  if (Array.isArray(cookies)) {
+    result["set-cookie"] = cookies.map(cookie => cookie.replace(/;\\s*Path=\\//i, "; Path=" + prefix + "/").replace(/;\\s*Path=\\*?([^;]*)/i, (whole, path) => "; Path=" + prefix + (path.startsWith("/") ? path : "/" + path)));
+  }
+  delete result["content-length"];
+  delete result["content-encoding"];
+  return result;
+}
+
+export function createModulePathProxy({ env = process.env, logger = console } = {}) {
+  function handleRequest(req, res) {
+    const incoming = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
+    const route = resolveModuleTarget(incoming.pathname, incoming.search, env);
+    if (!route) return false;
+    const prefix = PREFIX + route.id;
+    if (route.unavailable || route.invalid) {
+      const code = route.invalid ? "MODULE_UPSTREAM_INVALID" : "MODULE_UPSTREAM_NOT_CONFIGURED";
+      res.writeHead(route.invalid ? 500 : 503, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+      res.end(JSON.stringify({ error: { code, module: route.id } }));
+      return true;
+    }
+    const upstreamRequest = transportFor(route.target).request(route.target, {
+      method: req.method,
+      headers: forwardedHeaders(req.headers, route.target, prefix, req.headers.host)
+    }, upstreamResponse => {
+      const headers = rewriteResponseHeaders(upstreamResponse.headers, route.target, prefix);
+      res.writeHead(upstreamResponse.statusCode || 502, headers);
+      upstreamResponse.pipe(res);
+    });
+    upstreamRequest.on("error", error => {
+      logger.error?.("Barkalmo module proxy request failed", { module: route.id, code: error?.code || "UPSTREAM_ERROR" });
+      if (!res.headersSent) {
+        res.writeHead(502, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+        res.end(JSON.stringify({ error: { code: "MODULE_UPSTREAM_UNAVAILABLE", module: route.id } }));
+      } else res.destroy(error);
+    });
+    req.pipe(upstreamRequest);
+    return true;
+  }
+
+  function handleUpgrade(req, socket, head) {
+    const incoming = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
+    const route = resolveModuleTarget(incoming.pathname, incoming.search, env);
+    if (!route) return false;
+    if (!route.target) {
+      socket.end("HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nModule upstream is not configured.");
+      return true;
+    }
+    const upstreamRequest = transportFor(route.target).request(route.target, {
+      method: "GET",
+      headers: forwardedHeaders(req.headers, route.target, PREFIX + route.id, req.headers.host)
+    });
+    upstreamRequest.on("upgrade", (upstreamResponse, upstreamSocket, upstreamHead) => {
+      const lines = ["HTTP/1.1 " + (upstreamResponse.statusCode || 101) + " " + (upstreamResponse.statusMessage || "Switching Protocols")];
+      for (let i = 0; i < upstreamResponse.rawHeaders.length; i += 2) lines.push(upstreamResponse.rawHeaders[i] + ": " + upstreamResponse.rawHeaders[i + 1]);
+      socket.write(lines.join("\r\n") + "\r\n\r\n");
+      if (upstreamHead?.length) socket.write(upstreamHead);
+      if (head?.length) upstreamSocket.write(head);
+      socket.pipe(upstreamSocket);
+      upstreamSocket.pipe(socket);
+      upstreamSocket.on("error", () => socket.destroy());
+      socket.on("error", () => upstreamSocket.destroy());
+    });
+    upstreamRequest.on("response", response => {
+      response.resume();
+      socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
+    });
+    upstreamRequest.on("error", () => socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n"));
+    upstreamRequest.end();
+    return true;
+  }
+
+  return Object.freeze({ handleRequest, handleUpgrade });
+}
+
+export const modulePathProxyConfig = MODULES;
