@@ -13,7 +13,7 @@ test("LMS AI uses Gemini and Groq rather than Anthropic",async()=>{
  assert.doesNotMatch(exams,/ANTHROPIC_API_KEY|api\.anthropic\.com/);
  assert.match(server,/\/api\/scan/);
  assert.match(server,/generateWithProviders/);
- assert.match(server,/const route=image\?"\\/v1\\/vision":"\\/v1\\/chat"/);
+ assert.ok(server.includes('const route=image?"/v1/vision":"/v1/chat"'));
 });
 test("calculator image scan uses a vision-capable provider and enforces school exam lock",async()=>{
  const [server,providers]=await Promise.all([read("server.js"),read("ai-providers.cjs")]);
