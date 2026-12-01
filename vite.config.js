@@ -77,7 +77,8 @@ export default defineConfig({
         "driver-portal.html",
         "admin-ride-drivers.html",
         "admin-ride-operations.html",
-        "studio.html"
+        "studio.html",
+        "services/hybrid-cyber/index.html"
       ]
     }
   }

@@ -15,7 +15,7 @@
       "category": "cyber",
       "description": "Online and physical cyber-centre service requests, tracking and customer support.",
       "status": "available",
-      "integrationMode": "link",
+      "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_HYBRID_CYBER"
     },
