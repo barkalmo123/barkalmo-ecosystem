@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const page=fs.readFileSync("public/services/lms-school/index.html","utf8");
-const vite=fs.readFileSync("vite.config.js","utf8");
 const portal=fs.readFileSync("products/lms-school/source/public/index.html","utf8");
 const sso=fs.readFileSync("products/lms-school/source/public/barkalmo-sso.js","utf8");
 
