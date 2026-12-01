@@ -16,7 +16,7 @@ test("homepage keeps product and service navigation inside All Modules",()=>{
 });
 
 test("About Us explains mission, vision, virtues and approved public leadership roles",()=>{
- for(const phrase of ["OUR MISSION","OUR VISION","OUR VIRTUES","Barkalmo-Connected","DEPARTMENTAL HEADS","CUSTOMER CARE","SYSTEM TROUBLESHOOTER","/v1/public/company/team"]) assert.ok(homepage.includes(phrase),phrase);
+ for(const phrase of ["OUR MISSION","OUR VISION","OUR VIRTUES","Barkalmo-Connected","DEPARTMENTAL HEAD","CUSTOMER CARE","SYSTEM TROUBLESHOOTER","/v1/public/company/team"]) assert.ok(homepage.includes(phrase),phrase);
 });
 
 test("shared theme uses Barkalmo navy and teal instead of purple brand tokens",()=>{
