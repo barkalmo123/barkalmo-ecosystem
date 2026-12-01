@@ -13,5 +13,8 @@ create table if not exists identity_private.product_sso_authorization_codes (
 create index if not exists product_sso_authorization_codes_expiry_idx
   on identity_private.product_sso_authorization_codes (expires_at);
 
+alter table identity_private.product_sso_authorization_codes enable row level security;
+revoke all on identity_private.product_sso_authorization_codes from anon, authenticated;
+
 comment on table identity_private.product_sso_authorization_codes is
   'Single-use, 90-second PKCE authorization codes for registered Barkalmo first-party products. Raw codes are never stored.';
