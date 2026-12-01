@@ -57,7 +57,11 @@ export function createProductSsoService({pool,authenticate,env=process.env,now=(
       [sha256(code),clientId,redirectUri,challenge]
     );
     if(result.rowCount!==1)throw Object.assign(new Error("The authorization code is invalid, expired, or already used."),{status:400,code:"INVALID_OR_EXPIRED_CODE"});
-    return Object.freeze({accountId:result.rows[0].account_id,productId:clientId});
+    const accountId=result.rows[0].account_id;
+    const profile=await pool.query("select lower(email) as email, coalesce(raw_user_meta_data->>'display_name', raw_user_meta_data->>'full_name', '') as display_name from auth.users where id=$1::uuid",[accountId]);
+    const email=String(profile.rows?.[0]?.email||"").trim().toLowerCase();
+    if(profile.rowCount!==1||!email)throw Object.assign(new Error("The verified account profile is unavailable."),{status:401,code:"ACCOUNT_PROFILE_UNAVAILABLE"});
+    return Object.freeze({accountId,productId:clientId,email,displayName:String(profile.rows[0].display_name||"").slice(0,100)});
   }
   return Object.freeze({authorize,exchange});
 }
