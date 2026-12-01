@@ -18,3 +18,23 @@ test("management write rejects unsupported public roles",async()=>{
  const res=await dispatch({id:"admin-company-team"},request("POST","/v1/admin/company/team",{subject:"00000000-0000-0000-0000-000000000001"},{roleKey:"finance_director",displayName:"Person",jobTitle:"Head"}));
  assert.equal(res.status,400);
 });
+
+test("Superadmin assignment updates the HR employee with version control and audit",async()=>{
+ let captured;
+ const dispatch=createPublicCompanyTeamDispatch({
+  pool:{query:async(sql,params)=>{captured={sql,params};return {rowCount:1,rows:[{id:"00000000-0000-0000-0000-000000000002",publicTeamRoleKey:"department_head",version:4}]};}},
+  resolveAccess:async()=>({capabilities:["admin:accounts:manage"]})
+ });
+ const res=await dispatch({id:"admin-company-team"},request("PATCH","/v1/admin/company/team/employees/00000000-0000-0000-0000-000000000002/role",{subject:"00000000-0000-0000-0000-000000000001"},{roleKey:"department_head",reason:"Management appointment",expectedVersion:3}));
+ assert.equal(res.status,200);assert.equal(captured.params[0],"department_head");assert.equal(captured.params[3],3);
+ assert.match(captured.sql,/hr_private\.employees/);assert.match(captured.sql,/hr_private\.audit_events/);
+});
+test("Superadmin can clear an assignment but unsupported roles and stale versions are rejected",async()=>{
+ let params;
+ const dispatch=createPublicCompanyTeamDispatch({pool:{query:async(_sql,p)=>{params=p;return {rowCount:0,rows:[]};}},resolveAccess:async()=>({capabilities:["admin:accounts:manage"]})});
+ const base="/v1/admin/company/team/employees/00000000-0000-0000-0000-000000000002/role",who={subject:"00000000-0000-0000-0000-000000000001"};
+ const invalid=await dispatch({id:"admin-company-team"},request("PATCH",base,who,{roleKey:"ceo_director",reason:"Wrong scope",expectedVersion:3}));
+ assert.equal(invalid.status,400);
+ const stale=await dispatch({id:"admin-company-team"},request("PATCH",base,who,{roleKey:null,reason:"Remove appointment",expectedVersion:2}));
+ assert.equal(stale.status,409);assert.equal(params[0],null);
+});
