@@ -12,11 +12,15 @@ This implementation adds the authorization-code broker used by first-party produ
 
 ## Configuration
 
+Current Render callback URIs:
+- Community Hub: `https://community.barkalmo.co.ke/auth/barkalmo/callback` and `https://barkalmo-community.onrender.com/auth/barkalmo/callback`.
+- LMS School: `https://lms-school.onrender.com/auth/barkalmo/callback`.
+
 Set these secrets/values on the central Ecosystem API service (never in browser builds):
 
-- `BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB`: comma-separated exact HTTPS callback URIs.
+- `BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB`: comma-separated exact HTTPS callback URIs listed above.
 - `BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB`: high-entropy secret, at least 32 random bytes.
-- `BARKALMO_SSO_REDIRECTS__LMS_SCHOOL`: comma-separated exact HTTPS callback URIs.
+- `BARKALMO_SSO_REDIRECTS__LMS_SCHOOL`: comma-separated exact HTTPS callback URIs listed above.
 - `BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL`: high-entropy secret, at least 32 random bytes.
 
 The Community Hub service also needs `BARKALMO_SSO_API_URL` (defaults to the current Ecosystem API Render URL), `BARKALMO_SSO_CLIENT_SECRET` (same secret as the central `COMMUNITY_HUB` value), and `BARKALMO_SSO_REDIRECT_URI` (comma-separated exact callback URIs registered above, if the product is served from more than one approved host). The LMS School service needs the corresponding variables with the `LMS_SCHOOL` secret and its exact callback URI. Set the account-centre URL in each product page’s `barkalmo-account-centre` meta tag to the deployed central Account Centre URL if it is not `https://barkalmo-ecosystem-preview.onrender.com/account.html`.
