@@ -9,7 +9,7 @@
       "group": "Cyber & ICT",
       "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
       "status": "live",
-      "publicPath": "/digital/hybrid-cyber/",
+      "publicPath": "/services/hybrid-cyber/",
       "keywords": [
         "cyber cafe",
         "computer services",
@@ -37,7 +37,7 @@
       "group": "Learning",
       "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
       "status": "live",
-      "publicPath": "/digital/academy/",
+      "publicPath": "/services/academy/",
       "keywords": [
         "online courses Kenya",
         "digital skills training",
@@ -51,7 +51,7 @@
       "group": "Learning",
       "description": "Independent multi-school management product, distinct from Barkalmo Academy. Includes school onboarding, paid or agreement-based complimentary entitlements, editable classes, subjects, terms, fees, student/staff records, attendance, assessments and school-scoped roles. Central administration bridge and deployment configuration are required before release.",
       "status": "foundation",
-      "publicPath": "/digital/lms-school/",
+      "publicPath": "/services/lms-school/",
       "keywords": [
         "school management system",
         "learning management system Kenya"
@@ -76,7 +76,7 @@
       "group": "Technology",
       "description": "Standalone programming workspace connected to central Barkalmo identity and the ecosystem runtime gateway. Account-owned projects and language execution contracts exist; cloud execution remains dependent on the isolated worker configuration and runtime verification.",
       "status": "foundation",
-      "publicPath": "/digital/code-studio/",
+      "publicPath": "/services/code-studio/",
       "keywords": [
         "online coding workspace",
         "programming IDE",
@@ -91,7 +91,7 @@
       "description": "Connected independent AI Engine with authenticated Ecosystem access, text chat, streaming, image understanding, consent-gated requests and account-isolated conversation history. Image creation and video generation remain planned capabilities pending media-provider integration and usage-cost approval.",
       "status": "connected",
       "path": "/digital/ai/",
-      "publicPath": "/digital/ai/",
+      "publicPath": "/services/barkalmo-ai/",
       "keywords": [
         "AI assistant Kenya",
         "business AI tools"
@@ -103,7 +103,7 @@
       "group": "Community",
       "description": "Standalone Community Hub with shared Barkalmo account identity and its own community data and roles. Group messaging, moderation, notifications and AI workflows remain separately deployed and require production verification.",
       "status": "foundation",
-      "publicPath": "/digital/community/",
+      "publicPath": "/services/community-hub/",
       "keywords": [
         "online community platform",
         "group messaging platform"
@@ -117,7 +117,7 @@
       "description": "Published vacancies, candidate-owned profiles, private malware-scanned CVs, explainable matching, applications, interviews, offers and HR onboarding handoff.",
       "status": "live",
       "path": "/digital/careers/",
-      "publicPath": "/digital/careers/",
+      "publicPath": "/services/careers/",
       "keywords": [
         "Barkalmo jobs",
         "careers Kenya",
@@ -131,7 +131,7 @@
       "description": "Customer checkout, order ownership, payment verification, inventory reservations, receipts and fulfilment foundations connected to central commerce and administrator workflows. Final provider and delivery acceptance remains.",
       "status": "foundation",
       "path": "/digital/ordering/",
-      "publicPath": "/digital/ordering/",
+      "publicPath": "/services/ordering/",
       "keywords": [
         "online ordering platform",
         "order tracking"
@@ -143,7 +143,7 @@
       "group": "Business",
       "description": "Investment opportunity information, applications and disclosure workflows.",
       "status": "planned",
-      "publicPath": "/digital/investor-platform/",
+      "publicPath": "/services/investor-platform/",
       "keywords": [
         "business investment opportunities",
         "investor portal"
@@ -157,7 +157,7 @@
       "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
       "status": "live",
       "path": "/digital/website-builder/",
-      "publicPath": "/digital/website-builder/",
+      "publicPath": "/services/website-builder/",
       "keywords": [
         "website builder Kenya",
         "create business website",
@@ -171,7 +171,7 @@
       "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
       "status": "live",
       "path": "/digital/ecommerce-builder/",
-      "publicPath": "/digital/ecommerce-builder/",
+      "publicPath": "/services/ecommerce-builder/",
       "keywords": [
         "ecommerce website builder",
         "online shop builder Kenya"
@@ -184,7 +184,7 @@
       "description": "Professional and student portfolio editor with account-owned cloud drafts, versioned project storage and website publication workflow. Custom-domain automation and final production acceptance remain.",
       "status": "foundation",
       "path": "/digital/portfolio-builder/",
-      "publicPath": "/digital/portfolio-builder/",
+      "publicPath": "/services/portfolio-builder/",
       "keywords": [
         "online portfolio builder",
         "professional portfolio website"
@@ -197,7 +197,7 @@
       "description": "CV/resume builder, application-letter workspace, image editor and design canvas with local drafts and account cloud saving for supported documents. AI media generation, full asset sync and usage controls remain.",
       "status": "foundation",
       "path": "/digital/creative-studio/",
-      "publicPath": "/digital/creative-studio/",
+      "publicPath": "/services/creative-studio/",
       "keywords": [
         "CV builder Kenya",
         "resume builder",
@@ -211,7 +211,7 @@
       "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
       "status": "live",
       "path": "/digital/business-eshops/",
-      "publicPath": "/digital/business-eshops/",
+      "publicPath": "/services/business-eshops/",
       "keywords": [
         "online shops Kenya",
         "business ecommerce storefronts"
@@ -224,7 +224,7 @@
       "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
       "status": "live",
       "path": "/digital/merchant-portal/",
-      "publicPath": "/digital/merchant-portal/",
+      "publicPath": "/services/merchant-portal/",
       "keywords": [
         "merchant portal",
         "business ecommerce dashboard"
