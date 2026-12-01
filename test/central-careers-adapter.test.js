@@ -135,3 +135,17 @@ test("new applications queue candidate and recruiter notifications through the s
  const recruiterNotice=notifications.find(x=>x.values[3]==="recruiter@example.com");assert.ok(recruiterNotice);assert.match(recruiterNotice.sql,/workspace_path/);assert.match(recruiterNotice.sql,/careers\/recruiter/);
  assert.ok(statements.some(x=>x.sql==="commit"));
 });
+
+test("manual free-text vacancy creation is rejected in favour of the HR position catalogue",async()=>{
+ const pool={query:async()=>({rows:[]}),connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/vacancies",identity:{subject:id},body:new TextEncoder().encode(JSON.stringify({title:"Analyst",department:"Data",description:"Role",requirements:{}}))}));
+ assert.equal(response.status,409);assert.equal((await response.json()).error.code,"HR_POSITION_REQUIRED");
+});
+test("linked vacancies cannot be published before HR approves the requisition",async()=>{
+ let statement="";
+ const pool={query:async(sql)=>{statement=sql;return {rows:[],rowCount:0};},connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/vacancies/"+id+"/publish",identity:{subject:id},body:new TextEncoder().encode(JSON.stringify({closingAt:"2099-01-01T00:00:00.000Z"}))}));
+ assert.equal(response.status,409);assert.match(statement,/workforce_approved_at is not null/);
+});

@@ -36,7 +36,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
   if(route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies"){
-   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
+   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,approved_headcount,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
    catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
   }
   if(route?.id==="careers-admin-api"){
@@ -50,13 +50,11 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      return reply(200,{data:q.rows.map(row=>({...row,candidateMatch:assessCandidateVacancy(row.profile_snapshot,row.vacancy_requirements)}))});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
-     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,version,created_at from careers_private.vacancies order by created_at desc limit 200");
+     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,position_id,department_id,workforce_approved_at,approved_headcount,version,created_at from careers_private.vacancies order by created_at desc limit 200");
      return reply(200,{data:q.rows});
     }
     if(req.method==="POST"&&req.pathname==="/api/admin/careers/vacancies"){
-     const b=adminBody;if(!str(b.title)||!str(b.department)||!str(b.description)||!obj(b.requirements||{}))return fail(400,"INVALID_VACANCY","Title, department, description and requirements are required.");
-     const q=await pool.query("insert into careers_private.vacancies(title,department,employment_type,location,description,requirements,created_by) values($1,$2,$3,$4,$5,$6::jsonb,$7) returning id,title,status,version,created_at",[b.title.trim().slice(0,160),b.department.trim().slice(0,120),str(b.employmentType)?b.employmentType.trim().slice(0,60):null,str(b.location)?b.location.trim().slice(0,120):null,b.description.trim().slice(0,12000),JSON.stringify(b.requirements||{}),adminId]);
-     return reply(201,{data:q.rows[0]});
+     return fail(409,"HR_POSITION_REQUIRED","Start vacancy drafts from the approved HR department and position catalogue in Workforce Planning. Free-text vacancy creation is disabled.");
     }
     const draft=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})$/.exec(req.pathname);
     if(req.method==="PATCH"&&draft){
@@ -72,9 +70,9 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     }
     const publish=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/publish$/.exec(req.pathname);
     if(req.method==="POST"&&publish){
-     const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
-     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' returning id,title,status,closing_at,version",[publish[1],closingAt]);
-     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
+     const closingAt=adminBody.closingAt||null;if(!closingAt||!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now())return fail(400,"INVALID_CLOSING_DATE","A future closing date is required before publishing.");
+     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' and position_id is not null and department_id is not null and workforce_approved_at is not null and length(trim(description))>=20 and jsonb_typeof(requirements->'items')='array' and jsonb_array_length(requirements->'items')>0 returning id,title,status,closing_at,position_id,department_id,version",[publish[1],closingAt]);
+     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","The vacancy must be linked to an HR position, approved by HR, and have a description and requirements before publication.");return reply(200,{data:q.rows[0]});
     }
     const featureRoute=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/(feature|unfeature)$/.exec(req.pathname);
     if(req.method==="POST"&&featureRoute){
