@@ -15,7 +15,7 @@ The platform API can mount independently deployed product services below the pub
 | `/digital/family/` | `BARKALMO_MODULE_FAMILY_UPSTREAM` | Barkalmo Family System |
 | `/digital/ai/` | `BARKALMO_MODULE_AI_UPSTREAM` | Barkalmo AI Engine |
 
-Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. Leave a variable unset until that product's upstream has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
+Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. For any existing product custom hostname, optionally set the matching `BARKALMO_MODULE_<PRODUCT>_LEGACY_HOSTS` variable to a comma-separated list of its hostnames so absolute redirects from that hostname are rewritten back into the module path. Leave an upstream variable unset until that product's service has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
 
 ## Upstream application contract
 
