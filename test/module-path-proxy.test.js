@@ -1,0 +1,54 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { createServer } from "node:http";
+import { createModulePathProxy, resolveModuleTarget } from "../src/platform/module-path-proxy.js";
+
+test("module paths resolve to configured upstreams while preserving nested paths and queries", () => {
+  const route = resolveModuleTarget("/digital/lms-school/admin/users", "?page=2", {
+    BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM: "https://lms.example.test/base"
+  });
+  assert.equal(route.id, "lms-school");
+  assert.equal(route.target.href, "https://lms.example.test/base/admin/users?page=2");
+});
+
+test("unknown paths are not captured and missing upstreams fail closed", () => {
+  assert.equal(resolveModuleTarget("/digital/not-a-module").id, undefined);
+  const route = resolveModuleTarget("/digital/community", "", {});
+  assert.equal(route.unavailable, true);
+  assert.equal(route.target, null);
+});
+
+test("HTTP proxy preserves same-origin routing and rewrites root cookies and redirects", async t => {
+  const upstream = createServer((req, res) => {
+    res.setHeader("set-cookie", "session=abc; Path=/; HttpOnly; SameSite=Lax");
+    res.setHeader("location", "/login");
+    res.end(req.url);
+  });
+  await new Promise(resolve => upstream.listen(0, "127.0.0.1", resolve));
+  const upstreamPort = upstream.address().port;
+  const proxy = createModulePathProxy({
+    env: { BARKALMO_MODULE_COMMUNITY_UPSTREAM: "http://127.0.0.1:" + upstreamPort },
+    logger: { error() {} }
+  });
+  const gateway = createServer((req, res) => {
+    if (!proxy.handleRequest(req, res)) { res.writeHead(404); res.end(); }
+  });
+  await new Promise(resolve => gateway.listen(0, "127.0.0.1", resolve));
+  t.after(async () => {
+    await Promise.all([new Promise(resolve => gateway.close(resolve)), new Promise(resolve => upstream.close(resolve))]);
+  });
+  const port = gateway.address().port;
+  const response = await new Promise((resolve, reject) => {
+    http.get("http://127.0.0.1:" + port + "/digital/community/chat?room=1", result => {
+      let body = "";
+      result.setEncoding("utf8");
+      result.on("data", chunk => body += chunk);
+      result.on("end", () => resolve({ status: result.statusCode, headers: result.headers, body }));
+    }).on("error", reject);
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.body, "/chat?room=1");
+  assert.equal(response.headers.location, "/digital/community/login");
+  assert.match(response.headers["set-cookie"][0], /Path=\/digital\/community\//);
+});
