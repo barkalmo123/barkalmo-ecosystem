@@ -53,7 +53,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null){
  const modulePrefix=moduleRoute?.prefix||null;
  if(moduleRoute?.kind==="api")return false;
  if(moduleRoute)pathname=moduleRoute.targetPath;
- let filePath=resolve(staticRoot,pathname.replace(/^\\/+/, ""));
+ let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
  if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
  let info;
  try{
@@ -61,15 +61,15 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null){
   if(info.isDirectory()){filePath=resolve(filePath,"index.html");info=await stat(filePath);}
   if(!info.isFile())return false;
  }catch{
-  if(!moduleRoute||moduleRoute.kind!=="file"||!moduleRoute.suffix||extname(moduleRoute.suffix)||/^\\/(?:assets|images|static)\\//.test(moduleRoute.suffix))return false;
-  filePath=resolve(staticRoot,moduleRoute.entryPath.replace(/^\\/+/, ""));
+  if(!moduleRoute||moduleRoute.kind!=="file"||!moduleRoute.suffix||extname(moduleRoute.suffix)||/^\/(?:assets|images|static)\//.test(moduleRoute.suffix))return false;
+  filePath=resolve(staticRoot,moduleRoute.entryPath.replace(/^\/+/, ""));
   try{info=await stat(filePath);if(info.isDirectory()){filePath=resolve(filePath,"index.html");info=await stat(filePath);}if(!info.isFile())return false;}catch{return false;}
  }
  const extension=extname(filePath).toLowerCase();
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
- const immutable=/\\/(assets|static)\\//.test(pathname)||/\\/(assets|static)\\//.test(moduleRoute?.suffix||"");
+ const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
- if(modulePrefix&&/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript|manifest\\+json))\\b/i.test(contentType)){
+ if(modulePrefix&&/^(text\/html|text\/css|text\/javascript|application\/(?:javascript|x-javascript|manifest\+json))\b/i.test(contentType)){
   body=Buffer.from(rewriteModuleText(body.toString("utf8"),contentType,modulePrefix));
  }
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
