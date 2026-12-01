@@ -4,13 +4,12 @@ services:
     runtime: node
     plan: free
     healthCheckPath: /health
-    buildCommand: npm install
+    buildCommand: npm install && npm run check
     startCommand: npm start
     envVars:
       - {key: SUPABASE_URL, sync: false}
       - {key: SUPABASE_SERVICE_KEY, sync: false}
       - {key: JWT_SECRET, generateValue: true}
-      - {key: PAYSTACK_SECRET, sync: false}
       - {key: RESEND_API_KEY, sync: false}
       - {key: GMAIL_USER, sync: false}
       - {key: GMAIL_APP_PASSWORD, sync: false}
@@ -19,7 +18,13 @@ services:
       - {key: MAIL_FROM, sync: false}
       - {key: APP_URL, sync: false}
       - {key: BARKALMO_LMS_ADMIN_BRIDGE_SECRET, sync: false}
-      - {key: ANTHROPIC_API_KEY, sync: false}
-      - {key: ANTHROPIC_MODEL, value: claude-sonnet-4-6}
+      - {key: BARKALMO_AI_ENGINE_URL, value: https://barkalmo-ai-engine-k9tz.onrender.com}
+      - {key: BARKALMO_AI_APP_ID, value: lms}
+      - {key: BARKALMO_AI_APP_KEY, sync: false}
+      - {key: BARKALMO_AI_CONTEXT_SECRET, sync: false}
+      - {key: BARKALMO_SSO_API_URL, value: https://barkalmo-ecosystem-api.onrender.com}
+      - {key: BARKALMO_SSO_CLIENT_SECRET, sync: false}
+      - {key: BARKALMO_SSO_REDIRECT_URI, value: https://lms-school.onrender.com/auth/barkalmo/callback}
+      - {key: SCHOOL_PAYMENT_ENCRYPTION_KEY, sync: false}
       - {key: SCAN_DAILY_LIMIT, value: 20}
       - {key: PROCTOR_RETENTION_DAYS, value: 30}
