@@ -15,6 +15,15 @@ test("accepts the supported registry shape", () => {
   assert.deepEqual(validateRegistry(registry), []);
 });
 
+test("accepts native platform services", () => {
+  const nativeRegistry = {
+    schemaVersion: "1.0.0",
+    services: [{ id: "main-platform", name: "Barkalmo Platform", status: "available", integrationMode: "native" }]
+  };
+  assert.deepEqual(validateRegistry(nativeRegistry), []);
+  assert.deepEqual(getVisibleServices(nativeRegistry).map(service => service.id), ["main-platform"]);
+});
+
 test("rejects duplicate IDs and non-HTTPS public URLs", () => {
   const invalid = {
     schemaVersion: "1.0.0",
@@ -57,4 +66,5 @@ test("ecosystem registry covers the main platform and every declared product are
   const main = catalogue.services.find(service => service.id === "main-platform");
   assert.equal(main.publicUrl, "https://barkalmo.co.ke/");
   assert.equal(main.status, "available");
+  assert.deepEqual(validateRegistry(catalogue), [], "the production homepage registry must validate before render");
 });
