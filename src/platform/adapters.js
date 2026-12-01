@@ -52,6 +52,7 @@ import {loadBuiltInHrDispatchers} from "./hr-adapter-loader.js";
 import {createLmsSchoolAdminDispatch} from "../lms-school/admin-bridge-dispatch.js";
 import {createLmsSchoolAccountBillingDispatch} from "../lms-school/account-billing-dispatch.js";
 import {createIntegrationReadinessDispatch} from "../admin/integration-readiness.js";
+import {createPublicCompanyTeamDispatch} from "../company/public-team-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -97,6 +98,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
  const lmsSchoolBilling=createLmsSchoolAccountBillingDispatch({pool,env,fetchImpl});
  const integrationReadiness=createIntegrationReadinessDispatch({env,resolveAccess:access.resolveAccess});
+ const publicCompanyTeam=createPublicCompanyTeamDispatch({pool,resolveAccess:access.resolveAccess});
  console.info("Website Builder private media runtime",{configured:Boolean(websiteAssetRuntime),storageConfigured:Boolean(websiteAssetRuntime?.storage),scannerConfigured:Boolean(websiteAssetRuntime?.scanner)});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
  const academy=createAcademyDispatch({pool});
@@ -111,5 +113,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const routeProvider=createOsrmRouteProvider({baseUrl:env.BARKALMO_ROUTING_API_URL,accessToken:env.BARKALMO_ROUTING_API_TOKEN,fetchImpl});
  const rideBooking=createRideBookingDispatch({pool,resolveAccess:access.resolveAccess,routeProvider});
  const rideDriver=createRideDriverDispatch({pool,resolveAccess:access.resolveAccess});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
