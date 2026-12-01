@@ -30,6 +30,7 @@ import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
+import { createModulePathProxy } from "./module-path-proxy.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
 async function readJsonBody(req,maxBytes=16*1024){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maxBytes)throw Object.assign(new Error("Request body too large."),{status:413,code:"PAYLOAD_TOO_LARGE"});chunks.push(chunk);}try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid JSON object.");return value;}catch{throw Object.assign(new Error("A valid JSON object is required."),{status:400,code:"INVALID_JSON"});}}
@@ -127,6 +128,7 @@ try {
  const dispatcherCoverage=getEcosystemDispatcherCoverage(dispatchers);
  const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
  const publishedWebsite=createPublishedWebsiteHandler({pool,domain:process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke"});
+ const modulePathProxy=createModulePathProxy({env:process.env});
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
   const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
@@ -150,6 +152,7 @@ try {
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
+   if(modulePathProxy.handleRequest(req,res))return;
    const publicSite=await publishedWebsite(req);
    if(publicSite){res.writeHead(publicSite.status,Object.fromEntries(publicSite.headers));if(publicSite.body)Readable.fromWeb(publicSite.body).pipe(res);else res.end();return;}
    const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
@@ -160,6 +163,7 @@ try {
    if(response.body)Readable.fromWeb(response.body).pipe(res);else res.end();
   } catch(error) {if(url.pathname==="/health/ready"){console.error("Platform readiness check failed",{name:error?.name||"Error",code:error?.code||"UNKNOWN",missingGatewayRoutes:dispatcherCoverage.missingRouteIds,staleGatewayMappings:dispatcherCoverage.staleMappingIds});}if(!res.headersSent){res.writeHead(503,{"content-type":"application/json","cache-control":"no-store"});res.end('{"error":{"code":"SERVICE_UNAVAILABLE"}}');}else res.destroy();}
  });
+ server.on("upgrade",(req,socket,head)=>{if(!modulePathProxy.handleUpgrade(req,socket,head))socket.end("HTTP/1.1 404 Not Found\\r\\nConnection: close\\r\\n\\r\\n");});
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.listen(port,"0.0.0.0");
  let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
