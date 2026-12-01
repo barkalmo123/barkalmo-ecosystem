@@ -8,20 +8,20 @@ export function createHrOnboardingIntegrations({pool,centralPool,platform,env=pr
  if(!centralPool||typeof centralPool.query!=="function")throw new TypeError("Central Ecosystem pool is required for Careers verification.");
  if(!platform?.access?.resolveAccess)throw new TypeError("Trusted platform access is required.");
  const careersAdapter=Object.freeze({
-  async createDraft({idempotencyKey,positionId,departmentId,title,employmentType,reason}){
+  async createDraft({idempotencyKey,positionId,departmentId,title,employmentType,approvedHeadcount,reason}){
    if(!pool||typeof pool.query!=="function")throw Object.assign(new Error("HR position catalogue is unavailable."),{code:"HR_CATALOGUE_UNAVAILABLE"});
    if(!/^[0-9a-f-]{36}$/i.test(positionId||"")||!/^[0-9a-f-]{36}$/i.test(departmentId||"")||typeof idempotencyKey!=="string"||!idempotencyKey.startsWith("workforce:"))throw Object.assign(new Error("A valid HR position, department and idempotency key are required."),{code:"INVALID_WORKFORCE_LINK"});
-   const source=await pool.query(`select d.name as department,p.payload->>'title' as title,p.payload->>'employmentType' as employment_type
+   const source=await pool.query(`select d.name as department,p.payload->>'title' as title,p.payload->>'employmentType' as employment_type,p.payload->>'approvedHeadcount' as approved_headcount
     from hr_private.domain_records p join hr_private.departments d on d.id=p.department_id
     where p.domain_key='workforce_position' and p.record_id=$1::uuid and p.department_id=$2::uuid
       and p.status='active' and d.status='active' limit 1`,[positionId,departmentId]);
    if(!source.rowCount)throw Object.assign(new Error("Position is not an active position in the selected HR department."),{code:"WORKFORCE_POSITION_MISMATCH"});
    const record=source.rows[0];
-   if(record.title!==title||record.employment_type!==employmentType)throw Object.assign(new Error("Position title or employment type no longer matches the HR catalogue."),{code:"WORKFORCE_POSITION_STALE"});
-   await centralPool.query(`insert into careers_private.vacancies(title,department,employment_type,description,requirements,status,position_id,department_id,workforce_requisition_key)
-    values($1,$2,$3,'', '{}'::jsonb,'draft',$4::uuid,$5::uuid,$6)
+   if(record.title!==title||record.employment_type!==employmentType||Number(record.approved_headcount)!==Number(approvedHeadcount))throw Object.assign(new Error("Position title or employment type no longer matches the HR catalogue."),{code:"WORKFORCE_POSITION_STALE"});
+   await centralPool.query(`insert into careers_private.vacancies(title,department,employment_type,description,requirements,status,position_id,department_id,workforce_requisition_key,approved_headcount)
+    values($1,$2,$3,'', '{}'::jsonb,'draft',$4::uuid,$5::uuid,$6,$7)
     on conflict(workforce_requisition_key) where workforce_requisition_key is not null do nothing`,
-    [record.title,record.department,record.employment_type,positionId,departmentId,idempotencyKey]);
+    [record.title,record.department,record.employment_type,positionId,departmentId,idempotencyKey,Number(record.approved_headcount)]);
    const saved=await centralPool.query(`select id,title,department,employment_type,status,position_id as "positionId",department_id as "departmentId",workforce_requisition_key as "idempotencyKey",version
     from careers_private.vacancies where workforce_requisition_key=$1 limit 1`,[idempotencyKey]);
    if(!saved.rowCount)throw Object.assign(new Error("Careers vacancy draft could not be saved."),{code:"CAREERS_DRAFT_UNAVAILABLE"});
