@@ -1,6 +1,6 @@
 import {createInvitationTokenSealer} from "./invitation-token-sealer.js";
 const codeOf=e=>typeof e?.code==="string"&&/^[A-Z0-9_]{3,80}$/.test(e.code)?e.code:"DELIVERY_FAILED";
-export function createInvitationDeliveryWorker({pool,sealer,sender,appUrl=process.env.BARKALMO_PUBLIC_APP_URL,clock=()=>new Date(),batchSize=10,maxAttempts=8}={}){
+export function createInvitationDeliveryWorker({pool,sealer,sender,appUrl=process.env.BARKALMO_PUBLIC_APP_URL,clock=()=>new Date(),batchSize=10,maxAttempts=8,digitalPathEnabled=process.env.BARKALMO_DIGITAL_EDGE_ENABLED==="true"}={}){
  if(!pool||typeof pool.connect!=="function"||!sealer||typeof sealer.open!=="function"||typeof sender!=="function")throw new TypeError("Pool, invitation token sealer and delivery sender are required.");
  const publicBase=new URL(appUrl);if(publicBase.protocol!=="https:"||publicBase.username||publicBase.password||publicBase.search||publicBase.hash)throw new TypeError("A clean HTTPS invitation app URL is required.");
  if(!Number.isInteger(batchSize)||batchSize<1||batchSize>100||!Number.isInteger(maxAttempts)||maxAttempts<1||maxAttempts>20)throw new TypeError("Worker limits are invalid.");
@@ -32,7 +32,8 @@ export function createInvitationDeliveryWorker({pool,sealer,sender,appUrl=proces
    try{
     const token=sealer.open({envelope:row.delivery_envelope,accountId:row.account_id,invitationId:row.invitation_id,expiresAt:new Date(row.expires_at).toISOString()});
     // This path must match the Vite multi-page entry in accept-invitation.html.
-    const url=new URL("/accept-invitation.html",publicBase);url.hash=new URLSearchParams({token}).toString();
+    const acceptancePath=digitalPathEnabled?"/digital/accept-invitation.html":"/accept-invitation.html";
+    const url=new URL(acceptancePath,publicBase);url.hash=new URLSearchParams({token}).toString();
     await sender({to:row.email,displayName:row.display_name,invitationUrl:url.toString(),expiresAt:new Date(row.expires_at).toISOString()});
     await settle(row,{sent:true});sent++;
    }catch(error){await settle(row,{sent:false,errorCode:codeOf(error)});failed++;}

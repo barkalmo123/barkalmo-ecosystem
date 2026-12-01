@@ -5,11 +5,12 @@ export function createResendCareersNotificationSender({apiKey=process.env.RESEND
  if(typeof from!=="string"||!/^.{1,120}<[^<>\s@]+@[^<>\s@]+>$/.test(from.trim()))throw new TypeError("RESEND_FROM_EMAIL must be a verified sender in 'Name <email>' format.");
  const base=new URL(appUrl);if(base.protocol!=="https:"||base.username||base.password||base.search||base.hash)throw new TypeError("BARKALMO_PUBLIC_APP_URL must be a clean HTTPS URL.");
  if(typeof fetchImpl!=="function")throw new TypeError("A fetch implementation is required.");
- return async function sendCareersNotification({to,displayName,subject,textBody,workspacePath="/candidate-workspace.html"}={}){
+ return async function sendCareersNotification({to,displayName,subject,textBody,workspacePath="/candidate-workspace.html",digitalPathEnabled=process.env.BARKALMO_DIGITAL_EDGE_ENABLED==="true"}={}){
   if(typeof to!=="string"||!/^\S+@\S+\.\S+$/.test(to)||typeof subject!=="string"||subject.trim().length<3||subject.length>180||typeof textBody!=="string"||!textBody.trim()||textBody.length>5000)fail("INVALID_DELIVERY","Careers notification content is invalid.");
   const name=escapeHtml(displayName||"there"),body=escapeHtml(textBody.trim()).replace(/\r?\n/g,"<br>");
   if(!["/candidate-workspace.html","/careers/recruiter/"].includes(workspacePath))fail("INVALID_WORKSPACE_PATH","Careers notification workspace path is invalid.");
-  const workspace=new URL(workspacePath,base).href;
+  const publicWorkspacePath=digitalPathEnabled?(workspacePath==="/careers/recruiter/"?"/digital/careers/recruiter/":"/digital/careers/candidate-workspace.html"):workspacePath;
+  const workspace=new URL(publicWorkspacePath,base).href;
   const recruiter=workspacePath==="/careers/recruiter/";
   const workspaceLabel=recruiter?"Open recruiter workspace":"Open candidate workspace";
   const footer=recruiter?"This is an automated Careers update. Sign in to Barkalmo to review recruitment activity.":"This is an automated Careers update. Sign in to Barkalmo to review your application.";

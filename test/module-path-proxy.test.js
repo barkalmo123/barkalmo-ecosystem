@@ -117,3 +117,10 @@ test("Code Studio frontend and API requests use their separate upstream services
   assert.equal(resolveModuleTarget("/digital/code-studio/api/projects", "", env).target.href, "https://studio-api.example.test/api/projects");
   assert.equal(resolveModuleTarget("/digital/code-studio/ws", "", env).target.origin, "https://studio-api.example.test");
 });
+
+test("module path rewriting does not double-prefix existing digital links", () => {
+  const html = rewriteModuleText('<html><head></head><a href="/digital/community/">Community</a><script>fetch("/digital/academy/api/status")</script></html>', "text/html", "/digital");
+  assert.ok(html.includes('href="/digital/community/"'));
+  assert.ok(html.includes('fetch("/digital/academy/api/status")'));
+  assert.ok(!html.includes("/digital/digital/"));
+});

@@ -21,5 +21,5 @@ jobs:
           node-version: 22
       - name: Check gateway server syntax
         run: node --check src/platform/server.js
-      - name: Test module path proxy
-        run: node --test test/module-path-proxy.test.js
+      - name: Test module path routing
+        run: node --test test/module-path-proxy.test.js test/static-module-paths.test.js test/cloudflare-digital-path-proxy.test.js
