@@ -1,6 +1,6 @@
 # Unified-domain module gateway
 
-The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The same Node service also serves the built portal frontend from `dist/`, so the eventual public domain can use one origin for the shell, API and module proxy. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
+The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The catalogue's `path` field is the application entry point; its `publicPath` remains `/services/<module>/` for existing SEO/service-information pages on the same domain. The same Node service also serves the built portal frontend from `dist/`, so the eventual public domain can use one origin for the shell, API and module proxy. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
 
 ## Supported route prefixes
 
