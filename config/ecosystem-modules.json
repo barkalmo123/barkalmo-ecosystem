@@ -51,11 +51,12 @@
       "group": "Learning",
       "description": "Independent multi-school management product, distinct from Barkalmo Academy. Includes school onboarding, paid or agreement-based complimentary entitlements, editable classes, subjects, terms, fees, student/staff records, attendance, assessments and school-scoped roles. Central administration bridge and deployment configuration are required before release.",
       "status": "foundation",
-      "publicPath": "/services/lms-school/",
+      "publicPath": "/digital/lms-school/",
       "keywords": [
         "school management system",
         "learning management system Kenya"
-      ]
+      ],
+      "path": "/digital/lms-school/"
     },
     {
       "id": "data-analysis-classroom",
@@ -75,13 +76,13 @@
       "group": "Technology",
       "description": "Standalone programming workspace connected to central Barkalmo identity and the ecosystem runtime gateway. Account-owned projects and language execution contracts exist; cloud execution remains dependent on the isolated worker configuration and runtime verification.",
       "status": "foundation",
-      "publicPath": "/services/code-studio/",
+      "publicPath": "/digital/code-studio/",
       "keywords": [
         "online coding workspace",
         "programming IDE",
         "learn coding Kenya"
       ],
-      "path": "/code-studio/"
+      "path": "/digital/code-studio/"
     },
     {
       "id": "barkalmo-ai",
@@ -89,8 +90,8 @@
       "group": "Technology",
       "description": "Connected independent AI Engine with authenticated Ecosystem access, text chat, streaming, image understanding, consent-gated requests and account-isolated conversation history. Image creation and video generation remain planned capabilities pending media-provider integration and usage-cost approval.",
       "status": "connected",
-      "path": "/ai-assistant/",
-      "publicPath": "/services/barkalmo-ai/",
+      "path": "/digital/ai/",
+      "publicPath": "/digital/ai/",
       "keywords": [
         "AI assistant Kenya",
         "business AI tools"
@@ -102,12 +103,12 @@
       "group": "Community",
       "description": "Standalone Community Hub with shared Barkalmo account identity and its own community data and roles. Group messaging, moderation, notifications and AI workflows remain separately deployed and require production verification.",
       "status": "foundation",
-      "publicPath": "/services/community-hub/",
+      "publicPath": "/digital/community/",
       "keywords": [
         "online community platform",
         "group messaging platform"
       ],
-      "path": "https://community.barkalmo.co.ke/"
+      "path": "/digital/community/"
     },
     {
       "id": "careers",
@@ -115,8 +116,8 @@
       "group": "Business",
       "description": "Published vacancies, candidate-owned profiles, private malware-scanned CVs, explainable matching, applications, interviews, offers and HR onboarding handoff.",
       "status": "live",
-      "path": "/candidate-workspace.html",
-      "publicPath": "/services/careers/",
+      "path": "/digital/careers/",
+      "publicPath": "/digital/careers/",
       "keywords": [
         "Barkalmo jobs",
         "careers Kenya",
@@ -129,8 +130,8 @@
       "group": "Commerce",
       "description": "Customer checkout, order ownership, payment verification, inventory reservations, receipts and fulfilment foundations connected to central commerce and administrator workflows. Final provider and delivery acceptance remains.",
       "status": "foundation",
-      "path": "/customer-checkout.html",
-      "publicPath": "/services/ordering/",
+      "path": "/digital/ordering/",
+      "publicPath": "/digital/ordering/",
       "keywords": [
         "online ordering platform",
         "order tracking"
@@ -348,7 +349,8 @@
       "description": "Independent Barkalmo database product, integrated only through approved APIs; it is not merged into the ecosystem identity database.",
       "status": "planned",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "path": "/digital/barkalmo-db/"
     },
     {
       "id": "offline-company-system",
@@ -366,7 +368,8 @@
       "description": "Separate family membership, governance and finance workspace with its own restricted access and data boundaries.",
       "status": "planned",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "path": "/digital/family/"
     },
     {
       "id": "admin-accounts",
