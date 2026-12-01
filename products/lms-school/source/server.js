@@ -25,8 +25,52 @@ app.post('/api/paystack/webhook',express.raw({type:'*/*'}),(q,s)=>s.status(410).
 app.use(express.json({limit:'8mb',verify(req,res,buf){req.rawBody=Buffer.from(buf)}}));
 app.get('/health',async(q,s)=>{try{const{error}=await db.from('settings').select('key').limit(1);if(error)throw error;s.json({ok:true,service:'school-lms'})}catch{s.status(503).json({ok:false,service:'school-lms'})}});
 const sign=u=>jwt.sign({id:u.id},process.env.JWT_SECRET,{expiresIn:'12h',algorithm:'HS256'});
-const auth=async(q,s,n)=>{try{const header=String(q.headers.authorization||'');if(!header.startsWith('Bearer '))return s.sendStatus(401);const{id}=jwt.verify(header.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});
- const{data,error}=await db.from('users').select('*').eq('id',id).single();if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n()}catch{s.sendStatus(401)}};
+const previewPasswordHash=value=>crypto.createHash('sha256').update(String(value)).digest('hex');
+const auth=async(q,s,n)=>{try{
+ const header=String(q.headers.authorization||'');if(!header.startsWith('Bearer '))return s.sendStatus(401);
+ const claims=jwt.verify(header.slice(7),process.env.JWT_SECRET,{algorithms:['HS256']});
+ if(claims.preview===true){
+  if(!String(q.path||'').startsWith('/api/preview/'))return s.status(403).json({error:'Preview credentials are restricted to the read-only preview portal.'});
+  const {data:session,error:se}=await db.from('school_preview_sessions').select('id,school_id,expires_at,revoked_at').eq('id',claims.sessionId).maybeSingle();
+  if(se||!session||session.revoked_at||Date.parse(session.expires_at)<=Date.now())return s.status(401).json({error:'This preview has expired or has been revoked.'});
+  const {data:school,error:sch}=await db.from('schools').select('id,name,status').eq('id',session.school_id).maybeSingle();
+  if(sch||!school||school.status!=='pending')return s.status(401).json({error:'This school preview is no longer available.'});
+  const {data:credential,error:ce}=await db.from('school_preview_credentials').select('id,role,username').eq('id',claims.id).eq('session_id',session.id).maybeSingle();
+  if(ce||!credential||credential.role!==claims.role)return s.status(401).json({error:'Preview credentials are invalid.'});
+  q.u={id:credential.id,role:credential.role,name:'Preview '+credential.role,email:null,status:'approved',isPreview:true,schoolId:school.id,schoolName:school.name,previewExpiresAt:session.expires_at};
+  return n();
+ }
+ const {id}=claims;const{data,error}=await db.from('users').select('*').eq('id',id).single();
+ if(error||!data||data.status!=='approved')return s.sendStatus(401);q.u=data;n();
+ }catch{s.sendStatus(401)}};
+app.post('/api/preview/login',loginLimit,async(q,s)=>{try{
+ const schoolId=String(q.body?.school_id||''),username=String(q.body?.username||'').trim(),password=String(q.body?.password||'');
+ if(!/^[0-9a-f-]{36}$/i.test(schoolId)||username.length<8||username.length>120||password.length<16||password.length>120)return s.status(400).json({error:'Enter the School ID and the temporary preview username and password.'});
+ const {data:credential,error:ce}=await db.from('school_preview_credentials').select('id,school_id,session_id,role,password_hash').eq('school_id',schoolId).eq('username',username).maybeSingle();
+ if(ce||!credential)return s.status(401).json({error:'Preview login is invalid or expired.'});
+ const {data:session,error:se}=await db.from('school_preview_sessions').select('id,school_id,expires_at,revoked_at').eq('id',credential.session_id).maybeSingle();
+ if(se||!session||session.revoked_at||Date.parse(session.expires_at)<=Date.now())return s.status(401).json({error:'Preview login is invalid or expired.'});
+ const {data:school,error:sch}=await db.from('schools').select('id,name,status').eq('id',schoolId).maybeSingle();
+ if(sch||!school||school.status!=='pending')return s.status(401).json({error:'Preview login is invalid or expired.'});
+ const submitted=Buffer.from(previewPasswordHash(password),'hex'),stored=Buffer.from(String(credential.password_hash||''),'hex');
+ if(stored.length!==submitted.length||!crypto.timingSafeEqual(stored,submitted))return s.status(401).json({error:'Preview login is invalid or expired.'});
+ const seconds=Math.max(60,Math.min(4*60*60,Math.floor((Date.parse(session.expires_at)-Date.now())/1000)));
+ const token=jwt.sign({id:credential.id,preview:true,sessionId:session.id,schoolId,role:credential.role},process.env.JWT_SECRET,{expiresIn:seconds,algorithm:'HS256'});
+ s.json({ok:true,token,role:credential.role,school:{id:school.id,name:school.name},expiresAt:session.expires_at,tokenExpiresIn:seconds,readOnly:true});
+ }catch(error){console.error('LMS preview login failed',error.message);s.status(503).json({error:'Preview login is temporarily unavailable.'})}});
+app.get('/api/preview/data',auth,async(q,s)=>{
+ if(!q.u?.isPreview)return s.sendStatus(403);
+ s.json({school:{id:q.u.schoolId,name:q.u.schoolName},role:q.u.role,expiresAt:q.u.previewExpiresAt,readOnly:true,
+  notice:'This is a time-limited demonstration using synthetic sample data. Changes and payments are disabled.',
+  students:[{name:'Amina Njeri',admission:'PREV-001',class:'Grade 6',attendance:'Present',balance:3500,score:84},{name:'Brian Otieno',admission:'PREV-002',class:'Grade 6',attendance:'Present',balance:0,score:78},{name:'Faith Wanjiku',admission:'PREV-003',class:'Grade 5',attendance:'Late',balance:1200,score:91}],
+  staff:[{name:'Grace Achieng',role:'Class Teacher',department:'Languages'},{name:'Peter Mwangi',role:'Mathematics Teacher',department:'Mathematics'},{name:'Mary Chebet',role:'Bursar',department:'Finance'}],
+  classes:[{name:'Grade 5 East',students:32,teacher:'Grace Achieng'},{name:'Grade 6 West',students:28,teacher:'Peter Mwangi'},{name:'Form 1 North',students:35,teacher:'Daniel Kiptoo'}],
+  invoices:[{number:'PREV-INV-001',learner:'Amina Njeri',amount:15000,paid:11500,balance:3500,status:'Partial'},{number:'PREV-INV-002',learner:'Brian Otieno',amount:15000,paid:15000,balance:0,status:'Paid'}],
+  lessons:[{subject:'Mathematics',title:'Fractions and percentages',progress:80},{subject:'English',title:'Reading comprehension',progress:65},{subject:'Science',title:'Energy and forces',progress:92}],
+  assessments:[{subject:'Mathematics',title:'End of topic test',score:84,max:100},{subject:'English',title:'Comprehension',score:78,max:100},{subject:'Science',title:'Energy quiz',score:91,max:100}],
+  attendance:{present:92,absent:5,late:3},announcements:[{title:'Parent-teacher meeting',date:'2026-12-08'},{title:'End of term assessment',date:'2026-12-12'}]
+ });
+});
 const roles=u=>u.role=='superadmin'?['superadmin','admin','principal','deputy','teacher','classteacher','board','parent','student']:[u.role,/^(Deputy )?Headteacher$/.test(u.title||'')?'deputy':'',u.title=='Class Teacher'?'classteacher':''];
 const need=(...r)=>(q,s,n)=>roles(q.u).some(x=>r.includes(x))?n():s.sendStatus(403);
 const approveSchoolAdmin=async(userId,actorId)=>{
