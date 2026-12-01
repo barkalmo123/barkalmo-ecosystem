@@ -43,10 +43,11 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
   if (upstream.protocol !== "http:" && upstream.protocol !== "https:") {
     return { ...match, invalid: true, target: null };
   }
+  const upstreamBasePath = upstream.pathname.replace(/\\/$/, "");
   upstream.pathname = joinPath(upstream.pathname, match.suffix);
   upstream.search = search || "";
   upstream.hash = "";
-  return { ...match, target: upstream };
+  return { ...match, upstreamBasePath, target: Object.assign(upstream, { _upstreamBasePath: upstreamBasePath }) };
 }
 
 function transportFor(url) {
@@ -64,7 +65,7 @@ function forwardedHeaders(headers, target, prefix, host) {
   return result;
 }
 
-function rewriteLocation(value, target, prefix) {
+function rewriteLocation(value, target, prefix, upstreamBasePath) {
   if (!value) return value;
   try {
     const resolved = new URL(value, target);
@@ -82,10 +83,19 @@ function rewriteLocation(value, target, prefix) {
 
 function rewriteResponseHeaders(headers, target, prefix) {
   const result = { ...headers };
-  if (result.location) result.location = rewriteLocation(result.location, target, prefix);
+  if (result.location) result.location = rewriteLocation(result.location, target, prefix, target._upstreamBasePath || "");
   const cookies = result["set-cookie"];
   if (Array.isArray(cookies)) {
-    result["set-cookie"] = cookies.map(cookie => cookie.replace(/;\\s*Path=\\//i, "; Path=" + prefix + "/").replace(/;\\s*Path=\\*?([^;]*)/i, (whole, path) => "; Path=" + prefix + (path.startsWith("/") ? path : "/" + path)));
+    result["set-cookie"] = cookies.map(cookie => {
+      let rewritten = cookie.replace(/;\\s*Domain=[^;]*/i, "");
+      if (/;\\s*Path=/i.test(rewritten)) {
+        rewritten = rewritten.replace(/;\\s*Path=([^;]*)/i, (whole, path) => {
+          const normalized = path.startsWith("/") ? path : "/" + path;
+          return "; Path=" + prefix + (normalized === "/" ? "/" : normalized);
+        });
+      } else rewritten += "; Path=" + prefix + "/";
+      return rewritten;
+    });
   }
   delete result["content-length"];
   delete result["content-encoding"];
