@@ -1,5 +1,7 @@
 import "./supabase-browser.js";
+import {createApiClient} from "../api/client.js";
 const status=document.getElementById("status"),grid=document.getElementById("workspaces");
+const apiClient=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const setStatus=(message,error=false)=>{status.textContent=message;status.className="status"+(error?" error":"");};
 const safeHref=value=>typeof value==="string"&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:null;
 document.getElementById("signout").addEventListener("click",async()=>{await window.barkalmoAuth?.signOut?.();location.replace("/account.html");});
@@ -8,9 +10,9 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
  try{
   const token=await window.barkalmoAuth.getAccessToken();
   if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fworkspace.html");return;}
-  const response=await fetch("/v1/workspace/home",{headers:{authorization:"Bearer "+token,accept:"application/json"},cache:"no-store"});
-  const payload=await response.json().catch(()=>null);
-  if(!response.ok)throw new Error(response.status===401?"Your session is not valid. Please sign in again.":response.status===403?"Your account does not have access to this workspace.":"Workspace access could not be checked right now.");
+  // The portal and API are separate Render services. Always send workspace
+  // requests to the central API origin, never to the static-site origin.
+  const payload=await apiClient.request("/v1/workspace/home",{headers:{"Cache-Control":"no-store"}});
   const data=payload?.data;
   if(!data||!Array.isArray(data.workspaces)||!Array.isArray(data.roles))throw new Error("The workspace response was incomplete.");
   const superAdmin=data.roles.some(role=>role?.key==="super-admin");
@@ -35,5 +37,5 @@ document.getElementById("signout").addEventListener("click",async()=>{await wind
    else{const pending=document.createElement("div");pending.className="tag";pending.textContent="Dashboard integration pending";card.append(pending);}
    grid.append(card);
   }
- }catch(error){if(error.message?.includes("session is not valid")){await window.barkalmoAuth.signOut();location.replace("/account.html?mode=signin&returnTo=%2Fworkspace.html");return;}setStatus(error.message||"Workspace access could not be loaded.",true);}
+ }catch(error){if(error?.status===401||error?.code==="AUTHENTICATION_REQUIRED"){await window.barkalmoAuth.signOut();location.replace("/account.html?mode=signin&returnTo=%2Fworkspace.html");return;}setStatus(error.message||"Workspace access could not be loaded.",true);}
 })();
