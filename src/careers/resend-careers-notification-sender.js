@@ -9,7 +9,8 @@ export function createResendCareersNotificationSender({apiKey=process.env.RESEND
   if(typeof to!=="string"||!/^\S+@\S+\.\S+$/.test(to)||typeof subject!=="string"||subject.trim().length<3||subject.length>180||typeof textBody!=="string"||!textBody.trim()||textBody.length>5000)fail("INVALID_DELIVERY","Careers notification content is invalid.");
   const name=escapeHtml(displayName||"there"),body=escapeHtml(textBody.trim()).replace(/\r?\n/g,"<br>");
   if(!["/candidate-workspace.html","/careers/recruiter/"].includes(workspacePath))fail("INVALID_WORKSPACE_PATH","Careers notification workspace path is invalid.");
-  const workspace=new URL(workspacePath,base).href;
+  const publicWorkspacePath=workspacePath==="/careers/recruiter/"?"/digital/careers/recruiter/":"/digital/careers/candidate-workspace.html";
+  const workspace=new URL(publicWorkspacePath,base).href;
   const recruiter=workspacePath==="/careers/recruiter/";
   const workspaceLabel=recruiter?"Open recruiter workspace":"Open candidate workspace";
   const footer=recruiter?"This is an automated Careers update. Sign in to Barkalmo to review recruitment activity.":"This is an automated Careers update. Sign in to Barkalmo to review your application.";
