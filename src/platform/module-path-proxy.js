@@ -23,7 +23,7 @@ function moduleMatch(pathname) {
   const slash = rest.indexOf("/");
   const id = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
   const envKey = MODULES[id];
-  return envKey ? { id, envKey, suffix: slash < 0 ? "/" : rest.slice(slash) } : null;
+  return envKey ? { id, envKey, legacyEnvKey: envKey.replace(/_UPSTREAM$/, "_LEGACY_HOSTS"), suffix: slash < 0 ? "/" : rest.slice(slash) } : null;
 }
 
 function joinPath(basePath, suffix) {
@@ -47,7 +47,8 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
   upstream.pathname = joinPath(upstream.pathname, match.suffix);
   upstream.search = search || "";
   upstream.hash = "";
-  return { ...match, upstreamBasePath, target: Object.assign(upstream, { _upstreamBasePath: upstreamBasePath }) };
+  const legacyHosts = String(env[match.legacyEnvKey] || "").split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+  return { ...match, upstreamBasePath, target: Object.assign(upstream, { _upstreamBasePath: upstreamBasePath, _legacyHosts: legacyHosts }) };
 }
 
 function transportFor(url) {
@@ -70,7 +71,7 @@ function rewriteLocation(value, target, prefix, upstreamBasePath) {
   if (!value) return value;
   try {
     const resolved = new URL(value, target);
-    if (resolved.origin === target.origin) {
+    if (resolved.origin === target.origin || (target._legacyHosts || []).includes(resolved.host.toLowerCase())) {
       const base = upstreamBasePath || "";
       const isWithinBase = base && (resolved.pathname === base || resolved.pathname.startsWith(base + "/"));
       const suffix = isWithinBase ? (resolved.pathname.slice(base.length) || "/") : resolved.pathname;
