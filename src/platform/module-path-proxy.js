@@ -57,7 +57,8 @@ function transportFor(url) {
 function forwardedHeaders(headers, target, prefix, host) {
   const result = { ...headers };
   delete result.host;
-  delete result.connection;
+  if (headers.upgrade) result.connection = "Upgrade";
+  else delete result.connection;
   result.host = target.host;
   result["x-forwarded-host"] = host || "";
   result["x-forwarded-proto"] = "https";
@@ -97,8 +98,6 @@ function rewriteResponseHeaders(headers, target, prefix) {
       return rewritten;
     });
   }
-  delete result["content-length"];
-  delete result["content-encoding"];
   return result;
 }
 
