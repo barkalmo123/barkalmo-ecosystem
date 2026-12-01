@@ -18,7 +18,7 @@ function productConfig(env,productId){
   if(!suffix)return null;
   const redirects=String(env[`BARKALMO_SSO_REDIRECTS__${suffix}`]||"").split(",").map(x=>x.trim()).filter(Boolean);
   const secret=env[`BARKALMO_SSO_CLIENT_SECRET__${suffix}`];
-  return {redirects,secret};
+  return {redirects,secret:text(secret)&&secret.length>=43?secret:null};
 }
 function validRedirect(value,redirects){
   if(!text(value)||!redirects.includes(value))return false;
