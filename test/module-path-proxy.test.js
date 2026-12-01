@@ -52,6 +52,7 @@ test("HTTP proxy preserves same-origin routing and rewrites root cookies and red
   assert.equal(response.body, "/chat?room=1");
   assert.equal(response.headers.location, "/digital/community/login");
   assert.match(response.headers["set-cookie"][0], /Path=\/digital\/community\//);
+  assert.doesNotMatch(response.headers["set-cookie"][0], /Domain=/i);
 });
 
 test("standalone product catalogue links stay on the unified /digital path", async () => {
