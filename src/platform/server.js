@@ -42,12 +42,39 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
+const staticModuleAliases=Object.freeze({
+ "/digital/hybrid-cyber":"/hybrid-cyber.html",
+ "/digital/academy":"/academy.html",
+ "/digital/ai":"/ai-assistant/",
+ "/digital/website-builder":"/builder.html",
+ "/digital/ecommerce-builder":"/store-builder.html",
+ "/digital/portfolio-builder":"/portfolio-builder.html",
+ "/digital/creative-studio":"/studio.html",
+ "/digital/business-eshops":"/business-eshops.html",
+ "/digital/merchant-portal":"/merchant-workspace.html",
+ "/digital/hr-workspace":"/hr-workspace.html",
+ "/digital/payroll":"/hr-workspace.html",
+ "/digital/company-finance":"/finance-dashboard.html",
+ "/digital/admin-control-centre":"/admin-dashboard.html",
+ "/digital/team-operations":"/admin-team-operations.html",
+ "/digital/admin-accounts":"/admin-accounts.html",
+ "/digital/admin-permissions":"/admin-permissions.html",
+ "/digital/admin-audit":"/admin-audit.html",
+ "/digital/admin-organization":"/admin-organization.html",
+ "/digital/admin-employees":"/admin-employees.html",
+ "/digital/admin-departments":"/admin-hr-departments.html",
+ "/digital/admin-employee-lifecycle":"/admin-employee-lifecycle.html",
+ "/digital/admin-workforce":"/admin-workforce.html",
+ "/digital/employee-self-service":"/employee-dashboard.html"
+});
 async function serveStaticFrontend(req,res){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
  catch{return false;}
  if(pathname.startsWith("/api/")||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
+ const alias=staticModuleAliases[pathname.replace(/\/$/, "")];
+ if(alias)pathname=alias;
  let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
  if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
  try{
