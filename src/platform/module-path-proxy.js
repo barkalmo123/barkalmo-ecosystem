@@ -72,9 +72,8 @@ function rewriteLocation(value, target, prefix, upstreamBasePath) {
     const resolved = new URL(value, target);
     if (resolved.origin === target.origin) {
       const base = upstreamBasePath || "";
-      const suffix = base && resolved.pathname.startsWith(base + "/")
-        ? resolved.pathname.slice(base.length)
-        : resolved.pathname;
+      const isWithinBase = base && (resolved.pathname === base || resolved.pathname.startsWith(base + "/"));
+      const suffix = isWithinBase ? (resolved.pathname.slice(base.length) || "/") : resolved.pathname;
       return prefix + (suffix.startsWith("/") ? suffix : "/" + suffix) + resolved.search + resolved.hash;
     }
     return value;
