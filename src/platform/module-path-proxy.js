@@ -51,6 +51,14 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
   return { ...match, upstreamBasePath, target: Object.assign(upstream, { _upstreamBasePath: upstreamBasePath, _legacyHosts: legacyHosts }) };
 }
 
+export function rewriteModuleText(body, contentType, prefix) {
+  if (!/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript))\\b/i.test(String(contentType || ""))) return body;
+  let rewritten = String(body).replace(/(["'`])\\/(?!\\/)/g, "$1" + prefix + "/");
+  rewritten = rewritten.replace(/(\\b(?:href|src|action|poster|data-[\\w-]+)\\s*=\\s*)\\/(?!\\/)/gi, "$1" + prefix + "/");
+  rewritten = rewritten.replace(/(url\\(\\s*)\\/(?!\\/)/gi, "$1" + prefix + "/");
+  return rewritten;
+}
+
 function transportFor(url) {
   return url.protocol === "https:" ? https : http;
 }
@@ -58,6 +66,7 @@ function transportFor(url) {
 function forwardedHeaders(headers, target, prefix, host) {
   const result = { ...headers };
   delete result.host;
+  delete result["accept-encoding"];
   if (headers.upgrade) result.connection = "Upgrade";
   else delete result.connection;
   result.host = target.host;
@@ -121,8 +130,35 @@ export function createModulePathProxy({ env = process.env, logger = console } = 
       headers: forwardedHeaders(req.headers, route.target, prefix, req.headers.host)
     }, upstreamResponse => {
       const headers = rewriteResponseHeaders(upstreamResponse.headers, route.target, prefix);
-      res.writeHead(upstreamResponse.statusCode || 502, headers);
-      upstreamResponse.pipe(res);
+      const contentType = String(upstreamResponse.headers["content-type"] || "");
+      if (/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript))\\b/i.test(contentType)) {
+        const chunks = [];
+        let size = 0;
+        upstreamResponse.on("data", chunk => {
+          size += chunk.length;
+          if (size > 5 * 1024 * 1024) {
+            upstreamResponse.destroy(new Error("Module text response exceeds rewrite limit."));
+            if (!res.headersSent) {
+              res.writeHead(502, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+              res.end(JSON.stringify({ error: { code: "MODULE_TEXT_RESPONSE_TOO_LARGE", module: route.id } }));
+            } else res.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        upstreamResponse.on("end", () => {
+          if (res.destroyed || res.writableEnded) return;
+          const body = Buffer.from(rewriteModuleText(Buffer.concat(chunks).toString("utf8"), contentType, prefix));
+          delete headers["content-length"];
+          delete headers.etag;
+          delete headers["content-md5"];
+          res.writeHead(upstreamResponse.statusCode || 502, headers);
+          res.end(body);
+        });
+      } else {
+        res.writeHead(upstreamResponse.statusCode || 502, headers);
+        upstreamResponse.pipe(res);
+      }
     });
     upstreamRequest.on("error", error => {
       logger.error?.("Barkalmo module proxy request failed", { module: route.id, code: error?.code || "UPSTREAM_ERROR" });
