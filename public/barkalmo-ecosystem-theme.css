@@ -1,21 +1,21 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
 :root{
- --bk-bg:#f7f5ff;--bk-surface:rgba(255,255,255,.86);--bk-solid:#fff;--bk-ink:#24213a;--bk-muted:#77748f;
- --bk-purple:#7652d6;--bk-purple-dark:#5536b3;--bk-lilac:#eee8ff;--bk-line:rgba(119,91,190,.16);
- --bk-shadow:0 12px 36px rgba(74,52,135,.09);--bk-radius:18px;--bk-focus:0 0 0 3px rgba(118,82,214,.22);
+ --bk-bg:#f4f8fb;--bk-surface:rgba(255,255,255,.86);--bk-solid:#fff;--bk-ink:#102b50;--bk-muted:#536b83;
+ --bk-purple:#087f9a;--bk-purple-dark:#12345b;--bk-lilac:#e4f5f5;--bk-line:rgba(18,52,91,.15);
+ --bk-shadow:0 12px 36px rgba(74,52,135,.09);--bk-radius:18px;--bk-focus:0 0 0 3px rgba(8,151,165,.22);
 }
 html{scroll-behavior:smooth}
-body{font-family:"DM Sans",Inter,system-ui,sans-serif!important;color:var(--bk-ink)!important;background:radial-gradient(ellipse at 12% 0%,rgba(206,190,255,.34),transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(230,219,255,.55),transparent 32%),var(--bk-bg)!important}
+body{font-family:"DM Sans",Inter,system-ui,sans-serif!important;color:var(--bk-ink)!important;background:radial-gradient(ellipse at 12% 0%,rgba(8,151,165,.10),transparent 34%),radial-gradient(ellipse at 92% 12%,rgba(18,52,91,.08),transparent 32%),var(--bk-bg)!important}
 h1,h2,h3,h4,.brand,header b{font-family:Manrope,"DM Sans",sans-serif}
 button,input,select,textarea{font:inherit}
 :where(input,select,textarea){border:1px solid #e3ddf2!important;border-radius:11px!important;background:rgba(255,255,255,.92)!important;color:#302a45!important}
 :where(input,select,textarea):focus-visible,button:focus-visible,a:focus-visible{outline:none!important;box-shadow:var(--bk-focus)!important}
 :where(button,.btn,a.btn){border-radius:11px;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-:where(button.primary,button.p,nav button.on,.button-primary,.button.primary){background:linear-gradient(115deg,#8867e5,#6745c5)!important;color:#fff!important;border:1px solid transparent!important;box-shadow:0 8px 20px rgba(104,72,195,.2)}
-:where(button.primary,button.p,nav button.on,.button-primary,.button.primary):hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(104,72,195,.26)}
+:where(button.primary,button.p,nav button.on,.button-primary,.button.primary){background:linear-gradient(115deg,#087f9a,#12345b)!important;color:#fff!important;border:1px solid transparent!important;box-shadow:0 8px 20px rgba(8,127,154,.2)}
+:where(button.primary,button.p,nav button.on,.button-primary,.button.primary):hover{transform:translateY(-1px);box-shadow:0 12px 25px rgba(8,127,154,.26)}
 :where(.card,.panel,.stat,.tile,.module,.auth){background:var(--bk-surface)!important;border:1px solid rgba(255,255,255,.92)!important;border-radius:var(--bk-radius)!important;box-shadow:var(--bk-shadow)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .auth{border-radius:26px!important;box-shadow:0 24px 70px rgba(61,43,110,.14),inset 0 1px 0 #fff!important}
-:where(.tabs .on,.tab[aria-selected=true]){background:#eee8ff!important;color:var(--bk-purple-dark)!important;border-color:#d9ccff!important}
+:where(.tabs .on,.tab[aria-selected=true]){background:#e4f5f5!important;color:var(--bk-purple-dark)!important;border-color:#b9e3e5!important}
 :where(header,.topbar,.top){background:rgba(255,255,255,.78)!important;border-color:var(--bk-line)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 :where(nav){gap:7px}
 :where(nav button){border-radius:10px!important}
@@ -29,4 +29,4 @@ button,input,select,textarea{font:inherit}
 @media(max-width:700px){main{padding:14px!important}:where(.auth){margin:5vh auto!important;width:min(100% - 24px,440px)!important;padding:22px!important}:where(header){flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-.hero{background:linear-gradient(125deg,#302052,#5c3a9f 65%,#8665d9)!important}.service{border-radius:18px!important;box-shadow:var(--bk-shadow)!important;border:1px solid var(--bk-line)!important}
+.hero{background:linear-gradient(125deg,#12345b,#087f9a 65%,#13a7aa)!important}.service{border-radius:18px!important;box-shadow:var(--bk-shadow)!important;border:1px solid var(--bk-line)!important}
