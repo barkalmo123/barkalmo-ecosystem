@@ -19,7 +19,8 @@ async function continueAfterAuthentication(){
  if(!["community-hub","lms-school"].includes(productId)||!redirectUri||!state||!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge||"")||!/^[A-Za-z0-9_-]{16,128}$/.test(state)){notice("The product sign-in request is incomplete or invalid. Return to the product and try again.","error");return;}
  const token=await window.barkalmoAuth.getAccessToken();
  if(!token){notice("Your Barkalmo session has expired. Please sign in again.","error");return;}
- const apiBase=(import.meta.env?.VITE_BARKALMO_API_URL||"https://barkalmo-ecosystem-api.onrender.com").replace(/\\/$/,"");
+ const configuredApiBase=import.meta.env?.VITE_BARKALMO_API_URL||"https://barkalmo-ecosystem-api.onrender.com";
+ const apiBase=configuredApiBase.endsWith("/")?configuredApiBase.slice(0,-1):configuredApiBase;
  notice("Connecting securely to your product…");
  const response=await fetch(apiBase+"/api/sso/authorize",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({productId,redirectUri,codeChallenge,state})});
  const payload=await response.json().catch(()=>({}));
