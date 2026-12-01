@@ -388,6 +388,7 @@ app.post('/api/login', authLimit, h(async (req, res) => {
     if (u.token) confirmMail(u.email, u.username, u.token); // resend the confirmation email
     return res.status(403).json({ error: 'Confirm your email first. We just sent you a new confirmation email.' });
   }
+  if(u.barkalmo_account_id)return res.status(403).json({code:'USE_CENTRAL_ACCOUNT',error:'This profile is linked to Barkalmo. Continue through the central Account Centre.'});
   await q('UPDATE users SET last_login=$1 WHERE id=$2', [Date.now(), u.id]);
   await q('INSERT INTO login_events(user_id,identifier,success,ts,user_agent) VALUES($1,$2,true,$3,$4)', [u.id, u.username, Date.now(), clean(req.headers['user-agent'], 240)]);
   await recordAudit(u, 'auth.login', 'user', u.id, { method: 'password' });
