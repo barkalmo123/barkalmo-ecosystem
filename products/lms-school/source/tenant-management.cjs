@@ -200,10 +200,51 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     if(error) return fail(res,500,"Could not load school directory.");
     res.json({schools:data||[]});
   });
+  const previewRoles=["school_admin","principal","teacher","bursar","registrar","learner","parent","auditor"];
+  const previewHash=value=>crypto.createHash("sha256").update(String(value)).digest("hex");
+  app.get("/api/platform/schools/:schoolId/preview",signedIn,superadmin,async(req,res)=>{
+    if(!validUuid(req.params.schoolId))return fail(res,400,"Invalid school ID.");
+    const {data:session,error}=await db.from("school_preview_sessions").select("id,school_id,enabled_by,expires_at,revoked_at,created_at").eq("school_id",req.params.schoolId).order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(error)return fail(res,500,"Could not load school preview status.");
+    if(!session)return res.json({enabled:false,session:null,credentials:[]});
+    const {data:credentials,error:ce}=await db.from("school_preview_credentials").select("role,username").eq("session_id",session.id).order("role");
+    if(ce)return fail(res,500,"Could not load preview credentials.");
+    const active=!session.revoked_at&&Date.parse(session.expires_at)>Date.now();
+    res.json({enabled:active,session:{id:session.id,expires_at:session.expires_at,revoked_at:session.revoked_at,created_at:session.created_at},credentials:credentials||[]});
+  });
+  app.post("/api/platform/schools/:schoolId/preview",signedIn,superadmin,async(req,res)=>{
+    try{
+      const schoolId=req.params.schoolId;if(!validUuid(schoolId))return fail(res,400,"Invalid school ID.");
+      const {data:school,error}=await db.from("schools").select("id,name,slug,status").eq("id",schoolId).maybeSingle();
+      if(error||!school)return fail(res,404,"School not found.");
+      if(school.status!=="pending")return fail(res,409,"Preview can only be enabled for a school awaiting approval.");
+      const minutes=Number(req.body?.expires_minutes||1440);
+      if(!Number.isInteger(minutes)||minutes<15||minutes>10080)return fail(res,400,"Preview expiry must be between 15 minutes and 7 days.");
+      const now=new Date(),expiresAt=new Date(now.getTime()+minutes*60000).toISOString();
+      await db.from("school_preview_sessions").update({revoked_at:now.toISOString()}).eq("school_id",schoolId).is("revoked_at",null);
+      const {data:session,error:se}=await db.from("school_preview_sessions").insert({school_id:schoolId,enabled_by:req.u.id,expires_at:expiresAt}).select("*").single();
+      if(se)throw se;
+      const slug=String(school.slug||"school").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,24);
+      const credentials=previewRoles.map(role=>{const password=crypto.randomBytes(18).toString("base64url"),username="preview-"+slug+"-"+role.replace(/_/g,"-")+"-"+crypto.randomBytes(3).toString("hex");return {session_id:session.id,school_id:schoolId,role,username,password_hash:previewHash(password),plain:{role,username,password}}});
+      const {error:ce}=await db.from("school_preview_credentials").insert(credentials.map(({plain,...row})=>row));
+      if(ce){await db.from("school_preview_sessions").update({revoked_at:new Date().toISOString()}).eq("id",session.id);throw ce;}
+      audit(req,"enable school preview","school_preview_sessions",session.id,{school_id:schoolId,expires_at:expiresAt,roles:previewRoles.length});
+      res.status(201).json({ok:true,school:{id:school.id,name:school.name},session:{id:session.id,expires_at:expiresAt},preview_url:(process.env.APP_URL||"")+"/preview.html",credentials:credentials.map(x=>x.plain),notice:"These one-time credentials use synthetic read-only data. They expire automatically and are revoked when the school is approved."});
+    }catch(error){console.error("School preview enable failed",error.message);return fail(res,500,"Could not enable school preview.");}
+  });
+  app.delete("/api/platform/schools/:schoolId/preview",signedIn,superadmin,async(req,res)=>{
+    if(!validUuid(req.params.schoolId))return fail(res,400,"Invalid school ID.");
+    const now=new Date().toISOString();
+    const {data,error}=await db.from("school_preview_sessions").update({revoked_at:now}).eq("school_id",req.params.schoolId).is("revoked_at",null).select("id");
+    if(error)return fail(res,500,"Could not revoke school preview.");
+    audit(req,"revoke school preview","school_preview_sessions",req.params.schoolId,{sessions:(data||[]).length});
+    res.json({ok:true,revoked:(data||[]).length});
+  });
   app.post("/api/platform/schools/:schoolId/activate",signedIn,superadmin,async(req,res)=>{
     const agreement=String(req.body?.agreement_reference||"").trim();if(agreement.length<4)return fail(res,400,"Record the signed management agreement reference before activation.");
     const {data,error}=await db.from("schools").update({status:"active",management_agreement_reference:agreement,activated_by:req.u.id,activated_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",req.params.schoolId).select("id,name,status,management_agreement_reference").maybeSingle();
     if(error||!data) return fail(res,400,"School could not be activated.");
+    await db.from("school_preview_sessions").update({revoked_at:new Date().toISOString()}).eq("school_id",data.id).is("revoked_at",null);
     res.json({ok:true,school:data});
   });
   app.post("/api/schools/:schoolId/claim",signedIn,async(req,res)=>{
