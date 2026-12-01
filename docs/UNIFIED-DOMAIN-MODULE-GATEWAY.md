@@ -1,6 +1,6 @@
 # Unified-domain module gateway
 
-The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The catalogue's `path` field is the application entry point; its `publicPath` remains `/services/<module>/` for existing SEO/service-information pages on the same domain. The same Node service also serves the built portal frontend from `dist/`, so the eventual public domain can use one origin for the shell, API and module proxy. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
+The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The catalogue's `path` field is the application entry point; its `publicPath` remains `/services/<module>/` for existing SEO/service-information pages on the same domain. The same Node service serves the built portal frontend from `dist/` and is the upstream origin for the digital directory. The public root domain must remain on the existing Pory site. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
 
 ## Supported route prefixes
 
@@ -17,6 +17,15 @@ The platform API can mount independently deployed product services below the pub
 | `/digital/ai/` | Served by the ecosystem frontend | Barkalmo AI workspace (the AI Engine remains an internal backend) |
 
 Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. There is no public AI Engine upstream variable because the AI Engine is called internally by the ecosystem AI workspace. For any existing product custom hostname, optionally set the matching `BARKALMO_MODULE_<PRODUCT>_LEGACY_HOSTS` variable to a comma-separated list of its hostnames so absolute redirects from that hostname are rewritten back into the module path. Leave an upstream variable unset until that product's service has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
+
+## Path-only edge routing (preserves Pory)
+
+- Cloudflare Worker source: `infra/cloudflare/digital-path-proxy.js`.
+- Wrangler route configuration: `infra/cloudflare/wrangler.toml`.
+- Worker routes only `barkalmo.co.ke/digital*`, `www.barkalmo.co.ke/digital*`, and the legacy `/community*` aliases.
+- The Worker sends `/digital/*` to `https://barkalmo-ecosystem-api.onrender.com`, preserving path, query, request method, origin headers and WebSocket upgrades.
+- Every other URL is passed to the current origin, so the Pory root site and its other pages stay online.
+- The Worker source and route config are committed but have not been deployed to Cloudflare. Cloudflare route deployment and replacing the old off-domain Community redirect are the remaining edge tasks.
 
 ## Upstream application contract
 
@@ -38,6 +47,6 @@ Do not mark a module migrated merely because its HTML responds. Acceptance requi
 
 ## Rollout safety
 
-This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the built portal frontend, platform API and this gateway). The Render static site remains a preview during migration. DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
+This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. Do not point the apex domain or the whole website at the ecosystem API service: that would replace the existing Pory homepage. Instead, deploy `infra/cloudflare/digital-path-proxy.js` as a Cloudflare Worker with the routes in `infra/cloudflare/wrangler.toml`. It forwards only `/digital*` to the ecosystem API origin and leaves every other path (including `/`, `/pricing` and existing Pory pages) at Pory. The legacy `/community*` path is redirected to the same-domain `/digital/community/` directory. Disable or replace the previous Cloudflare redirect that sent `/community*` to `community.barkalmo.co.ke`, otherwise it can take precedence and send users off-domain. Cloudflare deployment and route attachment are still pending; no apex DNS cutover is required.
 
 No upstream environment variables are added automatically by this code change. Configure them only after the upstream has been checked and its base-path support is confirmed. At the current Render inventory check, Barkalmo DB has a staging API service and a preview static site, but no confirmed production API service; do not point `BARKALMO_MODULE_DATABASE_UPSTREAM` at staging. Keep that route unconfigured until the production DB service is identified and approved.
