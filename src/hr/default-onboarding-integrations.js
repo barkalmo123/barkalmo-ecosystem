@@ -8,6 +8,36 @@ export function createHrOnboardingIntegrations({pool,centralPool,platform,env=pr
  if(!centralPool||typeof centralPool.query!=="function")throw new TypeError("Central Ecosystem pool is required for Careers verification.");
  if(!platform?.access?.resolveAccess)throw new TypeError("Trusted platform access is required.");
  const careersAdapter=Object.freeze({
+  async createDraft({idempotencyKey,positionId,departmentId,title,employmentType,reason}){
+   if(!pool||typeof pool.query!=="function")throw Object.assign(new Error("HR position catalogue is unavailable."),{code:"HR_CATALOGUE_UNAVAILABLE"});
+   if(!/^[0-9a-f-]{36}$/i.test(positionId||"")||!/^[0-9a-f-]{36}$/i.test(departmentId||"")||typeof idempotencyKey!=="string"||!idempotencyKey.startsWith("workforce:"))throw Object.assign(new Error("A valid HR position, department and idempotency key are required."),{code:"INVALID_WORKFORCE_LINK"});
+   const source=await pool.query(`select d.name as department,p.payload->>'title' as title,p.payload->>'employmentType' as employment_type
+    from hr_private.domain_records p join hr_private.departments d on d.id=p.department_id
+    where p.domain_key='workforce_position' and p.record_id=$1::uuid and p.department_id=$2::uuid
+      and p.status='active' and d.status='active' limit 1`,[positionId,departmentId]);
+   if(!source.rowCount)throw Object.assign(new Error("Position is not an active position in the selected HR department."),{code:"WORKFORCE_POSITION_MISMATCH"});
+   const record=source.rows[0];
+   if(record.title!==title||record.employment_type!==employmentType)throw Object.assign(new Error("Position title or employment type no longer matches the HR catalogue."),{code:"WORKFORCE_POSITION_STALE"});
+   await centralPool.query(`insert into careers_private.vacancies(title,department,employment_type,description,requirements,status,position_id,department_id,workforce_requisition_key)
+    values($1,$2,$3,'', '{}'::jsonb,'draft',$4::uuid,$5::uuid,$6)
+    on conflict(workforce_requisition_key) where workforce_requisition_key is not null do nothing`,
+    [record.title,record.department,record.employment_type,positionId,departmentId,idempotencyKey]);
+   const saved=await centralPool.query(`select id,title,department,employment_type,status,position_id as "positionId",department_id as "departmentId",workforce_requisition_key as "idempotencyKey",version
+    from careers_private.vacancies where workforce_requisition_key=$1 limit 1`,[idempotencyKey]);
+   if(!saved.rowCount)throw Object.assign(new Error("Careers vacancy draft could not be saved."),{code:"CAREERS_DRAFT_UNAVAILABLE"});
+   return saved.rows[0];
+  },
+  async approveDraft({requisitionId,approvedBy,reason,idempotencyKey}){
+   if(!/^[0-9a-f-]{36}$/i.test(requisitionId||"")||!/^[0-9a-f-]{36}$/i.test(approvedBy||"")||typeof reason!=="string"||!reason.trim()||typeof idempotencyKey!=="string")throw Object.assign(new Error("Verified HR approval details are required."),{code:"INVALID_WORKFORCE_APPROVAL"});
+   const q=await centralPool.query(`update careers_private.vacancies set workforce_approved_at=coalesce(workforce_approved_at,now()),
+     workforce_approved_by=coalesce(workforce_approved_by,$2::uuid),workforce_approval_reason=coalesce(workforce_approval_reason,$3),
+     updated_at=now(),version=version+1
+    where id=$1::uuid and workforce_requisition_key=$4 and position_id is not null
+    returning id,status,position_id as "positionId",department_id as "departmentId",workforce_approved_at as "approvedAt"`,
+    [requisitionId,approvedBy,reason.trim().slice(0,500),idempotencyKey]);
+   if(!q.rowCount)throw Object.assign(new Error("Careers draft does not match the HR requisition being approved."),{code:"CAREERS_DRAFT_NOT_FOUND"});
+   return q.rows[0];
+  },
   async getVerifiedAcceptedHireHandoff({handoffId}){
    const q=await centralPool.query(`select h.id,h.application_id,h.offer_id,h.applicant_id,h.department_id,h.position_id,
       h.status,o.status as offer_status,o.responded_at
