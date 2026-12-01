@@ -94,7 +94,7 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     const module = catalogue.modules.find(item => item.id === id);
     assert.ok(module, "missing module " + id);
     assert.equal(module.path, path, id + " path");
-    if (module.publicPath) assert.equal(module.publicPath, path, id + " publicPath");
+    if (module.publicPath) assert.equal(module.publicPath, "/services/" + id + "/", id + " public SEO path");
     assert.equal(module.path.startsWith("http"), false, id + " must not use an external hostname");
   }
 });
