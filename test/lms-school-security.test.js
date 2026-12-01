@@ -45,7 +45,7 @@ test("email validation rejects malformed addresses and whitespace", () => {
   assert.equal(isValidEmail("learner@example"), false);
 });
 
-test("LMS server wires security controls into login, registration, auth and payment verification", async () => {
+test("LMS server wires security controls into login and registration and retires the unsafe global payment webhook", async () => {
   const { readFile } = await import("node:fs/promises");
   const server = await readFile(new URL("../products/lms-school/source/server.js", import.meta.url), "utf8");
   assert.equal((server.match(/app\.use\(cors/g) || []).length, 1);
