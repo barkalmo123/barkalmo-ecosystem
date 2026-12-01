@@ -66,5 +66,4 @@ $("request-form").addEventListener("submit",async event=>{
  }catch(error){showNotice(error.message||"Your request could not be submitted.",true);}
  finally{button.disabled=false;button.textContent="Submit service request";}
 });
-await loadCatalogue();
-await loadRequests();
+(async()=>{await loadCatalogue();await loadRequests();})().catch(error=>showNotice(error.message||'The Hybrid Cyber workspace could not be loaded.',true));
