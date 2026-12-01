@@ -138,7 +138,7 @@ try {
     try{
      const body=await readJsonBody(req);
      if(url.pathname==="/api/sso/authorize"){
-      const match=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+      const match=/^Bearer (\S+)$/i.exec(String(req.headers.authorization||""));
       if(!match){sendJson(res,401,{error:{code:"AUTHENTICATION_REQUIRED"}});return;}
       const result=await productSso.authorize({accessToken:match[1],productId:body.productId,redirectUri:body.redirectUri,codeChallenge:body.codeChallenge,state:body.state});
       sendJson(res,200,{data:result},requestOrigin,cors);return;
