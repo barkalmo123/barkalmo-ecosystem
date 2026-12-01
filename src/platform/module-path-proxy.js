@@ -91,7 +91,9 @@ function rewriteResponseHeaders(headers, target, prefix) {
       let rewritten = cookie.replace(/;\s*Domain=[^;]*/i, "");
       if (/;\s*Path=/i.test(rewritten)) {
         rewritten = rewritten.replace(/;\s*Path=([^;]*)/i, (whole, path) => {
-          const normalized = path.startsWith("/") ? path : "/" + path;
+          let normalized = path.startsWith("/") ? path : "/" + path;
+          const base = target._upstreamBasePath || "";
+          if (base && (normalized === base || normalized.startsWith(base + "/"))) normalized = normalized.slice(base.length) || "/";
           return "; Path=" + prefix + (normalized === "/" ? "/" : normalized);
         });
       } else rewritten += "; Path=" + prefix + "/";
