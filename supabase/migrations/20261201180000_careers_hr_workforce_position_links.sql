@@ -12,9 +12,6 @@ create unique index if not exists careers_vacancies_workforce_requisition_key_uq
 create index if not exists careers_vacancies_hr_position_idx
  on careers_private.vacancies(department_id,position_id,status)
  where position_id is not null;
-create unique index if not exists hr_workforce_requisition_idempotency_uq
- on hr_private.domain_records((payload->>'idempotencyKey'))
- where domain_key='workforce_requisition';
 comment on column careers_private.vacancies.position_id is 'Authoritative position UUID from the HR workforce catalogue.';
 comment on column careers_private.vacancies.department_id is 'Authoritative department UUID from the HR department catalogue.';
 comment on column careers_private.vacancies.workforce_requisition_key is 'Idempotency key shared with the HR workforce requisition record.';
