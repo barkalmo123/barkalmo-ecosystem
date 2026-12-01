@@ -1,0 +1,63 @@
+import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
+
+const PRODUCT_ENV=Object.freeze({
+  "community-hub":"COMMUNITY_HUB",
+  "lms-school":"LMS_SCHOOL"
+});
+const text=value=>typeof value==="string"&&value.trim().length>0;
+const b64url=value=>Buffer.from(value).toString("base64url");
+const sha256=value=>createHash("sha256").update(value).digest("hex");
+
+function safeEqual(a,b){
+  if(!text(a)||!text(b))return false;
+  const left=Buffer.from(a),right=Buffer.from(b);
+  return left.length===right.length&&timingSafeEqual(left,right);
+}
+function productConfig(env,productId){
+  const suffix=PRODUCT_ENV[productId];
+  if(!suffix)return null;
+  const redirects=String(env[`BARKALMO_SSO_REDIRECTS__${suffix}`]||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const secret=env[`BARKALMO_SSO_CLIENT_SECRET__${suffix}`];
+  return {redirects,secret};
+}
+function validRedirect(value,redirects){
+  if(!text(value)||!redirects.includes(value))return false;
+  try{const u=new URL(value);return u.protocol==="https:"&&u.username===""&&u.password===""&&u.hash==="";}catch{return false;}
+}
+
+export function createProductSsoService({pool,authenticate,env=process.env,now=()=>Date.now(),random=()=>randomBytes(32)}={}){
+  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL pool is required.");
+  if(typeof authenticate!=="function")throw new TypeError("A trusted access-token verifier is required.");
+  async function authorize({accessToken,productId,redirectUri,codeChallenge,state}={}){
+    const config=productConfig(env,productId);
+    if(!config||!config.secret||!validRedirect(redirectUri,config.redirects))throw Object.assign(new Error("This product redirect is not registered."),{status:400,code:"INVALID_SSO_CLIENT"});
+    if(!text(codeChallenge)||!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)||!text(state)||!/^[A-Za-z0-9_-]{16,128}$/.test(state))throw Object.assign(new Error("The sign-in request is invalid."),{status:400,code:"INVALID_SSO_REQUEST"});
+    const identity=await authenticate(accessToken,{audience:"barkalmo-api"});
+    if(!identity||!text(identity.subject))throw Object.assign(new Error("A valid Barkalmo account session is required."),{status:401,code:"AUTHENTICATION_REQUIRED"});
+    const code=b64url(random());
+    const expiresAt=new Date(now()+90_000);
+    await pool.query(
+      "insert into identity_private.product_sso_authorization_codes (code_hash, account_id, product_id, redirect_uri, code_challenge, expires_at) values ($1, $2, $3, $4, $5, $6)",
+      [sha256(code),identity.subject,productId,redirectUri,codeChallenge,expiresAt]
+    );
+    return Object.freeze({code,state,expiresIn:90,redirectUri});
+  }
+  async function exchange({authorization,code,redirectUri,codeVerifier}={}){
+    if(!text(authorization)||!/^Basic [A-Za-z0-9+/=]+$/.test(authorization))throw Object.assign(new Error("Product client authentication is required."),{status:401,code:"CLIENT_AUTHENTICATION_REQUIRED"});
+    let decoded;try{decoded=Buffer.from(authorization.slice(6),"base64").toString("utf8");}catch{decoded="";}
+    const split=decoded.indexOf(":");
+    const clientId=split>0?decoded.slice(0,split):"";
+    const clientSecret=split>0?decoded.slice(split+1):"";
+    const config=productConfig(env,clientId);
+    if(!config||!safeEqual(clientSecret,config.secret))throw Object.assign(new Error("Product client authentication failed."),{status:401,code:"INVALID_CLIENT"});
+    if(!validRedirect(redirectUri,config.redirects)||!text(code)||code.length>128||!text(codeVerifier)||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))throw Object.assign(new Error("The authorization code request is invalid."),{status:400,code:"INVALID_SSO_REQUEST"});
+    const challenge=b64url(createHash("sha256").update(codeVerifier).digest());
+    const result=await pool.query(
+      "delete from identity_private.product_sso_authorization_codes where code_hash=$1 and product_id=$2 and redirect_uri=$3 and code_challenge=$4 and expires_at>now() returning account_id",
+      [sha256(code),clientId,redirectUri,challenge]
+    );
+    if(result.rowCount!==1)throw Object.assign(new Error("The authorization code is invalid, expired, or already used."),{status:400,code:"INVALID_OR_EXPIRED_CODE"});
+    return Object.freeze({accountId:result.rows[0].account_id,productId:clientId});
+  }
+  return Object.freeze({authorize,exchange});
+}
