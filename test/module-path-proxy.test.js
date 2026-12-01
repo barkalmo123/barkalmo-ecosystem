@@ -95,17 +95,17 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     assert.ok(module, "missing module " + id);
     assert.equal(module.path, path, id + " path");
     if (module.publicPath) assert.equal(module.publicPath, path, id + " publicPath");
-    assert.doesNotMatch(module.path, /^https?:\\/\\//, id + " must not use an external hostname");
+    assert.equal(module.path.startsWith("http"), false, id + " must not use an external hostname");
   }
 });
 
 test("frontend document and script paths are rebased beneath the module directory", () => {
   const html = rewriteModuleText('<html><head></head><script src="/assets/app.js"></script><a href="/login">Sign in</a><script>fetch("/api/me")</script><img src="//cdn.example.test/logo.svg"></html>', "text/html; charset=utf-8", "/digital/community");
-  assert.match(html, /<base href="\\/digital\\/community\\/">/);
-  assert.match(html, /src="\\/digital\\/community\\/assets\\/app.js"/);
-  assert.match(html, /href="\\/digital\\/community\\/login"/);
-  assert.match(html, /fetch\\("\\/digital\\/community\\/api\\/me"\\)/);
-  assert.match(html, /src="\\/\\/cdn\\.example\\.test\\/logo\\.svg"/);
+  assert.ok(html.includes('<base href="/digital/community/">'));
+  assert.ok(html.includes('src="/digital/community/assets/app.js"'));
+  assert.ok(html.includes('href="/digital/community/login"'));
+  assert.ok(html.includes('fetch("/digital/community/api/me")'));
+  assert.ok(html.includes('src="//cdn.example.test/logo.svg"'));
 });
 
 test("Code Studio frontend and API requests use their separate upstream services", () => {
