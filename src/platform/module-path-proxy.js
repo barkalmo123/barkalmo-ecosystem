@@ -140,7 +140,7 @@ export function createModulePathProxy({ env = process.env, logger = console } = 
         upstreamResponse.on("data", chunk => {
           size += chunk.length;
           if (size > 5 * 1024 * 1024) {
-            upstreamResponse.destroy(new Error("Module text response exceeds rewrite limit."));
+            upstreamResponse.destroy();
             if (!res.headersSent) {
               res.writeHead(502, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
               res.end(JSON.stringify({ error: { code: "MODULE_TEXT_RESPONSE_TOO_LARGE", module: route.id } }));
