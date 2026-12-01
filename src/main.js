@@ -126,14 +126,8 @@ function render() {
           <article><span>OUR VISION</span><h3>A connected, empowered digital community.</h3><p>Grow an inclusive ecosystem where learning, innovation and responsible technology create lasting opportunity.</p></article>
           <article><span>OUR VIRTUES</span><h3>How we work.</h3><p>Integrity · Knowledge · Innovation · Service · Collaboration · Compassion · Discipline · Empowerment.</p></article>
         </div>
-        <div class="platform-management"><div class="platform-management-heading"><div><span class="platform-section-kicker">LEADERSHIP & MANAGEMENT</span><h2>The people responsible<br><em>for the ecosystem.</em></h2></div><p>Only the designated leadership and operational support roles are shown here. Departmental appointments are controlled by the Superadmin workspace.</p></div>
-          <div class="platform-management-grid">
-            <article><span class="platform-management-role">SYSTEM ADMINISTRATOR</span><h3>Barkalmo-Connected</h3><p>Moses Wanyama</p></article>
-            <article><span class="platform-management-role">CEO / DIRECTOR</span><h3>Moses Wanyama</h3><p>Executive leadership and direction</p></article>
-            <article><span class="platform-management-role">DEPARTMENTAL HEADS</span><h3>Management appointments</h3><p>Published when assigned by the Superadmin</p></article>
-            <article><span class="platform-management-role">CUSTOMER CARE</span><h3>Customer Care team</h3><p>Customer guidance and service support</p></article>
-            <article><span class="platform-management-role">SYSTEM TROUBLESHOOTER</span><h3>Technical support role</h3><p>Platform diagnostics and issue resolution</p></article>
-          </div>
+        <div class="platform-management"><div class="platform-management-heading"><div><span class="platform-section-kicker">LEADERSHIP & MANAGEMENT</span><h2>The people responsible<br><em>for the ecosystem.</em></h2></div><p>The public directory includes the Barkalmo-Connected System Administrator, CEO/Director and only approved departmental and operational appointments. Departmental appointments are controlled by the Superadmin workspace.</p></div>
+          <div class="platform-management-grid" id="platform-public-team" aria-live="polite"><p class="platform-management-loading">Loading the approved Barkalmo management team…</p></div>
         </div>
       </section>
       <section class="platform-section" id="services"><div class="platform-section-heading"><div><span class="platform-section-kicker">WHAT WE DO</span><h2>Services built around<br><em>your next step.</em></h2><p>Explore Barkalmo's service areas. Availability labels reflect the current project registry.</p></div><span class="platform-section-count">${String(allServices.length).padStart(2,"0")} AREAS MAPPED</span></div>
@@ -164,3 +158,22 @@ function render() {
   app.querySelectorAll(".platform-nav a").forEach(link=>link.addEventListener("click",()=>{app.querySelector(".platform-nav").classList.remove("is-open");menu.setAttribute("aria-expanded","false");}));
 }
 render();
+
+async function loadPublicManagementTeam(){
+ const target=app.querySelector("#platform-public-team");if(!target)return;
+ try{
+  const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/public/company/team",{headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("Directory unavailable");
+  const payload=await response.json(),members=Array.isArray(payload?.data?.members)?payload.data.members:[];
+  const labels={system_administrator:"SYSTEM ADMINISTRATOR",ceo_director:"CEO / DIRECTOR",department_head:"DEPARTMENTAL HEAD",customer_care:"CUSTOMER CARE",system_troubleshooter:"SYSTEM TROUBLESHOOTER"};
+  target.replaceChildren();
+  if(!members.length){const empty=document.createElement("p");empty.className="platform-management-loading";empty.textContent="The management directory is being updated.";target.append(empty);return;}
+  for(const member of members){
+   const card=document.createElement("article"),role=document.createElement("span"),name=document.createElement("h3"),title=document.createElement("p");
+   role.className="platform-management-role";role.textContent=labels[member.roleKey]||"BARKALMO TEAM";
+   name.textContent=member.displayName;title.textContent=[member.jobTitle,member.departmentName].filter(Boolean).join(" · ");
+   card.append(role,name,title);target.append(card);
+  }
+ }catch{target.replaceChildren();const note=document.createElement("p");note.className="platform-management-loading";note.textContent="Management information is temporarily unavailable. Please check again shortly.";target.append(note);}
+}
+loadPublicManagementTeam();
