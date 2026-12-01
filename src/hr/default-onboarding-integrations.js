@@ -20,10 +20,10 @@ export function createHrOnboardingIntegrations({pool,centralPool,platform,env=pr
    if(record.title!==title||record.employment_type!==employmentType||Number(record.approved_headcount)!==Number(approvedHeadcount))throw Object.assign(new Error("Position title or employment type no longer matches the HR catalogue."),{code:"WORKFORCE_POSITION_STALE"});
    await centralPool.query(`insert into careers_private.vacancies(title,department,employment_type,description,requirements,status,position_id,department_id,workforce_requisition_key,approved_headcount)
     values($1,$2,$3,'', '{}'::jsonb,'draft',$4::uuid,$5::uuid,$6,$7)
-    on conflict(workforce_requisition_key) where workforce_requisition_key is not null do nothing`,
+    on conflict do nothing`,
     [record.title,record.department,record.employment_type,positionId,departmentId,idempotencyKey,Number(record.approved_headcount)]);
    const saved=await centralPool.query(`select id,title,department,employment_type,status,position_id as "positionId",department_id as "departmentId",workforce_requisition_key as "idempotencyKey",version
-    from careers_private.vacancies where workforce_requisition_key=$1 limit 1`,[idempotencyKey]);
+    from careers_private.vacancies where workforce_requisition_key=$1 or position_id=$2 order by case when workforce_requisition_key=$1 then 0 else 1 end,created_at desc limit 1`,[idempotencyKey,positionId]);
    if(!saved.rowCount)throw Object.assign(new Error("Careers vacancy draft could not be saved."),{code:"CAREERS_DRAFT_UNAVAILABLE"});
    return saved.rows[0];
   },
