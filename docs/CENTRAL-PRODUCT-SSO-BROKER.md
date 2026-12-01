@@ -7,7 +7,7 @@ This implementation adds the authorization-code broker used by first-party produ
 1. The product creates a cryptographically random PKCE verifier and state, stores them in its own short-lived server/browser transaction, and sends the user to the central Account Centre with its registered `client_id`, exact `redirect_uri`, `state`, and S256 `code_challenge`.
 2. After the user signs in, the Account Centre calls `POST /api/sso/authorize` with the central Supabase access token in the Authorization header. The API verifies the session using the existing trusted platform authenticator and issues a random, 90-second, single-use code.
 3. The Account Centre redirects only to the exact callback URI registered for that product, with the code and original state.
-4. The product backend calls `POST /api/sso/exchange` over TLS using HTTP Basic client authentication and sends the code, exact redirect URI, and PKCE verifier. The broker atomically consumes the code and returns the stable Barkalmo account ID.
+4. The product backend calls `POST /api/sso/exchange` over TLS using HTTP Basic client authentication and sends the code, exact redirect URI, and PKCE verifier. The broker atomically consumes the code and returns the stable Barkalmo account ID, verified email/display name, and an authoritative `isSuperAdmin` boolean derived from active central role assignments.
 5. The product maps that ID to its own account through an explicit verified account-link or onboarding flow, then creates its own secure product session. Product roles and permissions remain authoritative in that product.
 
 ## Configuration
