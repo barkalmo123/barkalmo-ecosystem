@@ -31,6 +31,11 @@ Do not mark a module migrated merely because its HTML responds. Acceptance requi
 - role and tenant isolation remain enforced by the upstream product;
 - no redirects to a legacy product hostname occur, except intentional third-party identity/payment providers.
 
+## Origin allowlists prepared
+
+- Community Hub's explicit origin set now includes `https://barkalmo.co.ke` and `https://www.barkalmo.co.ke`; the merged Render deployment is live.
+- LMS School's `SCHOOL_ALLOWED_ORIGINS` has been set to those two origins in Render; its environment-change deployment must be confirmed live before module acceptance.
+
 ## Rollout safety
 
 This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the built portal frontend, platform API and this gateway). The Render static site remains a preview during migration. DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
