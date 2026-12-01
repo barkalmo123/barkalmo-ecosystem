@@ -21,9 +21,9 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
    const client=await pool.connect();
    try{
     await client.query("begin");
-    await client.query("select pg_advisory_xact_lock(hashtext($1))",[String(idempotencyKey)]);
-    const existing=await client.query("select * from hr_private.domain_records where domain_key='workforce_requisition' and payload->>'idempotencyKey'=$1 limit 1",[idempotencyKey]);
-    if(existing.rows?.[0]){await client.query("commit");return row(existing.rows[0]);}
+    await client.query("select pg_advisory_xact_lock(hashtext($1))",["workforce-position:"+String(data.positionId||idempotencyKey)]);
+    const existing=await client.query("select * from hr_private.domain_records where domain_key='workforce_requisition' and payload->>'positionId'=$1 order by created_at desc limit 1",[data.positionId??null]);
+    if(existing.rows?.[0]&&!["closed","cancelled","rejected"].includes(existing.rows[0].status)){await client.query("commit");return row(existing.rows[0]);}
     const id=idFactory(),payload={...data,id,idempotencyKey,version:1};
     const q=await client.query("insert into hr_private.domain_records(domain_key,record_id,department_id,status,version,payload,created_by) values('workforce_requisition',$1::uuid,$2::uuid,$3,$4,$5::jsonb,$6::uuid) returning *",[id,payload.departmentId??null,payload.status??null,1,JSON.stringify(payload),payload.createdBy??payload.updatedBy??null]);
     await client.query("commit");
