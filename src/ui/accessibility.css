@@ -1,0 +1,96 @@
+/* Barkalmo ecosystem accessibility layer: readable defaults for low-vision users. */
+:root {
+  font-size: 16px;
+  --bk-access-ink: #102b50;
+  --bk-access-muted: #40566e;
+  --bk-access-border: #9aafc2;
+  --bk-focus-ring: #075f9b;
+}
+html { font-size: 100%; text-size-adjust: 100%; -webkit-text-size-adjust: 100%; }
+body {
+  font-size: 17px !important;
+  line-height: 1.65;
+  font-weight: 500;
+  text-rendering: optimizeLegibility;
+}
+p, li, label, legend, summary, dt, dd, td, th, figcaption, caption,
+[role="status"], [role="alert"], .form-text, .form-hint, .help-text,
+.helper-text, .hint, .description, .field-description, .error-message {
+  font-size: max(16px, 1rem) !important;
+  line-height: 1.65 !important;
+  font-weight: 500;
+}
+small, .small, [class~="text-xs"], [class~="text-sm"], .platform-footnote,
+.platform-card-bottom small, .platform-status, .platform-section-kicker,
+.platform-eyebrow, .platform-course-category {
+  font-size: max(14px, .875rem) !important;
+  line-height: 1.5 !important;
+  font-weight: 600;
+}
+button, input, select, textarea, [role="button"], [role="menuitem"] {
+  font: inherit;
+  font-size: max(16px, 1rem) !important;
+  line-height: 1.4;
+}
+input, select, textarea, button { min-height: 44px; }
+textarea { min-height: 110px; }
+input::placeholder, textarea::placeholder {
+  opacity: 1 !important;
+  font-weight: 500;
+}
+a { text-decoration-thickness: .08em; text-underline-offset: .18em; }
+a:hover, a:focus-visible { text-decoration: underline; }
+:where(h1,h2,h3,h4,h5,h6) {
+  font-weight: 800;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+:where(strong,b) { font-weight: 800 !important; }
+:where(p,li,label,small,td,th,dt,dd,span,a,button) { opacity: 1; }
+:where(input,select,textarea) {
+  border-width: 1.5px;
+}
+:where(input,select,textarea):focus-visible,
+:where(button,a,[role="button"],[tabindex]):focus-visible {
+  outline: 3px solid var(--bk-focus-ring) !important;
+  outline-offset: 3px !important;
+  box-shadow: none !important;
+}
+:where(button,[role="button"]) { cursor: pointer; }
+:where(button:disabled,input:disabled,select:disabled,textarea:disabled) {
+  opacity: .72 !important;
+  cursor: not-allowed;
+}
+:where(table th) { font-weight: 800 !important; }
+:where(.muted,.text-muted,.help-text,.form-text,.hint,.helper-text,.field-description) {
+  color: var(--bk-access-muted);
+}
+.platform-shell {
+  color: var(--bk-access-ink);
+}
+.platform-hero-copy>p,.platform-about-grid p,.platform-section-heading p,
+.platform-service-card p,.platform-product-grid p,.platform-course-card p,
+.platform-contact-card p,.platform-footnote,.platform-management-heading p,
+.platform-management-loading,.platform-card-bottom small,.platform-course-state {
+  color: #40566e !important;
+}
+.platform-nav,.platform-secondary-link,.platform-trust-line,
+.platform-highlights span,.platform-card-bottom,.platform-visual-caption {
+  color: #29435d;
+}
+.platform-filter-tabs button,.platform-search input,.platform-search input::placeholder {
+  color: #29435d;
+}
+.platform-filter-tabs button.active {
+  color: #12345b;
+  background: #dceff3;
+  border-color: #087f9a;
+}
+@media (prefers-contrast: more) {
+  :root { --bk-access-muted: #263d55; --bk-access-border: #526b82; }
+  * { text-shadow: none !important; }
+  :where(button,input,select,textarea,a) { border-color: currentColor; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
