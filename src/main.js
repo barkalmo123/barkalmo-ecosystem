@@ -126,7 +126,7 @@ function render() {
           <article><span>OUR VISION</span><h3>A connected, empowered digital community.</h3><p>Grow an inclusive ecosystem where learning, innovation and responsible technology create lasting opportunity.</p></article>
           <article><span>OUR VIRTUES</span><h3>How we work.</h3><p>Integrity · Knowledge · Innovation · Service · Collaboration · Compassion · Discipline · Empowerment.</p></article>
         </div>
-        <div class="platform-management"><div class="platform-management-heading"><div><span class="platform-section-kicker">LEADERSHIP & MANAGEMENT</span><h2>The people responsible<br><em>for the ecosystem.</em></h2></div><p>Only the designated leadership and operational support roles are shown here. Departmental appointments are controlled by the Superadmin workspace.</p></div>
+        <div class="platform-management"><div class="platform-management-heading"><div><span class="platform-section-kicker">LEADERSHIP & MANAGEMENT</span><h2>The people responsible<br><em>for the ecosystem.</em></h2></div><p>The public directory includes the Barkalmo-Connected System Administrator, CEO/Director and only approved departmental and operational appointments. Departmental appointments are controlled by the Superadmin workspace.</p></div>
           <div class="platform-management-grid" id="platform-public-team" aria-live="polite"><p class="platform-management-loading">Loading the approved Barkalmo management team…</p></div>
         </div>
       </section>
