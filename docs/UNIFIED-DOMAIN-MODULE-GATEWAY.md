@@ -37,7 +37,7 @@ Cloudflare's current permission guidance distinguishes creating a new Worker (Wo
 - Worker routes only `barkalmo.co.ke/digital*`, `www.barkalmo.co.ke/digital*`, and the legacy `/community*` aliases.
 - The Worker sends `/digital/*` to `https://barkalmo-ecosystem-api.onrender.com`, preserving path, query, request method, origin headers and WebSocket upgrades.
 - Every other URL is passed to the current origin, so the Pory root site and its other pages stay online.
-- The Worker source and route config are committed but have not been deployed to Cloudflare. Cloudflare route deployment and replacing the old off-domain Community redirect are the remaining edge tasks.
+- The Worker source and route config are committed but have not been deployed to Cloudflare. Cloudflare route deployment and replacing the old off-domain Community redirect are the remaining edge tasks. Keep `BARKALMO_DIGITAL_EDGE_ENABLED=false` until the Worker is live and the module paths are smoke-tested. Then set `BARKALMO_PUBLIC_APP_URL=https://barkalmo.co.ke` and `BARKALMO_DIGITAL_EDGE_ENABLED=true` in the ecosystem API service; this switches new invitation and Careers email links to the same-domain paths without breaking existing links before cutover.
 
 ## Upstream application contract
 
