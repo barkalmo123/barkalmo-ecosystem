@@ -19,5 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check gateway server syntax
+        run: node --check src/platform/server.js
       - name: Test module path proxy
         run: node --test test/module-path-proxy.test.js
