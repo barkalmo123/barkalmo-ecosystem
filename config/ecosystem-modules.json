@@ -143,11 +143,12 @@
       "group": "Business",
       "description": "Investment opportunity information, applications and disclosure workflows.",
       "status": "planned",
-      "publicPath": "/services/investor-platform/",
+      "publicPath": "/digital/investor-platform/",
       "keywords": [
         "business investment opportunities",
         "investor portal"
-      ]
+      ],
+      "path": "/digital/investor-platform/"
     },
     {
       "id": "website-builder",
