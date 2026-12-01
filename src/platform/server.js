@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
-import { resolve } from "node:path";
+import { extname, resolve, sep } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { createEcosystemGateway } from "../gateway/ecosystem-gateway.js";
@@ -27,6 +29,37 @@ import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-d
 import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
+
+const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
+const staticMimeTypes={
+ ".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",
+ ".mjs":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",
+ ".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".gif":"image/gif",
+ ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
+ ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
+};
+async function serveStaticFrontend(req,res){
+ if(req.method!=="GET"&&req.method!=="HEAD")return false;
+ let pathname;
+ try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
+ catch{return false;}
+ if(pathname.startsWith("/api/")||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
+ let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
+ if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
+ try{
+  let info=await stat(filePath);
+  if(info.isDirectory()){filePath=resolve(filePath,"index.html");info=await stat(filePath);}
+  if(!info.isFile())return false;
+ }catch{return false;}
+ const extension=extname(filePath).toLowerCase();
+ const contentType=staticMimeTypes[extension]||"application/octet-stream";
+ const immutable=/\/(assets|static)\//.test(pathname);
+ const headers={"content-type":contentType,"content-length":String((await stat(filePath)).size),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
+ res.writeHead(200,headers);
+ if(req.method==="HEAD"){res.end();return true;}
+ res.end(await readFile(filePath));
+ return true;
+}
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
 const adapterUrl=adapterPath?pathToFileURL(resolve(adapterPath)).href:new URL("./adapters.js",import.meta.url).href;
 const imported=await import(adapterUrl);
