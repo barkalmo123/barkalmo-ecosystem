@@ -1,0 +1,14 @@
+name = "barkalmo-digital-path-gateway"
+main = "digital-path-proxy.js"
+compatibility_date = "2026-12-02"
+workers_dev = false
+
+routes = [
+  { pattern = "barkalmo.co.ke/digital*", zone_name = "barkalmo.co.ke" },
+  { pattern = "www.barkalmo.co.ke/digital*", zone_name = "barkalmo.co.ke" },
+  { pattern = "barkalmo.co.ke/community*", zone_name = "barkalmo.co.ke" },
+  { pattern = "www.barkalmo.co.ke/community*", zone_name = "barkalmo.co.ke" }
+]
+
+[vars]
+ECOSYSTEM_ORIGIN = "https://barkalmo-ecosystem-api.onrender.com"
