@@ -43,7 +43,7 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
   if (upstream.protocol !== "http:" && upstream.protocol !== "https:") {
     return { ...match, invalid: true, target: null };
   }
-  const upstreamBasePath = upstream.pathname.replace(/\\/$/, "");
+  const upstreamBasePath = upstream.pathname.replace(/\/$/, "");
   upstream.pathname = joinPath(upstream.pathname, match.suffix);
   upstream.search = search || "";
   upstream.hash = "";
@@ -71,8 +71,9 @@ function rewriteLocation(value, target, prefix, upstreamBasePath) {
   try {
     const resolved = new URL(value, target);
     if (resolved.origin === target.origin) {
-      const suffix = resolved.pathname.startsWith(target.pathname.replace(/\/$/, ""))
-        ? resolved.pathname.slice(target.pathname.replace(/\/$/, "").length)
+      const base = upstreamBasePath || "";
+      const suffix = base && resolved.pathname.startsWith(base + "/")
+        ? resolved.pathname.slice(base.length)
         : resolved.pathname;
       return prefix + (suffix.startsWith("/") ? suffix : "/" + suffix) + resolved.search + resolved.hash;
     }
@@ -88,9 +89,9 @@ function rewriteResponseHeaders(headers, target, prefix) {
   const cookies = result["set-cookie"];
   if (Array.isArray(cookies)) {
     result["set-cookie"] = cookies.map(cookie => {
-      let rewritten = cookie.replace(/;\\s*Domain=[^;]*/i, "");
-      if (/;\\s*Path=/i.test(rewritten)) {
-        rewritten = rewritten.replace(/;\\s*Path=([^;]*)/i, (whole, path) => {
+      let rewritten = cookie.replace(/;\s*Domain=[^;]*/i, "");
+      if (/;\s*Path=/i.test(rewritten)) {
+        rewritten = rewritten.replace(/;\s*Path=([^;]*)/i, (whole, path) => {
           const normalized = path.startsWith("/") ? path : "/" + path;
           return "; Path=" + prefix + (normalized === "/" ? "/" : normalized);
         });
