@@ -1,0 +1,25 @@
+name: Unified domain gateway tests
+
+on:
+  pull_request:
+    paths:
+      - "src/platform/module-path-proxy.js"
+      - "src/platform/server.js"
+      - "test/module-path-proxy.test.js"
+      - ".github/workflows/module-path-proxy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  module-path-proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check gateway server syntax
+        run: node --check src/platform/server.js
+      - name: Test module path proxy
+        run: node --test test/module-path-proxy.test.js

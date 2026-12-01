@@ -16,7 +16,7 @@
         "online cyber services",
         "ICT support Kenya"
       ],
-      "path": "/hybrid-cyber.html"
+      "path": "/digital/hybrid-cyber/"
     },
     {
       "id": "cybersecurity",
@@ -43,7 +43,7 @@
         "digital skills training",
         "Barkalmo Academy"
       ],
-      "path": "/academy.html"
+      "path": "/digital/academy/"
     },
     {
       "id": "lms-school",
@@ -55,7 +55,8 @@
       "keywords": [
         "school management system",
         "learning management system Kenya"
-      ]
+      ],
+      "path": "/digital/lms-school/"
     },
     {
       "id": "data-analysis-classroom",
@@ -81,7 +82,7 @@
         "programming IDE",
         "learn coding Kenya"
       ],
-      "path": "/code-studio/"
+      "path": "/digital/code-studio/"
     },
     {
       "id": "barkalmo-ai",
@@ -89,7 +90,7 @@
       "group": "Technology",
       "description": "Connected independent AI Engine with authenticated Ecosystem access, text chat, streaming, image understanding, consent-gated requests and account-isolated conversation history. Image creation and video generation remain planned capabilities pending media-provider integration and usage-cost approval.",
       "status": "connected",
-      "path": "/ai-assistant/",
+      "path": "/digital/ai/",
       "publicPath": "/services/barkalmo-ai/",
       "keywords": [
         "AI assistant Kenya",
@@ -107,7 +108,7 @@
         "online community platform",
         "group messaging platform"
       ],
-      "path": "https://community.barkalmo.co.ke/"
+      "path": "/digital/community/"
     },
     {
       "id": "careers",
@@ -115,7 +116,7 @@
       "group": "Business",
       "description": "Published vacancies, candidate-owned profiles, private malware-scanned CVs, explainable matching, applications, interviews, offers and HR onboarding handoff.",
       "status": "live",
-      "path": "/candidate-workspace.html",
+      "path": "/digital/careers/",
       "publicPath": "/services/careers/",
       "keywords": [
         "Barkalmo jobs",
@@ -129,7 +130,7 @@
       "group": "Commerce",
       "description": "Customer checkout, order ownership, payment verification, inventory reservations, receipts and fulfilment foundations connected to central commerce and administrator workflows. Final provider and delivery acceptance remains.",
       "status": "foundation",
-      "path": "/customer-checkout.html",
+      "path": "/digital/ordering/",
       "publicPath": "/services/ordering/",
       "keywords": [
         "online ordering platform",
@@ -146,7 +147,8 @@
       "keywords": [
         "business investment opportunities",
         "investor portal"
-      ]
+      ],
+      "path": "/digital/investor-platform/"
     },
     {
       "id": "website-builder",
@@ -154,7 +156,7 @@
       "group": "Create & Build",
       "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
       "status": "live",
-      "path": "/builder.html",
+      "path": "/digital/website-builder/",
       "publicPath": "/services/website-builder/",
       "keywords": [
         "website builder Kenya",
@@ -168,7 +170,7 @@
       "group": "Create & Build",
       "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
       "status": "live",
-      "path": "/store-builder.html",
+      "path": "/digital/ecommerce-builder/",
       "publicPath": "/services/ecommerce-builder/",
       "keywords": [
         "ecommerce website builder",
@@ -181,7 +183,7 @@
       "group": "Create & Build",
       "description": "Professional and student portfolio editor with account-owned cloud drafts, versioned project storage and website publication workflow. Custom-domain automation and final production acceptance remain.",
       "status": "foundation",
-      "path": "/portfolio-builder.html",
+      "path": "/digital/portfolio-builder/",
       "publicPath": "/services/portfolio-builder/",
       "keywords": [
         "online portfolio builder",
@@ -194,7 +196,7 @@
       "group": "Create & Build",
       "description": "CV/resume builder, application-letter workspace, image editor and design canvas with local drafts and account cloud saving for supported documents. AI media generation, full asset sync and usage controls remain.",
       "status": "foundation",
-      "path": "/studio.html",
+      "path": "/digital/creative-studio/",
       "publicPath": "/services/creative-studio/",
       "keywords": [
         "CV builder Kenya",
@@ -208,7 +210,7 @@
       "group": "Commerce",
       "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
       "status": "live",
-      "path": "/business-eshops.html",
+      "path": "/digital/business-eshops/",
       "publicPath": "/services/business-eshops/",
       "keywords": [
         "online shops Kenya",
@@ -221,7 +223,7 @@
       "group": "Commerce",
       "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
       "status": "live",
-      "path": "/merchant-workspace.html",
+      "path": "/digital/merchant-portal/",
       "publicPath": "/services/merchant-portal/",
       "keywords": [
         "merchant portal",
@@ -297,7 +299,7 @@
       "group": "Internal Operations",
       "description": "Employee records, onboarding, employee exit, departments and workforce administration.",
       "status": "connected",
-      "path": "/hr-workspace.html",
+      "path": "/digital/hr-workspace/",
       "private": true,
       "keywords": []
     },
@@ -307,7 +309,7 @@
       "group": "Internal Operations",
       "description": "Payroll preparation, restricted compensation visibility and approval controls.",
       "status": "foundation",
-      "path": "/hr-workspace.html",
+      "path": "/digital/payroll/",
       "private": true,
       "keywords": []
     },
@@ -317,7 +319,7 @@
       "group": "Internal Operations",
       "description": "Company finance controls, budgets, accounting periods, journals and reconciliation foundations.",
       "status": "foundation",
-      "path": "/finance-dashboard.html",
+      "path": "/digital/company-finance/",
       "private": true,
       "keywords": []
     },
@@ -327,7 +329,7 @@
       "group": "Administration",
       "description": "Ecosystem administration, accounts, permissions, audit, organization and product controls.",
       "status": "foundation",
-      "path": "/admin-dashboard.html",
+      "path": "/digital/admin-control-centre/",
       "private": true,
       "keywords": []
     },
@@ -337,7 +339,7 @@
       "group": "Administration",
       "description": "Team operations, employee lifecycle, departments and workforce planning.",
       "status": "foundation",
-      "path": "/admin-team-operations.html",
+      "path": "/digital/team-operations/",
       "private": true,
       "keywords": []
     },
@@ -348,7 +350,8 @@
       "description": "Independent Barkalmo database product, integrated only through approved APIs; it is not merged into the ecosystem identity database.",
       "status": "planned",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "path": "/digital/barkalmo-db/"
     },
     {
       "id": "offline-company-system",
@@ -366,7 +369,8 @@
       "description": "Separate family membership, governance and finance workspace with its own restricted access and data boundaries.",
       "status": "planned",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "path": "/digital/family/"
     },
     {
       "id": "admin-accounts",
@@ -375,7 +379,7 @@
       "description": "Manage existing accounts, invitations, role assignments and access reviews.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-accounts.html",
+      "path": "/digital/admin-accounts/",
       "keywords": []
     },
     {
@@ -385,7 +389,7 @@
       "description": "Manage role grants and permission policies with audit controls.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-permissions.html",
+      "path": "/digital/admin-permissions/",
       "keywords": []
     },
     {
@@ -395,7 +399,7 @@
       "description": "Review security events, audit trails and access operations.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-audit.html",
+      "path": "/digital/admin-audit/",
       "keywords": []
     },
     {
@@ -405,7 +409,7 @@
       "description": "Manage organizational structure and assigned administrative scopes.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-organization.html",
+      "path": "/digital/admin-organization/",
       "keywords": []
     },
     {
@@ -415,7 +419,7 @@
       "description": "Manage employee directory records and authorized employee administration.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-employees.html",
+      "path": "/digital/admin-employees/",
       "keywords": []
     },
     {
@@ -425,7 +429,7 @@
       "description": "Manage departments and department-level permissions.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-hr-departments.html",
+      "path": "/digital/admin-departments/",
       "keywords": []
     },
     {
@@ -435,7 +439,7 @@
       "description": "Manage employee lifecycle, onboarding and exit processes.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-employee-lifecycle.html",
+      "path": "/digital/admin-employee-lifecycle/",
       "keywords": []
     },
     {
@@ -445,7 +449,7 @@
       "description": "Plan positions, budgets and workforce requirements.",
       "status": "foundation",
       "private": true,
-      "path": "/admin-workforce.html",
+      "path": "/digital/admin-workforce/",
       "keywords": []
     },
     {
@@ -455,7 +459,7 @@
       "description": "Employee-facing workspace for authorized personal records and HR actions.",
       "status": "foundation",
       "private": true,
-      "path": "/employee-dashboard.html",
+      "path": "/digital/employee-self-service/",
       "keywords": []
     }
   ],

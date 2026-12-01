@@ -1,0 +1,43 @@
+# Unified-domain module gateway
+
+The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The catalogue's `path` field is the application entry point; its `publicPath` remains `/services/<module>/` for existing SEO/service-information pages on the same domain. The same Node service also serves the built portal frontend from `dist/`, so the eventual public domain can use one origin for the shell, API and module proxy. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
+
+## Supported route prefixes
+
+| Public path | Render environment variable | Product |
+|---|---|---|
+| `/digital/community/` | `BARKALMO_MODULE_COMMUNITY_UPSTREAM` | Community Hub |
+| `/digital/lms-school/` | `BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM` | LMS School |
+| `/digital/careers/` | `BARKALMO_MODULE_CAREERS_UPSTREAM` | Careers |
+| `/digital/code-studio/` | `BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM` and `BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM` for `/api` and `/ws` | Code Studio |
+| `/digital/ordering/` and `/digital/rides/` | `BARKALMO_MODULE_ORDERING_UPSTREAM` | Ordering and ride booking |
+| `/digital/barkalmo-db/` and `/digital/database/` | `BARKALMO_MODULE_DATABASE_UPSTREAM` | Independent Barkalmo DB |
+| `/digital/family/` | `BARKALMO_MODULE_FAMILY_UPSTREAM` | Barkalmo Family System |
+| `/digital/investor-platform/` | `BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM` | Investor Platform / Money Market |
+| `/digital/ai/` | Served by the ecosystem frontend | Barkalmo AI workspace (the AI Engine remains an internal backend) |
+
+Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. There is no public AI Engine upstream variable because the AI Engine is called internally by the ecosystem AI workspace. For any existing product custom hostname, optionally set the matching `BARKALMO_MODULE_<PRODUCT>_LEGACY_HOSTS` variable to a comma-separated list of its hostnames so absolute redirects from that hostname are rewritten back into the module path. Leave an upstream variable unset until that product's service has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
+
+## Upstream application contract
+
+Native portal pages such as Hybrid Cyber, Academy, AI, Website Builder, E-commerce Builder, Portfolio Builder, Creative Studio, Business E-shops, Merchant Portal and the internal HR/admin workspaces are served from the ecosystem build using `/digital` aliases. The AI Engine itself remains a private backend and is not exposed as a public module route. The gateway rewrites root-relative paths in HTML, CSS, JavaScript and web manifests, injects a module-scoped `<base>` element when needed, and forwards `X-Forwarded-Prefix`, `X-Forwarded-Host` and `X-Forwarded-Proto`. Each product must still use the forwarded prefix when generating server-side absolute URLs, OAuth/payment callback URLs and dynamic redirects. WebSocket upgrades are forwarded on the same prefix. Same-origin and configured legacy-host redirects are rewritten by the gateway; cookie paths are scoped beneath the module directory and legacy cookie Domain attributes are removed. Text responses larger than 5 MB are rejected rather than passed through with broken paths.
+
+Do not mark a module migrated merely because its HTML responds. Acceptance requires:
+- page and nested-route refreshes work below the prefix;
+- CSS, JavaScript, images, fonts and downloads load without leaving `barkalmo.co.ke`;
+- API calls, uploads, authentication and callback URLs remain on the same origin;
+- cookie paths and logout work correctly;
+- WebSockets/realtime work for Community Hub and Code Studio;
+- role and tenant isolation remain enforced by the upstream product;
+- no redirects to a legacy product hostname occur, except intentional third-party identity/payment providers.
+
+## Origin allowlists prepared
+
+- Community Hub's explicit origin set now includes `https://barkalmo.co.ke` and `https://www.barkalmo.co.ke`; the merged Render deployment is live.
+- LMS School's `SCHOOL_ALLOWED_ORIGINS` has been set to those two origins in Render; its environment-change deployment must be confirmed live before module acceptance.
+
+## Rollout safety
+
+This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the built portal frontend, platform API and this gateway). The Render static site remains a preview during migration. DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
+
+No upstream environment variables are added automatically by this code change. Configure them only after the upstream has been checked and its base-path support is confirmed. At the current Render inventory check, Barkalmo DB has a staging API service and a preview static site, but no confirmed production API service; do not point `BARKALMO_MODULE_DATABASE_UPSTREAM` at staging. Keep that route unconfigured until the production DB service is identified and approved.
