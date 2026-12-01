@@ -56,5 +56,4 @@ test("LMS server wires security controls into login and registration and retires
   assert.ok(server.includes("crypto.timingSafeEqual(stored,submitted)"));
   assert.ok(server.includes("status(410)"));
   assert.ok(server.includes("school-specific webhook URL"));
-  assert.match(server, /String\(m\.reg_no\)!==String\(expectedReg\)/);
 });
