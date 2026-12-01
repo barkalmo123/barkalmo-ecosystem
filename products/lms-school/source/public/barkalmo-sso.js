@@ -1,6 +1,6 @@
 (() => {
  const button=document.getElementById("barkalmo-sso");
- const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo.co.ke/account.html";
+ const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo-ecosystem-preview.onrender.com/account.html";
  const redirectUri=location.origin+"/auth/barkalmo/callback";
  const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
  const random=()=>{const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return encode(bytes);};
