@@ -25,6 +25,31 @@ export function createPublicCompanyTeamDispatch({pool,resolveAccess}={}){
     const q=await pool.query("insert into company_public_team(role_key,display_name,job_title,department_name,sort_order,published,updated_by) values($1,$2,$3,$4,$5,$6,$7::uuid) returning id,role_key as \"roleKey\",display_name as \"displayName\",job_title as \"jobTitle\",department_name as \"departmentName\",sort_order as \"sortOrder\",published",[roleKey,displayName,jobTitle,departmentName,b.sortOrder??100,b.published??true,request.identity.subject]);
     return reply(201,{data:{member:q.rows[0]}});
    }
+   const employeeRole=request.pathname.match(/^\/v1\/admin\/company\/team\/employees\/([0-9a-f-]{36})\/role$/);
+   if(employeeRole&&request.method==="PATCH"){
+    const b=await body(request.body),roleKey=b.roleKey;
+    if(Object.keys(b).some(k=>!["roleKey","reason","expectedVersion"].includes(k))||
+       !(roleKey===null||["department_head","customer_care","system_troubleshooter"].includes(roleKey))||
+       !clean(b.reason)||clean(b.reason).length>500||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<1)
+      return reply(400,{error:{code:"INVALID_PUBLIC_TEAM_ASSIGNMENT",requestId:request.requestId}});
+    const q=await pool.query(`WITH changed AS (
+      UPDATE hr_private.employees
+         SET public_team_role_key=$1, updated_by=$2::uuid, updated_at=now(), version=version+1
+       WHERE id=$3::uuid AND version=$4
+       RETURNING id, display_name, job_title, department_id, status, public_team_role_key, version
+    ), logged AS (
+      INSERT INTO hr_private.audit_events(actor_id,action,target_id,reason,occurred_at)
+      SELECT $2::uuid, CASE WHEN $1::text IS NULL THEN 'employee.public_team_role_unassigned' ELSE 'employee.public_team_role_assigned' END,
+             id::text, $5, now()
+        FROM changed
+      RETURNING id
+    )
+    SELECT changed.id, changed.display_name AS "displayName", changed.job_title AS "jobTitle",
+           changed.department_id AS "departmentId", changed.status, changed.public_team_role_key AS "publicTeamRoleKey",
+           changed.version
+      FROM changed JOIN logged ON true`,[roleKey,request.identity.subject,employeeRole[1],b.expectedVersion,clean(b.reason)]);
+    return q.rowCount?reply(200,{data:{employee:q.rows[0]}}):reply(409,{error:{code:"EMPLOYEE_VERSION_CONFLICT_OR_NOT_FOUND",requestId:request.requestId}});
+   }
    const match=request.pathname.match(/^\/v1\/admin\/company\/team\/([0-9a-f-]{36})$/);
    if(!match)return reply(404,{error:{code:"NOT_FOUND",requestId:request.requestId}});
    if(request.method==="PATCH"){
