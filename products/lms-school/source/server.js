@@ -77,7 +77,7 @@ async function exchangeCentralBarkalmoCode({code,redirectUri,codeVerifier}){
  const secret=String(process.env.BARKALMO_SSO_CLIENT_SECRET||''),configuredRedirect=String(process.env.BARKALMO_SSO_REDIRECT_URI||'');
  if(secret.length<43||!configuredRedirect)throw Object.assign(new Error('Central Barkalmo sign-in is not configured on this LMS service.'),{status:503});
  if(redirectUri!==configuredRedirect||typeof code!=='string'||code.length<32||code.length>128||typeof codeVerifier!=='string'||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))throw Object.assign(new Error('The central sign-in response is invalid.'),{status:400});
- const base=String(process.env.BARKALMO_SSO_API_URL||'https://barkalmo-ecosystem-api.onrender.com').replace(/\\/+$/,'');
+ const rawBase=String(process.env.BARKALMO_SSO_API_URL||'https://barkalmo-ecosystem-api.onrender.com');const base=rawBase.endsWith('/')?rawBase.slice(0,-1):rawBase;
  const response=await fetch(base+'/api/sso/exchange',{method:'POST',headers:{'content-type':'application/json',authorization:'Basic '+Buffer.from('lms-school:'+secret).toString('base64')},body:JSON.stringify({code,redirectUri,codeVerifier}),signal:AbortSignal.timeout(10000)});
  const payload=await response.json().catch(()=>({}));
  if(!response.ok||!payload.data?.accountId)throw Object.assign(new Error(payload.error?.message||'Central account verification failed.'),{status:response.status>=500?503:401});
