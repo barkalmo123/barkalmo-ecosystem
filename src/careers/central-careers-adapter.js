@@ -36,7 +36,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
   if(route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies"){
-   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
+   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,approved_headcount,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
    catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
   }
   if(route?.id==="careers-admin-api"){
@@ -50,7 +50,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      return reply(200,{data:q.rows.map(row=>({...row,candidateMatch:assessCandidateVacancy(row.profile_snapshot,row.vacancy_requirements)}))});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
-     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,position_id,department_id,workforce_approved_at,version,created_at from careers_private.vacancies order by created_at desc limit 200");
+     const q=await pool.query("select id,title,department,employment_type,location,description,requirements,status,closing_at,position_id,department_id,workforce_approved_at,approved_headcount,version,created_at from careers_private.vacancies order by created_at desc limit 200");
      return reply(200,{data:q.rows});
     }
     if(req.method==="POST"&&req.pathname==="/api/admin/careers/vacancies"){
