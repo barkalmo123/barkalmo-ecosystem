@@ -8,7 +8,7 @@ const departmentRow=r=>r?Object.freeze({
 const employeeRow=r=>r?Object.freeze({
  id:r.id,accountId:r.account_id,exitCaseId:r.exit_case_id,employeeNumber:r.employee_number,positionId:r.position_id,
  hireHandoffId:r.hire_handoff_id,displayName:r.display_name,departmentId:r.department_id,
- jobTitle:r.job_title,managerEmployeeId:r.manager_employee_id,employmentType:r.employment_type,
+ jobTitle:r.job_title,publicTeamRoleKey:r.public_team_role_key??null,managerEmployeeId:r.manager_employee_id,employmentType:r.employment_type,
  status:r.status,startDate:r.start_date,effectiveAt:iso(r.effective_at),statusReason:r.status_reason,
  departmentTransferReason:r.department_transfer_reason,departmentTransferredAt:iso(r.department_transferred_at),
  departmentTransferredBy:r.department_transferred_by,version:r.version,createdAt:iso(r.created_at),
