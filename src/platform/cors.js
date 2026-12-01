@@ -1,5 +1,5 @@
 const METHODS = "GET, POST, PATCH, DELETE, OPTIONS";
-const HEADERS = "Authorization, Content-Type, X-Request-Id, Idempotency-Key";
+const HEADERS = "Authorization, Content-Type, X-Request-Id, Idempotency-Key, Cache-Control";
 const PLATFORM_ORIGINS = ["https://ecosystem.barkalmo.co.ke", "https://barkalmo-ecosystem-preview.onrender.com"];
 const RESERVED_BARKALMO_HOSTS = new Set(["www","api","ecosystem","code","admin","mail","cdn","assets","static","docs","support"]);
 function normalizeOrigin(value) {
