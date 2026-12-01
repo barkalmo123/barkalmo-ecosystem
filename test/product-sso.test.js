@@ -7,7 +7,7 @@ const verifier="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012";
 const challenge=createHash("sha256").update(verifier).digest("base64url");
 const env={
  BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB:"https://community.barkalmo.co.ke/auth/barkalmo/callback",
- BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests-that-is-long-enough-43chars-that-is-long-enough-43chars-that-is-long-enough-43chars",
+ BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://lms.barkalmo.co.ke/auth/barkalmo/callback",
  BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests-that-is-long-enough-43chars"
 };
@@ -52,6 +52,8 @@ test("rejects unregistered products, wrong secrets and malformed PKCE",async()=>
 
 test("consumes the code with a single atomic delete and rejects replay",async()=>{
  const {service,queries}=fixture();
- await service.exchange({authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
+ const input={authorization:"Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64"),code:"A".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier};
+ await service.exchange(input);
+ await assert.rejects(()=>service.exchange(input),{code:"INVALID_OR_EXPIRED_CODE"});
  assert.match(queries[0].sql,/delete from identity_private\.product_sso_authorization_codes/);
 });
