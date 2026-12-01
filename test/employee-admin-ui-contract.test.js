@@ -7,7 +7,9 @@ test("employee administration table headers align with rendered row fields",()=>
  const js=readFileSync(new URL("../src/admin/employees.js",import.meta.url),"utf8");
  const headers=html.match(/<th>[^<]+<\/th>/g)||[];
  assert.deepEqual(headers.map(value=>value.replace(/<\/?th>/g,"")),["Employee","Job title","About Us assignment","Department","Employment type","Reports to","Status","Version","Actions"]);
- assert.match(js,/reportsTo=node\("td",manager\?\.displayName\|\|"Not assigned"\)/);\n assert.match(js,/publicTeamRoleKey\|\|""/);\n assert.match(js,/\/v1\/admin\/company\/team\/employees\//);
+ assert.match(js,/reportsTo=node\("td",manager\?\.displayName\|\|"Not assigned"\)/);
+ assert.match(js,/publicTeamRoleKey\|\|""/);
+ assert.match(js,/\/v1\/admin\/company\/team\/employees\//);
  assert.match(js,/tr\.append\(name,role,publicRoleCell,department,type,reportsTo,state,version,actions\)/);
  assert.match(js,/td\.colSpan=9/);
 });
