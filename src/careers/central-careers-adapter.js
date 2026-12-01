@@ -70,9 +70,9 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     }
     const publish=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/publish$/.exec(req.pathname);
     if(req.method==="POST"&&publish){
-     const closingAt=adminBody.closingAt||null;if(closingAt&&(!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now()))return fail(400,"INVALID_CLOSING_DATE","Closing date must be in the future.");
-     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' and (position_id is null or workforce_approved_at is not null) returning id,title,status,closing_at,position_id,department_id,version",[publish[1],closingAt]);
-     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","Only a draft vacancy can be published.");return reply(200,{data:q.rows[0]});
+     const closingAt=adminBody.closingAt||null;if(!closingAt||!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now())return fail(400,"INVALID_CLOSING_DATE","A future closing date is required before publishing.");
+     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' and position_id is not null and department_id is not null and workforce_approved_at is not null and length(trim(description))>=20 and jsonb_typeof(requirements->'items')='array' and jsonb_array_length(requirements->'items')>0 returning id,title,status,closing_at,position_id,department_id,version",[publish[1],closingAt]);
+     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","The vacancy must be linked to an HR position, approved by HR, and have a description and requirements before publication.");return reply(200,{data:q.rows[0]});
     }
     const featureRoute=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/(feature|unfeature)$/.exec(req.pathname);
     if(req.method==="POST"&&featureRoute){
