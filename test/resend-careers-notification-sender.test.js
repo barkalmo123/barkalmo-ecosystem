@@ -24,8 +24,15 @@ test("Careers sender rejects invalid recipient and untrusted app origins",async(
 test("recruiter notifications link to the recruiter workspace only",async()=>{
  let sent;
  const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://barkalmo.co.ke",fetchImpl:async(url,options)=>{sent=JSON.parse(options.body);return {ok:true,json:async()=>({id:"msg_recruiter"})};}});
- await sender({to:"recruiter@example.com",subject:"New Barkalmo Careers application",textBody:"Review the new application.",workspacePath:"/careers/recruiter/"});
+ await sender({to:"recruiter@example.com",subject:"New Barkalmo Careers application",textBody:"Review the new application.",workspacePath:"/careers/recruiter/",digitalPathEnabled:true});
  assert.ok(sent.html.includes("https://barkalmo.co.ke/digital/careers/recruiter/"));
  assert.ok(sent.text.includes("https://barkalmo.co.ke/digital/careers/recruiter/"));
  await assert.rejects(()=>sender({to:"recruiter@example.com",subject:"New Barkalmo Careers application",textBody:"Review the new application.",workspacePath:"https://evil.example"}),{code:"INVALID_WORKSPACE_PATH"});
+});
+
+test("Careers notification links stay on the legacy path until the digital edge is enabled",async()=>{
+ let sent;
+ const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://ecosystem.barkalmo.co.ke",fetchImpl:async(url,options)=>{sent=JSON.parse(options.body);return {ok:true,json:async()=>({id:"msg_legacy"})};}});
+ await sender({to:"candidate@example.com",subject:"Application update",textBody:"Your application has an update.",digitalPathEnabled:false});
+ assert.ok(sent.html.includes("https://ecosystem.barkalmo.co.ke/candidate-workspace.html"));
 });
