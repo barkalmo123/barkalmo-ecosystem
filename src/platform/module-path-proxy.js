@@ -6,12 +6,14 @@ const MODULES = Object.freeze({
   "community-hub": "BARKALMO_MODULE_COMMUNITY_UPSTREAM",
   "lms-school": "BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM",
   "careers": "BARKALMO_MODULE_CAREERS_UPSTREAM",
-  "code-studio": "BARKALMO_MODULE_CODE_STUDIO_UPSTREAM",
+  "code-studio": "BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM",
   "ordering": "BARKALMO_MODULE_ORDERING_UPSTREAM",
   "rides": "BARKALMO_MODULE_ORDERING_UPSTREAM",
   "barkalmo-db": "BARKALMO_MODULE_DATABASE_UPSTREAM",
   "database": "BARKALMO_MODULE_DATABASE_UPSTREAM",
-  "family": "BARKALMO_MODULE_FAMILY_UPSTREAM"
+  "family": "BARKALMO_MODULE_FAMILY_UPSTREAM",
+  "investor-platform": "BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM",
+  "money-market": "BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM"
 });
 
 const PREFIX = "/digital/";
@@ -21,8 +23,12 @@ function moduleMatch(pathname) {
   const rest = pathname.slice(PREFIX.length);
   const slash = rest.indexOf("/");
   const id = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
-  const envKey = MODULES[id];
-  return envKey ? { id, envKey, legacyEnvKey: envKey.replace(/_UPSTREAM$/, "_LEGACY_HOSTS"), suffix: slash < 0 ? "/" : rest.slice(slash) } : null;
+  const suffix = slash < 0 ? "/" : rest.slice(slash);
+  let envKey = MODULES[id];
+  if (id === "code-studio" && (/^\\/api(?:\\/|$)/.test(suffix) || /^\\/(?:ws|socket\\.io)(?:\\/|$)/.test(suffix))) {
+    envKey = "BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM";
+  }
+  return envKey ? { id, envKey, legacyEnvKey: envKey.replace(/_UPSTREAM$/, "_LEGACY_HOSTS"), suffix } : null;
 }
 
 function joinPath(basePath, suffix) {
