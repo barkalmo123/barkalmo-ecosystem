@@ -4,7 +4,7 @@
   const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo.co.ke/account.html";
   const redirectUri=location.origin+"/auth/barkalmo/callback";
   const show=text=>{if(message){message.textContent=text;message.classList.remove("ok");}};
-  const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+  const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   const random=()=>{const bytes=new Uint8Array(32);crypto.getRandomValues(bytes);return encode(bytes);};
   async function begin(){
     if(!crypto?.subtle||!crypto?.getRandomValues)throw new Error("This browser cannot start secure sign-in. Update your browser and retry.");
