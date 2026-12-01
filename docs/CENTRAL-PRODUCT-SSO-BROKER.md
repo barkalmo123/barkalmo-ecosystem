@@ -19,12 +19,22 @@ Set these secrets/values on the central Ecosystem API service (never in browser 
 - `BARKALMO_SSO_REDIRECTS__LMS_SCHOOL`: comma-separated exact HTTPS callback URIs.
 - `BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL`: high-entropy secret, at least 32 random bytes.
 
+The Community Hub service also needs `BARKALMO_SSO_API_URL` (defaults to the current Ecosystem API Render URL), `BARKALMO_SSO_CLIENT_SECRET` (same secret as the central `COMMUNITY_HUB` value), and `BARKALMO_SSO_REDIRECT_URI` (exactly the callback URI registered above). The LMS School service needs the corresponding variables with the `LMS_SCHOOL` secret and its exact callback URI. Set the account-centre URL in each product page’s `barkalmo-account-centre` meta tag to the deployed central Account Centre URL if it is not `https://barkalmo.co.ke/account.html`.
+
 Apply migration `20261201120000_product_sso_authorization_codes.sql` to the central PostgreSQL database before enabling the endpoints. The authorization code table stores only SHA-256 hashes, expires after 90 seconds, and is consumed with one atomic DELETE. The raw code is never persisted.
 
 ## API
 
 - `POST /api/sso/authorize` — central browser session; requires `Authorization: Bearer <central Supabase access token>`. JSON: `{ "productId", "redirectUri", "codeChallenge", "state" }`.
 - `POST /api/sso/exchange` — product backend only; requires HTTP Basic credentials where username is the product ID (`community-hub` or `lms-school`). JSON: `{ "code", "redirectUri", "codeVerifier" }`. Browser-origin requests are rejected.
+
+## Product integration status
+
+- Community Hub now has a central sign-in launcher, PKCE callback, server-side code exchange, and a unique Barkalmo account ID field on its existing users. Existing local accounts are linked only after the user has authenticated locally and completed the short-lived signed link confirmation.
+- LMS School now has a central sign-in launcher, PKCE callback, server-side code exchange, and a separate `barkalmo_account_links` mapping table. School memberships, school roles and records continue to reference the original LMS user ID.
+- Both products retain their existing local login as a one-time account-linking path. Once linked, central sign-in returns the existing product session. This PR does not merge local product databases or elevate product roles.
+- Apply `products/lms-school/source/migrations/002_barkalmo_central_account_sso.sql` to the dedicated LMS Supabase project. Community Hub adds its nullable mapping column and unique index in its existing database initialization routine.
+- The account-centre URL, exact callback URI and matching high-entropy secrets must be configured before either product can sign in centrally. No product is enabled until those values and migrations are deployed.
 
 ## Security and remaining integration
 
