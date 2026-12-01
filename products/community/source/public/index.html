@@ -514,12 +514,14 @@ html[data-calm=on] #vGroups .b{animation:none}
 <form id="auth" class="auth" autocomplete="on">
   <a class="auth-logo-link" href="https://barkalmo.co.ke" aria-label="Open Barkalmo Digital Platform"><img class="auth-logo" src="/barkalmo-logo.svg" alt="Barkalmo"></a>
   <h1>Barkalmo Community</h1>
+  <button id="barkalmo-sso" type="button" class="primary">Continue with Barkalmo Account</button>
+  <p class="muted" style="text-align:center;margin:0">Use your central Barkalmo account. Existing Community accounts can be linked once below.</p>
   <div class="tabs"><button id="tLogin" type="button" class="on">Sign in</button><button id="tReg" type="button">Create account</button></div>
   <input id="user" required placeholder="Username or email" autocomplete="username">
   <input id="email" class="hidden" type="email" placeholder="Email address" autocomplete="email">
   <input id="pass" required type="password" placeholder="Password" autocomplete="current-password">
   <button id="go" type="submit" class="primary">Sign in</button>
-  <button id="barkalmo-sso" type="button" class="primary">Continue with Barkalmo Account</button>
+  
   <a id="forgot" href="#" class="u" style="text-align:center">Forgot password?</a>
   <div id="amsg" class="msg" role="status"></div>
 </form>
