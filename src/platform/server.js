@@ -30,7 +30,8 @@ import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
-import { createModulePathProxy } from "./module-path-proxy.js";
+import { createModulePathProxy, rewriteModuleText } from "./module-path-proxy.js";
+import { resolveStaticModulePath } from "./static-module-paths.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
 async function readJsonBody(req,maxBytes=16*1024){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maxBytes)throw Object.assign(new Error("Request body too large."),{status:413,code:"PAYLOAD_TOO_LARGE"});chunks.push(chunk);}try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid JSON object.");return value;}catch{throw Object.assign(new Error("A valid JSON object is required."),{status:400,code:"INVALID_JSON"});}}
@@ -42,53 +43,39 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
-const staticModuleAliases=Object.freeze({
- "/digital/hybrid-cyber":"/hybrid-cyber.html",
- "/digital/academy":"/academy.html",
- "/digital/ai":"/ai-assistant/",
- "/digital/website-builder":"/builder.html",
- "/digital/ecommerce-builder":"/store-builder.html",
- "/digital/portfolio-builder":"/portfolio-builder.html",
- "/digital/creative-studio":"/studio.html",
- "/digital/business-eshops":"/business-eshops.html",
- "/digital/merchant-portal":"/merchant-workspace.html",
- "/digital/hr-workspace":"/hr-workspace.html",
- "/digital/payroll":"/hr-workspace.html",
- "/digital/company-finance":"/finance-dashboard.html",
- "/digital/admin-control-centre":"/admin-dashboard.html",
- "/digital/team-operations":"/admin-team-operations.html",
- "/digital/admin-accounts":"/admin-accounts.html",
- "/digital/admin-permissions":"/admin-permissions.html",
- "/digital/admin-audit":"/admin-audit.html",
- "/digital/admin-organization":"/admin-organization.html",
- "/digital/admin-employees":"/admin-employees.html",
- "/digital/admin-departments":"/admin-hr-departments.html",
- "/digital/admin-employee-lifecycle":"/admin-employee-lifecycle.html",
- "/digital/admin-workforce":"/admin-workforce.html",
- "/digital/employee-self-service":"/employee-dashboard.html"
-});
-async function serveStaticFrontend(req,res){
+async function serveStaticFrontend(req,res,staticModuleRoute=null){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
  catch{return false;}
- if(pathname.startsWith("/api/")||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
- const alias=staticModuleAliases[pathname.replace(/\/$/, "")];
- if(alias)pathname=alias;
- let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
+ if(pathname.startsWith("/api/")||pathname==="/api"||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
+ const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
+ const modulePrefix=moduleRoute?.prefix||null;
+ if(moduleRoute?.kind==="api")return false;
+ if(moduleRoute)pathname=moduleRoute.targetPath;
+ let filePath=resolve(staticRoot,pathname.replace(/^\\/+/, ""));
  if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
+ let info;
  try{
-  let info=await stat(filePath);
+  info=await stat(filePath);
   if(info.isDirectory()){filePath=resolve(filePath,"index.html");info=await stat(filePath);}
   if(!info.isFile())return false;
- }catch{return false;}
+ }catch{
+  if(!moduleRoute||moduleRoute.kind!=="file"||!moduleRoute.suffix||extname(moduleRoute.suffix)||/^\\/(?:assets|images|static)\\//.test(moduleRoute.suffix))return false;
+  filePath=resolve(staticRoot,moduleRoute.entryPath.replace(/^\\/+/, ""));
+  try{info=await stat(filePath);if(info.isDirectory()){filePath=resolve(filePath,"index.html");info=await stat(filePath);}if(!info.isFile())return false;}catch{return false;}
+ }
  const extension=extname(filePath).toLowerCase();
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
- const immutable=/\/(assets|static)\//.test(pathname);
- const headers={"content-type":contentType,"content-length":String((await stat(filePath)).size),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
+ const immutable=/\\/(assets|static)\\//.test(pathname)||/\\/(assets|static)\\//.test(moduleRoute?.suffix||"");
+ let body=await readFile(filePath);
+ if(modulePrefix&&/^(text\\/html|text\\/css|text\\/javascript|application\\/(?:javascript|x-javascript|manifest\\+json))\\b/i.test(contentType)){
+  body=Buffer.from(rewriteModuleText(body.toString("utf8"),contentType,modulePrefix));
+ }
+ const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
  if(req.method==="HEAD"){res.end();return true;}
- res.end(await readFile(filePath));
+ res.end(body);
  return true;
 }
 const adapterPath=process.env.BARKALMO_PLATFORM_ADAPTER_MODULE;
@@ -177,7 +164,12 @@ try {
     }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"SSO_REQUEST_FAILED",message:status>=500?"The SSO request could not be completed.":error.message}});return;}
    }
    if(modulePathProxy.handleRequest(req,res))return;
-   if(await serveStaticFrontend(req,res))return;
+   const staticModuleRoute=resolveStaticModulePath(url.pathname);
+   if(staticModuleRoute?.kind==="api"){
+    url.pathname=staticModuleRoute.targetPath;
+    req.url=url.pathname+url.search;
+   }
+   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute))return;
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
