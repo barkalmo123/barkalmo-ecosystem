@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barkalmo Community</title>
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1d4ed8"><meta name="api-base-url" content=""><link rel="icon" type="image/svg+xml" href="/barkalmo-logo.svg">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1d4ed8"><meta name="api-base-url" content=""><meta name="barkalmo-account-centre" content="https://barkalmo-ecosystem-preview.onrender.com/account.html"><link rel="icon" type="image/svg+xml" href="/barkalmo-logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Lora:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -507,17 +507,21 @@ html[data-calm=on] #vGroups .b{animation:none}
 .call-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px;background:#10331f;color:#d1fadf;border-bottom:1px solid #1d5c3a}
 .call-banner span{flex:1;min-width:150px;font-weight:600}
 </style>
+<link rel="stylesheet" href="/barkalmo-ecosystem-theme.css">
 </head>
 <body>
 
 <form id="auth" class="auth" autocomplete="on">
   <a class="auth-logo-link" href="https://barkalmo.co.ke" aria-label="Open Barkalmo Digital Platform"><img class="auth-logo" src="/barkalmo-logo.svg" alt="Barkalmo"></a>
   <h1>Barkalmo Community</h1>
+  <button id="barkalmo-sso" type="button" class="primary">Continue with Barkalmo Account</button>
+  <p class="muted" style="text-align:center;margin:0">Use your central Barkalmo account. Existing Community accounts can be linked once below.</p>
   <div class="tabs"><button id="tLogin" type="button" class="on">Sign in</button><button id="tReg" type="button">Create account</button></div>
   <input id="user" required placeholder="Username or email" autocomplete="username">
   <input id="email" class="hidden" type="email" placeholder="Email address" autocomplete="email">
   <input id="pass" required type="password" placeholder="Password" autocomplete="current-password">
   <button id="go" type="submit" class="primary">Sign in</button>
+  
   <a id="forgot" href="#" class="u" style="text-align:center">Forgot password?</a>
   <div id="amsg" class="msg" role="status"></div>
 </form>
@@ -862,7 +866,10 @@ async function start(t) {
   if (!t) throw new Error('The server did not return a sign-in token. Please try again.');
   token = t;
   try { localStorage.setItem('bk_token', t); } catch (storageError) { console.warn('[session storage unavailable]', storageError?.message || storageError); }
-  try { me = await api('/api/me'); try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {} }
+  try { me = await api('/api/me'); try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
+    const pendingBarkalmoLink=sessionStorage.getItem('bk_sso_link_ticket');
+    if(pendingBarkalmoLink){try{await api('/api/sso/link-confirm','POST',{ticket:pendingBarkalmoLink});sessionStorage.removeItem('bk_sso_link_ticket');toast('Your Community account is now linked to your Barkalmo account. Next time, use central sign-in.');}catch(linkError){sessionStorage.removeItem('bk_sso_link_ticket');toast(linkError.message||'The Barkalmo account could not be linked.');}}
+  }
   catch (e) {
     if (isOnline() && e.status === 401) { localStorage.removeItem('bk_token'); token = ''; me = null; return say($('amsg'), 'Your session has expired. Please sign in again.'); }
     if (isOnline()) { console.error('[session restore]', e); return say($('amsg'), 'Could not verify your session because the server is unavailable. Your saved sign-in was kept; retry shortly.'); }
@@ -1629,5 +1636,6 @@ function callEvents() {
   });
 })();
 </script>
+<script src="/barkalmo-sso.js"></script>
 </body>
 </html>

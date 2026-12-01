@@ -73,10 +73,46 @@ app.post('/api/register',registrationLimit,async(q,s)=>{const{role,name,email,cl
  const normalizedEmail=email.trim().toLowerCase();
  const{error}=await db.from('users').insert({role,name:name.trim(),email:normalizedEmail,cls:typeof cls==='string'?cls.slice(0,40):null,str:typeof str==='string'?str.slice(0,40):null,child_reg:role==='parent'&&typeof child_reg==='string'?child_reg.trim().slice(0,80):null,status:'pending'});
  if(!error)mailer(normalizedEmail,'We received your registration',`Hello ${name},\\n\\nWe received your registration as ${role}${cls?' ('+cls+' '+(str||'')+')':''}. The school will review it. When it is approved you will get another email with your registration number, which is your username and your first password.\\n\\nNo action is needed until then.`);s.json({ok:!error,error:error?.message})});
+async function exchangeCentralBarkalmoCode({code,redirectUri,codeVerifier}){
+ const secret=String(process.env.BARKALMO_SSO_CLIENT_SECRET||''),configuredRedirect=String(process.env.BARKALMO_SSO_REDIRECT_URI||'');
+ if(secret.length<43||!configuredRedirect)throw Object.assign(new Error('Central Barkalmo sign-in is not configured on this LMS service.'),{status:503});
+ if(redirectUri!==configuredRedirect||typeof code!=='string'||code.length<32||code.length>128||typeof codeVerifier!=='string'||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))throw Object.assign(new Error('The central sign-in response is invalid.'),{status:400});
+ const rawBase=String(process.env.BARKALMO_SSO_API_URL||'https://barkalmo-ecosystem-api.onrender.com');const base=rawBase.endsWith('/')?rawBase.slice(0,-1):rawBase;
+ const response=await fetch(base+'/api/sso/exchange',{method:'POST',headers:{'content-type':'application/json',authorization:'Basic '+Buffer.from('lms-school:'+secret).toString('base64')},body:JSON.stringify({code,redirectUri,codeVerifier}),signal:AbortSignal.timeout(10000)});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok||!payload.data?.accountId)throw Object.assign(new Error(payload.error?.message||'Central account verification failed.'),{status:response.status>=500?503:401});
+ return String(payload.data.accountId);
+}
+app.post('/api/sso/login',loginLimit,async(q,s)=>{
+ try{
+  const accountId=await exchangeCentralBarkalmoCode({code:q.body?.code,redirectUri:q.body?.redirectUri,codeVerifier:q.body?.codeVerifier});
+  const{data:link,error:linkError}=await db.from('barkalmo_account_links').select('user_id').eq('ecosystem_account_id',accountId).maybeSingle();
+  if(linkError)throw linkError;
+  if(!link){const ticket=jwt.sign({purpose:'barkalmo-account-link',accountId},process.env.JWT_SECRET,{algorithm:'HS256',expiresIn:'5m',issuer:'barkalmo-lms-sso'});return s.status(409).json({code:'ACCOUNT_LINK_REQUIRED',ticket,message:'Sign in once with your existing LMS registration number and password to link this Barkalmo account. Your school memberships and permissions will be preserved.'});}
+  const{data:user,error:userError}=await db.from('users').select('*').eq('id',link.user_id).eq('status','approved').single();
+  if(userError||!user)return s.status(401).json({error:'The linked LMS account is unavailable. Contact your school administrator.'});
+  log(user,'central account login','');return s.json({token:sign(user),user:{...user,pw_hash:undefined}});
+ }catch(error){const status=Number.isInteger(error?.status)?error.status:503;s.status(status).json({error:status<500?error.message:'Central sign-in is temporarily unavailable.'});}
+});
+app.post('/api/sso/link-confirm',auth,async(q,s)=>{
+ let ticket;try{ticket=jwt.verify(String(q.body?.ticket||''),process.env.JWT_SECRET,{algorithms:['HS256'],issuer:'barkalmo-lms-sso'});}catch{return s.status(401).json({error:'The account-link confirmation expired. Start central sign-in again.'});}
+ if(ticket.purpose!=='barkalmo-account-link'||typeof ticket.accountId!=='string'||!ticket.accountId)return s.status(400).json({error:'The account-link confirmation is invalid.'});
+ const{data:byAccount,error:aErr}=await db.from('barkalmo_account_links').select('user_id').eq('ecosystem_account_id',ticket.accountId).maybeSingle();
+ if(aErr)return s.status(503).json({error:'Could not verify the existing account link.'});
+ if(byAccount&&byAccount.user_id!==q.u.id)return s.status(409).json({error:'That Barkalmo account is already linked to another LMS user.'});
+ const{data:byUser,error:uErr}=await db.from('barkalmo_account_links').select('ecosystem_account_id').eq('user_id',q.u.id).maybeSingle();
+ if(uErr)return s.status(503).json({error:'Could not verify the existing account link.'});
+ if(byUser&&byUser.ecosystem_account_id!==ticket.accountId)return s.status(409).json({error:'This LMS user is already linked to a different Barkalmo account.'});
+ if(!byAccount){const{error}=await db.from('barkalmo_account_links').insert({ecosystem_account_id:ticket.accountId,user_id:q.u.id});if(error)return s.status(error.code==='23505'?409:503).json({error:error.code==='23505'?'That Barkalmo account is already linked to another LMS user.':'The account link could not be saved.'});}
+ log(q.u,'linked Barkalmo account','');s.json({ok:true,linked:true});
+});
+app.get('/auth/barkalmo/callback',(q,s)=>s.sendFile(require('path').join(__dirname,'public','index.html')));
+
 app.post('/api/login',loginLimit,async(q,s)=>{const id=String(q.body?.username||q.body?.email||'').trim().slice(0,160),pw=String(q.body?.password||'');if(!id||!pw||pw.length>256)return s.status(400).json({error:'Enter your registration number or email and password.'});
  let{data:u}=await db.from('users').select('*').eq('reg_no',id.toUpperCase()).eq('status','approved').maybeSingle();
  if(!u)({data:u}=await db.from('users').select('*').eq('email',id.toLowerCase()).eq('status','approved').maybeSingle());
  if(!u||!await bcrypt.compare(pw,u.pw_hash))return s.status(401).json({error:'Wrong registration number or password'});
+ const{data:centralLink,error:centralLinkError}=await db.from('barkalmo_account_links').select('ecosystem_account_id').eq('user_id',u.id).maybeSingle();if(centralLinkError)return s.status(503).json({error:'Could not verify central account status'});if(centralLink)return s.status(403).json({code:'USE_CENTRAL_ACCOUNT',error:'This LMS account is linked to Barkalmo. Continue through the central Account Centre.'});
  log(u,'login','');s.json({token:sign(u),user:{...u,pw_hash:undefined}})});
 app.post('/api/change-password',auth,async(q,s)=>{const{current,password}=q.body;
  if(!await bcrypt.compare(current||'',q.u.pw_hash))return s.status(400).json({error:'Current password is wrong'});
