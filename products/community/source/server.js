@@ -207,7 +207,7 @@ const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 30 });
 const aiTestLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 3, standardHeaders: true, legacyHeaders: false });
 const sign = u => jwt.sign({ id: u.id, username: u.username, role: u.role }, E.JWT_SECRET, { expiresIn: '7d' });
 const clean = (s, n = 60) => String(s || '').trim().slice(0, n);
-const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e); res.status(500).json({ error: 'Server error. Please try again.' }); });
+const h = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(e => { console.error(e); const status=Number.isInteger(e?.status)&&e.status>=400&&e.status<=599?e.status:500; res.status(status).json({ error: status<500?(e.message||'The request could not be completed.'):'Server error. Please try again.' }); });
 // Access: members, the super admin (everything), and admins the super admin granted that group to. Admins do NOT get every group.
 const isMember = async (g, u) => Number.isInteger(g) && Number.isInteger(u) && !!(await one(
   `SELECT 1 FROM users x JOIN chat_groups g ON g.id=$1 WHERE x.id=$2 AND (g.is_public=true OR x.role='superadmin' OR EXISTS(SELECT 1 FROM members m WHERE m.group_id=$1 AND m.user_id=$2)
