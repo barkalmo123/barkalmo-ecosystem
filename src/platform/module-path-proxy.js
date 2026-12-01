@@ -56,12 +56,27 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
   return { ...match, upstreamBasePath, target: Object.assign(upstream, { _upstreamBasePath: upstreamBasePath, _legacyHosts: legacyHosts }) };
 }
 
+function isAlreadyModulePrefixed(path, prefix) {
+  const cleanPath = String(path || "").split(/[?#]/, 1)[0];
+  const cleanPrefix = String(prefix || "").replace(/^\/+|\/+$/g, "");
+  return cleanPath === cleanPrefix || cleanPath.startsWith(cleanPrefix + "/");
+}
+
 export function rewriteModuleText(body, contentType, prefix) {
   const type = String(contentType || "");
   if (!/^(text\/html|text\/css|text\/javascript|application\/(?:javascript|x-javascript|manifest\+json))\b/i.test(type)) return body;
-  let rewritten = String(body).replace(/([\x22\x27\x60])\/(?!\/)/g, "$1" + prefix + "/");
-  rewritten = rewritten.replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)\/(?!\/)/gi, "$1" + prefix + "/");
-  rewritten = rewritten.replace(/(\burl\(\s*)\/(?!\/)/gi, "$1" + prefix + "/");
+  let rewritten = String(body).replace(/([\x22\x27\x60])\/(?!\/)([^ \x22\x27\x60]*)/g, (match, quote, path) => {
+    if (isAlreadyModulePrefixed(path, prefix)) return match;
+    return quote + prefix + "/" + path;
+  });
+  rewritten = rewritten.replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)\/(?!\/)([^\s>]+)/gi, (match, start, path) => {
+    if (isAlreadyModulePrefixed(path, prefix)) return match;
+    return start + prefix + "/" + path;
+  });
+  rewritten = rewritten.replace(/(\burl\(\s*)\/(?!\/)([^)\s]+)/gi, (match, start, path) => {
+    if (isAlreadyModulePrefixed(path, prefix)) return match;
+    return start + prefix + "/" + path;
+  });
   if (/^text\/html\b/i.test(type) && !/<base\b/i.test(rewritten)) {
     rewritten = rewritten.replace(/<head\b[^>]*>/i, head => head + '<base href="' + prefix + '/">');
   }
