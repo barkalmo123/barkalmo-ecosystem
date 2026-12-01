@@ -14,7 +14,7 @@ if(requested==="reset"){showPanel("reset-panel");$("reset-request-form").hidden=
 const safeReturn=()=>{const value=params.get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:"/workspace.html";};
 const productSsoRequested=["client_id","redirect_uri","state","code_challenge"].some(key=>params.has(key));
 async function continueAfterAuthentication(){
- if(!productSsoRequested){await continueAfterAuthentication();return;}
+ if(!productSsoRequested){location.replace(safeReturn());return;}
  const productId=params.get("client_id"),redirectUri=params.get("redirect_uri"),state=params.get("state"),codeChallenge=params.get("code_challenge");
  if(!["community-hub","lms-school"].includes(productId)||!redirectUri||!state||!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge||"")||!/^[A-Za-z0-9_-]{16,128}$/.test(state)){notice("The product sign-in request is incomplete or invalid. Return to the product and try again.","error");return;}
  const token=await window.barkalmoAuth.getAccessToken();
