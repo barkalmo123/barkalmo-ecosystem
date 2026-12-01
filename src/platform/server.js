@@ -149,10 +149,11 @@ try {
      sendJson(res,200,{data:result});return;
     }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"SSO_REQUEST_FAILED",message:status>=500?"The SSO request could not be completed.":error.message}});return;}
    }
+   if(modulePathProxy.handleRequest(req,res))return;
+   if(await serveStaticFrontend(req,res))return;
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
-   if(modulePathProxy.handleRequest(req,res))return;
    const publicSite=await publishedWebsite(req);
    if(publicSite){res.writeHead(publicSite.status,Object.fromEntries(publicSite.headers));if(publicSite.body)Readable.fromWeb(publicSite.body).pipe(res);else res.end();return;}
    const headers=new Headers();for(const [k,v] of Object.entries(req.headers))if(typeof v==="string")headers.set(k,v);
