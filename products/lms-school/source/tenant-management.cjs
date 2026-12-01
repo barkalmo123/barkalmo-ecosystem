@@ -75,7 +75,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       const member=await membership(req,schoolId);
       if(!member) return fail(res,403,"You are not a member of this school.");
       const assigned=Array.isArray(member.permissions)?member.permissions:[];
-      if(member.role!==SUPERADMIN && assigned.length && !assigned.includes("*") && (!capability || !assigned.includes(capability))) return fail(res,403,"This action is not assigned to your school account.");
+      if(member.role!==SUPERADMIN && assigned.length && !assigned.includes("*") && (!capability || !(Array.isArray(capability)?capability:[capability]).some(x=>assigned.includes(x)))) return fail(res,403,"This action is not assigned to your school account.");
       if(member.role!==SUPERADMIN && !assigned.length && allowed.length && !allowed.includes(member.role)) return fail(res,403,"Your school role cannot perform this action.");
       const {data:school,error}=await db.from("schools").select("*").eq("id",schoolId).maybeSingle();
       if(error) throw error;
@@ -217,6 +217,22 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     const ciphertext=Buffer.concat([cipher.update(JSON.stringify(value),"utf8"),cipher.final()]);
     return {credentials_ciphertext:ciphertext.toString("base64"),credentials_iv:iv.toString("base64"),credentials_tag:cipher.getAuthTag().toString("base64"),credentials_key_version:1};
   };
+  const decryptCredentials = row => {
+    if(!row?.credentials_ciphertext||!row.credentials_iv||!row.credentials_tag)throw new Error("This school's provider credentials are not configured.");
+    const decipher=crypto.createDecipheriv("aes-256-gcm",paymentKey(),Buffer.from(row.credentials_iv,"base64"));
+    decipher.setAuthTag(Buffer.from(row.credentials_tag,"base64"));
+    const plain=Buffer.concat([decipher.update(Buffer.from(row.credentials_ciphertext,"base64")),decipher.final()]).toString("utf8");
+    const value=JSON.parse(plain);if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Stored provider credentials are invalid.");return value;
+  };
+  const settlePayment=async(schoolId,paymentId,providerReference,metadata={})=>{
+    const {data,error}=await db.rpc("confirm_school_payment",{p_school_id:schoolId,p_payment_id:paymentId,p_provider_reference:providerReference||null,p_provider_metadata:metadata});
+    if(error)throw error;return Array.isArray(data)?data[0]:data;
+  };
+  const getPaystackSecret=method=>{
+    const credentials=decryptCredentials(method);
+    if(String(credentials.provider||"").toLowerCase()!=="paystack"||typeof credentials.secret_key!=="string"||!credentials.secret_key.startsWith("sk_"))throw new Error("This method has no valid school Paystack secret key.");
+    return credentials.secret_key;
+  };
   const safePublicConfig=value=>{const allowed=new Set(["bank_name","branch","account_type","paybill_number","till_number","short_code","merchant_name","country","provider_name","collection_reference"]);const out={};if(value&&typeof value==="object"&&!Array.isArray(value))for(const [k,v] of Object.entries(value))if(allowed.has(k)&&["string","number","boolean"].includes(typeof v))out[k]=String(v).slice(0,120);return out;};
   const safePaymentMethod = row => ({
     id:row.id,method_code:row.method_code,display_name:row.display_name,account_name:row.account_name,
@@ -224,7 +240,7 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     enabled:row.enabled,public_config:safePublicConfig(row.public_config),has_credentials:Boolean(row.credentials_ciphertext),
     updated_at:row.updated_at
   });
-  app.get("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:read"),async(req,res)=>{
+  app.get("/api/schools/:schoolId/payment-methods",signedIn,tenant(["owner","school_admin","bursar"],true,["lms:payments:read","lms:payments:configure"]),async(req,res)=>{
     const {data,error}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).order("created_at");
     if(error)return fail(res,500,"Could not load school payment methods.");
     res.json({items:(data||[]).map(safePaymentMethod)});
@@ -361,5 +377,80 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
       audit(req,"delete",key,data.id); res.json({ok:true});
     });
   }
+
+  // Fee collection is tenant-isolated. Credentials are decrypted only on the server.
+  app.post("/api/schools/:schoolId/payments/initialize",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:collect"),async(req,res)=>{
+    let pending;
+    try{
+      const invoiceId=String(req.body?.invoice_id||""),methodId=String(req.body?.payment_method_id||""),email=String(req.body?.payer_email||"").trim().toLowerCase(),amount=Number(req.body?.amount);
+      if(!validUuid(invoiceId)||!validUuid(methodId)||!validEmail(email)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)return fail(res,400,"Provide a valid invoice, method, payer email and amount to two decimal places.");
+      const {data:invoice,error:ie}=await db.from("school_invoices").select("*").eq("school_id",req.school.id).eq("id",invoiceId).maybeSingle();
+      if(ie||!invoice||!["unpaid","partial"].includes(invoice.status)||amount>Number(invoice.balance)||String(invoice.currency||"KES").toUpperCase()!=="KES")return fail(res,400,"Invoice is unavailable, amount exceeds its balance, or the Paystack flow only supports KES invoices.");
+      const {data:student,error:se}=await db.from("school_students").select("id,guardian_email").eq("school_id",req.school.id).eq("id",invoice.student_id).maybeSingle();
+      if(se||!student)return fail(res,404,"Invoice student was not found in this school.");
+      if(!student.guardian_email||student.guardian_email.toLowerCase()!==email)return fail(res,403,"Payer email must match the guardian email registered for this student.");
+      const {data:method,error:me}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).eq("id",methodId).eq("enabled",true).maybeSingle();
+      if(me||!method)return fail(res,404,"Enabled payment method was not found in this school.");
+      if(method.method_code!=="online_provider")return fail(res,400,"This is a manual method. Record the received funds from the bursar portal.");
+      const secret=getPaystackSecret(method),internalReference="LMS-"+crypto.randomUUID();
+      const {data:created,error:ce}=await db.from("school_payment_records").insert({school_id:req.school.id,invoice_id:invoice.id,student_id:student.id,amount,currency:invoice.currency||method.currency||"KES",method:method.display_name,payment_method_id:method.id,reference:internalReference,status:"pending",provider_metadata:{provider:"paystack"}}).select("*").single();
+      if(ce)throw ce;pending=created;
+      const response=await fetch("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({email,amount:Math.round(amount*100),currency:created.currency,callback_url:(()=>{const u=new URL(process.env.APP_URL);u.searchParams.set("school_payment","1");u.searchParams.set("school_id",req.school.id);u.searchParams.set("payment_id",created.id);return u.toString()})(),metadata:{school_id:req.school.id,payment_id:created.id,invoice_id:invoice.id,internal_reference:internalReference}}),signal:AbortSignal.timeout(15000)});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.status!==true||!payload.data?.authorization_url||!payload.data?.reference)throw new Error(payload.message||"School Paystack initialization failed.");
+      const {error:ue}=await db.from("school_payment_records").update({provider_reference:payload.data.reference,provider_metadata:{provider:"paystack",access_code:payload.data.access_code||null}}).eq("school_id",req.school.id).eq("id",created.id);
+      if(ue)throw ue;
+      audit(req,"initialize school fee payment","school_payment_records",created.id,{invoice_id:invoice.id,method_id:method.id,amount,currency:created.currency});
+      res.status(201).json({ok:true,payment_id:created.id,reference:payload.data.reference,authorization_url:payload.data.authorization_url,amount,currency:created.currency});
+    }catch(error){if(pending?.id)await db.from("school_payment_records").update({status:"failed",provider_metadata:{failure:"initialization_failed"}}).eq("school_id",req.school.id).eq("id",pending.id);console.error("School payment initialization failed",error.message);return fail(res,400,error.message||"School payment could not be initialized.");}
+  });
+  app.post("/api/schools/:schoolId/payments/verify",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:read"),async(req,res)=>{
+    try{
+      const id=String(req.body?.payment_id||"");if(!validUuid(id))return fail(res,400,"A valid payment ID is required.");
+      const {data:p,error}=await db.from("school_payment_records").select("*").eq("school_id",req.school.id).eq("id",id).maybeSingle();
+      if(error||!p)return fail(res,404,"Payment not found in this school.");
+      if(p.status==="paid")return res.json({ok:true,already_confirmed:true,amount:Number(p.amount)});
+      const {data:m}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).eq("id",p.payment_method_id).maybeSingle();
+      if(!m||m.method_code!=="online_provider"||!p.provider_reference)return fail(res,409,"Provider reference is not available.");
+      const response=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(p.provider_reference),{headers:{Authorization:"Bearer "+getPaystackSecret(m)},signal:AbortSignal.timeout(12000)});
+      const payload=await response.json().catch(()=>({})),d=payload.data;
+      if(!response.ok||payload.status!==true||d?.status!=="success"||d.currency!==p.currency||d.amount!==Math.round(Number(p.amount)*100))return fail(res,400,"Provider has not confirmed the exact invoice amount.");
+      if(String(d.metadata?.school_id)!==req.school.id||String(d.metadata?.payment_id)!==p.id)return fail(res,403,"Payment metadata does not match this school's invoice.");
+      const result=await settlePayment(req.school.id,p.id,d.reference,{provider:"paystack",channel:d.channel||null});
+      audit(req,"verify school fee payment","school_payment_records",p.id,{reference:d.reference});res.json({ok:true,settlement:result,amount:Number(p.amount)});
+    }catch(error){console.error("School payment verification failed",error.message);return fail(res,400,"School payment could not be verified.");}
+  });
+  app.post("/api/webhooks/schools/paystack/:schoolId/:methodId",async(req,res)=>{
+    try{
+      if(!req.rawBody||!validUuid(req.params.schoolId)||!validUuid(req.params.methodId))return res.sendStatus(400);
+      const {data:m,error}=await db.from("school_payment_methods").select("*").eq("school_id",req.params.schoolId).eq("id",req.params.methodId).maybeSingle();
+      if(error||!m||m.method_code!=="online_provider")return res.sendStatus(404);
+      const signature=String(req.headers["x-paystack-signature"]||""),expected=crypto.createHmac("sha512",getPaystackSecret(m)).update(req.rawBody).digest("hex");
+      if(!constantTimeStringEqual(signature,expected))return res.sendStatus(401);
+      const event=req.body||{},d=event.data||{},meta=d.metadata||{};if(event.event!=="charge.success")return res.sendStatus(200);
+      if(d.status!=="success"||!d.reference||d.currency!=="KES"||!Number.isSafeInteger(d.amount))return res.sendStatus(400);
+      const {data:p,error:pe}=await db.from("school_payment_records").select("*").eq("school_id",req.params.schoolId).eq("payment_method_id",m.id).eq("provider_reference",d.reference).maybeSingle();
+      if(pe||!p||String(meta.school_id)!==req.params.schoolId||String(meta.payment_id)!==p.id||d.amount!==Math.round(Number(p.amount)*100)||d.currency!==p.currency)return res.sendStatus(400);
+      await settlePayment(req.params.schoolId,p.id,d.reference,{provider:"paystack",channel:d.channel||null});return res.sendStatus(200);
+    }catch(error){console.error("School Paystack webhook rejected",error.message);return res.sendStatus(400);}
+  });
+  app.post("/api/schools/:schoolId/payments/record",signedIn,tenant(["owner","school_admin","bursar"],true,"lms:payments:record"),async(req,res)=>{
+    try{
+      const invoiceId=String(req.body?.invoice_id||""),methodId=String(req.body?.payment_method_id||""),amount=Number(req.body?.amount),reference=String(req.body?.reference||"").trim().slice(0,160);
+      if(!validUuid(invoiceId)||!validUuid(methodId)||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100)return fail(res,400,"Provide a valid invoice, method and amount.");
+      const {data:i,error:ie}=await db.from("school_invoices").select("*").eq("school_id",req.school.id).eq("id",invoiceId).maybeSingle();
+      if(ie||!i||!["unpaid","partial"].includes(i.status)||amount>Number(i.balance))return fail(res,400,"Invoice unavailable or amount exceeds its balance.");
+      const {data:m,error:me}=await db.from("school_payment_methods").select("*").eq("school_id",req.school.id).eq("id",methodId).eq("enabled",true).maybeSingle();
+      if(me||!m||m.method_code==="online_provider")return fail(res,400,"Choose an enabled manual method belonging to this school.");
+      const {data:p,error:pe}=await db.from("school_payment_records").insert({school_id:req.school.id,invoice_id:i.id,student_id:i.student_id,amount,currency:i.currency||m.currency||"KES",method:m.display_name,payment_method_id:m.id,reference:reference||"MAN-"+crypto.randomUUID(),status:"pending",provider_metadata:{channel:"manual",recorded_by:req.u.id}}).select("*").single();
+      if(pe)throw pe;const result=await settlePayment(req.school.id,p.id,p.reference,{channel:"manual",recorded_by:req.u.id});
+      audit(req,"record manual school fee payment","school_payment_records",p.id,{invoice_id:i.id,method_id:m.id,amount,reference:p.reference});res.status(201).json({ok:true,payment:p,settlement:result});
+    }catch(error){console.error("Manual school payment record failed",error.message);return fail(res,400,"Manual payment could not be recorded. Check invoice balance and receipt reference.");}
+  });
+  app.get("/api/schools/:schoolId/payments",signedIn,tenant(["owner","school_admin","bursar","auditor"],true,["lms:payments:read","lms:payments:configure"]),async(req,res)=>{
+    const {data,error}=await db.from("school_payment_records").select("id,invoice_id,student_id,amount,currency,method,reference,provider_reference,status,paid_at,created_at").eq("school_id",req.school.id).order("created_at",{ascending:false}).limit(250);
+    if(error)return fail(res,500,"Could not load school payment records.");res.json({items:data||[]});
+  });
+
 }
 module.exports={mountSchoolManagementRoutes,RESOURCES};
