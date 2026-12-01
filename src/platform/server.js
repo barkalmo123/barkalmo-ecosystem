@@ -44,7 +44,7 @@ async function serveStaticFrontend(req,res){
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
  catch{return false;}
  if(pathname.startsWith("/api/")||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
- let filePath=resolve(staticRoot,`.\u0024{pathname.replace(/^\\/+/, "")}`);
+ let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
  if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
  try{
   let info=await stat(filePath);
@@ -53,7 +53,7 @@ async function serveStaticFrontend(req,res){
  }catch{return false;}
  const extension=extname(filePath).toLowerCase();
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
- const immutable=/\\/(assets|static)\\//.test(pathname);
+ const immutable=/\/(assets|static)\//.test(pathname);
  const headers={"content-type":contentType,"content-length":String((await stat(filePath)).size),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
  if(req.method==="HEAD"){res.end();return true;}
