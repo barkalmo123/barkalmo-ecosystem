@@ -14,6 +14,7 @@ test("invitation delivery links point to the built acceptance page and preserve 
   sealer:{open:({envelope,accountId,invitationId})=>{assert.deepEqual(envelope,{sealed:true});assert.equal(accountId,"account-1");assert.equal(invitationId,"invite-1");return "a".repeat(43);}},
   sender:async message=>{delivered=message;},
   appUrl:"https://barkalmo.co.ke",
+  digitalPathEnabled:true,
   clock:()=>new Date("2026-11-26T10:00:00.000Z")
  });
  const result=await worker.runOnce();
