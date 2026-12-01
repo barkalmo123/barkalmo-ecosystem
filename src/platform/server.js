@@ -29,8 +29,11 @@ import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-d
 import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
+import { createProductSsoService } from "../auth/product-sso.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
+async function readJsonBody(req,maxBytes=16*1024){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maxBytes)throw Object.assign(new Error("Request body too large."),{status:413,code:"PAYLOAD_TOO_LARGE"});chunks.push(chunk);}try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid JSON object.");return value;}catch{throw Object.assign(new Error("A valid JSON object is required."),{status:400,code:"INVALID_JSON"});}}
+function sendJson(res,status,payload,origin=null,cors=null){let response=new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});if(origin&&cors)response=cors.apply(response,origin);res.writeHead(response.status,Object.fromEntries(response.headers));res.end(JSON.stringify(payload));}
 const staticMimeTypes={
  ".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",
  ".mjs":"text/javascript; charset=utf-8",".json":"application/json; charset=utf-8",".svg":"image/svg+xml",
@@ -69,6 +72,7 @@ const cors=createCorsPolicy({publicAppUrl:process.env.BARKALMO_PUBLIC_APP_URL,al
 try {
  const adapters=await imported.createPlatformAdapters({pool,env:process.env});
  validatePlatformAdapters(adapters);
+ const productSso=createProductSsoService({pool,authenticate:adapters.authenticate,env:process.env});
  let careersNotificationLoop=null;
  let commerceNotificationLoop=null;
  let commerceChannelDeliveryLoop=null;
@@ -128,6 +132,21 @@ try {
   const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
   if(req.method==="OPTIONS"){const preflight=cors.preflight(requestOrigin);if(preflight){res.writeHead(preflight.status,Object.fromEntries(preflight.headers));res.end();}else{res.writeHead(403,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"ORIGIN_NOT_ALLOWED"}}));}return;}
   try {
+   if(req.method==="POST"&&(url.pathname==="/api/sso/authorize"||url.pathname==="/api/sso/exchange")){
+    if(url.pathname==="/api/sso/authorize"&&requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}});return;}
+    if(url.pathname==="/api/sso/exchange"&&requestOrigin){sendJson(res,403,{error:{code:"SERVER_TO_SERVER_ONLY"}});return;}
+    try{
+     const body=await readJsonBody(req);
+     if(url.pathname==="/api/sso/authorize"){
+      const match=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+      if(!match){sendJson(res,401,{error:{code:"AUTHENTICATION_REQUIRED"}});return;}
+      const result=await productSso.authorize({accessToken:match[1],productId:body.productId,redirectUri:body.redirectUri,codeChallenge:body.codeChallenge,state:body.state});
+      sendJson(res,200,{data:result},requestOrigin,cors);return;
+     }
+     const result=await productSso.exchange({authorization:String(req.headers.authorization||""),code:body.code,redirectUri:body.redirectUri,codeVerifier:body.codeVerifier});
+     sendJson(res,200,{data:result});return;
+    }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"SSO_REQUEST_FAILED",message:status>=500?"The SSO request could not be completed.":error.message}});return;}
+   }
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
