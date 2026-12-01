@@ -5,7 +5,7 @@ import {createResendCareersNotificationSender} from "../src/careers/resend-caree
 test("Careers sender escapes untrusted candidate content and sends through Resend",async()=>{
  let sent;
  const sender=createResendCareersNotificationSender({apiKey:"re_test_key_123456789",from:"Barkalmo <careers@barkalmo.co.ke>",appUrl:"https://barkalmo.co.ke",fetchImpl:async(url,options)=>{sent={url,options};return {ok:true,json:async()=>({id:"msg_123"})};}});
- const result=await sender({to:"candidate@example.com",displayName:"<script>alert(1)</script>",subject:"Interview scheduled",textBody:"Interview details\n<script>unsafe</script>"});
+ const result=await sender({digitalPathEnabled:true,to:"candidate@example.com",displayName:"<script>alert(1)</script>",subject:"Interview scheduled",textBody:"Interview details\n<script>unsafe</script>"});
  assert.equal(result.messageId,"msg_123");
  const payload=JSON.parse(sent.options.body);
  assert.equal(sent.url,"https://api.resend.com/emails");
