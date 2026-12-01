@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {Script} from "node:vm";
+
+const files=[
+ "products/community/source/server.js",
+ "products/community/source/public/barkalmo-sso.js",
+ "products/lms-school/source/server.js",
+ "products/lms-school/source/public/barkalmo-sso.js",
+ "products/lms-school/source/public/api.js"
+];
+
+test("Community and LMS SSO scripts and server adapters parse as JavaScript",()=>{
+ for(const file of files){const source=readFileSync(new URL("../"+file,import.meta.url),"utf8");assert.doesNotThrow(()=>new Script(source,{filename:file}),file);}
+});
+
+test("Community and LMS SSO preserve product-local account and role ownership",()=>{
+ const community=readFileSync(new URL("../products/community/source/server.js",import.meta.url),"utf8");
+ const lms=readFileSync(new URL("../products/lms-school/source/server.js",import.meta.url),"utf8");
+ const lmsMigration=readFileSync(new URL("../products/lms-school/source/migrations/002_barkalmo_central_account_sso.sql",import.meta.url),"utf8");
+ assert.match(community,/barkalmo_account_id/);
+ assert.match(community,/auth\.account\.link/);
+ assert.match(lms,/barkalmo_account_links/);
+ assert.match(lms,/barkalmo-lms-sso/);
+ assert.match(lmsMigration,/references public\.users\(id\)/);
+ assert.doesNotMatch(community,/lower\(email\).*barkalmo_account_id/);
+});
+
+test("both products launch PKCE SSO only through the central Account Centre",()=>{
+ for(const file of ["products/community/source/public/barkalmo-sso.js","products/lms-school/source/public/barkalmo-sso.js"]){
+  const source=readFileSync(new URL("../"+file,import.meta.url),"utf8");
+  assert.match(source,/code_challenge/);
+  assert.match(source,/state/);
+  assert.match(source,/auth\/barkalmo\/callback/);
+  assert.match(source,/ACCOUNT_LINK_REQUIRED/);
+ }
+});
