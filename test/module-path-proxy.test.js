@@ -13,7 +13,7 @@ test("module paths resolve to configured upstreams while preserving nested paths
 });
 
 test("unknown paths are not captured and missing upstreams fail closed", () => {
-  assert.equal(resolveModuleTarget("/digital/not-a-module").id, undefined);
+  assert.equal(resolveModuleTarget("/digital/not-a-module"), null);
   const route = resolveModuleTarget("/digital/community", "", {});
   assert.equal(route.unavailable, true);
   assert.equal(route.target, null);
