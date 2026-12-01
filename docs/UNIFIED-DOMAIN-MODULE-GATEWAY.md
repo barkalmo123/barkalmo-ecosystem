@@ -1,0 +1,37 @@
+# Unified-domain module gateway
+
+The platform API can mount independently deployed product services below the public `/digital/<module>` route space. The browser-facing URL remains on `barkalmo.co.ke`; Render service URLs are upstream-only implementation details and must not be rendered as public navigation links.
+
+## Supported route prefixes
+
+| Public path | Render environment variable | Product |
+|---|---|---|
+| `/digital/community/` | `BARKALMO_MODULE_COMMUNITY_UPSTREAM` | Community Hub |
+| `/digital/lms-school/` | `BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM` | LMS School |
+| `/digital/careers/` | `BARKALMO_MODULE_CAREERS_UPSTREAM` | Careers |
+| `/digital/code-studio/` | `BARKALMO_MODULE_CODE_STUDIO_UPSTREAM` | Code Studio |
+| `/digital/ordering/` and `/digital/rides/` | `BARKALMO_MODULE_ORDERING_UPSTREAM` | Ordering and ride booking |
+| `/digital/barkalmo-db/` and `/digital/database/` | `BARKALMO_MODULE_DATABASE_UPSTREAM` | Independent Barkalmo DB |
+| `/digital/family/` | `BARKALMO_MODULE_FAMILY_UPSTREAM` | Barkalmo Family System |
+| `/digital/ai/` | `BARKALMO_MODULE_AI_UPSTREAM` | Barkalmo AI Engine |
+
+Set each value to the corresponding service's HTTPS origin in the ecosystem API service environment. Leave a variable unset until that product's upstream has been confirmed healthy and compatible. The proxy fails closed with a structured 503 response when an upstream is not configured; it does not silently redirect the visitor to another hostname.
+
+## Upstream application contract
+
+Every upstream must support a configurable base path. The gateway forwards `X-Forwarded-Prefix`, `X-Forwarded-Host` and `X-Forwarded-Proto`; each product must use these when generating asset URLs, API URLs, redirects, callback URLs and service-worker scopes. WebSocket upgrades are forwarded on the same prefix. Same-origin redirects and cookie paths are rewritten by the gateway, and legacy cookie Domain attributes are removed.
+
+Do not mark a module migrated merely because its HTML responds. Acceptance requires:
+- page and nested-route refreshes work below the prefix;
+- CSS, JavaScript, images, fonts and downloads load without leaving `barkalmo.co.ke`;
+- API calls, uploads, authentication and callback URLs remain on the same origin;
+- cookie paths and logout work correctly;
+- WebSockets/realtime work for Community Hub and Code Studio;
+- role and tenant isolation remain enforced by the upstream product;
+- no redirects to a legacy product hostname occur, except intentional third-party identity/payment providers.
+
+## Rollout safety
+
+This gateway is a migration bridge, not permission to remove the product deployments. Keep existing Render services, databases, storage and custom domains available until the relevant route passes acceptance tests and data/authentication parity is verified. The production custom domain must ultimately route to the ecosystem API service (which serves the platform API and this gateway). DNS/custom-domain changes are a separate cutover step and must not be made before the path tests pass.
+
+No upstream environment variables are added automatically by this code change. Configure them only after the upstream has been checked and its base-path support is confirmed.
