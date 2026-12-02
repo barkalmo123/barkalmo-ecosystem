@@ -1,7 +1,7 @@
 (() => {
   const button=document.getElementById("barkalmo-sso");
   const message=document.getElementById("amsg");
-  const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo-ecosystem-preview.onrender.com/account.html";
+  const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||new URL("../account.html",document.baseURI).href;
   const redirectUri=location.origin+"/auth/barkalmo/callback";
   const show=text=>{if(message){message.textContent=text;message.classList.remove("ok");}};
   const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
@@ -29,7 +29,7 @@
     }
     try{
       show("Verifying your Barkalmo account…");
-      const response=await fetch(API_BASE_URL+"/api/sso/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,redirectUri:tx.redirectUri,codeVerifier:tx.verifier})});
+      const response=await fetch(new URL("/api/sso/login",document.baseURI).href,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,redirectUri:tx.redirectUri,codeVerifier:tx.verifier})});
       const result=await response.json().catch(()=>({}));
       sessionStorage.removeItem("bk_sso_transaction");
       history.replaceState(null,"","/");
