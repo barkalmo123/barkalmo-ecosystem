@@ -106,7 +106,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   get:({requestId})=>get("workplace_request",requestId),
   listForEmployee:({employeeId,limit=100})=>list("workplace_request",{employeeId,limit}),
   listForDepartments:({departmentId=null,departmentIds=null,status=null,limit=100})=>list("workplace_request",{departmentId,departmentIds,status,limit}),
-  review:({requestId,expectedVersion,...patch})=>update("workplace_request",requestId,expectedVersion,{...patch,status:patch.decision})
+  review:({requestId,expectedVersion,...patch})=>update("workplace_request",requestId,expectedVersion,patch)
  };
  const teamWorkRepository={
   create:({workItem})=>insert("team_work_item",{...workItem,departmentId:workItem.departmentId,status:workItem.status??"todo"}),
