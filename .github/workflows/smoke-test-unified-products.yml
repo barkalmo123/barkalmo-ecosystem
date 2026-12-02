@@ -48,6 +48,7 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/community/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/careers/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analysis-classroom/"
