@@ -1,6 +1,6 @@
-import modules from "../../config/ecosystem-modules.json";
-import services from "../../config/services.example.json";
-import courses from "../../config/courses.example.json";
+import modules from "../../config/ecosystem-modules.json" with { type: "json" };
+import services from "../../config/services.example.json" with { type: "json" };
+import courses from "../../config/courses.example.json" with { type: "json" };
 import {createHmac} from "node:crypto";
 
 const text=value=>typeof value==="string"&&value.trim().length>0;
