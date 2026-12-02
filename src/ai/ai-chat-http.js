@@ -4,14 +4,15 @@ export function createAiChatDispatch({client,pool,helpResponder}={}){
  if(typeof helpResponder!=="function"||!pool||typeof pool.query!=="function")throw new TypeError("Ecosystem Help responder and shared pricing database are required.");
  return async function dispatch(route,request){
   if(route?.id!=="ai-chat"||route.productId!=="barkalmo-ai"||request.method!=="POST"||request.pathname!=="/api/ai/chat")return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request?.requestId}});
-  const accountId=request.identity?.subject;if(!text(accountId))return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+  const accountId=request.identity?.subject||null;
   let payload;try{payload=JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
   if(!text(payload.message)||payload.message.trim().length>8000)return reply(400,{error:{code:"INVALID_MESSAGE",requestId:request.requestId}});
   const allowed=["assistant","code-studio","careers","community","admin","barkalmo-db"];if(!allowed.includes(payload.product))return reply(400,{error:{code:"INVALID_AI_PRODUCT_SCOPE",requestId:request.requestId}});
   if(payload.product==="assistant"){
-   try{const result=await helpResponder({userId:accountId,message:payload.message.trim()});return reply(200,{data:{...result,product:"assistant",provider:"ecosystem-knowledge",model:"catalogue-search",fallback_used:false,request_id:request.requestId||null}});}
+   try{const result=await helpResponder({message:payload.message.trim()});return reply(200,{data:{...result,product:"assistant",provider:"ecosystem-knowledge",model:"catalogue-search",fallback_used:false,request_id:request.requestId||null}});}
    catch{return reply(503,{error:{code:"ECOSYSTEM_KNOWLEDGE_UNAVAILABLE",message:"The Barkalmo service directory is temporarily unavailable. Please contact Customer Care.",requestId:request.requestId}});}
   }
+  if(!accountId)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   if(!client||typeof client.chat!=="function")return reply(503,{error:{code:"AI_UNAVAILABLE",message:"This AI service is temporarily unavailable.",requestId:request.requestId}});
   if(payload.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to send this message to the independent Barkalmo AI service.",requestId:request.requestId}});
   const pricingKey=payload.product==="code-studio"?"ai.code-assistance":null;
