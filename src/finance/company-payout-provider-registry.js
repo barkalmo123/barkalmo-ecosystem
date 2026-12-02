@@ -43,7 +43,7 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
     const adapter=adapters.get(rail);
     let configured=false;
     if(adapter){try{configured=(await adapter.healthCheck())?.configured===true;}catch{}}
-    out[rail]=Object.freeze({provider:cfg.id,label:cfg.label,status:adapter?(configured?"adapter_loaded":"provider_not_ready"):"not_connected",liveTransfersEnabled:liveEnabled&&configured,detail:failures.get(rail)||(configured?"Adapter contract and provider health check passed. Production transfers remain gated by the global live-transfer flag.":"Provider adapter is loaded but its provider health check is not ready.")});
+    out[rail]=Object.freeze({provider:cfg.id,label:cfg.label,status:adapter?(configured?"adapter_loaded":"provider_not_ready"):"not_connected",liveTransfersEnabled:liveEnabled&&configured&&adapter&&((await adapter.healthCheck())?.transfersEnabled===true),detail:failures.get(rail)||(configured?"Adapter contract and provider health check passed. Production transfers remain gated by the global live-transfer flag.":"Provider adapter is loaded but its provider health check is not ready.")});
    }
    return Object.freeze(out);
   },
