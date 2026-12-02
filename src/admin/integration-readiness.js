@@ -50,6 +50,6 @@ export function createIntegrationReadinessDispatch({env=process.env,resolveAcces
   const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
   if(!caps.includes("admin:integrations:manage"))return new Response(JSON.stringify({error:{code:"FORBIDDEN"}}),{status:403,headers:{"content-type":"application/json","cache-control":"no-store"}});
   const paymentReadiness=await getPaymentReadiness();
-  return new Response(JSON.stringify({data:getIntegrationReadiness(env),paymentReadiness,generatedAt:new Date().toISOString(),disclaimer:"Configuration presence only; this report does not make live provider, database or upstream network requests."}),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+  return new Response(JSON.stringify({data:getIntegrationReadiness(env),paymentReadiness,generatedAt:new Date().toISOString(),disclaimer:"Product connector rows report configuration presence only. Payment readiness also inspects central payout schema presence; it does not test live provider connectivity or initiate transfers."}),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
  };
 }
