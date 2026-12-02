@@ -91,6 +91,10 @@ export function createWebsiteBuilderDispatch({pool,idFactory=randomUUID,now,asse
     const body=parseBody(req.body);const slug=body?.slug;
     if(typeof slug!=="string"||!/^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(slug)||["www","api","admin","mail","ftp","sites","builder","support","status"].includes(slug))return fail(400,"INVALID_SITE_SLUG","Choose a lowercase subdomain using letters, numbers and hyphens.");
     const project=await service.get(identity,projectId);if(!project)return fail(404,"PROJECT_NOT_FOUND","Project not found.");
+    const publishPricing=await pool.query("select pricing_mode,active from billing_private.service_pricing where service_key='builder.website-plan' limit 1");
+    const publishPlan=publishPricing.rows[0];
+    if(!publishPlan||!publishPlan.active||publishPlan.pricing_mode==="unset")return fail(409,"WEBSITE_PLAN_NOT_CONFIGURED","The administrator has not configured an active website-builder plan yet.");
+    if(publishPlan.pricing_mode!=="free")return fail(publishPlan.pricing_mode==="fixed"?402:409,"WEBSITE_PLAN_NOT_AVAILABLE","Publishing requires an eligible plan or authorized payment. No charge has been made.");
     try{
      const saved=await pool.query(`with publication as (
       insert into builder.website_publications (project_id,owner_account_id,site_slug,published_version,published_at,updated_at)
