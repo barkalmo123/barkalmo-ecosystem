@@ -25,7 +25,7 @@ export function createPostgresDepartmentServicePaymentsRepository({pool}={}){
    if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Invalid payment list limit.");
    if(departmentIds!==null&&(!Array.isArray(departmentIds)||!departmentIds.length||departmentIds.some(x=>typeof x!=="string"||!x.trim())))fail("INVALID_DEPARTMENT_SCOPE","Department scope must contain valid department IDs.");
    const r=range(from,to);
-   const q=await pool.query(`select ${columns} from hr_private.department_service_payments where payment_status='confirmed' and ($1::text[] is null or department_id=any($1::text[])) and ($2::timestamptz is null or paid_at >= $2) and ($3::timestamptz is null or paid_at <= $3) order by paid_at desc limit $4`,[departmentIds,r.from,r.to,limit]);
+   const q=await query(pool,`select ${columns} from hr_private.department_service_payments where payment_status='confirmed' and ($1::text[] is null or department_id=any($1::text[])) and ($2::timestamptz is null or paid_at >= $2) and ($3::timestamptz is null or paid_at <= $3) order by paid_at desc limit $4`,[departmentIds,r.from,r.to,limit]);
    return q.rows;
   }
  });
