@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createDepartmentManagerDispatch} from "../src/hr/department-manager-http.js";
+import {departmentManagerRoutes} from "../src/gateway/department-manager-routes.js";
+import {ecosystemRoutes,ecosystemDispatcherMap,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
+const route=departmentManagerRoutes.find(x=>x.id==="hr-manager-daily-payments");
+const request=(search="")=>({identity:{subject:"hod-account"},pathname:"/v1/hr/manager/daily-payments",method:"GET",search,requestId:"r1"});
+test("HOD daily payments route is registered in the unified gateway",()=>{assert.ok(route);assert.ok(ecosystemRoutes.some(x=>x.id===route.id));assert.equal(ecosystemDispatcherMap[route.id],"hrDepartmentManager");assert.deepEqual(validateEcosystemRoutes(),[]);});
+test("HOD daily payments endpoint uses trusted department payment service",async()=>{let args;const dispatch=createDepartmentManagerDispatch({operations:{},departmentPayments:{departmentDailyPayments:async x=>(args=x,{payments:[],totals:[]})}});const res=await dispatch(route,request("departmentId=d1&limit=20"));assert.equal(res.status,200);assert.equal(args.actor.accountId,"hod-account");assert.equal(args.departmentId,"d1");assert.equal(args.limit,20);});
+test("HOD daily payments endpoint fails closed when unconfigured",async()=>{const dispatch=createDepartmentManagerDispatch({operations:{}});const res=await dispatch(route,request());assert.equal(res.status,503);});
+test("HOD daily payments rejects unknown query parameters",async()=>{const dispatch=createDepartmentManagerDispatch({operations:{},departmentPayments:{departmentDailyPayments:async()=>({})}});const res=await dispatch(route,request("employeeId=someone-else"));assert.equal(res.status,400);});
