@@ -24,6 +24,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  const resolver=beneficiaryResolver;
  let privateKey=null;
  try{if(text(privateKeyPem))privateKey=createPrivateKey(privateKeyPem.replaceAll("\\n","\n"));}catch{}
+ const verificationConfigured=[apiKey,merchantCode,consumerSecret].every(text)&&Boolean(privateKey);
  const configured=[apiKey,merchantCode,consumerSecret,sourceAccount,sourceName].every(text)&&Boolean(privateKey)&&typeof resolver?.resolve==="function";
  let token=null,tokenExpiresAt=0;
  const signed=value=>signBytes("RSA-SHA256",Buffer.from(value,"utf8"),privateKey).toString("base64");
@@ -50,6 +51,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
   async healthCheck(){
    return Object.freeze({configured,transfersEnabled:configured&&env.BARKALMO_COMPANY_PAYOUTS_LIVE_ENABLED==="true"&&env.BARKALMO_EQUITY_JENGA_LIVE_ACK==="I_UNDERSTAND_REAL_MONEY"&&mode==="live"});
   },
+  async verificationHealthCheck(){return Object.freeze({configured:verificationConfigured,transfersEnabled:false});},
   async initiate(input){
    if(!configured)fail("EQUITY_NOT_CONFIGURED","Equity Jenga corporate API configuration is incomplete.");
    const beneficiary=await resolver.resolve({token:input.beneficiaryToken});
