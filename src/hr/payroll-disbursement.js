@@ -6,7 +6,7 @@ export function createPayrollDisbursementBridge({payrollRepository,destinationRe
   async requestApprovedPayroll({actor,payrollId,reason,idempotencyKey}={}){
    if(!txt(payrollId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_PAYROLL_DISBURSEMENT","Payroll, reason and idempotency key are required.");
    const draft=await payrollRepository.get({payrollId});
-   if(!draft||draft.status!=="approved"||!Array.isArray(draft.entries)||draft.entries.length===0)fail("PAYROLL_NOT_APPROVED","Only a reviewed, approved payroll draft can be sent for payment authorization.");
+   if(!draft||draft.status!=="pending_approval"||!Array.isArray(draft.entries)||draft.entries.length===0)fail("PAYROLL_NOT_APPROVED","Only a reviewed payroll draft submitted for finance processing can be sent for final payment authorization.");
    const results=[];
    for(const entry of draft.entries){
     if(!txt(entry.employeeId)||!txt(entry.departmentId)||!Number.isSafeInteger(entry.netMinor)||entry.netMinor<=0||!/^[A-Z]{3}$/.test(entry.currency??""))fail("PAYROLL_ENTRY_INVALID","Payroll contains an invalid employee payment entry.");
