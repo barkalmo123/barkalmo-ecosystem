@@ -3,7 +3,7 @@ const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:H})
 const object=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const text=v=>typeof v==="string"&&v.trim().length>0;
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(Error("JSON body required"),{code:"INVALID_BODY"});let x;try{x=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(Error("Malformed JSON"),{code:"INVALID_BODY"});}if(!object(x))throw Object.assign(Error("Object body required"),{code:"INVALID_BODY"});return x;}
-const errors={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DISBURSEMENT_REQUEST:400,SOURCE_NOT_APPROVED:409,INVALID_QUERY:400,INVALID_DISBURSEMENT_DECISION:400,DISBURSEMENT_CONFLICT:409,SEGREGATION_OF_DUTIES:403,PROVIDER_REFERENCE_CONFLICT:409,PROVIDER_RESPONSE_INVALID:502};
+const errors={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DISBURSEMENT_REQUEST:400,SOURCE_NOT_APPROVED:409,INVALID_QUERY:400,INVALID_DISBURSEMENT_DECISION:400,DISBURSEMENT_CONFLICT:409,SEGREGATION_OF_DUTIES:403,PROVIDER_REFERENCE_CONFLICT:409,PROVIDER_RESPONSE_INVALID:502,BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE:503,BENEFICIARY_TOKEN_DECRYPTION_FAILED:503};
 export function createCompanyDisbursementDispatch({service}={}){
  if(!service)throw new TypeError("Company disbursement service is required.");
  return async(route,req)=>{
