@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {generateKeyPairSync} from "node:crypto";
 import {createCompanyPayoutAdapter} from "../src/finance/equity-jenga-payout-adapter.js";
+import {createCompanyPayoutProviderRegistry} from "../src/finance/company-payout-provider-registry.js";
 
 function setup(fetchImpl){
  const {privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
@@ -35,4 +36,32 @@ test("Equity Jenga adapter only verifies paid state after querying transaction d
 test("Equity Jenga adapter rejects pending transaction status as settlement evidence",async()=>{
  const adapter=await setup(async(url)=>url.endsWith("/authenticate/merchant")?json({accessToken:"uat-token",expiresIn:900}):json({status:true,code:0,data:{state:"Pending",amount:1250.5,transactionReference:"12345678901234567",dateCreated:"2026-12-02 10:00:00"}}));
  await assert.rejects(()=>adapter.verifyCallback({rawBody:new TextEncoder().encode(JSON.stringify({reference:"12345678901234567"})),headers:{}}),{code:"PROVIDER_SETTLEMENT_NOT_VERIFIED"});
+});
+
+test("Equity Jenga is registered as the built-in bank rail without enabling transfers",async()=>{
+ const registry=await createCompanyPayoutProviderRegistry({env:{}});
+ const readiness=await registry.readiness();
+ assert.equal(readiness.bank.provider,"bank_transfer");
+ assert.equal(readiness.bank.label,"Equity Bank (Jenga)");
+ assert.equal(readiness.bank.status,"provider_not_ready");
+ assert.equal(readiness.bank.liveTransfersEnabled,false);
+ assert.equal(readiness.mpesa.status,"not_connected");
+ assert.equal(await registry.get("bank"),null);
+});
+
+test("Equity Jenga cannot become live without valid credentials and trusted beneficiary resolution",async()=>{
+ const registry=await createCompanyPayoutProviderRegistry({env:{
+  BARKALMO_COMPANY_PAYOUTS_LIVE_ENABLED:"true",
+  BARKALMO_EQUITY_JENGA_MODE:"live",
+  BARKALMO_EQUITY_JENGA_LIVE_ACK:"I_UNDERSTAND_REAL_MONEY",
+  BARKALMO_EQUITY_JENGA_API_KEY:"placeholder",
+  BARKALMO_EQUITY_JENGA_MERCHANT_CODE:"placeholder",
+  BARKALMO_EQUITY_JENGA_CONSUMER_SECRET:"placeholder",
+  BARKALMO_EQUITY_JENGA_PRIVATE_KEY:"invalid",
+  BARKALMO_EQUITY_SOURCE_ACCOUNT:"placeholder",
+  BARKALMO_EQUITY_SOURCE_ACCOUNT_NAME:"placeholder"
+ }});
+ const readiness=await registry.readiness();
+ assert.equal(readiness.bank.liveTransfersEnabled,false);
+ assert.equal(await registry.get("bank"),null);
 });
