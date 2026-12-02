@@ -1,0 +1,1 @@
+export const employeePaymentDestinationRoutes=Object.freeze([{id:"hr-payment-destination-self",productId:"hr",pathPrefix:"/v1/hr/payment-destinations/self",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}]);
