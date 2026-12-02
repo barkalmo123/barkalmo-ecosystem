@@ -40,6 +40,7 @@ import {createPaymentDestinationVaultCallbackDispatch} from "./employee-payment-
 import {createPaymentDestinationTokenSealer} from "./payment-destination-token-sealer.js";
 import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
+import {createCompanyPayoutProviderRegistry} from "../finance/company-payout-provider-registry.js";
 
 /**
  * HR uses its dedicated Barkalmo HR database. It is intentionally independent
@@ -48,6 +49,7 @@ import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-c
  */
 export async function createProductAdapters({env=process.env,platform,pool:ecosystemPool,hrPoolFactory=createPostgresHrPool}={}){
  const pool=hrPoolFactory({env});
+ const payoutProviders=await createCompanyPayoutProviderRegistry({env});
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
  try{
   const probe=await pool.query(`select
@@ -128,8 +130,9 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
       if(!entry||!trustedScope||(!trustedScope.allDepartments&&!trustedScope.departmentIds?.includes(entry.departmentId)))return null;
       if(!entry||!Number.isSafeInteger(entry.netMinor)||entry.netMinor<=0)return null;
       const beneficiaryToken=await destinationRepository.getVerifiedToken({employeeId});
-      if(!beneficiaryToken)return null;
-      return {status:"approved",amountMinor:entry.netMinor,currency:entry.currency,departmentId:entry.departmentId,employeeId,beneficiaryToken};
+      const destination=await destinationRepository.getForEmployee({employeeId});
+      if(!beneficiaryToken||destination?.status!=="verified"||!["mpesa","bank"].includes(destination.provider))return null;
+      return {status:"approved",amountMinor:entry.netMinor,currency:entry.currency,departmentId:entry.departmentId,employeeId,beneficiaryToken,payoutRail:destination.provider};
      }},
      authorization:async({actor,permission})=>{
       const a=await platform.access.resolveAccess({accountId:actor.accountId});
@@ -137,7 +140,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
      },
      scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
      beneficiaryTokenSealer:destinationTokenSealer,
-     providerResolver:async()=>null
+     providerResolver:async({payoutRail})=>payoutProviders.get(payoutRail)
     });
     const bridge=createPayrollDisbursementBridge({payrollRepository:domainRepositories.payrollRepository,destinationRepository,disbursementService:payrollDisbursementService,scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})});
     payrollDisbursementDispatch=createPayrollDisbursementDispatch({bridge});
