@@ -33,7 +33,7 @@ test("readiness endpoint states that its inventory is configuration presence onl
  const response=await dispatch(route,{identity:{subject:actor},method:"GET"});
  const payload=await response.json();
  assert.equal(response.status,200);
- assert.match(payload.disclaimer,/does not make live provider/i);
+ assert.match(payload.disclaimer,/does not test live provider connectivity/i);
  assert.ok(!JSON.stringify(payload).includes("postgres://secret"));
 });
 
