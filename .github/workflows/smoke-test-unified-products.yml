@@ -91,8 +91,10 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/account.html"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/accept-invitation.html"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/account.html" -o /tmp/account.html
-          account_asset="$(grep -oE 'src="[^"]+\\.js"' /tmp/account.html | tail -n 1 | cut -d '"' -f 2)"
-          if [ -z "$account_asset" ]; then echo "FAIL Account Centre page has no built JavaScript asset"; exit 1; fi
+          echo "Account Centre script tags:"
+          grep -oE '<script[^>]*>' /tmp/account.html || true
+          account_asset="$(python3 -c 'import re; h=open("/tmp/account.html").read(); m=re.findall(r"<script[^>]+src=[\\\"\\\x27]([^\\\"\\\x27]+)",h); print(m[-1] if m else "")')"
+          if [ -z "$account_asset" ]; then echo "FAIL Account Centre page has no external JavaScript asset"; exit 1; fi
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com$account_asset" -o /tmp/account-portal.js
           grep -q 'api/sso/authorize' /tmp/account-portal.js
           echo "PASS Account Centre SSO bundle is served and contains the central authorization route"
