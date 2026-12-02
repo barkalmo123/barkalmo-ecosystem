@@ -58,7 +58,7 @@ export function createCompanyFinanceControl({ledgerRepository,budgetRepository,s
    const supplier=await supplierRepository.create({name,registrationReference:registrationReference??null,taxReference:taxReference??null,contactReference:contactReference??null,status:"pending_verification",createdBy:actor.accountId,reason});await log(actor,"finance.supplier.registered",supplier.id,reason);return supplier;
   },
   async requestApproval({actor,kind,referenceId,amountMinor,currency,departmentId=null,reason,idempotencyKey}){
-   const s=await access(actor,RIGHTS.manage);if(!["purchase_request","supplier_invoice","expense_claim"].includes(kind)||!txt(referenceId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_APPROVAL_REQUEST","Approval request is incomplete.");money(amountMinor,currency);if(departmentId)deptAllowed(s,departmentId);
+   const s=await access(actor,RIGHTS.manage);if(!["purchase_request","supplier_invoice","expense_claim"].includes(kind)||!txt(referenceId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_APPROVAL_REQUEST","Approval request is incomplete.");money(amountMinor,currency);if(!s.allDepartments&&!departmentId)fail("FORBIDDEN","Department is required for a restricted finance request.");if(departmentId)deptAllowed(s,departmentId);
    const item=await approvalRepository.create({kind,referenceId,amountMinor,currency,departmentId,status:"submitted",requestedBy:actor.accountId,reason,idempotencyKey});await log(actor,"finance.approval.requested",item.id,reason);return item;
   },
   async listApprovals({actor,status="submitted",limit=100}){
