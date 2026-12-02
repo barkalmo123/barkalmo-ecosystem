@@ -101,6 +101,13 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   async updateChecklist({employeeId,items,updatedBy}){const old=await this.getChecklist({employeeId});if(old)return update("employee_onboarding_checklist",old.id,old.version,{items,updatedBy});return insert("employee_onboarding_checklist",{employeeId,items,createdBy:updatedBy});}
  };
  const lifecycleHistoryRepository={listForEmployee:({employeeId,limit=100})=>list("employee_lifecycle_event",{employeeId,limit})};
+ const workplaceRequestRepository={
+  create:({request})=>insert("workplace_request",{...request,status:"pending"}),
+  get:({requestId})=>get("workplace_request",requestId),
+  listForEmployee:({employeeId,limit=100})=>list("workplace_request",{employeeId,limit}),
+  listForDepartments:({departmentId=null,departmentIds=null,status=null,limit=100})=>list("workplace_request",{departmentId,departmentIds,status,limit}),
+  review:({requestId,expectedVersion,...patch})=>update("workplace_request",requestId,expectedVersion,{...patch,status:patch.decision})
+ };
  const teamWorkRepository={
   create:({workItem})=>insert("team_work_item",{...workItem,departmentId:workItem.departmentId,status:workItem.status??"todo"}),
   get:({workItemId})=>get("team_work_item",workItemId),
@@ -108,5 +115,5 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   listForAssignee:async({assigneeId,status=null,limit=100})=>{const q=await pool.query("select * from hr_private.domain_records where domain_key=$1 and payload->>'assigneeId'=$2 and ($3::text is null or status=$3) order by created_at desc,record_id limit $4",["team_work_item",assigneeId,status,limit]);return (q.rows??[]).map(row);},
   update:({workItemId,expectedVersion,patch})=>update("team_work_item",workItemId,expectedVersion,patch)
  };
- return Object.freeze({teamWorkRepository,workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
+ return Object.freeze({workplaceRequestRepository,teamWorkRepository,workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
 }
