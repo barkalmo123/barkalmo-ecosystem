@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCompanyDisbursementService} from "../src/finance/company-disbursements.js";
+function fixture({provider=null}={}){
+ const rows=[];const repository={
+  async create(x){const r={id:"d1",...x,status:"pending_superadmin",version:1};rows.push(r);return r;},
+  async get(){return rows[0]??null;},async list(){return rows;},
+  async approve({disbursementId,expectedVersion,decision,approvedBy,reason}){const r=rows.find(x=>x.id===disbursementId);if(!r||r.version!==expectedVersion)throw Object.assign(Error("conflict"),{code:"DISBURSEMENT_CONFLICT"});Object.assign(r,{status:decision==="approve"?"approved_waiting_provider":"rejected",approvedBy,decisionReason:reason,version:r.version+1});return r;},
+  async recordProviderResult(x){const r=rows[0];Object.assign(r,{status:x.status,provider:x.provider,providerReference:x.providerReference,version:r.version+1});return r;}
+ };
+ const service=createCompanyDisbursementService({repository,sourceResolver:{resolve:async()=>({status:"approved",amountMinor:250000,currency:"KES",beneficiaryToken:"vault:employee-1",employeeId:"e1",departmentId:"hr",requestedBy:"hr-manager"})},authorization:async({actor,permission})=>actor.permissions.includes(permission),providerResolver:()=>provider});
+ return {service,rows};
+}
+const actor=(accountId,permissions)=>({accountId,permissions});
+const req=["finance:disbursements:request","finance:disbursements:read"],admin=["finance:disbursements:authorize","finance:disbursements:read"];
+test("trusted source amount and beneficiary are used; dashboard cannot set a payout amount",async()=>{const {service,rows}=fixture();const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"payroll-run-1",reason:"Monthly payroll",idempotencyKey:"payroll-run-1"});assert.equal(r.amountMinor,250000);assert.equal(r.status,"pending_superadmin");assert.equal(rows[0].beneficiaryToken,"vault:employee-1");});
+test("requester cannot provide client-controlled amount or beneficiary",async()=>{const {service}=fixture();await assert.rejects(()=>service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p1",amountMinor:1,beneficiaryToken:"attacker",reason:"x",idempotencyKey:"p1"}),{code:"INVALID_DISBURSEMENT_REQUEST"});});
+test("only Super Admin authorization capability can approve",async()=>{const {service}=fixture();const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"});await assert.rejects(()=>service.authorize({actor:actor("finance1",req),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"ok"}),{code:"FORBIDDEN"});});
+test("requester cannot approve their own payment",async()=>{const {service}=fixture();const r=await service.request({actor:actor("hr1",req.concat(admin)),sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"});await assert.rejects(()=>service.authorize({actor:actor("hr1",req.concat(admin)),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"self"}),{code:"SEGREGATION_OF_DUTIES"});});
+test("Super Admin confirmation initiates configured provider automatically, but does not mark paid",async()=>{let called=0;const provider={initiate:async x=>{called++;assert.equal(x.amountMinor,250000);return {status:"accepted",provider:"mpesa",reference:"PAYOUT-1"};}};const {service}=fixture({provider});const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"});const out=await service.authorize({actor:actor("root",admin),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"Final approval"});assert.equal(called,1);assert.equal(out.status,"provider_pending");assert.equal(out.paid,false);});
+test("unconfigured provider leaves approved request queued without manual payment",async()=>{const {service}=fixture();const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"});const out=await service.authorize({actor:actor("root",admin),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"Approved"});assert.equal(out.status,"approved_waiting_provider");assert.equal(out.transferInitiated,false);});
