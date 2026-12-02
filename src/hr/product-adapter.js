@@ -127,7 +127,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
      scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
      providerResolver:async()=>null
     });
-    const bridge=createPayrollDisbursementBridge({payrollRepository:domainRepositories.payrollRepository,destinationRepository,disbursementService:payrollDisbursementService});
+    const bridge=createPayrollDisbursementBridge({payrollRepository:domainRepositories.payrollRepository,destinationRepository,disbursementService:payrollDisbursementService,scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})});
     payrollDisbursementDispatch=createPayrollDisbursementDispatch({bridge});
    }
   }catch(error){console.warn("HR payroll-to-disbursement bridge disabled until central payout schema and HR destination records are ready.",{code:error?.code||"PAYROLL_DISBURSEMENT_UNAVAILABLE"});}
