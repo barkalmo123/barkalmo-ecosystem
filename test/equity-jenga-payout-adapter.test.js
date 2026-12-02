@@ -15,12 +15,12 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 
 test("Equity Jenga adapter signs and submits a PesaLink payout without treating acceptance as settlement",async()=>{
  const calls=[];
- const adapter=await setup(async(url,options)=>{calls.push({url,options});if(url.endsWith("/authenticate/merchant"))return json({accessToken:"uat-token",expiresIn:900});return json({status:true,code:0,reference:"12345678901234567",data:{status:"PENDING"}});});
+ const adapter=await setup(async(url,options)=>{calls.push({url,options});if(url.endsWith("/authenticate/merchant"))return json({accessToken:"uat-token",expiresIn:900});const reference=JSON.parse(options.body).transfer.reference;return json({status:true,code:0,reference,data:{status:"PENDING"}});});
  const health=await adapter.healthCheck();assert.equal(health.configured,true);assert.equal(health.transfersEnabled,false);
  const result=await adapter.initiate({idempotencyKey:"test-idempotency-key",beneficiaryToken:"vault-ref",amountMinor:125050,currency:"KES"});
  assert.equal(result.status,"pending");assert.equal(calls.length,2);
  const transfer=JSON.parse(calls[1].options.body);
- assert.equal(transfer.transfer.amount,"1250.50");assert.equal(transfer.destination.bankCode,"68");
+ assert.equal(transfer.transfer.amount,"1250.50");assert.equal(transfer.destination.bankCode,"68");assert.equal(result.reference,transfer.transfer.reference);
  assert.ok(calls[1].options.headers.signature.length>100);
 });
 
