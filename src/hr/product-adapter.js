@@ -31,6 +31,10 @@ import {createDepartmentManagerOperations} from "./department-manager-operations
 import {createDepartmentManagerDispatch} from "./department-manager-http.js";
 import {createDepartmentServicePayments} from "./department-service-payments.js";
 import {createPostgresDepartmentServicePaymentsRepository} from "./postgres-department-service-payments-repository.js";
+import {createPayrollDisbursementBridge} from "./payroll-disbursement.js";
+import {createPayrollDisbursementDispatch} from "./payroll-disbursement-http.js";
+import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
+import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
 
 /**
  * HR uses its dedicated Barkalmo HR database. It is intentionally independent
@@ -90,12 +94,49 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  console.info("HR payroll statutory calculator readiness",{configured:Boolean(env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE),failClosed:!env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE});
  if(env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE){try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");const modulePath=env.BARKALMO_HR_STATUTORY_CALCULATOR_MODULE;if(!isAbsolute(modulePath))throw new Error("Payroll calculator module path must be absolute.");const module=await import(pathToFileURL(modulePath).href);const candidate=await module.createKenyaStatutoryCalculator?.({env});if(typeof candidate?.calculate!=="function")throw new Error("Calculator module must export createKenyaStatutoryCalculator({env}) returning calculate().");statutoryCalculator=candidate;console.info("Kenya payroll statutory calculator loaded.");}catch(error){console.warn("Kenya payroll statutory calculator disabled; payroll drafts fail closed.",{code:error?.code??"STATUTORY_CALCULATOR_UNAVAILABLE"});}}
  const payrollPreparation=createPayrollPreparation({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,leaveRepository:domainRepositories.leaveRepository,taxProfileRepository:domainRepositories.taxProfileRepository,payrollRepository:domainRepositories.payrollRepository,statutoryCalculator,authorization,scopeResolver,audit});
+ let payrollDisbursementDispatch=null;
+ if(ecosystemPool){
+  try{
+   const centralSchema=await ecosystemPool.query("select to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as events");
+   if(centralSchema.rows?.[0]?.disbursements&&centralSchema.rows?.[0]?.events){
+    const destinationRepository={async getVerifiedToken({employeeId}){
+     const q=await pool.query("select payload from hr_private.domain_records where domain_key='employee_payment_destination' and employee_id=$1::uuid order by created_at desc limit 1",[employeeId]);
+     const p=q.rows?.[0]?.payload;
+     return p?.status==="verified"&&typeof p?.beneficiaryToken==="string"&&p.beneficiaryToken.trim()?p.beneficiaryToken:null;
+    }};
+    const disbursementRepository=createPostgresCompanyDisbursementRepository({pool:ecosystemPool});
+    const payrollDisbursementService=createCompanyDisbursementService({
+     repository:disbursementRepository,
+     sourceResolver:{async resolve({sourceType,sourceId}){
+      if(sourceType!=="payroll")return null;
+      const split=String(sourceId).split(":");if(split.length!==2)return null;
+      const [payrollId,employeeId]=split,draft=await domainRepositories.payrollRepository.get({payrollId});
+      if(!draft||draft.status!=="approved")return null;
+      const entry=draft.entries?.find(x=>x.employeeId===employeeId);
+      if(!entry||!Number.isSafeInteger(entry.netMinor)||entry.netMinor<=0)return null;
+      const beneficiaryToken=await destinationRepository.getVerifiedToken({employeeId});
+      if(!beneficiaryToken)return null;
+      return {status:"approved",amountMinor:entry.netMinor,currency:entry.currency,departmentId:entry.departmentId,employeeId,beneficiaryToken};
+     }},
+     authorization:async({actor,permission})=>{
+      const a=await platform.access.resolveAccess({accountId:actor.accountId});
+      return Array.isArray(a?.capabilities)&&(a.capabilities.includes(permission)||(permission==="finance:disbursements:request"&&a.capabilities.includes("hr:payroll:submit-for-approval")));
+     },
+     scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+     providerResolver:async()=>null
+    });
+    const bridge=createPayrollDisbursementBridge({payrollRepository:domainRepositories.payrollRepository,destinationRepository,disbursementService:payrollDisbursementService});
+    payrollDisbursementDispatch=createPayrollDisbursementDispatch({bridge});
+   }
+  }catch(error){console.warn("HR payroll-to-disbursement bridge disabled until central payout schema and HR destination records are ready.",{code:error?.code||"PAYROLL_DISBURSEMENT_UNAVAILABLE"});}
+ }
  const employeeDispatch=createEmployeeOperationsDispatch({employeeOperations,payrollPreparation});
  const teamWorkOperations=createTeamWorkOperations({repository:domainRepositories.teamWorkRepository,employeeRepository:repositories.employeeRepository,authorization,scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),audit});
  const teamWorkDispatch=createTeamWorkDispatch({operations:teamWorkOperations});
  const departmentOperations=createDepartmentOperations({departmentRepository:repositories.departmentRepository,authorization,audit});
  const departmentDispatch=createDepartmentDispatch({departmentOperations});
  const dispatch=async(route,request)=>{
+  if(route.id==="hr-payroll-disbursement-request"&&payrollDisbursementDispatch)return payrollDisbursementDispatch(route,request);
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
   if(route.id==="hr-team-work-item")return teamWorkDispatch(route,request);
   return employeeDispatch(route,request);
