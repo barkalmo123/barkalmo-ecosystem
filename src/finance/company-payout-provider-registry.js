@@ -1,4 +1,5 @@
 import {createCompanyPayoutAdapter as createEquityJengaPayoutAdapter} from "./equity-jenga-payout-adapter.js";
+import {createCompanyPayoutAdapter as createMpesaB2cPayoutAdapter} from "./mpesa-b2c-payout-adapter.js";
 import {isAbsolute} from "node:path";
 import {pathToFileURL} from "node:url";
 
@@ -34,13 +35,13 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
  }
  for(const [rail,cfg] of Object.entries(CONFIG)){
   const path=env[cfg.env];
-  if(!text(path)&&rail!=="bank"){failures.set(rail,"Adapter module is not configured.");continue;}
+  
   try{
    let mod;
    if(text(path)){
     if(!isAbsolute(path))throw new Error("Provider adapter module path must be absolute.");
     mod=await import(pathToFileURL(path).href);
-   }else mod={createCompanyPayoutAdapter:createEquityJengaPayoutAdapter};
+   }else mod={createCompanyPayoutAdapter:rail==="mpesa"?createMpesaB2cPayoutAdapter:createEquityJengaPayoutAdapter};
    if(typeof mod.createCompanyPayoutAdapter!=="function")throw new Error("Provider module must export createCompanyPayoutAdapter({env,fetchImpl}).");
    const adapter=await mod.createCompanyPayoutAdapter({env,fetchImpl,beneficiaryResolver});
    if(adapter?.providerId!==cfg.id||typeof adapter.initiate!=="function"||typeof adapter.verifyCallback!=="function"||typeof adapter.healthCheck!=="function")throw new Error("Provider adapter does not satisfy the secure company payout contract.");
