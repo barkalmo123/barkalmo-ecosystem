@@ -37,3 +37,17 @@ The callback verifier is not exposed as a browser route. It must be called only 
 - Add the Super Admin queue and employee/HR request panels, all under the main Barkalmo digital directory.
 - Configure provider payout adapters and signed callback ingress in Super Admin; perform a controlled test payment before enabling production.
 - Build bank-statement reconciliation and exception queue. Imported statement rows remain evidence/candidates and must not independently mark a payment paid.
+
+## Dashboard and gateway integration update
+- Added authenticated gateway routes for the company disbursement register, request preparation, and Super Admin decision endpoint.
+- Added the register and final-authorization panel to the Finance dashboard. The queue itself requires `finance:disbursements:read`; decisions require the separate `finance:disbursements:authorize` capability.
+- Finance can route an already approved employee expense claim to the Super Admin queue. The source resolver reads the approved Finance approval record and derives amount, currency and department from it; browser-supplied amount or beneficiary details are rejected.
+- Department filtering is enforced again by the disbursement service and repository.
+- The final authorization capability can only be delegated by a root administrator to a global role.
+- Runtime registration is independent of the earlier Finance API schema gate: the central Finance API remains available if the new disbursement migrations are not installed.
+
+## Still not live / payment safeguards
+- The HR payroll database is separate from the central Finance database. Payroll draft-to-disbursement source linking remains to be added; a payroll draft is not yet automatically payable through this route.
+- The employee claim beneficiary reference is an opaque internal reference only. A protected HR beneficiary vault lookup and a real provider adapter are still required before money can be sent.
+- The current runtime deliberately has no payout provider configured. Super Admin approval therefore queues the request; it does not manually ask a staff member to send money and does not mark an employee paid.
+- Provider callback ingress and bank-statement reconciliation still need deployment configuration and end-to-end acceptance.
