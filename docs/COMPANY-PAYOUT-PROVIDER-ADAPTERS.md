@@ -44,7 +44,27 @@ For bank transfers, a provider-specific bank API is required. There is no safe u
 
 ## Current deployment boundary
 
-The adapter registry, rail-specific readiness cards, payroll rail selection and provider-verified callback gateway are implemented. No provider adapter module, bank API selection, credentials or live activation flag are supplied by this change. Consequently both rails remain unavailable for live initiation until the relevant modules and protected configuration are installed. No migration was applied and no payment was sent.
+The adapter registry, built-in M-Pesa B2C and Equity Jenga adapters, rail-specific readiness cards, payroll rail selection and provider-verified callback gateway are implemented. Neither rail is ready for live initiation until its protected provider credentials, approved company source account and trusted beneficiary resolution are configured. M-Pesa additionally requires the independent settlement-verifier module described below. No migration was applied and no payment was sent.
+
+
+## Safaricom Daraja M-Pesa B2C rail
+
+The built-in adapter is `src/finance/mpesa-b2c-payout-adapter.js`. It submits the corporate B2C `/mpesa/b2c/v3/paymentrequest` request using the configured shortcode, initiator and encrypted security credential. It derives a stable under-20-character `OriginatorConversationID` from the disbursement idempotency key and returns `pending` after the immediate acknowledgement; acknowledgement is not settlement.
+
+### Required protected Render configuration
+
+- `BARKALMO_MPESA_MODE=sandbox` for UAT; set to `live` only after Safaricom production enablement.
+- `BARKALMO_MPESA_CONSUMER_KEY` and `BARKALMO_MPESA_CONSUMER_SECRET`.
+- `BARKALMO_MPESA_INITIATOR_NAME` and `BARKALMO_MPESA_SECURITY_CREDENTIAL` (the Safaricom-encrypted initiator password; never store the plaintext password).
+- `BARKALMO_MPESA_B2C_SHORTCODE`: the approved corporate B2C/Bulk Disbursement shortcode.
+- `BARKALMO_MPESA_B2C_RESULT_URL` and `BARKALMO_MPESA_B2C_TIMEOUT_URL`: public HTTPS callback URLs.
+- `BARKALMO_MPESA_SETTLEMENT_VERIFIER_MODULE`: absolute server-side module path exporting `createMpesaSettlementVerifier({env,fetchImpl})`, returning `verifySettlement({originatorConversationId,conversationId,transactionId})`. It must independently reconcile the transaction using Safaricom's Transaction Status/approved reporting channel and return `{verified:true,status:"paid",reference,transactionId,amountMinor,currency:"KES",paidAt,evidenceReference}` only when the exact transaction is confirmed. A callback payload or callback ResultCode alone is never sufficient.
+- The shared trusted HR beneficiary resolver must return `phoneNumber`, `countryCode:"KE"`, and `currency:"KES"` for the opaque verified employee token.
+- `BARKALMO_MPESA_LIVE_ACK=I_UNDERSTAND_REAL_MONEY` plus the separate global `BARKALMO_COMPANY_PAYOUTS_LIVE_ENABLED=true` are required for production initiation.
+
+The adapter normalizes Kenyan mobile numbers and accepts whole-KES payments only, from KES 10 to KES 250,000 per request. It uses the corporate B2C product and `SalaryPayment` command; it does not use STK Push. The Daraja request is asynchronous: an immediate response only acknowledges receipt, while the final result arrives later. The callback's correlation identifiers are passed to the independent verifier; the callback itself is not treated as cryptographic proof. If the independent verifier is absent, mismatched or unable to confirm the transaction, the callback is rejected and the payout ledger is not marked paid.
+
+Safaricom requires an approved Bulk Disbursement Account/B2C shortcode and the appropriate API initiator role for production. Obtain production credentials and confirm limits, settlement account configuration and transaction-status access directly with Safaricom before enabling live mode. The verifier module is deliberately a separate dependency because Daraja's result callback is asynchronous and does not itself provide a signed settlement attestation.
 
 ## Equity Bank corporate bank-transfer rail
 
