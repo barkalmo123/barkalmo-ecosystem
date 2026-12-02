@@ -13,7 +13,9 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
  if(!repository?.create||!repository?.get||!repository?.list||!repository?.approve||!repository?.recordProviderResult||typeof sourceResolver?.resolve!=="function"||typeof authorization!=="function")throw new TypeError("Disbursement repository, trusted source resolver and authorization are required.");
  async function access(actor,permission){if(!txt(actor?.accountId))fail("AUTH_REQUIRED","Verified account session required.");if(await authorization({actor,permission})!==true)fail("FORBIDDEN","Disbursement permission denied.");}
  return Object.freeze({
-  async request({actor,sourceType,sourceId,reason,idempotencyKey}){
+  async request(input){
+   if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["actor","sourceType","sourceId","reason","idempotencyKey"].includes(k)))fail("INVALID_DISBURSEMENT_REQUEST","Only a trusted source, reason and idempotency key may be supplied.");
+   const {actor,sourceType,sourceId,reason,idempotencyKey}=input;
    await access(actor,"finance:disbursements:request");
    if(!["payroll","employee_reimbursement","employee_allowance","employee_expense","department_operational","supplier_payment"].includes(sourceType)||!txt(sourceId)||!txt(reason)||!txt(idempotencyKey))fail("INVALID_DISBURSEMENT_REQUEST","A supported source, source reference, reason and idempotency key are required.");
    const source=await sourceResolver.resolve({actor,sourceType,sourceId});
