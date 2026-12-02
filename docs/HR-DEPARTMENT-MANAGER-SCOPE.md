@@ -30,3 +30,10 @@ No concrete HR repositories, trusted role/department resolver, gateway mounting,
 
 ## Payment configuration dependency
 The payment service and PostgreSQL repository are now composed by the dedicated HR adapter. The migration creates an append-only ledger and grants only the dedicated `barkalmo_hr_app` role. It is intentionally not applied automatically. Until the migration is applied and Super Admin configures verified provider attribution, the payment endpoints fail closed with a configuration-unavailable response. No payment data is fabricated.
+
+
+## Employee assigned-work inbox
+- The employee workspace now loads `GET /v1/hr/team/my-work-items` alongside attendance, leave, payslips and daily payments.
+- The API resolves the employee record from the authenticated account; it does not accept an employee ID from the browser.
+- The repository filters by the resolved employee assignment, and the response projects only approved work-item fields.
+- Work inbox access remains governed by `team:collaboration:use`. If no employee record is linked, the endpoint fails closed.
