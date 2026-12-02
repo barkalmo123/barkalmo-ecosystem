@@ -36,6 +36,7 @@ import {createPayrollDisbursementDispatch} from "./payroll-disbursement-http.js"
 import {createEmployeePaymentDestinations} from "./employee-payment-destinations.js";
 import {createEmployeePaymentDestinationDispatch} from "./employee-payment-destination-http.js";
 import {createPaymentDestinationVerificationDispatch} from "./employee-payment-destination-verification-http.js";
+import {createPaymentDestinationVaultCallbackDispatch} from "./employee-payment-destination-vault-callback-http.js";
 import {createPaymentDestinationTokenSealer} from "./payment-destination-token-sealer.js";
 import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
@@ -87,9 +88,13 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const audit=event=>repositories.auditRepository.append(event);
  let destinationTokenSealer=null;
  if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{destinationTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch(error){console.warn("HR beneficiary token encryption is unavailable; destination verification and payroll payouts remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
- const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,tokenSealer:destinationTokenSealer,audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
+ let beneficiaryVaultAdapter=null;
+ if(env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE){try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");const modulePath=env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE;if(!isAbsolute(modulePath))throw new Error("Vault adapter module path must be absolute.");const mod=await import(pathToFileURL(modulePath).href);if(typeof mod.createEmployeeBeneficiaryVaultAdapter!=="function")throw new Error("Vault module must export createEmployeeBeneficiaryVaultAdapter({env,platform,pool}).");beneficiaryVaultAdapter=await mod.createEmployeeBeneficiaryVaultAdapter({env,platform,pool});if(typeof beneficiaryVaultAdapter?.verifyCallback!=="function"||typeof beneficiaryVaultAdapter?.verifyAssertion!=="function")throw new Error("Vault adapter must implement verifyCallback() and verifyAssertion().");console.info("HR beneficiary vault adapter loaded.");}catch(error){beneficiaryVaultAdapter=null;console.warn("HR beneficiary vault adapter disabled; payout destination verification remains fail-closed.",{code:"BENEFICIARY_VAULT_ADAPTER_UNAVAILABLE"});}}
+
+ const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,tokenSealer:destinationTokenSealer,vaultAssertionVerifier:beneficiaryVaultAdapter?.verifyAssertion?.bind(beneficiaryVaultAdapter),audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
  const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
  const paymentDestinationVerificationDispatch=createPaymentDestinationVerificationDispatch({service:paymentDestinations});
+ const paymentDestinationVaultCallbackDispatch=beneficiaryVaultAdapter?createPaymentDestinationVaultCallbackDispatch({service:paymentDestinations,vaultAdapter:beneficiaryVaultAdapter}):async()=>new Response(JSON.stringify({error:{code:"VAULT_ADAPTER_UNAVAILABLE"}}),{status:503,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 
   const unavailable=async()=>{throw Object.assign(new Error("Payroll persistence is not configured."),{code:"PAYROLL_UNAVAILABLE"});};
  const payrollRepository={createDraft:unavailable,get:unavailable,submitForApproval:unavailable,recordApprovedPayment:unavailable};
@@ -146,6 +151,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const dispatch=async(route,request)=>{
   if(route.id==="hr-payment-destination-self")return paymentDestinationDispatch(route,request);
   if(route.id==="hr-payment-destination-verification")return paymentDestinationVerificationDispatch(route,request);
+  if(route.id==="hr-payment-destination-vault-callback")return paymentDestinationVaultCallbackDispatch(route,request);
   if(route.id==="hr-payroll-disbursement-request"&&payrollDisbursementDispatch)return payrollDisbursementDispatch(route,request);
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
   if(route.id==="hr-team-work-item")return teamWorkDispatch(route,request);
