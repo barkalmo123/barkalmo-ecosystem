@@ -24,6 +24,10 @@ test("Community and LMS SSO preserve product-local account and role ownership",(
  assert.match(lms,/barkalmo_account_links/);
  assert.match(lms,/barkalmo-lms-sso/);
  assert.match(lmsMigration,/references public\.users\(id\)/);
+ assert.match(lmsMigration,/add column if not exists previous_role text/i);
+ assert.match(lmsMigration,/add column if not exists provisioned_by_central boolean not null default false/i);
+ assert.match(lms,/previous_role/);
+ assert.match(lms,/provisioned_by_central/);
  assert.doesNotMatch(community,/lower\(email\).*barkalmo_account_id/);
 });
 
@@ -35,4 +39,10 @@ test("both products launch PKCE SSO only through the central Account Centre",()=
   assert.match(source,/auth\/barkalmo\/callback/);
   assert.match(source,/ACCOUNT_LINK_REQUIRED/);
  }
+});
+
+test("central SSO regression tests are included in the platform test command",()=>{
+ const pkg=JSON.parse(readFileSync(new URL("../package.json",import.meta.url),"utf8"));
+ assert.match(pkg.scripts["test:platform"],/test\/product-sso\.test\.js/);
+ assert.match(pkg.scripts["test:platform"],/test\/product-sso-frontend-contract\.test\.js/);
 });
