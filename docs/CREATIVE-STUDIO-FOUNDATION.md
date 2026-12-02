@@ -1,17 +1,17 @@
 # Creative Studio
 
-Status: **browser-based creative workspace expanded; cloud storage and production design services pending.**
+Status: **browser-based creative workspace expanded; cloud-backed document drafts available; production design services pending.**
 
 ## Current tools
 
-- CV / resume editor with live A4 preview, local draft save / restore and print-to-PDF.
-- Editable application-letter starter with copy and print support.
+- CV / resume editor with live A4 preview, local draft save / restore, account-owned cloud save / restore and print-to-PDF.
+- Editable application-letter starter with local editing, account-owned cloud save / restore, copy and print support. The starter is not AI-generated.
 - Image editor with PNG / JPEG / WebP import, rotation, filters and PNG export.
 - Layered visual design canvas with text, rectangles, circles, lines and imported images.
 - Canvas size presets for social posts, stories, presentations and A4 posters.
 - Drag-to-position layers, layer selection, duplicate, reorder, delete, undo and redo.
 - Browser-local save / restore and PNG / SVG export.
-- Account-owned cloud save / restore for CV drafts and layered designs using the existing project version API; imported images are compressed before inclusion in a project snapshot. Cloud saves require the configured Website Builder project plan; snapshots above the project size limit must be exported locally until a dedicated media library is added.
+- Account-owned cloud save / restore for CV drafts, application letters and layered designs using the existing project version API; imported images are compressed before inclusion in a project snapshot. Cloud saves require the configured Website Builder project plan; snapshots above the project size limit must be exported locally until a dedicated media library is added.
 
 ## Production work still required
 
