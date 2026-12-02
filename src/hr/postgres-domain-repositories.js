@@ -105,6 +105,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   create:({workItem})=>insert("team_work_item",{...workItem,departmentId:workItem.departmentId,status:workItem.status??"todo"}),
   get:({workItemId})=>get("team_work_item",workItemId),
   list:({departmentId=null,departmentIds=null,status=null,limit=100}={})=>list("team_work_item",{departmentId,departmentIds,status,limit}),
+  listForAssignee:async({assigneeId,status=null,limit=100})=>{const q=await pool.query("select * from hr_private.domain_records where domain_key=$1 and payload->>'assigneeId'=$2 and ($3::text is null or status=$3) order by created_at desc,record_id limit $4",["team_work_item",assigneeId,status,limit]);return (q.rows??[]).map(row);},
   update:({workItemId,expectedVersion,patch})=>update("team_work_item",workItemId,expectedVersion,patch)
  };
  return Object.freeze({teamWorkRepository,workforceRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
