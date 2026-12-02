@@ -16,10 +16,11 @@ async function start(){
   api.request("/v1/hr/domain/self/payslips"),
   api.request("/v1/hr/domain/self/assets"),
   api.request("/v1/hr/domain/self/leave-balance"),
-  api.request("/v1/hr/domain/self/daily-payments")
+  api.request("/v1/hr/domain/self/daily-payments"),
+  api.request("/v1/hr/team/my-work-items")
  ]);
  const value=i=>results[i]?.status==="fulfilled"?results[i].value:{data:{rows:[]}};
- const attendance=value(0),payslips=value(1),assets=value(2),leaveBalance=value(3),dailyPayments=value(4);
+ const attendance=value(0),payslips=value(1),assets=value(2),leaveBalance=value(3),dailyPayments=value(4),myWork=value(5);
  const dash=home.data?.dashboard||{},record=home.data?.record||{},employee=record.employee||dash.employee||{};
  setMessage("Connected to your authenticated Barkalmo HR account. Only your own employee information is displayed.");
  const cards=[...document.querySelectorAll(".cards .card strong")];
@@ -27,7 +28,7 @@ async function start(){
  if(cards[1])cards[1].textContent=(dash.leaveRequests||[]).filter(x=>x.status==="pending").length;
  if(cards[2])cards[2].textContent=(attendance.data?.rows||[]).length+" entries";
  if(cards[3])cards[3].textContent=(payslips.data?.rows||[]).length+" available";
- const workList=$("#my-work .list");if(workList)list(workList,[],"No personal work items are assigned through the connected HR workspace yet.");
+ const workList=$("#my-work .list");if(workList)list(workList,(myWork.data?.workItems||[]).map(x=>({label:(x.title||"Work item")+(x.dueAt?" · Due "+new Date(x.dueAt).toLocaleDateString():""),status:x.status||"todo"})),"No work items are currently assigned to you.");
  const requestList=$("#requests .list");if(requestList)list(requestList,(dash.leaveRequests||[]).map(x=>({label:(x.leaveType||"Leave")+" · "+new Date(x.startDate).toLocaleDateString()+" – "+new Date(x.endDate).toLocaleDateString(),status:x.status})), "No leave requests yet.");
  const attendanceList=$("#attendance .list");if(attendanceList)list(attendanceList,(attendance.data?.rows||[]).map(x=>({label:new Date(x.clockInAt).toLocaleString()+" · "+(x.clockOutAt?new Date(x.clockOutAt).toLocaleTimeString():"Open session"),status:x.status})), "No attendance records for this month.");
  const dailyList=$("#daily-payments .list");if(dailyList){const payments=dailyPayments.data?.payments||[];if(dailyPayments.data?.payments)list(dailyList,payments.map(x=>({label:(x.serviceName||x.serviceKey)+" · "+new Date(x.paidAt).toLocaleString()+" · "+new Intl.NumberFormat(undefined,{style:"currency",currency:x.currency||"KES"}).format(Number(x.amountMinor)/100),status:"Confirmed"})),"No confirmed service payments have been attributed to you yet.");else list(dailyList,[],"Daily payments are not configured yet. Your Super Admin will complete the payment attribution settings.");}
