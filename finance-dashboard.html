@@ -98,6 +98,12 @@
  <div class="scroll"><table><thead><tr><th>Claim</th><th>Department</th><th>Approved amount</th><th>Status</th><th>Payment reference</th><th>Action</th></tr></thead><tbody id="reimbursementRows"><tr><td colspan="6">Load authorized reimbursement records.</td></tr></tbody></table></div>
  <p class="muted tiny" id="reimbursementStatus" role="status"></p>
  </section>
+<section class="section panel" id="superAdminDisbursementControl">
+ <div class="section-heading"><h2>Super Admin · Final company payment authorization</h2><button id="disbursementAdminRefresh" type="button">Refresh payment queue</button></div>
+ <p class="muted">This is the final approval gate for payroll, employee reimbursements, allowances, expenses and company disbursements. Only accounts assigned the dedicated Super Admin authorization capability can approve or reject. Approval does not mean the employee has been paid; provider execution and verified confirmation are separate steps.</p>
+ <div class="scroll"><table><thead><tr><th>Payment type</th><th>Source</th><th>Department</th><th>Amount</th><th>Status</th><th>Requested by</th><th>Approved by</th><th>Super Admin action</th></tr></thead><tbody id="disbursementAdminRows"><tr><td colspan="8">Loading authorized payment requests…</td></tr></tbody></table></div>
+ <p class="muted tiny" id="disbursementAdminStatus" role="status" aria-live="polite"></p>
+</section>
 <section class="section panel"><h2>Control boundary</h2><p class="muted">This workspace records company entries, budgets, approvals and settlement evidence. It does not initiate bank transfers or merchant payouts. Values are shown only after the authenticated finance API authorizes access.</p></section>
 <footer class="foot">Barkalmo Ecosystem · Finance workspace · Data is loaded from the authenticated API; no sample figures are displayed.</footer>
-</main><script type="module" src="/src/finance/dashboard.js"></script><script type="module" src="/src/finance/operations.js"></script></body></html>
+</main><script type="module" src="/src/finance/dashboard.js"></script><script type="module" src="/src/finance/operations.js"></script><script type="module" src="/src/finance/disbursement-admin.js"></script></body></html>
