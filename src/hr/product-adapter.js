@@ -123,6 +123,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   employeeRepository:repositories.employeeRepository,
   leaveRepository:domainRepositories.leaveRepository,
   attendanceRepository:domainRepositories.attendanceRepository,
+  workplaceRequestRepository:domainRepositories.workplaceRequestRepository,
   scopeResolver,authorization,audit
  });
  dispatchers.hrDepartmentManager=createDepartmentManagerDispatch({operations:departmentManagerOperations,departmentPayments});
