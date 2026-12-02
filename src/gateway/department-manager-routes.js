@@ -3,5 +3,6 @@ export const departmentManagerRoutes=Object.freeze([
  Object.freeze({id:"hr-manager-team",productId:"hr",pathPrefix:"/v1/hr/manager/team",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:team:read"]}),
  Object.freeze({id:"hr-manager-leave-queue",productId:"hr",pathPrefix:"/v1/hr/manager/leave-queue",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:leave:review"]}),
  Object.freeze({id:"hr-manager-leave-review",productId:"hr",pathPrefix:"/v1/hr/manager/leave-queue",methods:["POST"],authenticationRequired:true,requiredCapabilities:["hr:leave:review"]}),
- Object.freeze({id:"hr-manager-attendance",productId:"hr",pathPrefix:"/v1/hr/manager/attendance",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:attendance:read"]})
+ Object.freeze({id:"hr-manager-attendance",productId:"hr",pathPrefix:"/v1/hr/manager/attendance",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:attendance:read"]}),
+ Object.freeze({id:"hr-manager-daily-payments",productId:"hr",pathPrefix:"/v1/hr/manager/daily-payments",methods:["GET"],authenticationRequired:true,requiredCapabilities:["hr:service-payments:department:read"]})
 ]);
