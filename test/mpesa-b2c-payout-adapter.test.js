@@ -47,3 +47,10 @@ test("M-Pesa callback verifier can be ready in central service without HR benefi
  const result=await adapter.verifyCallback({rawBody:callback(),headers:{}});
  assert.equal(result.status,"paid");
 });
+
+test("M-Pesa verification readiness requires the transaction-status credentials",async()=>{
+ const env={...baseEnv};delete env.BARKALMO_MPESA_SECURITY_CREDENTIAL;
+ const adapter=await createCompanyPayoutAdapter({env,settlementVerifier:successVerifier});
+ assert.equal((await adapter.verificationHealthCheck()).configured,false);
+ await assert.rejects(()=>adapter.verifyCallback({rawBody:callback(),headers:{}}),{code:"PROVIDER_SETTLEMENT_NOT_VERIFIED"});
+});
