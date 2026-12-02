@@ -16,8 +16,15 @@
 ## Employee portal scope
 Personal employment summary; assigned work; leave requests and status; attendance; own payslips; onboarding checklist; requests for equipment, expenses, profile changes and workplace support; policies, announcements, training and development.
 
-## Explicit gaps
-The current portal HTML is a prototype with synthetic data. It is not wired to identity, HR, payroll, attendance, team operations or notifications. Existing HR self-service has no general employee profile mutation, expense claim, equipment request or unified request-centre endpoint. Those capabilities must be implemented in their owning HR/finance/asset services with approval and audit before they are enabled. Own payslips are private to the verified employee. Salary values must never leak into team task or employee-directory views.
+## Current integration
+The authenticated employee portal UI now calls the HR domain API for `/v1/hr/domain/self`, own attendance, own payslips, assigned assets, leave balances, leave requests and attendance clock-in/clock-out. `src/hr/hr-domain-http.js` dispatches these routes to the HR self-service, attendance and asset services. Personal records are resolved from the verified account identity; the browser does not supply an employee ID. Team Operations is a separate scoped service and must be joined through an employee-owned assignment adapter rather than copying employee or payroll records into the collaboration database.
+
+## Remaining gaps
+General employee profile mutation, expense claim submission, equipment request submission, a unified request centre, notifications, calendar integration and a complete assigned-work feed are not yet implemented as employee-facing production workflows. The portal must not advertise these as active until the owning service, authorization, persistence and audit are in place. Own payslips remain private to the verified employee. Salary values must never leak into team task or employee-directory views.
 
 ## Production gates
-No API routes, DB schema, authenticated session integration, profile mutation, expense/equipment workflow, live leave submission, payslip download, calendar or notifications were added. Tests are authored but not executed. No build, migration, deployment or live employee data was changed.
+The source contains authenticated session integration and HR API dispatch for the current self-service scope, but this does not establish that every route is configured and accepted against the live HR database. Run the HR migration/readiness checks and authenticated end-to-end acceptance for self profile, leave request, attendance, assets and payslips before declaring the portal live. Tests must pass in CI; no synthetic data should be shown as authoritative.
+
+
+## Input and concurrency hardening
+The self-service domain now validates that attendance queries contain a valid ordered date range no longer than 366 days. Leave review requires a positive expected version so concurrent HR reviewers cannot silently overwrite a newer decision. Regression tests cover invalid ranges and missing versions.
