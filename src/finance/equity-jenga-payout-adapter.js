@@ -54,7 +54,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
    const beneficiary=await resolver.resolve({token:input.beneficiaryToken});
    if(!beneficiary||!text(beneficiary.accountNumber)||!text(beneficiary.accountName)||!["within_equity","pesalink","rtgs"].includes(beneficiary.transferRail))fail("EQUITY_BENEFICIARY_INVALID","The verified beneficiary vault record is incomplete.");
    if(beneficiary.countryCode!=="KE"||beneficiary.currency!=="KES")fail("EQUITY_BENEFICIARY_UNSUPPORTED","Only Kenyan KES company disbursements are enabled.");
-   const amount=amountString(input.amountMinor),reference=refFor(input.idempotencyKey),date=new Date().toISOString().slice(0,10);
+   const amount=amountString(input.amountMinor),reference=refFor(input.idempotencyKey),date=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Nairobi",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
    const source={countryCode:"KE",name:sourceName,accountNumber:sourceAccount};
    const destination={type:"bank",countryCode:"KE",name:beneficiary.accountName,accountNumber:beneficiary.accountNumber};
    let path="/v3-apis/transaction-api/v3.0/remittance/internalBankTransfer",transfer={type:"EFT",amount,currencyCode:"KES",reference,date,description:"Barkalmo approved company disbursement"};
@@ -82,7 +82,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
    const data=result.data||{};
    if(result.status!==true||String(data.state||"").toLowerCase()!=="success"||data.transactionReference!==reference)fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Equity transaction status is not successful.");
    const amountMinor=Math.round(Number(data.amount)*KES_MINOR);
-   const paidAt=new Date(data.dateCreated);
+   const rawPaidAt=String(data.dateCreated||"");const paidAt=new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(rawPaidAt)?rawPaidAt:rawPaidAt.replace(" ","T")+"+03:00");
    if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||!Number.isFinite(paidAt.getTime()))fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Equity settlement details are incomplete.");
    return Object.freeze({verified:true,status:"paid",eventId:text(event.eventId)?event.eventId:reference,reference,amountMinor,currency:"KES",paidAt:paidAt.toISOString(),evidenceReference:"equity-jenga-transaction-details:"+reference});
   }
