@@ -17,7 +17,8 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  if(text(verifierPath)){
   try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");if(!isAbsolute(verifierPath))throw new Error("Verifier path must be absolute.");const mod=await import(pathToFileURL(verifierPath).href);if(typeof mod.createMpesaSettlementVerifier!=="function")throw new Error("Verifier factory missing.");verifier=await mod.createMpesaSettlementVerifier({env,fetchImpl});if(typeof verifier?.verifySettlement!=="function")verifier=null;}catch{verifier=null;}
  }
- const configured=[consumerKey,consumerSecret,initiatorName,securityCredential,shortCode,resultUrl,timeoutUrl].every(text)&&/^https:\/\//i.test(resultUrl||"")&&/^https:\/\//i.test(timeoutUrl||"")&&typeof beneficiaryResolver?.resolve==="function"&&typeof verifier?.verifySettlement==="function";
+ const verificationConfigured=[consumerKey,consumerSecret].every(text)&&typeof verifier?.verifySettlement==="function";
+ const configured=[consumerKey,consumerSecret,initiatorName,securityCredential,shortCode,resultUrl,timeoutUrl].every(text)&&/^https:\/\//i.test(resultUrl||"")&&/^https:\/\//i.test(timeoutUrl||"")&&typeof beneficiaryResolver?.resolve==="function"&&verificationConfigured;
  let token=null,tokenExpiresAt=0;
  async function accessToken(){
   if(token&&Date.now()<tokenExpiresAt-60000)return token;
@@ -29,6 +30,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  return Object.freeze({
   providerId:"mpesa_b2c",
   async healthCheck(){return Object.freeze({configured,transfersEnabled:configured&&mode==="live"&&env.BARKALMO_MPESA_LIVE_ACK==="I_UNDERSTAND_REAL_MONEY"});},
+  async verificationHealthCheck(){return Object.freeze({configured:verificationConfigured,transfersEnabled:false});},
   async initiate(input){
    if(!configured)fail("MPESA_NOT_CONFIGURED","Daraja B2C configuration and independent settlement verifier are incomplete.");
    if(input.currency!=="KES"||input.amountMinor%100!==0||input.amountMinor<1000||input.amountMinor>25000000)fail("MPESA_AMOUNT_UNSUPPORTED","M-Pesa B2C requires whole KES amounts between KES 10 and KES 250,000.");
