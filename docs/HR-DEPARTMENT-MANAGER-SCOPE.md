@@ -6,7 +6,9 @@
 - Leave queues are filtered by department; individual leave decisions verify the employee's department before review and audit the decision.
 - Attendance reports receive department predicates from trusted scope, not browser-selected authority.
 - Organization-wide HR users can receive an explicit `allDepartments` scope from the trusted resolver.
-- Added protected route declarations, framework-neutral HTTP dispatch, authored tests, and an HTML preview.
+- Added protected route declarations, framework-neutral HTTP dispatch, concrete dedicated-HR runtime wiring, authored tests, and an HTML preview.
+- Added a department-scoped daily service-payment view for HODs, with a separate self-service view for employees and all-day historical access.
+- Added the daily-payment read route to the central gateway dispatcher and dedicated HR adapter.
 
 ## Required repository guarantees
 - `employeeRepository.list` must apply `departmentIds` inside the database query before pagination.
@@ -23,3 +25,8 @@
 
 ## Not production-connected
 No concrete HR repositories, trusted role/department resolver, gateway mounting, real attendance source, leave policy engine or deployed manager UI is connected. Tests are authored but not executed. This is an API and UI foundation, not a live HR system.
+
+- GET `/v1/hr/manager/daily-payments` — verified customer-service receipts and currency-separated totals for the manager's trusted department scope.
+
+## Payment configuration dependency
+The payment service and PostgreSQL repository are now composed by the dedicated HR adapter. The migration creates an append-only ledger and grants only the dedicated `barkalmo_hr_app` role. It is intentionally not applied automatically. Until the migration is applied and Super Admin configures verified provider attribution, the payment endpoints fail closed with a configuration-unavailable response. No payment data is fabricated.
