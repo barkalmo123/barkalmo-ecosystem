@@ -80,7 +80,7 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/professional-services/"
 
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/" -o /tmp/studio.html
-          studio_asset="$(grep -oE 'src="[^"]+\\.js"' /tmp/studio.html | head -n 1 | cut -d '"' -f 2)"
+          studio_asset="$(grep -oE 'src="[^"]+\.js"' /tmp/studio.html | head -n 1 | cut -d '"' -f 2)"
           if [ -z "$studio_asset" ]; then echo "Code Studio built JavaScript asset not found"; exit 1; fi
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com$studio_asset" -o /tmp/studio.js
           grep -q '"/digital/code-studio"' /tmp/studio.js
