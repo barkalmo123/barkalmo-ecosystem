@@ -21,3 +21,18 @@ test("Super Admin confirmation initiates configured provider automatically, but 
 test("unconfigured provider leaves approved request queued without manual payment",async()=>{const {service}=fixture();const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"});const out=await service.authorize({actor:actor("root",admin),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"Approved"});assert.equal(out.status,"approved_waiting_provider");assert.equal(out.transferInitiated,false);});
 test("request fails closed when beneficiary token encryption is not configured",async()=>{const rows=[];const repository={create:async x=>(rows.push(x),x),get:async()=>null,list:async()=>[],approve:async()=>null,recordProviderResult:async()=>null};const service=createCompanyDisbursementService({repository,sourceResolver:{resolve:async()=>({status:"approved",amountMinor:100,currency:"KES",beneficiaryToken:"vault:ref",departmentId:"hr"})},authorization:async()=>true});await assert.rejects(()=>service.request({actor:{accountId:"hr1"},sourceType:"payroll",sourceId:"p1",reason:"run",idempotencyKey:"p1"}),{code:"BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE"});assert.equal(rows.length,0);});
 test("missing decryption key blocks Super Admin approval before changing request state",async()=>{const provider={initiate:async()=>({status:"accepted",provider:"bank",reference:"ref-1"})};const {service,rows}=fixture({provider,tokenSealer:{seal:v=>"sealed:"+v}});const r=await service.request({actor:actor("hr1",req),sourceType:"payroll",sourceId:"p2",reason:"run",idempotencyKey:"p2"});await assert.rejects(()=>service.authorize({actor:actor("root",admin),disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"approve"}),{code:"BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE"});assert.equal(rows[0].status,"pending_superadmin");});
+
+test("trusted verified destination selects its own payout rail at final authorization",async()=>{
+ const rows=[];let selectedRail=null;
+ const repository={
+  async create(x){const r={id:"rail-1",...x,status:"pending_superadmin",version:1};rows.push(r);return r;},
+  async get(){return rows[0]??null;},async list(){return rows;},
+  async approve({expectedVersion,decision,approvedBy,reason}){const r=rows[0];if(r.version!==expectedVersion)throw Object.assign(Error("conflict"),{code:"DISBURSEMENT_CONFLICT"});Object.assign(r,{status:decision==="approve"?"approved_waiting_provider":"rejected",approvedBy,decisionReason:reason,version:r.version+1});return r;},
+  async recordProviderResult(x){const r=rows[0];Object.assign(r,{status:x.status,provider:x.provider,providerReference:x.providerReference,version:r.version+1});return r;}
+ };
+ const provider={initiate:async()=>({status:"accepted",provider:"bank_transfer",reference:"BANK-1"})};
+ const service=createCompanyDisbursementService({repository,sourceResolver:{resolve:async()=>({status:"approved",amountMinor:10000,currency:"KES",beneficiaryToken:"vault-token",departmentId:"finance",employeeId:"e2",payoutRail:"bank"})},authorization:async()=>true,beneficiaryTokenSealer:{seal:v=>"sealed:"+v,open:v=>v.slice(7)},providerResolver:async({payoutRail})=>{selectedRail=payoutRail;return payoutRail==="bank"?provider:null;}});
+ const r=await service.request({actor:{accountId:"hr"},sourceType:"payroll",sourceId:"p2:e2",reason:"Payroll",idempotencyKey:"p2:e2"});
+ const out=await service.authorize({actor:{accountId:"root"},disbursementId:r.id,expectedVersion:r.version,decision:"approve",reason:"Final approval"});
+ assert.equal(selectedRail,"bank");assert.equal(out.provider,"bank_transfer");assert.equal(out.status,"provider_pending");
+});
