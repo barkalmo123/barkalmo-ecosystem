@@ -51,3 +51,12 @@ The callback verifier is not exposed as a browser route. It must be called only 
 - The employee claim beneficiary reference is an opaque internal reference only. A protected HR beneficiary vault lookup and a real provider adapter are still required before money can be sent.
 - The current runtime deliberately has no payout provider configured. Super Admin approval therefore queues the request; it does not manually ask a staff member to send money and does not mark an employee paid.
 - Provider callback ingress and bank-statement reconciliation still need deployment configuration and end-to-end acceptance.
+
+
+## HR payroll handoff
+- HR can prepare and review a payroll draft, then submit the approved draft for finance processing. The new HR payroll workspace action sends a submitted `pending_approval` batch into the central Super Admin disbursement queue.
+- The batch is split into one immutable company disbursement per employee. Each amount is taken from that employee's approved payroll `netMinor`, with department and employee identifiers from the HR payroll record.
+- Before creating any requests, the bridge validates every payroll entry, current department scope and the presence of a verified protected destination for every employee. Missing destination or an out-of-scope entry prevents the batch from creating partial payment requests.
+- Destination lookup is server-side only from the dedicated HR database's `hr_private.domain_records` record family `employee_payment_destination`, requiring `payload.status = verified` and an opaque `payload.beneficiaryToken`. No bank account or destination value is exposed in dashboard responses.
+- HR can submit the batch but cannot authorize it. The central disbursement service still requires the separately delegated global Super Admin authorization capability. Provider configuration is deliberately absent, so authorization queues the transfer until a payout adapter is configured.
+- The verified-destination enrollment and encryption/vault lifecycle is not yet exposed as a user workflow; until a protected destination record exists, the batch fails closed.
