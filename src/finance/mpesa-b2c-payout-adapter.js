@@ -51,7 +51,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
    const result=event?.Result;
    if(!result||!text(result.OriginatorConversationID)||!text(result.TransactionID)||!text(result.ConversationID))fail("INVALID_CALLBACK_BODY","M-Pesa callback is missing transaction correlation identifiers.");
    if(Number(result.ResultCode)!==0)fail("MPESA_PAYMENT_FAILED","M-Pesa reported that the B2C transaction did not complete successfully.");
-   if(typeof verifier?.verifySettlement!=="function")fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","M-Pesa settlement verifier is not configured.");
+   if(!verificationConfigured)fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","M-Pesa settlement verifier or required transaction-status credentials are not configured.");
    const settled=await verifier.verifySettlement({originatorConversationId:result.OriginatorConversationID,conversationId:result.ConversationID,transactionId:result.TransactionID});
    if(!settled||settled.verified!==true||settled.status!=="paid"||settled.reference!==result.OriginatorConversationID||settled.transactionId!==result.TransactionID||!Number.isSafeInteger(settled.amountMinor)||settled.amountMinor<=0||settled.currency!=="KES"||!text(settled.paidAt)||!text(settled.evidenceReference))fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","M-Pesa callback has no independently reconciled settlement evidence.");
    return Object.freeze({verified:true,status:"paid",eventId:text(settled.eventId)?settled.eventId:result.TransactionID,reference:settled.reference,amountMinor:settled.amountMinor,currency:"KES",paidAt:settled.paidAt,evidenceReference:settled.evidenceReference});
