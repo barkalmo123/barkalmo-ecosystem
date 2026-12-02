@@ -32,3 +32,8 @@ Aggregate gross payroll, employer statutory costs, overtime, allowances and head
 
 ## Not yet production-connected
 Database adapters, statutory calculator implementation and verification, UI wiring, route mounting, payslip generation, payment provider, finance reconciliation, statutory filing, notifications and payroll tests/build execution remain outstanding. The preview uses illustrative sample values only.
+
+
+## Department-scope enforcement hardening
+
+Payroll draft listing now passes the trusted department scope into the repository query before pagination, then applies a defensive response filter. Finance submission re-checks every draft entry against the submitter scope; an approved draft containing out-of-scope employees is rejected before handoff. Empty or malformed draft entry sets are not treated as in-scope for restricted users. These controls are covered by the payroll preparation tests and still require production database-adapter acceptance.
