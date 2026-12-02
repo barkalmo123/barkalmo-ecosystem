@@ -10,5 +10,13 @@ test("Creative Studio includes a layered visual design canvas and common exports
 });
 test("Creative Studio keeps document and image tools while describing browser-local storage honestly",()=>{
  assert.match(main,/function renderCv/);assert.match(main,/function renderLetter/);assert.match(main,/function renderImage/);
- assert.match(main,/cloud sync, AI generation, collaboration, publishing and paid usage controls are still pending/i);
+ assert.match(main,/AI generation, collaboration, publishing and paid usage controls are still pending/i);
+});
+
+test("Creative Studio application letters support account-owned cloud save and restore",()=>{
+ assert.match(main,/letter-cloud-save/);
+ assert.match(main,/letter-cloud-open/);
+ assert.match(main,/saveStudioCloud\("letter"/);
+ assert.match(main,/openStudioCloud\("letter"/);
+ assert.match(main,/Saved letter snapshot is invalid/);
 });
