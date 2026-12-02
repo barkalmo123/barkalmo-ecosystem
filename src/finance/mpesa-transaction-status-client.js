@@ -25,10 +25,12 @@ export function createMpesaTransactionStatusClient({env=process.env,fetchImpl=fe
  }
  return Object.freeze({
   configured,
-  async query({transactionId,correlationReference}={}){
+  async query({transactionId,correlationReference,resultUrl:callbackResultUrl,timeoutUrl:callbackTimeoutUrl}={}){
    if(!configured)fail("MPESA_STATUS_QUERY_NOT_CONFIGURED","Transaction-status query credentials and callback URLs are incomplete.");
    if(!text(transactionId)||! /^[A-Za-z0-9]{6,20}$/.test(transactionId)||!text(correlationReference))fail("MPESA_STATUS_QUERY_INVALID","A valid M-Pesa receipt and payout correlation reference are required.");
-   const payload={Initiator:initiator,SecurityCredential:securityCredential,CommandID:"TransactionStatusQuery",TransactionID:transactionId,PartyA:String(shortcode),IdentifierType:"4",ResultURL:resultUrl,QueueTimeOutURL:timeoutUrl,Remarks:"Barkalmo payout settlement verification",Occasion:String(correlationReference).slice(0,100)};
+   const effectiveResultUrl=callbackResultUrl||resultUrl,effectiveTimeoutUrl=callbackTimeoutUrl||timeoutUrl;
+   if(!/^https:\/\//i.test(effectiveResultUrl)||!/^https:\/\//i.test(effectiveTimeoutUrl))fail("MPESA_STATUS_CALLBACK_URL_INVALID","Status callback URLs must use HTTPS.");
+   const payload={Initiator:initiator,SecurityCredential:securityCredential,CommandID:"TransactionStatusQuery",TransactionID:transactionId,PartyA:String(shortcode),IdentifierType:"4",ResultURL:effectiveResultUrl,QueueTimeOutURL:effectiveTimeoutUrl,Remarks:"Barkalmo payout settlement verification",Occasion:String(correlationReference).slice(0,100)};
    const response=await fetchImpl(base+"/mpesa/transactionstatus/v1/query",{method:"POST",headers:{authorization:"Bearer "+await token(), "content-type":"application/json",accept:"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
    const data=await json(response);
    if(!response.ok||String(data.ResponseCode)!=="0"||!text(data.OriginatorConversationID)||!text(data.ConversationID))fail("MPESA_STATUS_QUERY_REJECTED","Safaricom did not acknowledge the transaction-status query.");
