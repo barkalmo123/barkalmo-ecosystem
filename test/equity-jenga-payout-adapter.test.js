@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {generateKeyPairSync} from "node:crypto";
+import {createCompanyPayoutAdapter} from "../src/finance/equity-jenga-payout-adapter.js";
+
+function setup(fetchImpl){
+ const {privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+ return createCompanyPayoutAdapter({
+  env:{BARKALMO_EQUITY_JENGA_MODE:"uat",BARKALMO_EQUITY_JENGA_API_KEY:"test-key",BARKALMO_EQUITY_JENGA_MERCHANT_CODE:"merchant",BARKALMO_EQUITY_JENGA_CONSUMER_SECRET:"secret",BARKALMO_EQUITY_JENGA_PRIVATE_KEY:privateKey.export({type:"pkcs8",format:"pem"}),BARKALMO_EQUITY_SOURCE_ACCOUNT:"00123456789",BARKALMO_EQUITY_SOURCE_ACCOUNT_NAME:"Barkalmo Limited"},
+  fetchImpl,
+  beneficiaryResolver:{resolve:async({token})=>token==="vault-ref"?{accountNumber:"123456789",accountName:"Test Employee",countryCode:"KE",currency:"KES",transferRail:"pesalink",bankCode:"68"}:null}
+ });
+}
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json"}});
+
+test("Equity Jenga adapter signs and submits a PesaLink payout without treating acceptance as settlement",async()=>{
+ const calls=[];
+ const adapter=await setup(async(url,options)=>{calls.push({url,options});if(url.endsWith("/authenticate/merchant"))return json({accessToken:"uat-token",expiresIn:900});return json({status:true,code:0,reference:"12345678901234567",data:{status:"PENDING"}});});
+ const health=await adapter.healthCheck();assert.equal(health.configured,true);assert.equal(health.transfersEnabled,false);
+ const result=await adapter.initiate({idempotencyKey:"test-idempotency-key",beneficiaryToken:"vault-ref",amountMinor:125050,currency:"KES"});
+ assert.equal(result.status,"pending");assert.equal(calls.length,2);
+ const transfer=JSON.parse(calls[1].options.body);
+ assert.equal(transfer.transfer.amount,"1250.50");assert.equal(transfer.destination.bankCode,"68");
+ assert.ok(calls[1].options.headers.signature.length>100);
+});
+
+test("Equity Jenga adapter only verifies paid state after querying transaction details",async()=>{
+ let calls=0;
+ const adapter=await setup(async(url)=>{calls++;if(url.endsWith("/authenticate/merchant"))return json({accessToken:"uat-token",expiresIn:900});return json({status:true,code:0,data:{state:"Success",amount:1250.5,transactionReference:"12345678901234567",dateCreated:"2026-12-02 10:00:00"}});});
+ const event={reference:"12345678901234567"};
+ const verified=await adapter.verifyCallback({rawBody:new TextEncoder().encode(JSON.stringify(event)),headers:{}});
+ assert.equal(verified.verified,true);assert.equal(verified.amountMinor,125050);assert.equal(verified.currency,"KES");assert.equal(calls,2);
+});
+
+test("Equity Jenga adapter rejects pending transaction status as settlement evidence",async()=>{
+ const adapter=await setup(async(url)=>url.endsWith("/authenticate/merchant")?json({accessToken:"uat-token",expiresIn:900}):json({status:true,code:0,data:{state:"Pending",amount:1250.5,transactionReference:"12345678901234567",dateCreated:"2026-12-02 10:00:00"}}));
+ await assert.rejects(()=>adapter.verifyCallback({rawBody:new TextEncoder().encode(JSON.stringify({reference:"12345678901234567"})),headers:{}}),{code:"PROVIDER_SETTLEMENT_NOT_VERIFIED"});
+});
