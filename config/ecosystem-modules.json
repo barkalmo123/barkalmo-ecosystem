@@ -29,7 +29,8 @@
         "cybersecurity Kenya",
         "security awareness",
         "cyber security services"
-      ]
+      ],
+      "path": "/digital/cybersecurity/"
     },
     {
       "id": "academy",
@@ -68,7 +69,8 @@
       "keywords": [
         "data analysis training Kenya",
         "R Python Stata SPSS training"
-      ]
+      ],
+      "path": "/digital/data-analysis-classroom/"
     },
     {
       "id": "code-studio",
@@ -241,7 +243,8 @@
         "digital marketing Kenya",
         "SEO services Kenya",
         "social media marketing"
-      ]
+      ],
+      "path": "/digital/digital-marketing/"
     },
     {
       "id": "data-analytics",
@@ -254,7 +257,8 @@
         "data analytics Kenya",
         "statistical analysis services",
         "machine learning consulting"
-      ]
+      ],
+      "path": "/digital/data-analytics/"
     },
     {
       "id": "web-development",
@@ -266,7 +270,8 @@
       "keywords": [
         "web development Kenya",
         "business website development"
-      ]
+      ],
+      "path": "/digital/web-development/"
     },
     {
       "id": "software-development",
@@ -278,7 +283,8 @@
       "keywords": [
         "software development Kenya",
         "business automation"
-      ]
+      ],
+      "path": "/digital/software-development/"
     },
     {
       "id": "professional-services",
@@ -291,7 +297,8 @@
         "ICT services Kenya",
         "IT support Kenya",
         "digital transformation"
-      ]
+      ],
+      "path": "/digital/professional-services/"
     },
     {
       "id": "hr-workspace",
