@@ -219,3 +219,15 @@ test("merchant product inventory response separates on-hand, reserved and availa
  assert.match(statements[1],/inventory_reservation_lines/);
  assert.match(statements[1],/expires_at>now\(\)/);
 });
+
+
+test("merchant fulfilment change requires a meaningful audit reason",async()=>{
+ const statements=[];
+ const client={query:async(sql)=>{statements.push(sql);return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/orders/order-1/fulfilment",{fulfilmentStatus:"processing",reason:"ok"}));
+ const out=await response.json();
+ assert.equal(response.status,400);
+ assert.equal(out.error.code,"CHANGE_REASON_REQUIRED");
+ assert.ok(!statements.includes("begin"));
+});
