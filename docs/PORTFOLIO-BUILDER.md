@@ -23,10 +23,15 @@ Status: **cloud save and publication workflow connected to Website Builder proje
 - Publication slug reservation and a public viewer at published-site.html?slug=...
 - Public rendering occurs in a sandboxed iframe with a restrictive content security policy.
 
+## Access-control hardening
+
+- Portfolio publication rechecks the current active `builder.website-plan` pricing on every publish attempt. If pricing is unset, inactive, fixed-price or quote/usage/rule based, publication fails closed; the current checkout/authorization path is not falsely treated as paid.
+- The editor keeps preview available but disables HTML export by default. A user-visible download cannot be unlocked by changing browser state alone; a server-verified entitlement or administrator grant endpoint must be implemented before export is enabled.
+
 ## Remaining production gates
 
 - Apply / verify the Website Builder project and publication migrations in the connected database.
-- Configure the relevant free / paid plan and storage entitlements.
+- Configure the relevant free / paid plan and storage entitlements, then connect a trusted entitlement check for export and publish.
 - Verify the public API route and published viewer on the deployed Render services.
 - Complete public slug moderation, abuse reporting and unpublish controls in the user interface.
 - Configure custom domains, DNS and SSL after the planned Cloudflare stage.
