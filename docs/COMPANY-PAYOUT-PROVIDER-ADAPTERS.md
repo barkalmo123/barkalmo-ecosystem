@@ -73,6 +73,17 @@ The built-in adapter is `src/finance/mpesa-b2c-payout-adapter.js`. It submits th
 - The shared trusted HR beneficiary resolver must return `phoneNumber`, `countryCode:"KE"`, and `currency:"KES"` for the opaque verified employee token.
 - `BARKALMO_MPESA_LIVE_ACK=I_UNDERSTAND_REAL_MONEY` plus the separate global `BARKALMO_COMPANY_PAYOUTS_LIVE_ENABLED=true` are required for production initiation.
 
+
+### Built-in asynchronous Transaction Status query client
+
+`src/finance/mpesa-transaction-status-client.js` now implements the Daraja `POST /mpesa/transactionstatus/v1/query` request. It authenticates with the configured Daraja consumer key/secret, sends the initiator and Safaricom-encrypted security credential, and requires the corporate shortcode plus HTTPS result and timeout callback URLs.
+
+Additional protected Render settings:
+- `BARKALMO_MPESA_STATUS_RESULT_URL`: dedicated HTTPS endpoint for TransactionStatusQuery results. It must be distinct from the B2C payment ResultURL.
+- `BARKALMO_MPESA_STATUS_TIMEOUT_URL`: dedicated HTTPS timeout endpoint.
+
+The client returns `pending` after Safaricom acknowledges the status query. It deliberately does not parse that acknowledgement as a payment result or mark a disbursement paid. Daraja's TransactionStatusQuery itself is asynchronous: the next integration step must durably correlate the query's OriginatorConversationID/ConversationID with the result callback, authenticate the callback through a one-time opaque callback path, validate the exact B2C receipt, amount, currency and success status against the approved disbursement, and only then invoke the provider-evidence repository. Do not point the result URL at the ordinary B2C ResultURL route or enable live payouts until that durable result callback path is installed and the required migration is approved and applied.
+
 The adapter normalizes Kenyan mobile numbers and accepts whole-KES payments only, from KES 10 to KES 250,000 per request. It uses the corporate B2C product and `SalaryPayment` command; it does not use STK Push. The Daraja request is asynchronous: an immediate response only acknowledges receipt, while the final result arrives later. The callback's correlation identifiers are passed to the independent verifier; the callback itself is not treated as cryptographic proof. If the independent verifier is absent, mismatched or unable to confirm the transaction, the callback is rejected and the payout ledger is not marked paid.
 
 Safaricom requires an approved Bulk Disbursement Account/B2C shortcode and the appropriate API initiator role for production. Obtain production credentials and confirm limits, settlement account configuration and transaction-status access directly with Safaricom before enabling live mode. The verifier module is deliberately a separate dependency because Daraja's result callback is asynchronous and does not itself provide a signed settlement attestation.
