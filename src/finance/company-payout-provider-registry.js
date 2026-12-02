@@ -66,7 +66,7 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
   getVerifier:async(rail)=>{
    const adapter=adapters.get(rail);
    if(!adapter)return null;
-   let health;try{health=await adapter.healthCheck();}catch{return null;}
+   let health;try{health=await (typeof adapter.verificationHealthCheck==="function"?adapter.verificationHealthCheck():adapter.healthCheck());}catch{return null;}
    if(health?.configured!==true)return null;
    return Object.freeze({providerId:adapter.providerId,verifyCallback:async({rawBody,headers})=>{
     const result=await adapter.verifyCallback({rawBody,headers});
