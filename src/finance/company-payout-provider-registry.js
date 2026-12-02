@@ -1,3 +1,4 @@
+import {createCompanyPayoutAdapter as createEquityJengaPayoutAdapter} from "./equity-jenga-payout-adapter.js";
 import {isAbsolute} from "node:path";
 import {pathToFileURL} from "node:url";
 
@@ -18,11 +19,11 @@ const CONFIG=Object.freeze({
  * idempotent initiation and provider-specific callback verification with an independent
  * settlement lookup before it can report a payment as verified.
  */
-export async function createCompanyPayoutProviderRegistry({env=process.env,fetchImpl=fetch}={}){
+export async function createCompanyPayoutProviderRegistry({env=process.env,fetchImpl=fetch,beneficiaryResolver:suppliedBeneficiaryResolver=null}={}){
  const adapters=new Map(),failures=new Map();
- let beneficiaryResolver=null;
+ let beneficiaryResolver=suppliedBeneficiaryResolver;
  const resolverPath=env.BARKALMO_COMPANY_BENEFICIARY_RESOLVER_MODULE;
- if(text(resolverPath)){
+ if(!beneficiaryResolver&&text(resolverPath)){
   try{
    if(!isAbsolute(resolverPath))throw new Error("Beneficiary resolver module path must be absolute.");
    const resolverModule=await import(pathToFileURL(resolverPath).href);
@@ -33,10 +34,13 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
  }
  for(const [rail,cfg] of Object.entries(CONFIG)){
   const path=env[cfg.env];
-  if(!text(path)){failures.set(rail,"Adapter module is not configured.");continue;}
+  if(!text(path)&&rail!=="bank"){failures.set(rail,"Adapter module is not configured.");continue;}
   try{
-   if(!isAbsolute(path))throw new Error("Provider adapter module path must be absolute.");
-   const mod=await import(pathToFileURL(path).href);
+   let mod;
+   if(text(path)){
+    if(!isAbsolute(path))throw new Error("Provider adapter module path must be absolute.");
+    mod=await import(pathToFileURL(path).href);
+   }else mod={createCompanyPayoutAdapter:createEquityJengaPayoutAdapter};
    if(typeof mod.createCompanyPayoutAdapter!=="function")throw new Error("Provider module must export createCompanyPayoutAdapter({env,fetchImpl}).");
    const adapter=await mod.createCompanyPayoutAdapter({env,fetchImpl,beneficiaryResolver});
    if(adapter?.providerId!==cfg.id||typeof adapter.initiate!=="function"||typeof adapter.verifyCallback!=="function"||typeof adapter.healthCheck!=="function")throw new Error("Provider adapter does not satisfy the secure company payout contract.");
