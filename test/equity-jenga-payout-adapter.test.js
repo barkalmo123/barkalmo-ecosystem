@@ -65,3 +65,12 @@ test("Equity Jenga cannot become live without valid credentials and trusted bene
  assert.equal(readiness.bank.liveTransfersEnabled,false);
  assert.equal(await registry.get("bank"),null);
 });
+
+test("Equity settlement verifier is available without an HR beneficiary resolver",async()=>{
+ const {privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+ const adapter=await createCompanyPayoutAdapter({env:{BARKALMO_EQUITY_JENGA_MODE:"uat",BARKALMO_EQUITY_JENGA_API_KEY:"test-key",BARKALMO_EQUITY_JENGA_MERCHANT_CODE:"merchant",BARKALMO_EQUITY_JENGA_CONSUMER_SECRET:"secret",BARKALMO_EQUITY_JENGA_PRIVATE_KEY:privateKey.export({type:"pkcs8",format:"pem"})},fetchImpl:async(url)=>url.endsWith("/authenticate/merchant")?json({accessToken:"uat-token",expiresIn:900}):json({status:true,code:0,data:{state:"Success",amount:50,transactionReference:"12345678901234567",dateCreated:"2026-12-02 10:00:00"}})});
+ assert.equal((await adapter.healthCheck()).configured,false);
+ assert.equal((await adapter.verificationHealthCheck()).configured,true);
+ const result=await adapter.verifyCallback({rawBody:new TextEncoder().encode(JSON.stringify({reference:"12345678901234567"})),headers:{}});
+ assert.equal(result.verified,true);
+});
