@@ -8,7 +8,7 @@ export function createAiChatDispatch({client,pool}={}){
   let payload;try{payload=JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
   if(payload?.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to send this message to the independent Barkalmo AI service.",requestId:request.requestId}});
   const pricingKey=payload.product==="assistant"?"ai.assistant-access":payload.product==="code-studio"?"ai.code-assistance":null;
-  if(pricingKey){
+  if(pricingKey && payload.product!=="assistant"){
    try{
     const pricing=await pool.query("select pricing_mode,amount,active from billing_private.service_pricing where service_key=$1 limit 1",[pricingKey]);
     const plan=pricing.rows[0];
