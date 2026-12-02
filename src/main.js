@@ -42,8 +42,13 @@ function serviceIcon(id) {
   };
   return icons[id] || "◆";
 }
+const serviceModuleAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"ordering"};
+function moduleForService(service){
+  const id=serviceModuleAliases[service.id]??service.id;
+  return publicModules.find(module=>module.id===id)??null;
+}
 function statusLabel(status) {
-  return ({available:"Listed as available","in-progress":"In progress",planned:"In the roadmap",maintenance:"Maintenance",retired:"Retired"})[status] ?? "Status unverified";
+  return ({live:"Live for customers",connected:"Connected · acceptance pending",foundation:"In development",planned:"Roadmap",available:"Status awaiting release verification","in-progress":"Integration in progress",maintenance:"Maintenance",retired:"Retired"})[status] ?? "Status unverified";
 }
 function services() {
   return getVisibleServices(registry, featureFlags).filter((service) => {
@@ -61,7 +66,7 @@ const previewAliases={"building-with-barkalmo":"website-builder","barkalmo-creat
 function previewFor(service){return publicModules.find(module=>module.id===(previewAliases[service.id]??service.id));}
 function serviceCard(service) {
   return `<article class="platform-service-card">
-    <div class="platform-card-top"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><span class="platform-status status-${safe(service.status ?? "planned")}">${safe(statusLabel(service.status))}</span></div>
+    <div class="platform-card-top"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><span class="platform-status status-${safe(moduleForService(service)?.status ?? service.status ?? "planned")}">${safe(statusLabel(moduleForService(service)?.status ?? service.status))}</span></div>
     <h3>${safe(service.name)}</h3><p>${safe(service.description)}</p>
     <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><a class="platform-link" href="${safe(previewFor(service)?.publicPath??"#services")}">Preview service ↗</a></div>
   </article>`;
@@ -76,8 +81,8 @@ function showService(service) {
   const route = service.id === "hybrid-cyber" ? "/services/hybrid-cyber/" : service.id === "academy" ? "/academy.html" : service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "business-eshops" ? "/business-eshops.html" : service.id === "customer-checkout" ? "/customer-checkout.html" : service.id === "merchant-portal" ? "/merchant-workspace.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : service.id === "careers" ? "/careers/" : service.id === "code-studio" ? "/code-studio/overview.html" : previewFor(service)?.publicPath ?? null;
   dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><button class="platform-dialog-close" aria-label="Close">×</button></div>
   <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
-  <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required when enabled" : "Not specified"}</dd></div></dl>
-  <div class="platform-dialog-note">${service.status === "available" ? "This is the readiness label in the service registry; it does not mean all ecosystem workflows are connected." : "This capability is included in the ecosystem plan and is not being presented as a live integrated service."}</div>
+  <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(moduleForService(service)?.status ?? service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required" : "May be optional"}</dd></div></dl>
+  <div class="platform-dialog-note">${(moduleForService(service)?.status ?? service.status) === "live" ? "This module is marked live in the Ecosystem catalogue. Individual features may still depend on your account permissions and administrator configuration." : "This module is visible for discovery, but its complete customer journey has not yet passed the Ecosystem release checks. Contact Customer Care for availability updates."}</div>
   ${route ? `<a class="platform-primary-button" href="${route}">${service.id === "academy" ? "Open Academy portal ↗" : "Open current preview ↗"}</a>` : '<span class="platform-muted">A connected access route is not configured yet.</span>'}`;
   app.append(dialog);
   dialog.querySelector(".platform-dialog-close").addEventListener("click",()=>dialog.close());
