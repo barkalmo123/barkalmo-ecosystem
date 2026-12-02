@@ -23,7 +23,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  const sourceName=env.BARKALMO_EQUITY_SOURCE_ACCOUNT_NAME;
  const resolver=beneficiaryResolver;
  let privateKey=null;
- try{if(text(privateKeyPem))privateKey=createPrivateKey(privateKeyPem.replace(/\\n/g,"\n"));}catch{}
+ try{if(text(privateKeyPem))privateKey=createPrivateKey(privateKeyPem.replaceAll("\\n","\n"));}catch{}
  const configured=[apiKey,merchantCode,consumerSecret,sourceAccount,sourceName].every(text)&&Boolean(privateKey)&&typeof resolver?.resolve==="function";
  let token=null,tokenExpiresAt=0;
  const signed=value=>signBytes("RSA-SHA256",Buffer.from(value,"utf8"),privateKey).toString("base64");
