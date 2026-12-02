@@ -6,9 +6,13 @@ export function createPostgresDepartmentServicePaymentsRepository({pool}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("PostgreSQL pool is required.");
  return Object.freeze({
   async insertConfirmed(p){
-   const q=await pool.query(`insert into hr_private.department_service_payments(provider,provider_reference,service_key,service_name,department_id,employee_id,customer_account_id,amount_minor,currency,paid_at,source_reference,metadata) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) on conflict(provider,provider_reference) do update set provider_reference=excluded.provider_reference where hr_private.department_service_payments.service_key=excluded.service_key and hr_private.department_service_payments.department_id=excluded.department_id and hr_private.department_service_payments.amount_minor=excluded.amount_minor and hr_private.department_service_payments.currency=excluded.currency returning ${columns}`,[p.provider,p.providerReference,p.serviceKey,p.serviceName,p.departmentId,p.employeeId,p.customerAccountId,p.amountMinor,p.currency,p.paidAt,p.sourceReference,JSON.stringify(p.metadata??{})]);
-   if(!q.rowCount)fail("PAYMENT_REFERENCE_CONFLICT","Provider reference already exists with different payment details.");
-   return q.rows[0];
+   const params=[p.provider,p.providerReference,p.serviceKey,p.serviceName,p.departmentId,p.employeeId,p.customerAccountId,p.amountMinor,p.currency,p.paidAt,p.sourceReference,JSON.stringify(p.metadata??{})];
+   const q=await pool.query(`insert into hr_private.department_service_payments(provider,provider_reference,service_key,service_name,department_id,employee_id,customer_account_id,amount_minor,currency,paid_at,source_reference,metadata) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) on conflict do nothing returning ${columns}`,params);
+   if(q.rows?.[0])return q.rows[0];
+   const existing=await pool.query(`select ${columns} from hr_private.department_service_payments where (provider=$1 and provider_reference=$2) or source_reference=$11 limit 1`,params);
+   const row=existing.rows?.[0];
+   if(!row||row.serviceKey!==p.serviceKey||row.departmentId!==p.departmentId||Number(row.amountMinor)!==p.amountMinor||row.currency!==p.currency||row.employeeId!==(p.employeeId??null))fail("PAYMENT_REFERENCE_CONFLICT","Payment source reference already exists with different payment details.");
+   return row;
   },
   async listForEmployee({employeeId,departmentId,from=null,to=null,limit=250}){
    if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Invalid payment list limit.");
