@@ -59,7 +59,7 @@ The adapter signs each transfer request with RSA-SHA256 using the exact field co
 ### Required protected Render configuration
 
 - `BARKALMO_COMPANY_BANK_TRANSFER_ADAPTER_MODULE`: absolute runtime path to the built-in Equity adapter module.
-- `BARKALMO_COMPANY_BENEFICIARY_RESOLVER_MODULE`: absolute runtime path to a trusted resolver module exporting `createCompanyBeneficiaryResolver({env})`, returning `resolve({token})`. The resolver must map the opaque, verified HR-vault token to a beneficiary record containing `accountNumber`, `accountName`, `countryCode:"KE"`, `currency:"KES"`, and `transferRail` (`within_equity`, `pesalink`, or `rtgs`). For PesaLink/RTGS it must also return `bankCode`. It must never accept browser-supplied bank details.
+- `BARKALMO_COMPANY_BENEFICIARY_RESOLVER_MODULE`: absolute runtime path to a trusted resolver module exporting `createCompanyBeneficiaryResolver({env})`, returning `resolve({token})`. The existing HR vault adapter may provide this resolver by implementing `resolveBeneficiary({token})`; alternatively configure a separate server-side resolver module. The HR adapter passes the opaque token only to this trusted server-side resolver. The resolver must map the opaque, verified HR-vault token to a beneficiary record containing `accountNumber`, `accountName`, `countryCode:"KE"`, `currency:"KES"`, and `transferRail` (`within_equity`, `pesalink`, or `rtgs`). For PesaLink/RTGS it must also return `bankCode`. It must never accept browser-supplied bank details.
 - `BARKALMO_EQUITY_JENGA_MODE`: `uat` until UAT is approved; `live` only after Equity/Finserve production enablement.
 - `BARKALMO_EQUITY_JENGA_API_KEY`, `BARKALMO_EQUITY_JENGA_MERCHANT_CODE`, `BARKALMO_EQUITY_JENGA_CONSUMER_SECRET`.
 - `BARKALMO_EQUITY_JENGA_PRIVATE_KEY`: RSA private key PEM; store as a protected secret, never in GitHub or browser settings.
@@ -72,4 +72,4 @@ Jenga's API keys and RSA public-key registration must be provisioned through the
 
 ### Important deployment boundary
 
-The adapter source is present, but it is not a live bank connection. The resolver, Jenga merchant credentials, registered public key, company source account, approved transfer products and production mandate have not been configured. The adapter deliberately reports itself not ready until those server-side dependencies exist. No credentials were requested in chat, no database migration was applied, and no money has been transferred.
+The adapter source is present and is loaded by default for the bank rail; it is not a live bank connection. The resolver, Jenga merchant credentials, registered public key, company source account, approved transfer products and production mandate have not been configured. The adapter deliberately reports itself not ready until those server-side dependencies exist. No credentials were requested in chat, no database migration was applied, and no money has been transferred.
