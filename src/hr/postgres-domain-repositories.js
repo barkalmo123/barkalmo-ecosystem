@@ -38,6 +38,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  const paymentDestinationRepository={
   create:({employeeId,provider,maskedLabel,status,reason,createdBy,createdAt,version=1})=>insert("employee_payment_destination",{employeeId,provider,maskedLabel,status,reason,createdBy,createdAt,version}),
   async getForEmployee({employeeId}){const rows=await list("employee_payment_destination",{employeeId,limit:1});return rows[0]??null;},
+  async listForVerification({limit=100}={}){const q=await pool.query("select d.*,e.display_name as employee_name,e.department_id as employee_department_id from hr_private.domain_records d join hr_private.employees e on e.id=d.employee_id where d.domain_key='employee_payment_destination' and d.status='pending_verification' order by d.created_at asc,d.record_id limit $1",[Math.min(200,Math.max(1,limit))]);return (q.rows??[]).map(r=>({...row(r),employeeName:r.employee_name,departmentId:r.employee_department_id}));},
   get:({destinationId})=>get("employee_payment_destination",destinationId),
   update:({destinationId,expectedVersion,patch})=>update("employee_payment_destination",destinationId,expectedVersion,patch),
   async getVerifiedToken({employeeId}){const r=await this.getForEmployee({employeeId});return r?.status==="verified"&&typeof r.beneficiaryToken==="string"?r.beneficiaryToken:null;}
