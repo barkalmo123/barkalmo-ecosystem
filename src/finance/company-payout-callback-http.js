@@ -7,7 +7,7 @@ export function createCompanyPayoutCallbackDispatch({registry,repository,clock=(
  if(!registry?.getVerifier||typeof repository?.recordVerifiedPayment!=="function")throw new TypeError("Verified payout provider registry and repository are required.");
  return async(route,request)=>{
   if(route?.id!=="company-payout-provider-callback"||request?.method!=="POST")return reply(404,{error:{code:"ROUTE_NOT_FOUND"}});
-  const match=String(request.pathname||"").match(/^\/v1\/finance\/disbursements\/provider-callback\/(mpesa|bank)$/);
+  const match=String(request.pathname||"").match(/^\/v1\/finance\/payout-provider\/provider-callback\/(mpesa|bank)$/);
   if(!match)return reply(404,{error:{code:"ROUTE_NOT_FOUND"}});
   try{
    if(!(request.body instanceof Uint8Array)||request.body.length===0||request.body.length>1024*1024)return reply(400,{error:{code:"INVALID_CALLBACK_BODY"}});
