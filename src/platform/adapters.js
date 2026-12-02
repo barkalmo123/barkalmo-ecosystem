@@ -53,6 +53,7 @@ import {createLmsSchoolAdminDispatch} from "../lms-school/admin-bridge-dispatch.
 import {createLmsSchoolAccountBillingDispatch} from "../lms-school/account-billing-dispatch.js";
 import {createIntegrationReadinessDispatch} from "../admin/integration-readiness.js";
 import {createPublicCompanyTeamDispatch} from "../company/public-team-http.js";
+import {createCompanySocialLinksDispatch} from "../company/social-links-http.js";
 import {createFinancePostgresRepositories} from "../finance/postgres-repositories.js";
 import {createFinanceOperationalRepositories} from "../finance/postgres-operational-repositories.js";
 import {createPostgresCompanyFinanceControl} from "../finance/postgres-company-finance-facade.js";
@@ -132,6 +133,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   };
  }});
  const publicCompanyTeam=createPublicCompanyTeamDispatch({pool,resolveAccess:access.resolveAccess});
+ const companySocialLinks=createCompanySocialLinksDispatch({pool,resolveAccess:access.resolveAccess});
  console.info("Website Builder private media runtime",{configured:Boolean(websiteAssetRuntime),storageConfigured:Boolean(websiteAssetRuntime?.storage),scannerConfigured:Boolean(websiteAssetRuntime?.scanner)});
  const professionalServices=createProfessionalServicesDispatch({pool,resolveAccess:access.resolveAccess});
  const academy=createAcademyDispatch({pool});
@@ -173,5 +175,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
