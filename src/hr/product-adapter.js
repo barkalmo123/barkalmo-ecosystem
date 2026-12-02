@@ -49,7 +49,6 @@ import {createCompanyPayoutProviderRegistry} from "../finance/company-payout-pro
  */
 export async function createProductAdapters({env=process.env,platform,pool:ecosystemPool,hrPoolFactory=createPostgresHrPool}={}){
  const pool=hrPoolFactory({env});
- const payoutProviders=await createCompanyPayoutProviderRegistry({env});
  if(!platform?.access?.resolveAccess||!platform?.access?.resolveDepartmentScope)throw new TypeError("Trusted central access resolvers are required.");
  try{
   const probe=await pool.query(`select
@@ -92,6 +91,8 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{destinationTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch(error){console.warn("HR beneficiary token encryption is unavailable; destination verification and payroll payouts remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
  let beneficiaryVaultAdapter=null;
  if(env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE){try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");const modulePath=env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE;if(!isAbsolute(modulePath))throw new Error("Vault adapter module path must be absolute.");const mod=await import(pathToFileURL(modulePath).href);if(typeof mod.createEmployeeBeneficiaryVaultAdapter!=="function")throw new Error("Vault module must export createEmployeeBeneficiaryVaultAdapter({env,platform,pool}).");beneficiaryVaultAdapter=await mod.createEmployeeBeneficiaryVaultAdapter({env,platform,pool});if(typeof beneficiaryVaultAdapter?.verifyCallback!=="function"||typeof beneficiaryVaultAdapter?.verifyAssertion!=="function")throw new Error("Vault adapter must implement verifyCallback() and verifyAssertion().");console.info("HR beneficiary vault adapter loaded.");}catch(error){beneficiaryVaultAdapter=null;console.warn("HR beneficiary vault adapter disabled; payout destination verification remains fail-closed.",{code:"BENEFICIARY_VAULT_ADAPTER_UNAVAILABLE"});}}
+ const payoutBeneficiaryResolver=typeof beneficiaryVaultAdapter?.resolveBeneficiary==="function"?{resolve:({token})=>beneficiaryVaultAdapter.resolveBeneficiary({token})}:null;
+ const payoutProviders=await createCompanyPayoutProviderRegistry({env,beneficiaryResolver:payoutBeneficiaryResolver});
 
  const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,tokenSealer:destinationTokenSealer,vaultAssertionVerifier:beneficiaryVaultAdapter?.verifyAssertion?.bind(beneficiaryVaultAdapter),audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
  const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
