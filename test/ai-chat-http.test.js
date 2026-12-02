@@ -1,13 +1,46 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createAiChatDispatch} from "../src/ai/ai-chat-http.js";
+import {createEcosystemHelpResponder} from "../src/ai/ecosystem-help-responder.js";
 const route={id:"ai-chat",productId:"barkalmo-ai"};
 const pricingPool=(mode="free")=>({query:async()=>({rows:[{pricing_mode:mode,active:true,amount:mode==="fixed"?100:0}]})});
 const req=(body,identity={subject:"verified-user"})=>({method:"POST",pathname:"/api/ai/chat",body:new TextEncoder().encode(JSON.stringify(body)),identity,requestId:"request-12345678"});
-test("AI dispatch derives account identity from verified gateway context",async()=>{let args;const dispatch=createAiChatDispatch({pool:pricingPool(),client:{chat:async value=>(args=value,{text:"hello",provider:"groq",model:"m",fallback_used:false,request_id:"r"})}});const response=await dispatch(route,req({consent:true,message:"hello",product:"assistant",userId:"attacker"}));assert.equal(response.status,200);assert.equal(args.userId,"verified-user");assert.equal((await response.json()).data.text,"hello");});
-test("AI dispatch requires explicit consent before sending prompts",async()=>{let called=false;const dispatch=createAiChatDispatch({pool:pricingPool(),client:{chat:async()=>{called=true;return {text:"x"};}}});const response=await dispatch(route,req({message:"hello",product:"assistant"}));assert.equal(response.status,400);assert.equal(called,false);assert.equal((await response.json()).error.code,"AI_CONSENT_REQUIRED");});
-test("AI dispatch rejects unauthenticated callers and unknown product scopes",async()=>{const dispatch=createAiChatDispatch({pool:pricingPool(),client:{chat:async()=>({text:"x"})}});assert.equal((await dispatch(route,req({consent:true,message:"x",product:"assistant"},null))).status,401);assert.equal((await dispatch(route,req({consent:true,message:"x",product:"hr"}))).status,400);});
-test("AI upstream failures return safe response",async()=>{const dispatch=createAiChatDispatch({pool:pricingPool(),client:{chat:async()=>{throw Object.assign(new Error("private upstream key"),{code:"AI_UNAVAILABLE"});}}});const response=await dispatch(route,req({consent:true,message:"x",product:"assistant"}));assert.equal(response.status,502);assert.equal((await response.json()).error.message.includes("private"),false);});
+const dispatch=({mode="free",client}={})=>createAiChatDispatch({pool:pricingPool(mode),client,helpResponder:createEcosystemHelpResponder()});
 
-test("Help Assistant is free to customers even when the AI add-on price is unset",async()=>{const dispatch=createAiChatDispatch({pool:pricingPool("unset"),client:{chat:async()=>({text:"x",provider:"groq"})}});const response=await dispatch(route,req({consent:true,message:"hello",product:"assistant"}));assert.equal(response.status,200);assert.equal((await response.json()).data.text,"x");});
-test("Paid Code Studio AI still respects configured pricing",async()=>{const dispatch=createAiChatDispatch({pool:pricingPool("fixed"),client:{chat:async()=>({text:"x"})}});const response=await dispatch(route,req({consent:true,message:"hello",product:"code-studio"}));assert.equal(response.status,402);assert.equal((await response.json()).error.code,"AI_PAYMENT_REQUIRED");});
+test("Help Assistant answers from the ecosystem catalogue without calling an AI provider",async()=>{
+ let aiCalled=false;
+ const response=await dispatch({client:{chat:async()=>{aiCalled=true;throw new Error("must not be called");}}})(route,req({message:"How do I create an online shop?",product:"assistant"}));
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.data.provider,"ecosystem-knowledge");
+ assert.equal(aiCalled,false);
+ assert.match(body.data.text,/Business E-shops|E-commerce Store Builder|Merchant Business Portal/i);
+});
+test("Help Assistant does not require AI consent because no prompt is sent to an AI provider",async()=>{
+ const response=await dispatch()(route,req({message:"What is Barkalmo Academy?",product:"assistant"}));
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).data.source,"ecosystem-catalogue");
+});
+test("Help Assistant refuses to invent prices and points to official support",async()=>{
+ const response=await dispatch()(route,req({message:"How much does this service cost and where do I pay?",product:"assistant"}));
+ assert.equal(response.status,200);
+ assert.match((await response.json()).data.text,/official checkout|quotation/i);
+});
+test("Help Assistant requires verified account identity",async()=>{
+ const response=await dispatch()(route,req({message:"hello",product:"assistant"},null));
+ assert.equal(response.status,401);
+});
+test("Other AI products still require consent and a configured client",async()=>{
+ const response=await dispatch({client:{chat:async()=>({text:"x"})}})(route,req({message:"hello",product:"code-studio"}));
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).error.code,"AI_CONSENT_REQUIRED");
+});
+test("Paid Code Studio AI still respects configured pricing",async()=>{
+ const response=await dispatch({mode:"fixed",client:{chat:async()=>({text:"x"})}})(route,req({consent:true,message:"hello",product:"code-studio"}));
+ assert.equal(response.status,402);
+ assert.equal((await response.json()).error.code,"AI_PAYMENT_REQUIRED");
+});
+test("AI dispatch rejects unknown product scopes",async()=>{
+ const response=await dispatch()(route,req({message:"x",product:"hr"}));
+ assert.equal(response.status,400);
+});
