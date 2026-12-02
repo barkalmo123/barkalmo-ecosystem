@@ -128,10 +128,10 @@ function render() {
   dock.innerHTML=`
     <div class="bk-help-nudge" aria-hidden="true">How can I help you today?</div>
     <button class="bk-help-launcher" type="button" aria-label="Open Barkalmo Help Assistant" aria-expanded="false">
-      <span class="bk-help-avatar"><img src="/assets/help-assistant-portrait.jpg" alt="Barkalmo Help Assistant"></span><i class="bk-help-pulse"></i>
+      <span class="bk-help-avatar"><img src="/assets/help-assistant-portrait.svg" alt="Barkalmo Help Assistant"></span><i class="bk-help-pulse"></i>
     </button>
     <section class="bk-help-window" hidden aria-label="Barkalmo Help Assistant">
-      <header class="bk-help-head"><span class="bk-help-avatar bk-help-avatar-small"><img src="/assets/help-assistant-portrait.jpg" alt="Barkalmo Help Assistant"></span><span class="bk-help-head-copy"><b>Help Assistant</b><small><i class="bk-help-online-dot"></i> Here to help you</small></span><button type="button" aria-label="Close chat">×</button></header>
+      <header class="bk-help-head"><span class="bk-help-avatar bk-help-avatar-small"><img src="/assets/help-assistant-portrait.svg" alt="Barkalmo Help Assistant"></span><span class="bk-help-head-copy"><b>Help Assistant</b><small><i class="bk-help-online-dot"></i> Here to help you</small></span><button type="button" aria-label="Close chat">×</button></header>
       <div class="bk-help-body" aria-live="polite">
         <div class="bk-help-welcome"><b>Hello! How can I help?</b><p>Ask me about Barkalmo services, accounts, learning or support.</p></div>
         <div class="bk-help-suggestions" aria-label="Suggested questions">
