@@ -99,11 +99,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   try{
    const centralSchema=await ecosystemPool.query("select to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as events");
    if(centralSchema.rows?.[0]?.disbursements&&centralSchema.rows?.[0]?.events){
-    const destinationRepository={async getVerifiedToken({employeeId}){
-     const q=await pool.query("select payload from hr_private.domain_records where domain_key='employee_payment_destination' and employee_id=$1::uuid order by created_at desc limit 1",[employeeId]);
-     const p=q.rows?.[0]?.payload;
-     return p?.status==="verified"&&typeof p?.beneficiaryToken==="string"&&p.beneficiaryToken.trim()?p.beneficiaryToken:null;
-    }};
+    const destinationRepository=domainRepositories.paymentDestinationRepository;
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool:ecosystemPool});
     const payrollDisbursementService=createCompanyDisbursementService({
      repository:disbursementRepository,
