@@ -175,3 +175,12 @@
 .bk-help-contact button{border:0;border-radius:9px;padding:10px;background:#087f9a;color:#fff;font-size:11px;font-weight:700}
 @media(max-width:600px){.bk-help-dock{right:12px;left:auto;bottom:12px}.bk-help-window{right:0;left:auto;width:calc(100vw - 24px);height:min(620px,calc(100dvh - 100px));bottom:72px}.bk-help-launcher{width:58px;height:58px}.bk-help-nudge{right:70px;bottom:11px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bk-help-pulse,.bk-help-nudge{animation:none!important}}
+
+/* Compact public chat composer and authenticated homepage account controls */
+.bk-help-composer textarea{flex:0 1 82%!important;width:82%!important;max-width:82%!important;min-width:0!important}
+.platform-account-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0}
+.platform-profile-link{display:inline-flex;align-items:center;gap:7px;color:#12345b;font-size:11px;font-weight:800;white-space:nowrap}
+.platform-profile-link svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.platform-signout-link{border:0;padding:0;background:transparent;color:#087f9a;font:700 11px "DM Sans",sans-serif;cursor:pointer}
+.platform-signout-link:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){.platform-account-actions{gap:10px}.platform-profile-label{display:none}.platform-profile-link svg{width:24px;height:24px}.bk-help-composer textarea{flex-basis:78%!important;width:78%!important;max-width:78%!important}}
