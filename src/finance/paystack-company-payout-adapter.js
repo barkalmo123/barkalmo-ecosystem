@@ -11,7 +11,7 @@ const referenceFor=key=>"BK"+createHash("sha256").update(String(key)).digest("he
  * through storeProviderRecipient. Raw bank/mobile-money details never enter this adapter
  * from a client request.
  */
-export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetch,beneficiaryResolver, payoutRail="mpesa"}={}){
+export function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetch,beneficiaryResolver, payoutRail="mpesa"}={}){
  const secret=env.BARKALMO_PAYSTACK_SECRET_KEY;
  const live=text(secret)&&secret.startsWith("sk_live_");
  const base="https://api.paystack.co";
