@@ -39,13 +39,16 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
    const current=view(currentRecord);
    if(!current||current.status!=="pending_superadmin"||current.version!==expectedVersion)fail("DISBURSEMENT_CONFLICT","Disbursement is not awaiting this decision or has changed.");
    if(current.requestedBy===actor.accountId)fail("SEGREGATION_OF_DUTIES","The requester cannot authorize their own disbursement.");
+   const provider=decision==="approve"?await providerResolver({sourceType:current.sourceType}):null;
+   let beneficiaryToken=null;
+   if(provider&&typeof provider.initiate==="function"){
+    if(!beneficiaryTokenSealer?.open)fail("BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE","Beneficiary token decryption is not configured.");
+    try{beneficiaryToken=beneficiaryTokenSealer.open(currentRecord.beneficiary_token_ciphertext??currentRecord.beneficiaryTokenCiphertext);}catch{fail("BENEFICIARY_TOKEN_DECRYPTION_FAILED","Stored beneficiary token could not be decrypted.");}
+   }
    const saved=await repository.approve({disbursementId,expectedVersion,decision,approvedBy:actor.accountId,reason,approvedAt:clock().toISOString()});
    if(decision==="reject")return Object.freeze({...view(saved),transferInitiated:false});
-   const provider=await providerResolver({sourceType:current.sourceType});
    if(!provider||typeof provider.initiate!=="function")return Object.freeze({...view(saved),providerConfigured:false,transferInitiated:false,message:"Approved and queued. Configure a company payout provider in Super Admin to initiate the transfer automatically."});
    // Provider receives only server-resolved beneficiary and immutable approved amount.
-   if(!beneficiaryTokenSealer?.open)fail("BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE","Beneficiary token decryption is not configured.");
-   let beneficiaryToken;try{beneficiaryToken=beneficiaryTokenSealer.open(currentRecord.beneficiary_token_ciphertext??currentRecord.beneficiaryTokenCiphertext);}catch{fail("BENEFICIARY_TOKEN_DECRYPTION_FAILED","Stored beneficiary token could not be decrypted.");}
    const result=await provider.initiate({idempotencyKey:"barkalmo-disbursement:"+current.id,beneficiaryToken,amountMinor:current.amountMinor,currency:current.currency,metadata:{disbursementId:current.id,departmentId:current.departmentId}});
    if(!result||!["accepted","pending","failed"].includes(result.status))fail("PROVIDER_RESPONSE_INVALID","Payout provider returned an invalid response.");
    const recorded=await repository.recordProviderResult({disbursementId:current.id,expectedVersion:saved.version,status:result.status==="failed"?"provider_failed":"provider_pending",provider:result.provider,providerReference:result.reference??null,reason:result.message??"Provider accepted the authorized disbursement."});
