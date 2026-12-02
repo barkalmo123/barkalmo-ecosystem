@@ -12,7 +12,7 @@ test("transaction status client submits an authenticated asynchronous query",asy
  assert.ok(calls[1].url.endsWith("/mpesa/transactionstatus/v1/query"));
  const perAttempt=await client.query({transactionId:"QWE1234567",correlationReference:"BK-disbursement-123",resultUrl:"https://barkalmo.co.ke/v1/finance/mpesa-status-result/one-time",timeoutUrl:"https://barkalmo.co.ke/v1/finance/mpesa-status-timeout/one-time"});
  assert.equal(perAttempt.status,"pending");
- const secondPayload=JSON.parse(calls[3].options.body);assert.equal(secondPayload.ResultURL,"https://barkalmo.co.ke/v1/finance/mpesa-status-result/one-time");assert.equal(secondPayload.QueueTimeOutURL,"https://barkalmo.co.ke/v1/finance/mpesa-status-timeout/one-time");
+ const secondPayload=JSON.parse(calls[2].options.body);assert.equal(secondPayload.ResultURL,"https://barkalmo.co.ke/v1/finance/mpesa-status-result/one-time");assert.equal(secondPayload.QueueTimeOutURL,"https://barkalmo.co.ke/v1/finance/mpesa-status-timeout/one-time");
 });
 test("transaction status client fails closed without status callback endpoints",async()=>{
  const client=createMpesaTransactionStatusClient({env:{...env,BARKALMO_MPESA_STATUS_RESULT_URL:""}});
