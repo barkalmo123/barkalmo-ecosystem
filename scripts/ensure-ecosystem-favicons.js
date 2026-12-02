@@ -38,4 +38,4 @@ async function walk(dir) {
 }
 
 await walk(root);
-console.log(\`Ecosystem favicon fallback: added to \${updated} HTML pages; preserved \${preserved} existing service icons.\`);
+console.log("Ecosystem favicon fallback: added to " + updated + " HTML pages; preserved " + preserved + " existing service icons.");
