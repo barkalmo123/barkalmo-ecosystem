@@ -1,7 +1,16 @@
+import modules from "../../config/ecosystem-modules.json";
+import services from "../../config/services.example.json";
+import courses from "../../config/courses.example.json";
 import {createHmac} from "node:crypto";
 
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const safeError=()=>Object.assign(new Error("Barkalmo AI is temporarily unavailable. Please try again later."),{code:"AI_UNAVAILABLE"});
+function ecosystemKnowledge(){
+ const moduleRows=(modules.modules||[]).filter(m=>!m.private).map(m=>({name:m.name,group:m.group,description:m.description,publicPath:m.publicPath,status:m.status,keywords:m.keywords}));
+ const serviceRows=(Array.isArray(services)?services:services.services||[]).slice(0,150).map(s=>({name:s.name,description:s.description,category:s.category,status:s.status}));
+ const courseRows=(courses.categories||[]).flatMap(c=>(c.courses||[]).map(x=>({title:x.title,category:c.name,topics:x.topics||[]}))).slice(0,100);
+ return "You are Barkalmo AI, the official ecosystem help agent. Use the following approved, current application catalogue as knowledge. A listed module is not necessarily live: distinguish its recorded status and say availability must be confirmed where appropriate. Never invent prices, payment instructions, staff contact details, bookings or account access. For human assistance, invite the customer to submit a Customer Care request at /customer-care.html. Never request passwords, PINs, OTPs, card details or confidential records. You cannot autonomously change platform records or execute transactions.\\nAPPROVED ECOSYSTEM MODULES:\\n"+JSON.stringify(moduleRows)+"\\nSERVICE CATALOGUE:\\n"+JSON.stringify(serviceRows)+"\\nPUBLISHED COURSE CATALOGUE:\\n"+JSON.stringify(courseRows);
+}
 
 /** Server-only client for the shared Barkalmo AI Engine. Provider keys never belong here. */
 export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>Date.now()}={}){
@@ -63,7 +72,7 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
     response=await fetchImpl(endpoint.toString().replace(/\/$/,"")+"/v1/chat",{
      method:"POST",
      headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
-     body:JSON.stringify({messages:[...prior,{role:"user",content:message.trim()}],max_tokens:1200,temperature:0.2}),
+     body:JSON.stringify({messages:[{role:"system",content:ecosystemKnowledge()},...prior,{role:"user",content:message.trim()}],max_tokens:1600,temperature:0.2}),
      signal:AbortSignal.timeout(100000)
     });
    }catch{throw safeError();}
