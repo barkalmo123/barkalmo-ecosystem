@@ -679,3 +679,13 @@ A page being created is an implementation milestone, not a completion milestone.
 - Added regression tests for integration readiness and Workforce Planning UI/API contracts.
 - Live Render API startup logs (2026-12-01) verify the central API process, dedicated HR schema, Barkalmo AI connector, Website Builder S3/scanner configuration, Careers notifications, commerce notifications and invitation delivery worker initialization. The same logs show the Kenya statutory calculator is not configured, private HR document storage credential is absent, and SMS/WhatsApp channels are disabled.
 - This phase is not a 90% production acceptance claim. Remaining module-specific migrations, credentials, deployed smoke tests, tenant/role verification, provider callbacks and customer acceptance are tracked in docs/90-PERCENT-ECOSYSTEM-READINESS.md.
+
+## Phase 96 — cross-repository module connection and smoke verification (2026-12-02)
+
+- Configured Ecosystem API path upstreams for Community Hub, LMS School, Careers, Code Studio web/API and Family System; Code Studio isolated runtime credentials are configured on the central API, worker and Code Studio API.
+- Merged Code Studio PR #2 to its Render deployment branch, switching production API requests to the same-origin /digital/code-studio base.
+- Merged Careers PR #2 to prevent its canonical-host redirect from looping when requests arrive through the trusted /digital/careers proxy prefix.
+- Added same-domain directory routes for cybersecurity, data-analysis classroom, data analytics, digital marketing, web development, software development and professional services.
+- Added live module smoke tests and route coverage tests. The first live smoke test verified core health, runtime worker, Code Studio API, Community and LMS paths; it caught a Careers redirect loop, which is now fixed in source and awaiting post-deploy verification.
+- Current module catalogue: 39 total; 7 live, 4 connected, 24 foundation, 4 planned. 35/39 (89.7%) have a code/foundation entry, but only 11/39 (28.2%) are marked live or connected. This is not 90% production readiness.
+- The evidence-based blockers and next gates are tracked in docs/90-PERCENT-ECOSYSTEM-READINESS.md. No DNS cutover, staging DB exposure, employee sample records, payroll activation or payment-account changes were made.
