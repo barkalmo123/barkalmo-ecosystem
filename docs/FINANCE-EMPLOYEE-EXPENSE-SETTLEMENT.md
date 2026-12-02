@@ -32,7 +32,7 @@ The Finance adapter now checks for the required Finance schema before registerin
 Authenticated endpoints:
 - `GET /v1/finance/reimbursements?status=awaiting_payment&limit=100` — requires `finance:reimbursements:read`.
 - `POST /v1/finance/reimbursements` with `approvalId`, `idempotencyKey` and `reason` — requires `finance:reimbursements:manage`; only an approved Finance expense claim can be prepared.
-- `POST /v1/finance/reimbursements/:settlementId/payment-reference` with provider, provider reference, payment date, expected version and reason — requires `finance:reimbursements:manage`; result remains `awaiting_verification`.
+- `POST /v1/finance/reimbursements/payment-reference` with `settlementId`, provider, provider reference, payment date, expected version and reason — requires `finance:reimbursements:manage`; result remains `awaiting_verification`.
 
 The Finance dashboard now shows the reimbursement register, offers preparation from approved expense claims, and lets Finance submit payment references. It explicitly reports that references are not verified payments.
 
