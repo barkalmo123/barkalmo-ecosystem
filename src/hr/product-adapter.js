@@ -91,11 +91,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
  const paymentDestinationVerificationDispatch=createPaymentDestinationVerificationDispatch({service:paymentDestinations});
 
- const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
- const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
- const paymentDestinationVerificationDispatch=createPaymentDestinationVerificationDispatch({service:paymentDestinations});
-
- const unavailable=async()=>{throw Object.assign(new Error("Payroll persistence is not configured."),{code:"PAYROLL_UNAVAILABLE"});};
+  const unavailable=async()=>{throw Object.assign(new Error("Payroll persistence is not configured."),{code:"PAYROLL_UNAVAILABLE"});};
  const payrollRepository={createDraft:unavailable,get:unavailable,submitForApproval:unavailable,recordApprovedPayment:unavailable};
  const employeeOperations=createEmployeeOperations({
   employeeRepository:repositories.employeeRepository,payrollRepository,
