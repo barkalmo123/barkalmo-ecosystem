@@ -125,20 +125,22 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  let companyFinance=null,companyDisbursements=null;
  try{
   const schema=await pool.query("select to_regclass('finance.approval_requests') as approvals,to_regclass('finance.expense_claim_settlements') as reimbursements,to_regclass('finance.audit_events') as audit_events,to_regclass('finance.outbox_events') as outbox_events,to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as disbursement_events");
-  const ready=Object.values(schema.rows?.[0]||{}).every(Boolean);
-  if(ready){
+  const financeReady=["approvals","reimbursements","audit_events","outbox_events"].every(key=>Boolean(schema.rows?.[0]?.[key]));
+  const disbursementReady=Boolean(schema.rows?.[0]?.disbursements&&schema.rows?.[0]?.disbursement_events);
+  if(financeReady){
    const baseFinanceRepositories=createFinancePostgresRepositories({pool});
    const financeRepositories=createFinanceOperationalRepositories({pool,baseRepositories:baseFinanceRepositories});
    const financeControl=createPostgresCompanyFinanceControl({pool,operationalRepositories:financeRepositories,authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId})});
    const reimbursementService=createExpenseClaimSettlementService({approvalRepository:financeControl.repositories.approvalRepository,repository:createPostgresExpenseClaimSettlementRepository({pool}),authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId})});
    companyFinance=createCompanyFinanceDispatch({service:financeControl.service,expenseClaimSettlements:reimbursementService});
-   if(schema.rows?.[0]?.disbursements&&schema.rows?.[0]?.disbursement_events){
+   if(disbursementReady){
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool});
     const disbursementService=createCompanyDisbursementService({repository:disbursementRepository,sourceResolver:{resolve:async()=>null},authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),providerResolver:async()=>null});
     companyDisbursements=createCompanyDisbursementDispatch({service:disbursementService});
    }
    console.info("Company Finance and employee reimbursement APIs enabled; provider verification remains separate.");
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
+  if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
  return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
