@@ -26,7 +26,7 @@ create index if not exists department_service_payments_department_date_idx
 alter table hr_private.department_service_payments enable row level security;
 alter table hr_private.department_service_payments force row level security;
 revoke all on hr_private.department_service_payments from public,anon,authenticated;
-grant select,insert on hr_private.department_service_payments to barkalmo_backend;
+grant select,insert on hr_private.department_service_payments to barkalmo_hr_app;
 drop policy if exists department_service_payments_backend on hr_private.department_service_payments;
 create policy department_service_payments_backend on hr_private.department_service_payments
  for all to barkalmo_backend using(true) with check(true);
