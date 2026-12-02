@@ -63,8 +63,11 @@ import {createCompanyDisbursementService} from "../finance/company-disbursements
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
 import {createCompanyDisbursementDispatch} from "../finance/company-disbursement-http.js";
 import {createPaymentDestinationTokenSealer} from "../hr/payment-destination-token-sealer.js";
+import {createCompanyPayoutProviderRegistry} from "../finance/company-payout-provider-registry.js";
+import {createCompanyPayoutCallbackDispatch} from "../finance/company-payout-callback-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
+ const companyPayoutProviders=await createCompanyPayoutProviderRegistry({env,fetchImpl});
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  let companyBeneficiaryTokenSealer=null;
@@ -118,7 +121,10 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    const ready=Boolean(q.rows?.[0]?.disbursements&&q.rows?.[0]?.events&&q.rows?.[0]?.encrypted_column);
    schema={status:ready?"configured":"needs_migration",detail:ready?"Central disbursement tables and encrypted beneficiary column are present.":"Required central disbursement tables or encrypted beneficiary column are missing; reviewed migrations 032 and 033 have not been verified as applied."};
   }catch{schema={status:"unknown",detail:"Database schema inspection failed; do not initiate payouts."};}
+  const payoutRails=await companyPayoutProviders.readiness();
   return {
+   mpesaB2c:payoutRails.mpesa,
+   bankTransfer:payoutRails.bank,
    encryption:{status:key.length===32?"configured":"needs_configuration",detail:key.length===32?"A valid 256-bit encryption key is present; its value is never returned.":"A valid base64-encoded 32-byte BARKALMO_HR_BENEFICIARY_TOKEN_KEY is not present."},
    vault:{status:env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE?"configuration_present":"needs_configuration",detail:env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE?"Vault adapter module path is set; successful module loading and callback verification must still be confirmed in HR runtime logs.":"Trusted beneficiary vault adapter module is not configured."},
    payoutProvider:{status:"not_connected",detail:"No real payout provider adapter is connected. The current provider resolver intentionally returns no provider; transfers remain disabled."},
@@ -140,7 +146,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const routeProvider=createOsrmRouteProvider({baseUrl:env.BARKALMO_ROUTING_API_URL,accessToken:env.BARKALMO_ROUTING_API_TOKEN,fetchImpl});
  const rideBooking=createRideBookingDispatch({pool,resolveAccess:access.resolveAccess,routeProvider});
  const rideDriver=createRideDriverDispatch({pool,resolveAccess:access.resolveAccess});
- let companyFinance=null,companyDisbursements=null;
+ let companyFinance=null,companyDisbursements=null,companyPayoutCallback=null;
  try{
   const schema=await pool.query("select to_regclass('finance.approval_requests') as approvals,to_regclass('finance.expense_claim_settlements') as reimbursements,to_regclass('finance.audit_events') as audit_events,to_regclass('finance.outbox_events') as outbox_events,to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as disbursement_events");
   const financeReady=["approvals","reimbursements","audit_events","outbox_events"].every(key=>Boolean(schema.rows?.[0]?.[key]));
@@ -153,6 +159,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    companyFinance=createCompanyFinanceDispatch({service:financeControl.service,expenseClaimSettlements:reimbursementService});
    if(disbursementReady){
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool});
+    companyPayoutCallback=createCompanyPayoutCallbackDispatch({registry:companyPayoutProviders,repository:disbursementRepository});
     const disbursementService=createCompanyDisbursementService({repository:disbursementRepository,sourceResolver:{resolve:async({sourceType,sourceId})=>{
      if(sourceType!=="employee_reimbursement")return null;
      const approval=await financeControl.repositories.approvalRepository.get({approvalId:sourceId,scope:"barkalmo_company"});
@@ -166,5 +173,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
