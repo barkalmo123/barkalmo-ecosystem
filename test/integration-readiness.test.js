@@ -9,7 +9,7 @@ test("integration readiness route is authenticated and permission protected",asy
 test("only administrators granted integration management see the connector workspace",()=>{assert.ok(ADMIN_MODULES.some(x=>x.id==="integrations"));assert.ok(buildAdminNavigation(["admin:integrations:manage"]).flatMap(x=>x.items).some(x=>x.id==="integrations"));assert.ok(!buildAdminNavigation([]).flatMap(x=>x.items).some(x=>x.id==="integrations"));});
 
 test("integration readiness covers isolated product upstreams and real release blockers",()=>{
- const rows=getIntegrationReadiness({BARKALMO_HR_DATABASE_URL:"postgres://hr",BARKALMO_WEBSITE_ASSET_SCANNER_URL:"https://scanner.example",BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN:"scanner-secret",BARKALMO_HR_MALWARE_SCAN_URL:"https://scanner.example",BARKALMO_HR_MALWARE_SCAN_KEY:"scanner-secret"});
+ const rows=getIntegrationReadiness({BARKALMO_HR_DATABASE_URL:"postgres://hr",BARKALMO_HR_DATABASE_SSL_CA:"hr-ca",BARKALMO_WEBSITE_ASSET_SCANNER_URL:"https://scanner.example",BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN:"scanner-secret",BARKALMO_HR_MALWARE_SCAN_URL:"https://scanner.example",BARKALMO_HR_MALWARE_SCAN_KEY:"scanner-secret"});
  const byId=Object.fromEntries(rows.map(row=>[row.id,row]));
  assert.equal(byId["hr-database"].status,"configured");
  assert.equal(byId["hr-statutory-payroll"].status,"needs_configuration");
