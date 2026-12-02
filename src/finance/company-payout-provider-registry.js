@@ -47,6 +47,17 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
    }
    return Object.freeze(out);
   },
+  getVerifier:async(rail)=>{
+   const adapter=adapters.get(rail);
+   if(!adapter)return null;
+   let health;try{health=await adapter.healthCheck();}catch{return null;}
+   if(health?.configured!==true)return null;
+   return Object.freeze({providerId:adapter.providerId,verifyCallback:async({rawBody,headers})=>{
+    const result=await adapter.verifyCallback({rawBody,headers});
+    if(!result||result.verified!==true||result.status!=="paid"||!text(result.eventId)||!text(result.reference)||!Number.isSafeInteger(result.amountMinor)||result.amountMinor<=0||result.currency!=="KES"||!text(result.paidAt)||!text(result.evidenceReference))fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Provider callback did not include independent settlement evidence.");
+    return Object.freeze({provider:adapter.providerId,eventId:result.eventId,reference:result.reference,amountMinor:result.amountMinor,currency:result.currency,paidAt:result.paidAt,evidenceReference:result.evidenceReference});
+   }});
+  },
   get:async(rail)=>{
    const adapter=adapters.get(rail);
    if(!adapter||!liveEnabled)return null;
