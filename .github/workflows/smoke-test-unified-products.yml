@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/smoke-test-unified-products.yml"
+      - "src/auth/account-portal.js"
+      - "test/account-portal-digital-api.test.js"
       - "src/platform/module-path-proxy.js"
       - "src/platform/static-module-paths.js"
       - "config/ecosystem-modules.json"
@@ -88,6 +90,14 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/account.html"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/accept-invitation.html"
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/src/auth/account-portal.js" -o /tmp/account-portal.js
+          grep -q 'new URL("api/sso/authorize",document.baseURI)' /tmp/account-portal.js
+          echo "PASS Account Centre SSO calls use the digital base path"
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/barkalmo-sso.js" -o /tmp/community-sso.js
+          grep -q 'document.baseURI' /tmp/community-sso.js
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/barkalmo-sso.js" -o /tmp/lms-sso.js
+          grep -q 'document.baseURI' /tmp/lms-sso.js
+          echo "PASS Community and LMS SSO scripts use the active digital base path"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/api/auth/config" -o /tmp/community-auth-config.json
           node -e 'const d=require("/tmp/community-auth-config.json"); if(!d.enabled||!d.url||!d.publishableKey) process.exit(1); console.log("PASS Community central identity configuration");'
           check_status "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/health" "200"
