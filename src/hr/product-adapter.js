@@ -107,12 +107,14 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool:ecosystemPool});
     const payrollDisbursementService=createCompanyDisbursementService({
      repository:disbursementRepository,
-     sourceResolver:{async resolve({sourceType,sourceId}){
+     sourceResolver:{async resolve({actor,sourceType,sourceId}){
       if(sourceType!=="payroll")return null;
       const split=String(sourceId).split(":");if(split.length!==2)return null;
       const [payrollId,employeeId]=split,draft=await domainRepositories.payrollRepository.get({payrollId});
       if(!draft||draft.status!=="pending_approval")return null;
       const entry=draft.entries?.find(x=>x.employeeId===employeeId);
+      const trustedScope=await platform.access.resolveDepartmentScope({accountId:actor.accountId});
+      if(!entry||!trustedScope||(!trustedScope.allDepartments&&!trustedScope.departmentIds?.includes(entry.departmentId)))return null;
       if(!entry||!Number.isSafeInteger(entry.netMinor)||entry.netMinor<=0)return null;
       const beneficiaryToken=await destinationRepository.getVerifiedToken({employeeId});
       if(!beneficiaryToken)return null;
