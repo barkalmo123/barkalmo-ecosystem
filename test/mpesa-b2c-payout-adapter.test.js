@@ -39,3 +39,11 @@ test("M-Pesa rejects fractional KES and amounts outside B2C limits",async()=>{
  await assert.rejects(()=>adapter.initiate({idempotencyKey:"payout-1",beneficiaryToken:"vault",amountMinor:10050,currency:"KES"}),{code:"MPESA_AMOUNT_UNSUPPORTED"});
  await assert.rejects(()=>adapter.initiate({idempotencyKey:"payout-1",beneficiaryToken:"vault",amountMinor:999,currency:"KES"}),{code:"MPESA_AMOUNT_UNSUPPORTED"});
 });
+
+test("M-Pesa callback verifier can be ready in central service without HR beneficiary resolver",async()=>{
+ const adapter=await createCompanyPayoutAdapter({env:baseEnv,settlementVerifier:successVerifier});
+ assert.equal((await adapter.healthCheck()).configured,false);
+ assert.equal((await adapter.verificationHealthCheck()).configured,true);
+ const result=await adapter.verifyCallback({rawBody:callback(),headers:{}});
+ assert.equal(result.status,"paid");
+});
