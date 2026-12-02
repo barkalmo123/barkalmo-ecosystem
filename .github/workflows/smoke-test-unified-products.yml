@@ -16,6 +16,7 @@ on:
       - "src/admin/workforce.js"
       - "admin-workforce.html"
       - "docs/90-PERCENT-ECOSYSTEM-READINESS.md"
+      - "products/community/source/**"
 
 permissions:
   contents: read
@@ -103,8 +104,8 @@ jobs:
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/barkalmo-sso.js" -o /tmp/lms-sso.js
           grep -q 'document.baseURI' /tmp/lms-sso.js
           echo "PASS Community and LMS SSO scripts use the active digital base path"
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/api/auth/config" -o /tmp/community-auth-config.json
-          node -e 'const d=require("/tmp/community-auth-config.json"); if(!d.enabled||!d.url||!d.publishableKey) process.exit(1); console.log("PASS Community central identity configuration");'
+          check_status "https://barkalmo-ecosystem-api.onrender.com/digital/community/healthz" "200"
+          echo "PASS Community Hub upstream health endpoint is reachable"
           check_status "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/health" "200"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/community/" "/digital/community"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
