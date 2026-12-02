@@ -19,10 +19,10 @@ async function continueAfterAuthentication(){
  if(!["community-hub","lms-school"].includes(productId)||!redirectUri||!state||!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge||"")||!/^[A-Za-z0-9_-]{16,128}$/.test(state)){notice("The product sign-in request is incomplete or invalid. Return to the product and try again.","error");return;}
  const token=await window.barkalmoAuth.getAccessToken();
  if(!token){notice("Your Barkalmo session has expired. Please sign in again.","error");return;}
- const configuredApiBase=import.meta.env?.VITE_BARKALMO_API_URL||"https://barkalmo-ecosystem-api.onrender.com";
- const apiBase=configuredApiBase.endsWith("/")?configuredApiBase.slice(0,-1):configuredApiBase;
+ const configuredApiBase=String(import.meta.env?.VITE_BARKALMO_API_URL||"").trim();
+ const authorizeUrl=configuredApiBase?new URL("/api/sso/authorize",configuredApiBase).href:new URL("api/sso/authorize",document.baseURI).href;
  notice("Connecting securely to your product…");
- const response=await fetch(apiBase+"/api/sso/authorize",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({productId,redirectUri,codeChallenge,state})});
+ const response=await fetch(authorizeUrl,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({productId,redirectUri,codeChallenge,state})});
  const payload=await response.json().catch(()=>({}));
  if(!response.ok||!payload.data?.code)throw new Error(payload.error?.message||"The product sign-in could not be completed.");
  const callback=new URL(redirectUri);callback.searchParams.set("code",payload.data.code);callback.searchParams.set("state",payload.data.state);location.replace(callback.href);
