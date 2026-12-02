@@ -22,7 +22,14 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/admin-departments": "/admin-hr-departments.html",
   "/digital/admin-employee-lifecycle": "/admin-employee-lifecycle.html",
   "/digital/admin-workforce": "/admin-workforce.html",
-  "/digital/employee-self-service": "/employee-dashboard.html"
+  "/digital/employee-self-service": "/employee-dashboard.html",
+  "/digital/cybersecurity": "/services/cybersecurity/index.html",
+  "/digital/data-analysis-classroom": "/services/data-analysis-classroom/index.html",
+  "/digital/data-analytics": "/data-analysis-consultancy.html",
+  "/digital/digital-marketing": "/services/digital-marketing/index.html",
+  "/digital/web-development": "/services/web-development/index.html",
+  "/digital/software-development": "/services/software-development/index.html",
+  "/digital/professional-services": "/services/professional-services/index.html"
 });
 
 const PREFIXES = Object.keys(STATIC_MODULE_ALIASES).sort((a, b) => b.length - a.length);

@@ -4,6 +4,35 @@ import {getIntegrationReadiness,createIntegrationReadinessDispatch} from "../src
 import {ecosystemRoutes,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 import {ADMIN_MODULES,buildAdminNavigation} from "../src/admin/navigation.js";
 const actor="7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1";
-test("integration readiness exposes configuration presence but never secret values",()=>{const rows=getIntegrationReadiness({SUPABASE_URL:"https://example.supabase.co",SUPABASE_PUBLISHABLE_KEY:"public-key",BARKALMO_AI_APP_KEY:"top-secret"});const identity=rows.find(x=>x.id==="central-identity"),ai=rows.find(x=>x.id==="barkalmo-ai");assert.equal(identity.status,"configured");assert.equal(ai.status,"needs_configuration");assert.ok(ai.missingKeys.includes("BARKALMO_AI_ENGINE_URL"));assert.ok(!JSON.stringify(rows).includes("top-secret"));});
+test("integration readiness exposes configuration presence but never secret values",()=>{const rows=getIntegrationReadiness({SUPABASE_URL:"https://example.supabase.co",SUPABASE_PUBLISHABLE_KEY:"public-key",BARKALMO_AI_APP_KEY:"top-secret"});const identity=rows.find(x=>x.id==="central-identity"),ai=rows.find(x=>x.id==="barkalmo-ai");assert.equal(identity.status,"configured");assert.equal(ai.status,"partial");assert.ok(ai.missingKeys.includes("BARKALMO_AI_ENGINE_URL"));assert.ok(!JSON.stringify(rows).includes("top-secret"));});
 test("integration readiness route is authenticated and permission protected",async()=>{assert.deepEqual(validateEcosystemRoutes(),[]);assert.ok(ecosystemRoutes.some(x=>x.id==="admin-ecosystem-integrations"));const route=ecosystemRoutes.find(x=>x.id==="admin-ecosystem-integrations");assert.equal(route.authenticationRequired,true);const dispatch=createIntegrationReadinessDispatch({env:{SUPABASE_URL:"x",SUPABASE_PUBLISHABLE_KEY:"y"},resolveAccess:async()=>({capabilities:[]})});let r=await dispatch(route,{identity:null,method:"GET"});assert.equal(r.status,401);r=await dispatch(route,{identity:{subject:actor},method:"GET"});assert.equal(r.status,403);});
 test("only administrators granted integration management see the connector workspace",()=>{assert.ok(ADMIN_MODULES.some(x=>x.id==="integrations"));assert.ok(buildAdminNavigation(["admin:integrations:manage"]).flatMap(x=>x.items).some(x=>x.id==="integrations"));assert.ok(!buildAdminNavigation([]).flatMap(x=>x.items).some(x=>x.id==="integrations"));});
+
+test("integration readiness covers isolated product upstreams and real release blockers",()=>{
+ const rows=getIntegrationReadiness({BARKALMO_HR_DATABASE_URL:"postgres://hr",BARKALMO_WEBSITE_ASSET_SCANNER_URL:"https://scanner.example",BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN:"scanner-secret",BARKALMO_HR_MALWARE_SCAN_URL:"https://scanner.example",BARKALMO_HR_MALWARE_SCAN_KEY:"scanner-secret"});
+ const byId=Object.fromEntries(rows.map(row=>[row.id,row]));
+ assert.equal(byId["hr-database"].status,"configured");
+ assert.equal(byId["hr-statutory-payroll"].status,"needs_configuration");
+ assert.equal(byId["hr-private-documents"].status,"partial");
+ assert.ok(byId["module-community"].missingKeys.includes("BARKALMO_MODULE_COMMUNITY_UPSTREAM"));
+ assert.ok(byId["module-code-studio"].missingKeys.includes("BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM"));
+ assert.equal(byId["module-database"].status,"needs_configuration");
+ assert.ok(byId["commerce-sms"].missingKeys.includes("AT_USERNAME"));
+ assert.ok(!JSON.stringify(rows).includes("scanner-secret"));
+});
+test("integration readiness distinguishes partial configuration from verified live connectivity",()=>{
+ const rows=getIntegrationReadiness({BARKALMO_AI_ENGINE_URL:"https://ai.example",BARKALMO_AI_APP_ID:"ecosystem"});
+ const ai=rows.find(row=>row.id==="barkalmo-ai");
+ assert.equal(ai.status,"partial");
+ assert.equal(ai.configuredCount,2);
+ assert.equal(ai.requiredCount,4);
+});
+test("readiness endpoint states that its inventory is configuration presence only",async()=>{
+ const route=ecosystemRoutes.find(x=>x.id==="admin-ecosystem-integrations");
+ const dispatch=createIntegrationReadinessDispatch({env:{BARKALMO_DATABASE_URL:"postgres://secret"},resolveAccess:async()=>({capabilities:["admin:integrations:manage"]})});
+ const response=await dispatch(route,{identity:{subject:actor},method:"GET"});
+ const payload=await response.json();
+ assert.equal(response.status,200);
+ assert.match(payload.disclaimer,/does not make live provider/i);
+ assert.ok(!JSON.stringify(payload).includes("postgres://secret"));
+});
