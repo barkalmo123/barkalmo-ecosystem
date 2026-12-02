@@ -26,8 +26,13 @@ test("Help Assistant refuses to invent prices and points to official support",as
  assert.equal(response.status,200);
  assert.match((await response.json()).data.text,/official checkout|quotation/i);
 });
-test("Help Assistant requires verified account identity",async()=>{
+test("Help Assistant is available without signing in",async()=>{
  const response=await dispatch()(route,req({message:"hello",product:"assistant"},null));
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).data.source,"ecosystem-catalogue");
+});
+test("Other AI products still require a signed-in account",async()=>{
+ const response=await dispatch({client:{chat:async()=>({text:"x"})}})(route,req({consent:true,message:"hello",product:"code-studio"},null));
  assert.equal(response.status,401);
 });
 test("Other AI products still require consent and a configured client",async()=>{
