@@ -2,9 +2,9 @@ const H=Object.freeze({"content-type":"application/json; charset=utf-8","cache-c
 const out=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
 const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("JSON body required."),{code:"INVALID_BODY"});let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON."),{code:"INVALID_BODY"});}if(!obj(v))throw Object.assign(new Error("Body must be an object."),{code:"INVALID_BODY"});return v;}
-const err=(e,id)=>{const map={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DATE_RANGE:400,INVALID_LIMIT:400,INVALID_COMPENSATION:400,INVALID_ATTENDANCE_APPROVAL:400,INVALID_LEAVE_RECONCILIATION:400,INVALID_PAYMENT_EVIDENCE:400,INVALID_TAX_PROFILE:400,INVALID_TAX_PROFILE_REVIEW:400,INVALID_VERSION:400,EMPLOYEE_PROFILE_NOT_FOUND:404,EMPLOYEE_NOT_FOUND:404,ASSET_NOT_FOUND:404,TAX_PROFILE_NOT_FOUND:404,TAX_PROFILE_NOT_VERIFIED:409,SELF_REVIEW_NOT_ALLOWED:403,SHIFT_NOT_AVAILABLE:409,ALREADY_CLOCKED_IN:409,OPEN_ATTENDANCE_NOT_FOUND:404,STALE_ATTENDANCE:409,LEAVE_NOT_PENDING:409,LEAVE_NOT_RECONCILED:409,ATTENDANCE_RECORDS_REQUIRED:409,COMPENSATION_PERIOD_OVERLAP:409,EMPLOYEE_NOT_PAYROLL_ELIGIBLE:409,TAX_PROFILE_STALE:409,TAX_PROFILE_EVIDENCE_REQUIRED:409,ATTENDANCE_ALREADY_APPROVED:409,LEAVE_ALREADY_RECONCILED:409,PAYMENT_STATUS_ALREADY_RECORDED:409};const status=map[e?.code]??500;return out(status,{error:{code:e?.code??"HR_DOMAIN_FAILED",message:status===500?"HR operation temporarily unavailable.":e.message,requestId:id}});};
+const err=(e,id)=>{const map={AUTH_REQUIRED:401,FORBIDDEN:403,INVALID_BODY:400,INVALID_DATE_RANGE:400,INVALID_LIMIT:400,INVALID_DEPARTMENT_SCOPE:403,INVALID_EMPLOYEE:400,UNVERIFIED_PAYMENT:400,INVALID_EMPLOYEE_ID:400,EMPLOYEE_PROFILE_NOT_FOUND:404,INVALID_COMPENSATION:400,INVALID_ATTENDANCE_APPROVAL:400,INVALID_LEAVE_RECONCILIATION:400,INVALID_PAYMENT_EVIDENCE:400,INVALID_TAX_PROFILE:400,INVALID_TAX_PROFILE_REVIEW:400,INVALID_VERSION:400,EMPLOYEE_PROFILE_NOT_FOUND:404,EMPLOYEE_NOT_FOUND:404,ASSET_NOT_FOUND:404,TAX_PROFILE_NOT_FOUND:404,TAX_PROFILE_NOT_VERIFIED:409,SELF_REVIEW_NOT_ALLOWED:403,SHIFT_NOT_AVAILABLE:409,ALREADY_CLOCKED_IN:409,OPEN_ATTENDANCE_NOT_FOUND:404,STALE_ATTENDANCE:409,LEAVE_NOT_PENDING:409,LEAVE_NOT_RECONCILED:409,ATTENDANCE_RECORDS_REQUIRED:409,COMPENSATION_PERIOD_OVERLAP:409,EMPLOYEE_NOT_PAYROLL_ELIGIBLE:409,TAX_PROFILE_STALE:409,TAX_PROFILE_EVIDENCE_REQUIRED:409,ATTENDANCE_ALREADY_APPROVED:409,LEAVE_ALREADY_RECONCILED:409,PAYMENT_STATUS_ALREADY_RECORDED:409};const status=map[e?.code]??500;return out(status,{error:{code:e?.code??"HR_DOMAIN_FAILED",message:status===500?"HR operation temporarily unavailable.":e.message,requestId:id}});};
 /** Thin HTTP boundary; authorization, employee ownership, department scope and audit remain in domain services. */
-export function createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles}={}){
+export function createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,departmentPayments}={}){
  if(!attendance||!assets||!performance||!selfService||!records||!taxProfiles)throw new TypeError("All HR domain services are required.");
  return async (route,req)=>{
   const accountId=req.identity?.subject;if(!accountId)return out(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:req.requestId}});
@@ -21,6 +21,18 @@ export function createHrDomainDispatch({attendance,assets,performance,selfServic
    if(method==="POST"&&path==="/v1/hr/domain/payroll/payment-status"){const b=await body(req.body);return out(201,{data:{paymentStatus:await payrollInputs.recordPaymentStatus({actor,...b})}});}
    if(method==="GET"&&path==="/v1/hr/domain/audit")return out(200,{data:{rows:await auditRead({actor,limit:p.has("limit")?Number(p.get("limit")):100})}});
    if(method==="GET"&&path==="/v1/hr/domain/self")return out(200,{data:{dashboard:await selfService.dashboard({actor}),record:await records.myRecord({actor,payPeriod:p.get("payPeriod")||null})}});
+   if(method==="GET"&&path==="/v1/hr/domain/self/daily-payments"){
+    if(!departmentPayments?.myDailyPayments)return out(503,{error:{code:"DEPARTMENT_PAYMENTS_UNAVAILABLE",requestId:req.requestId}});
+    for(const k of p.keys())if(!["from","to"].includes(k)||p.getAll(k).length!==1)return out(400,{error:{code:"INVALID_QUERY",requestId:req.requestId}});
+    return out(200,{data:{payments:await departmentPayments.myDailyPayments({actor,from:p.get("from")||null,to:p.get("to")||null})}});
+   }
+   if(method==="GET"&&path==="/v1/hr/domain/department/daily-payments"){
+    if(!departmentPayments?.departmentDailyPayments)return out(503,{error:{code:"DEPARTMENT_PAYMENTS_UNAVAILABLE",requestId:req.requestId}});
+    for(const k of p.keys())if(!["from","to","departmentId","limit"].includes(k)||p.getAll(k).length!==1)return out(400,{error:{code:"INVALID_QUERY",requestId:req.requestId}});
+    const limit=p.has("limit")?Number(p.get("limit")):250;
+    if(!Number.isSafeInteger(limit)||limit<1||limit>500)return out(400,{error:{code:"INVALID_LIMIT",requestId:req.requestId}});
+    return out(200,{data:await departmentPayments.departmentDailyPayments({actor,from:p.get("from")||null,to:p.get("to")||null,departmentId:p.get("departmentId")||null,limit})});
+   }
    if(method==="GET"&&path==="/v1/hr/domain/self/attendance")return out(200,{data:{rows:await selfService.myAttendance({actor,from:p.get("from"),to:p.get("to")})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/payslips")return out(200,{data:{rows:await selfService.myPayslips({actor})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/assets")return out(200,{data:{rows:await assets.myAssets({actor})}});
