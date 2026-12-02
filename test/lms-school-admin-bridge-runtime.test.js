@@ -13,7 +13,7 @@ function setup({env={BARKALMO_LMS_ADMIN_URL:"https://lms.example.test",BARKALMO_
  const calls=[];
  const pool={async query(sql,args){calls.push({sql,args});return{rows:accountId?[{id:accountId}]:[]};}};
  const fetchCalls=[];
- const dispatch=createLmsSchoolAdminDispatch({env,pool,fetchImpl:fetchImpl||async(url,options)=>{fetchCalls.push({url,options});return new Response(JSON.stringify({ok:true}),{status:200,headers:{"content-type":"application/json"}});}});
+ const dispatch=createLmsSchoolAdminDispatch({env,pool,fetchImpl:fetchImpl||(async(url,options)=>{fetchCalls.push({url,options});return new Response(JSON.stringify({ok:true}),{status:200,headers:{"content-type":"application/json"}});})});
  return{dispatch,calls,fetchCalls};
 }
 
