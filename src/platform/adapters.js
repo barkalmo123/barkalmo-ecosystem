@@ -135,7 +135,13 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    companyFinance=createCompanyFinanceDispatch({service:financeControl.service,expenseClaimSettlements:reimbursementService});
    if(disbursementReady){
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool});
-    const disbursementService=createCompanyDisbursementService({repository:disbursementRepository,sourceResolver:{resolve:async()=>null},authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),providerResolver:async()=>null});
+    const disbursementService=createCompanyDisbursementService({repository:disbursementRepository,sourceResolver:{resolve:async({sourceType,sourceId})=>{
+     if(sourceType!=="employee_reimbursement")return null;
+     const approval=await financeControl.repositories.approvalRepository.get({approvalId:sourceId,scope:"barkalmo_company"});
+     if(!approval||approval.kind!=="expense_claim"||approval.status!=="approved")return null;
+     if(!approval.departmentId||!Number.isSafeInteger(Number(approval.amountMinor))||Number(approval.amountMinor)<=0||! /^[A-Z]{3}$/.test(approval.currency||""))return null;
+     return {status:"approved",amountMinor:Number(approval.amountMinor),currency:approval.currency,departmentId:approval.departmentId,employeeId:null,beneficiaryToken:"hr-expense-claim:"+approval.referenceId};
+    }},authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),providerResolver:async()=>null});
     companyDisbursements=createCompanyDisbursementDispatch({service:disbursementService});
    }
    console.info("Company Finance and employee reimbursement APIs enabled; provider verification remains separate.");
