@@ -92,6 +92,12 @@
  <div class="scroll"><table><thead><tr><th>Type</th><th>Reference</th><th>Department</th><th>Amount</th><th>Requester</th><th>Status</th><th>Version</th><th>Decision</th></tr></thead><tbody id="approvalRows"><tr><td colspan="8">Open the queue to load authorized requests.</td></tr></tbody></table></div>
  <p class="muted tiny" id="approvalListStatus" role="status"></p>
 </section>
+<section class="section panel">
+ <div class="section-heading"><h2>Employee reimbursement register</h2><button id="reimbursementsRefresh" type="button">Refresh register</button></div>
+ <p class="muted">Finance-approved employee expense claims only. Submitting a payment reference moves a record to awaiting verification; it does not confirm payment. Verified settlement requires an authenticated provider verification process.</p>
+ <div class="scroll"><table><thead><tr><th>Claim</th><th>Department</th><th>Approved amount</th><th>Status</th><th>Payment reference</th><th>Action</th></tr></thead><tbody id="reimbursementRows"><tr><td colspan="6">Load authorized reimbursement records.</td></tr></tbody></table></div>
+ <p class="muted tiny" id="reimbursementStatus" role="status"></p>
+ </section>
 <section class="section panel"><h2>Control boundary</h2><p class="muted">This workspace records company entries, budgets, approvals and settlement evidence. It does not initiate bank transfers or merchant payouts. Values are shown only after the authenticated finance API authorizes access.</p></section>
 <footer class="foot">Barkalmo Ecosystem · Finance workspace · Data is loaded from the authenticated API; no sample figures are displayed.</footer>
 </main><script type="module" src="/src/finance/dashboard.js"></script><script type="module" src="/src/finance/operations.js"></script></body></html>
