@@ -17,3 +17,12 @@ The employee destination workflow separates enrollment from payment authorizatio
 - Vault token references are encrypted with AES-256-GCM before being written to the HR domain record payload. Configure `BARKALMO_HR_BENEFICIARY_TOKEN_KEY` as a base64-encoded 32-byte secret in the HR API service's secret environment. Without a valid key, vault verification and payroll token retrieval fail closed.
 - Keep the key in the service secret store, not source control or browser configuration. Key rotation requires a controlled re-encryption process before replacing the active key; do not simply rotate it while encrypted records remain.
 - The capability catalog migration is proposal-only and has not been applied. Assign the verifier capability only to designated HR verification staff.
+
+## Provider callback adapter contract
+
+To connect the real bank/M-Pesa beneficiary verification provider, configure `BARKALMO_HR_BENEFICIARY_VAULT_MODULE` with an absolute server-side module path. The module must export `createEmployeeBeneficiaryVaultAdapter({env, platform, pool})` and return:
+
+- `verifyCallback({body, headers, requestId})`: verify the provider's actual signature/authentication and replay/timestamp rules, then return a normalized event containing destinationId, employeeId, provider, beneficiaryToken, proofId and verifiedBy. Return null for invalid callbacks.
+- `verifyAssertion({destinationId, employeeId, provider, beneficiaryToken, proofId, verifiedBy})`: independently validate the normalized assertion before the HR service encrypts and stores the token.
+
+The callback endpoint is `POST /v1/hr/payment-destinations/vault-callback`. It is intentionally unauthenticated at the Barkalmo session layer because providers cannot sign in; the configured adapter must authenticate every callback. Without the module, the callback returns 503. Do not implement a permissive verifier or accept browser-supplied callback data.
