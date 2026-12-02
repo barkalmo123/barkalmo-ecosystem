@@ -90,13 +90,13 @@ This workstream advances integration visibility and Workforce Planning. It does 
 
 ## Additional integration work completed (2 December 2026)
 
-- The module catalogue contains 39 products/modules: 7 marked live, 4 connected, 24 foundation and 4 planned. Thus 35/39 (89.7%) have at least an implementation foundation, but only 11/39 (28.2%) are currently marked live or connected. This is implementation coverage, not 90% production acceptance.
+- The module catalogue contains 39 products/modules: 7 marked live, 13 connected, 16 foundation and 3 planned. Thus 36/39 (92.3%) have at least an implementation foundation, but only 20/39 (51.3%) are marked live or connected. This is implementation coverage, not 90% production acceptance.
 - Same-domain upstreams have been configured on the Ecosystem API for Community Hub, LMS School, Careers, Code Studio web/API and Family System. The Community and LMS upstreams were already configured to allow the primary Barkalmo origin. Careers canonical redirects required a product-side fix; the fix is merged and its Render deployment is pending verification.
 - Code Studio web now defaults to the relative production API base /digital/code-studio while preserving localhost for development. Its Render static site is configured with VITE_API_URL=/digital/code-studio. The Code Studio API and central Ecosystem API are both configured to use the authenticated isolated runtime worker; the worker and Code Studio API health endpoints return successful responses in the live smoke workflow.
-- The Family System is routed through its existing authenticated Supabase-backed service. Its gateway smoke check is included; no family records or roles were changed.
+- The Family System is routed through its existing authenticated Supabase-backed service. Its gateway smoke check passed; no family records or roles were changed.
 - The digital directory now includes paths for Cybersecurity, Data Analysis Classroom, Data Analytics & Research, Digital Marketing, Web Development, Software Development and Professional/ICT Services. A route-coverage regression test checks every module path in the catalogue against a static route or named upstream.
 - Workforce Planning is in main and uses protected HR department, position and staffing-analysis endpoints. It requires an audit reason for position creation and only creates a draft Careers handoff; it cannot publish vacancies.
-- A live smoke test confirmed HTTP 200 for the central API health endpoint, isolated runtime worker health, Code Studio API health, the directory page, Community path and LMS path. It caught a Careers redirect loop: the Careers app redirected to its custom domain on every proxied request. A targeted fix has now merged to Careers main; rerun the smoke workflow after its Render deployment becomes live.
+- A live smoke test passed HTTP 200 for the central API health endpoint, isolated runtime worker health, Code Studio API health, the directory page, Community, LMS, Careers, Code Studio and Family same-domain paths, seven service landing pages, the Code Studio static bundle and path-proxied runtime discovery. The first smoke test caught a Careers redirect loop; the Careers service now skips its canonical redirect for the trusted digital gateway prefix and generates canonical/absolute links from an allowlisted forwarded host.
 
 ## Remaining blockers before a 90% production-readiness claim
 
@@ -110,4 +110,4 @@ This workstream advances integration visibility and Workforce Planning. It does 
 8. Payroll remains fail-closed until the Kenya statutory calculator is verified. Private HR document uploads remain disabled until the HR storage service-role credential and private bucket policy are configured.
 9. SMS/WhatsApp delivery remains optional and unconfigured. Tenant payment-account onboarding, webhook signatures, settlement and reconciliation still require sandbox/live acceptance.
 
-The production-readiness target is therefore still in progress. Do not relabel the 89.7% foundation coverage as 90% operational readiness.
+The production-readiness target is therefore still in progress. Do not relabel the 92.3% foundation coverage as 90% operational readiness.
