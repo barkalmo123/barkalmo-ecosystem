@@ -50,7 +50,7 @@ CREATE TABLE finance.expense_claim_settlement_events (
  settlement_id uuid NOT NULL
    REFERENCES finance.expense_claim_settlements(id) ON DELETE RESTRICT,
  event_type text NOT NULL
-   CHECK (event_type IN ('settlement_submitted','provider_verified','provider_rejected')),
+   CHECK (event_type IN ('settlement_prepared','settlement_submitted','provider_verified','provider_rejected')),
  actor_id text NOT NULL,
  provider_event_id text,
  reason text NOT NULL,
@@ -111,6 +111,8 @@ CREATE TRIGGER finance_expense_settlement_events_immutable
 
 REVOKE ALL ON finance.expense_claim_settlements FROM PUBLIC;
 REVOKE ALL ON finance.expense_claim_settlement_events FROM PUBLIC;
+REVOKE ALL ON FUNCTION finance.guard_expense_claim_settlement() FROM PUBLIC;
+REVOKE ALL ON FUNCTION finance.reject_expense_settlement_event_mutation() FROM PUBLIC;
 COMMIT;
 
 -- Runtime roles and provider callback verification grants are intentionally not granted here.
