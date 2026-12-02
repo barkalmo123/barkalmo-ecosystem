@@ -6,6 +6,14 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/smoke-test-unified-products.yml"
+      - "src/platform/module-path-proxy.js"
+      - "src/platform/static-module-paths.js"
+      - "config/ecosystem-modules.json"
+      - "public/digital/**"
+      - "src/code-studio/**"
+      - "src/admin/workforce.js"
+      - "admin-workforce.html"
+      - "docs/90-PERCENT-ECOSYSTEM-READINESS.md"
 
 permissions:
   contents: read
