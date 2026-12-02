@@ -13,7 +13,7 @@ test("shared client signs verified account context and returns provider metadata
  const [payload,signature]=request.options.headers["x-barkalmo-context"].split(".");
  assert.equal(signature,createHmac("sha256",env.BARKALMO_AI_CONTEXT_SECRET).update(payload).digest("base64url"));
  assert.deepEqual(JSON.parse(Buffer.from(payload,"base64url").toString()),{aud:"ecosystem",sub:"account-1",iat:1760000000,exp:1760000300});
- assert.deepEqual(JSON.parse(request.options.body).messages,[{role:"assistant",content:"Welcome"},{role:"user",content:"Hello"}]);
+ const messages=JSON.parse(request.options.body).messages;assert.equal(messages[0].role,"system");assert.match(messages[0].content,/APPROVED ECOSYSTEM MODULES/);assert.deepEqual(messages.slice(1),[{role:"assistant",content:"Welcome"},{role:"user",content:"Hello"}]);
  assert.deepEqual(result,{text:"Hello",provider:"groq",model:"openai/gpt-oss-20b",fallback_used:false,request_id:"req-1"});
 });
 test("client fails closed when engine credentials are missing",async()=>{
