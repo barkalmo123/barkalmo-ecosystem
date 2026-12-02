@@ -15,7 +15,8 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  const secret=env.BARKALMO_PAYSTACK_SECRET_KEY;
  const live=text(secret)&&secret.startsWith("sk_live_");
  const base="https://api.paystack.co";
- const configured=text(secret)&&typeof beneficiaryResolver?.resolve==="function";
+ const verificationConfigured=text(secret);
+ const configured=verificationConfigured&&typeof beneficiaryResolver?.resolve==="function";
  const headers={"content-type":"application/json",authorization:"Bearer "+(secret||"")};
  async function request(path,{method="GET",body}={}){
   const response=await fetchImpl(base+path,{method,headers,...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(20000)});
@@ -52,7 +53,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  return Object.freeze({
   providerId:"paystack_transfers",
   async healthCheck(){return Object.freeze({configured,transfersEnabled:configured&&live&&env.BARKALMO_PAYSTACK_TRANSFERS_LIVE_ACK==="I_UNDERSTAND_REAL_MONEY"});},
-  async verificationHealthCheck(){return Object.freeze({configured,transfersEnabled:false});},
+  async verificationHealthCheck(){return Object.freeze({configured:verificationConfigured,transfersEnabled:false});},
   async initiate(input){
    if(!configured)fail("PAYSTACK_NOT_CONFIGURED","Paystack secret key and trusted HR beneficiary resolver are required.");
    if(input.currency!=="KES"||!Number.isSafeInteger(input.amountMinor)||input.amountMinor<1)fail("PAYSTACK_AMOUNT_INVALID","Paystack transfers require a positive KES amount in minor units.");
