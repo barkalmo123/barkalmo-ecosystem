@@ -36,6 +36,7 @@ import {createPayrollDisbursementDispatch} from "./payroll-disbursement-http.js"
 import {createEmployeePaymentDestinations} from "./employee-payment-destinations.js";
 import {createEmployeePaymentDestinationDispatch} from "./employee-payment-destination-http.js";
 import {createPaymentDestinationVerificationDispatch} from "./employee-payment-destination-verification-http.js";
+import {createPaymentDestinationTokenSealer} from "./payment-destination-token-sealer.js";
 import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
 
@@ -84,6 +85,12 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   return Array.isArray(access?.capabilities)&&access.capabilities.includes(permission);
  };
  const audit=event=>repositories.auditRepository.append(event);
+ let destinationTokenSealer=null;
+ if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{destinationTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch(error){console.warn("HR beneficiary token encryption is unavailable; destination verification and payroll payouts remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
+ const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,tokenSealer:destinationTokenSealer,audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
+ const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
+ const paymentDestinationVerificationDispatch=createPaymentDestinationVerificationDispatch({service:paymentDestinations});
+
  const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
  const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
  const paymentDestinationVerificationDispatch=createPaymentDestinationVerificationDispatch({service:paymentDestinations});
@@ -106,7 +113,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   try{
    const centralSchema=await ecosystemPool.query("select to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as events");
    if(centralSchema.rows?.[0]?.disbursements&&centralSchema.rows?.[0]?.events){
-    const destinationRepository=domainRepositories.paymentDestinationRepository;
+    const destinationRepository={...domainRepositories.paymentDestinationRepository,getVerifiedToken:({employeeId})=>paymentDestinations.getVerifiedToken({employeeId})};
     const disbursementRepository=createPostgresCompanyDisbursementRepository({pool:ecosystemPool});
     const payrollDisbursementService=createCompanyDisbursementService({
      repository:disbursementRepository,
