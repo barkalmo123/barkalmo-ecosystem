@@ -72,6 +72,7 @@ jobs:
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/" "/digital/code-studio"
+          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/family/" "/digital/family"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analysis-classroom/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analytics/"
