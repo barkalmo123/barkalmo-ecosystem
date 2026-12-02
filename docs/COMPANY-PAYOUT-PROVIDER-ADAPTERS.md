@@ -115,3 +115,10 @@ Jenga's API keys and RSA public-key registration must be provisioned through the
 ### Important deployment boundary
 
 The adapter source is present and is loaded by default for the bank rail; it is not a live bank connection. The resolver, Jenga merchant credentials, registered public key, company source account, approved transfer products and production mandate have not been configured. The adapter deliberately reports itself not ready until those server-side dependencies exist. No credentials were requested in chat, no database migration was applied, and no money has been transferred.
+
+
+## Daraja status-query persistence proposal
+
+The transaction-status client accepts a per-attempt HTTPS ResultURL and QueueTimeOutURL, so each query can use a unique one-time callback path. Migration proposal `034_mpesa_status_query_reconciliation.sql` stores only the SHA-256 hash of that callback token, the disbursement/receipt/amount/currency binding, Daraja query conversation IDs, and the asynchronous result state. The repository checks the locked disbursement is an active `provider_pending` M-Pesa payout with the same provider reference, amount and KES currency before creating an attempt. Query acknowledgements can move an attempt to pending; non-settlement timeout/rejection closures cannot mark a disbursement paid.
+
+**Not yet complete:** the public ResultURL/QueueTimeOutURL HTTP handlers, one-time token generation and hashing at query dispatch, callback correlation parsing, and a single database transaction that locks the attempt and calls the existing verified-payment ledger update after checking the exact B2C receipt, transaction amount, currency, successful result and query conversation IDs. Until that handler and transaction are implemented and migration 034 is reviewed/applied, the M-Pesa payout path must remain disabled. No migration was applied and no funds were moved.
