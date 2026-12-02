@@ -689,3 +689,11 @@ A page being created is an implementation milestone, not a completion milestone.
 - Added live module smoke tests and route coverage tests. The first live smoke test verified core health, runtime worker, Code Studio API, Community and LMS paths; it caught a Careers redirect loop, which is now fixed in source and awaiting post-deploy verification.
 - Current module catalogue: 39 total; 7 live, 4 connected, 24 foundation, 4 planned. 35/39 (89.7%) have a code/foundation entry, but only 11/39 (28.2%) are marked live or connected. This is not 90% production readiness.
 - The evidence-based blockers and next gates are tracked in docs/90-PERCENT-ECOSYSTEM-READINESS.md. No DNS cutover, staging DB exposure, employee sample records, payroll activation or payment-account changes were made.
+
+## Phase 97 — smoke-verified directory connections (2026-12-02)
+
+- The module catalogue now records 7 live, 13 connected, 16 foundation and 3 planned modules (39 total). 36/39 (92.3%) have an implementation foundation or better; 20/39 (51.3%) are live or connected. This is not a production-readiness percentage.
+- Live smoke tests passed for the central API, runtime worker, Code Studio API, digital directory, Community, LMS School, Careers, Code Studio and Family paths, seven professional-service pages, Code Studio bundle delivery and Code Studio path-proxied runtime discovery.
+- Code Studio's relative production API base and isolated runtime worker connection are live.
+- Careers now bypasses its standalone canonical redirect for the trusted gateway prefix and generates canonical/absolute links only from the allowlisted Barkalmo apex, www or Ecosystem API host.
+- The same-domain public hostname still requires Cloudflare Worker deployment. SSO/admin bridge, payroll, HR private storage, Ordering/Rides durable persistence, Investor compliance and production Barkalmo DB remain release blockers.
