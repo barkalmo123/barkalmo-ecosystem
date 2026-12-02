@@ -62,10 +62,14 @@ import {createPostgresExpenseClaimSettlementRepository} from "../finance/postgre
 import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
 import {createCompanyDisbursementDispatch} from "../finance/company-disbursement-http.js";
+import {createPaymentDestinationTokenSealer} from "../hr/payment-destination-token-sealer.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
+ let companyBeneficiaryTokenSealer=null;
+ if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{companyBeneficiaryTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch{console.warn("Company disbursement beneficiary encryption unavailable; payout requests remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
+
  if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";}
  const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
@@ -141,7 +145,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
      if(!approval||approval.kind!=="expense_claim"||approval.status!=="approved")return null;
      if(!approval.departmentId||!Number.isSafeInteger(Number(approval.amountMinor))||Number(approval.amountMinor)<=0||! /^[A-Z]{3}$/.test(approval.currency||""))return null;
      return {status:"approved",amountMinor:Number(approval.amountMinor),currency:approval.currency,departmentId:approval.departmentId,employeeId:null,beneficiaryToken:"hr-expense-claim:"+approval.referenceId};
-    }},authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),providerResolver:async()=>null});
+    }},authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),beneficiaryTokenSealer:companyBeneficiaryTokenSealer,providerResolver:async()=>null});
     companyDisbursements=createCompanyDisbursementDispatch({service:disbursementService});
    }
    console.info("Company Finance and employee reimbursement APIs enabled; provider verification remains separate.");
