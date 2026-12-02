@@ -32,7 +32,8 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
   const response=await fetchImpl(base+"/authentication/api/v3/authenticate/merchant",{method:"POST",headers:{"content-type":"application/json","api-key":apiKey},body:JSON.stringify({merchantCode,consumerSecret}),signal:AbortSignal.timeout(15000)});
   const data=await safeJson(response);
   if(!response.ok||!text(data.accessToken))fail("EQUITY_AUTH_FAILED","Equity Jenga authentication failed.");
-  token=data.accessToken;tokenExpiresAt=Date.now()+Math.max(60,Number(data.expiresIn)||900)*1000;return token;
+  const expiry=Date.parse(data.expiresIn);const lifetime=Number.isFinite(expiry)?Math.max(60,Math.floor((expiry-Date.now())/1000)):Math.max(60,Number(data.expiresIn)||900);
+  token=data.accessToken;tokenExpiresAt=Date.now()+lifetime*1000;return token;
  }
  async function request(path,{method="GET",body=null,signatureText}={}){
   const bearer=await accessToken();
@@ -80,7 +81,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
    if(!text(reference))fail("INVALID_CALLBACK_BODY","Equity callback must include the transaction reference.");
    const result=await transactionDetails(reference);
    const data=result.data||{};
-   if(result.status!==true||String(data.state||"").toLowerCase()!=="success"||data.transactionReference!==reference)fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Equity transaction status is not successful.");
+   if(result.status!==true||String(data.state||data.status||"").toLowerCase()!=="success"||data.transactionReference!==reference)fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Equity transaction status is not successful.");
    const amountMinor=Math.round(Number(data.amount)*KES_MINOR);
    const rawPaidAt=String(data.dateCreated||"");const paidAt=new Date(/(?:Z|[+-]\\d{2}:?\\d{2})$/.test(rawPaidAt)?rawPaidAt:rawPaidAt.replace(" ","T")+"+03:00");
    if(!Number.isSafeInteger(amountMinor)||amountMinor<=0||!Number.isFinite(paidAt.getTime()))fail("PROVIDER_SETTLEMENT_NOT_VERIFIED","Equity settlement details are incomplete.");
