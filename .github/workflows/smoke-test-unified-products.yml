@@ -1,0 +1,64 @@
+name: Smoke test unified digital modules
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/smoke-test-unified-products.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for Render auto-deploys and check public routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          check_status() {
+            local url="$1"
+            local expected="$2"
+            local code="000"
+            for attempt in $(seq 1 18); do
+              code="$(curl -sS -L --max-time 30 -o /tmp/response -w '%{http_code}' "$url" || true)"
+              if [ "$code" = "$expected" ]; then
+                echo "PASS $url ($code)"
+                return 0
+              fi
+              echo "WAIT $url returned $code (attempt $attempt/18)"
+              sleep 10
+            done
+            echo "FAIL $url expected HTTP $expected, got $code"
+            head -c 500 /tmp/response || true
+            return 1
+          }
+          check_html() {
+            local url="$1"
+            check_status "$url" "200"
+            grep -Eqi '<!doctype html|<html' /tmp/response
+          }
+
+          check_status "https://barkalmo-ecosystem-api.onrender.com/health/live" "200"
+          check_status "https://barkalmo-runtime-worker-7ce8.onrender.com/health" "200"
+          check_status "https://barkalmo-code-studio-api-7s3t.onrender.com/health" "200"
+
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/community/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analysis-classroom/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analytics/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/digital-marketing/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/web-development/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/software-development/"
+          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/professional-services/"
+
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/api/runtime/engines" -o /tmp/engines.json
+          node -e 'const d=require("/tmp/engines.json"); if(!d.connected || !d.providers?.some(p=>p.id==="barkalmo"&&p.connected)) process.exit(1); console.log("PASS central Code Studio runtime discovery");'
+
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/api/runtime/engines" -o /tmp/studio-engines.json
+          node -e 'const d=require("/tmp/studio-engines.json"); if(!d.connected || !d.providers?.some(p=>p.id==="barkalmo"&&p.connected)) process.exit(1); console.log("PASS Code Studio path-proxied runtime discovery");'
