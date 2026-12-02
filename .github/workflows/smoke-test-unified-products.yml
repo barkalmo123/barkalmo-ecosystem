@@ -45,6 +45,7 @@ jobs:
             local url="$1"
             local path="$2"
             local result="000"
+            local code="000"
             local final_url=""
             for attempt in $(seq 1 18); do
               result="$(curl -sS -L --max-time 30 -o /tmp/response -w '%{http_code} %{url_effective}' "$url" || true)"
