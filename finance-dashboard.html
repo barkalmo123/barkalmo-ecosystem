@@ -80,6 +80,13 @@
  <p class="muted tiny" id="budgetListStatus" role="status"></p>
 </section>
 <section class="section panel">
+ <div class="section-heading"><h2>HR-approved employee expense claims</h2><button id="hrClaimsRefresh" type="button">Refresh claims</button></div>
+ <p class="muted">Only department-approved expense claims appear here. Sending a claim creates a Finance approval request; it does not authorize payment or transfer funds. Finance approval remains a separate control.</p>
+ <label for="hrClaimReason" class="muted">Finance review reason</label><input id="hrClaimReason" maxlength="500" placeholder="Reason for forwarding selected claim to Finance">
+ <div class="scroll"><table><thead><tr><th>Claim reference</th><th>Employee</th><th>Department</th><th>Description</th><th>Amount</th><th>HR reviewed</th><th>Finance action</th></tr></thead><tbody id="hrExpenseClaimRows"><tr><td colspan="7">Refresh to load HR-approved expense claims.</td></tr></tbody></table></div>
+ <p class="muted tiny" id="hrExpenseClaimStatus" role="status"></p>
+</section>
+<section class="section panel">
  <div class="section-heading"><h2>Finance approval queue</h2><button id="approvalRefresh" type="button">Refresh queue</button></div>
  <div class="toolbar"><label for="approvalStatus" class="muted">Queue status</label><select id="approvalStatus"><option value="submitted">Awaiting decision</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="returned">Returned</option></select><label for="approvalDecisionReason" class="muted">Decision reason</label><input id="approvalDecisionReason" placeholder="Required audit reason"></div>
  <div class="scroll"><table><thead><tr><th>Type</th><th>Reference</th><th>Department</th><th>Amount</th><th>Requester</th><th>Status</th><th>Version</th><th>Decision</th></tr></thead><tbody id="approvalRows"><tr><td colspan="8">Open the queue to load authorized requests.</td></tr></tbody></table></div>
