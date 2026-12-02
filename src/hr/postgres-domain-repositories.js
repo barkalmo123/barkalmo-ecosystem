@@ -106,6 +106,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   get:({requestId})=>get("workplace_request",requestId),
   listForEmployee:({employeeId,limit=100})=>list("workplace_request",{employeeId,limit}),
   listForDepartments:({departmentId=null,departmentIds=null,status=null,limit=100})=>list("workplace_request",{departmentId,departmentIds,status,limit}),
+  listApprovedExpenseClaims:async({departmentIds=null,limit=100}={})=>{const q=await pool.query("select * from hr_private.domain_records where domain_key='workplace_request' and status='approved' and payload->>'category'='expense' and ($1::uuid[] is null or department_id=any($1::uuid[])) order by updated_at desc nulls last,created_at desc,record_id limit $2",[departmentIds,limit]);return (q.rows??[]).map(row);},
   review:({requestId,expectedVersion,...patch})=>update("workplace_request",requestId,expectedVersion,patch)
  };
  const teamWorkRepository={
