@@ -25,3 +25,17 @@ This is a migration proposal only. Do not apply it until the finance owner and d
 5. Test the complete end-to-end path against the configured provider and bank statement feed.
 
 No transfer is initiated by this design. Finance approval, provider payment, verification and bank reconciliation remain separate controls.
+
+## Runtime integration added
+The Finance adapter now checks for the required Finance schema before registering the dispatcher. When the required tables exist, it composes the company-finance PostgreSQL facade, the reimbursement repository and the reimbursement service into the authenticated central API. If the tables are absent, the Finance dispatcher is not registered; the platform logs that Finance migrations are still required rather than accepting unpersisted reimbursement requests.
+
+Authenticated endpoints:
+- `GET /v1/finance/reimbursements?status=awaiting_payment&limit=100` — requires `finance:reimbursements:read`.
+- `POST /v1/finance/reimbursements` with `approvalId`, `idempotencyKey` and `reason` — requires `finance:reimbursements:manage`; only an approved Finance expense claim can be prepared.
+- `POST /v1/finance/reimbursements/:settlementId/payment-reference` with provider, provider reference, payment date, expected version and reason — requires `finance:reimbursements:manage`; result remains `awaiting_verification`.
+
+The Finance dashboard now shows the reimbursement register, offers preparation from approved expense claims, and lets Finance submit payment references. It explicitly reports that references are not verified payments.
+
+Apply the reviewed company finance schema migration 007 and claim settlement migration 031 only after database-owner review, then apply `supabase/migrations/20261202150000_finance_reimbursement_capabilities.sql` to register the two role capabilities. Assign both read and manage capabilities to the authorized Finance role through Super Admin. The runtime automatically enables the Finance dispatcher once the required tables exist.
+
+No payment provider callback verifier is implemented in this step. A payment reference cannot set `verified_settled`, and the UI has no paid/settled action. A trusted callback verifier and bank reconciliation are still required before real settlement status can be asserted.
