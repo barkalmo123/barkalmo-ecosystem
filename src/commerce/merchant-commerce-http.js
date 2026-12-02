@@ -137,6 +137,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    const fulfilment=/^\/v1\/merchant\/orders\/([a-zA-Z0-9._:-]{3,128})\/fulfilment$/.exec(request.pathname);
    if(fulfilment&&request.method==="PATCH"){
     const input=body(request.body),next=input.fulfilmentStatus,reason=text(input.reason,"Change reason",500);
+    if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A fulfilment change reason of at least 12 characters is required.");
     const allowed={new:["processing","cancelled"],processing:["ready","cancelled"],ready:["dispatched","completed"],dispatched:["completed"]};
     if(typeof next!=="string"||!Object.values(allowed).some(v=>v.includes(next)))fail("INVALID_FULFILMENT_STATUS","Choose a valid next fulfilment status.");
     const client=await pool.connect();let began=false;
