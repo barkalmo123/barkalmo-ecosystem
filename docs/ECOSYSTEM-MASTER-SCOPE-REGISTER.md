@@ -670,3 +670,12 @@ A page being created is an implementation milestone, not a completion milestone.
 - Explicitly disclosed that Community currently uses its own sign-in session. A unified Ecosystem SSO issuer, account-linking flow and shared session are not verified and remain pending; do not describe Community as single-sign-on complete.
 - This is a connected workspace foundation, not a claim that every Community capability has passed end-to-end acceptance. Verify sign-in, groups, DMs, announcements, media/files, calls and role-based moderation in the deployed browser before promoting the module to customer-ready `live`.
 - No database was merged, no paid Render service was created, and no AI image/video capability was added.
+
+## Phase 95 — 90% readiness integration workstream (2026-12-02)
+
+- Expanded the administrator integration inventory from six connectors to a product-wide view covering the central database/identity, dedicated HR database, payroll statutory calculator, private HR documents, Barkalmo AI, Code Studio execution, LMS admin bridge, Website Builder private assets, email, Community/LMS SSO, module path upstreams and optional SMS/WhatsApp.
+- Added partial-configuration reporting and an explicit configuration-presence disclaimer. Secret values are never returned.
+- Added the authenticated Workforce Planning workspace at the private /digital/admin-workforce/ path. It reads departments, approved positions and staffing analysis from protected HR APIs; position creation requires an audit reason; Careers draft handoff is restricted to uncovered approved vacancies and never publishes a vacancy.
+- Added regression tests for integration readiness and Workforce Planning UI/API contracts.
+- Live Render API startup logs (2026-12-01) verify the central API process, dedicated HR schema, Barkalmo AI connector, Website Builder S3/scanner configuration, Careers notifications, commerce notifications and invitation delivery worker initialization. The same logs show the Kenya statutory calculator is not configured, private HR document storage credential is absent, and SMS/WhatsApp channels are disabled.
+- This phase is not a 90% production acceptance claim. Remaining module-specific migrations, credentials, deployed smoke tests, tenant/role verification, provider callbacks and customer acceptance are tracked in docs/90-PERCENT-ECOSYSTEM-READINESS.md.
