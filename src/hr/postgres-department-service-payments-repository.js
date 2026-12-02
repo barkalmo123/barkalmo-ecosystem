@@ -1,0 +1,27 @@
+/** PostgreSQL adapter for hr_private.department_service_payments. */
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const columns=`payment_id as "paymentId",service_key as "serviceKey",service_name as "serviceName",department_id as "departmentId",employee_id as "employeeId",amount_minor as "amountMinor",currency,provider,provider_reference as "providerReference",paid_at as "paidAt",source_reference as "sourceReference"`;
+function range(from,to){for(const [key,value] of [["from",from],["to",to]])if(value!==null&&value!==undefined&&(!Number.isFinite(Date.parse(value))||typeof value!=="string"))fail("INVALID_DATE_RANGE",key+" must be a valid ISO date.");if(from&&to&&Date.parse(from)>Date.parse(to))fail("INVALID_DATE_RANGE","from must be before or equal to to.");return {from:from??null,to:to??null};}
+export function createPostgresDepartmentServicePaymentsRepository({pool}={}){
+ if(!pool||typeof pool.query!=="function")throw new TypeError("PostgreSQL pool is required.");
+ return Object.freeze({
+  async insertConfirmed(p){
+   const q=await pool.query(`insert into hr_private.department_service_payments(provider,provider_reference,service_key,service_name,department_id,employee_id,customer_account_id,amount_minor,currency,paid_at,source_reference,metadata) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb) on conflict(provider,provider_reference) do update set provider_reference=excluded.provider_reference where hr_private.department_service_payments.service_key=excluded.service_key and hr_private.department_service_payments.department_id=excluded.department_id and hr_private.department_service_payments.amount_minor=excluded.amount_minor and hr_private.department_service_payments.currency=excluded.currency returning ${columns}`,[p.provider,p.providerReference,p.serviceKey,p.serviceName,p.departmentId,p.employeeId,p.customerAccountId,p.amountMinor,p.currency,p.paidAt,p.sourceReference,JSON.stringify(p.metadata??{})]);
+   if(!q.rowCount)fail("PAYMENT_REFERENCE_CONFLICT","Provider reference already exists with different payment details.");
+   return q.rows[0];
+  },
+  async listForEmployee({employeeId,departmentId,from=null,to=null,limit=250}){
+   if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Invalid payment list limit.");
+   const r=range(from,to);
+   const q=await pool.query(`select ${columns} from hr_private.department_service_payments where payment_status='confirmed' and employee_id=$1 and department_id=$2 and ($3::timestamptz is null or paid_at >= $3) and ($4::timestamptz is null or paid_at <= $4) order by paid_at desc limit $5`,[employeeId,departmentId,r.from,r.to,limit]);
+   return q.rows;
+  },
+  async listForDepartments({departmentIds=null,from=null,to=null,limit=250}){
+   if(!Number.isSafeInteger(limit)||limit<1||limit>500)fail("INVALID_LIMIT","Invalid payment list limit.");
+   if(departmentIds!==null&&(!Array.isArray(departmentIds)||!departmentIds.length||departmentIds.some(x=>typeof x!=="string"||!x.trim())))fail("INVALID_DEPARTMENT_SCOPE","Department scope must contain valid department IDs.");
+   const r=range(from,to);
+   const q=await pool.query(`select ${columns} from hr_private.department_service_payments where payment_status='confirmed' and ($1::text[] is null or department_id=any($1::text[])) and ($2::timestamptz is null or paid_at >= $2) and ($3::timestamptz is null or paid_at <= $3) order by paid_at desc limit $4`,[departmentIds,r.from,r.to,limit]);
+   return q.rows;
+  }
+ });
+}
