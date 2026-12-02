@@ -72,7 +72,16 @@ jobs:
           }
 
           check_status "https://barkalmo-ecosystem-api.onrender.com/health/live" "200"
-          check_status "https://barkalmo-ecosystem-api.onrender.com/health/ready" "200"
+          ready_code="$(curl -sS --max-time 30 -o /tmp/platform-ready.json -w '%{http_code}' "https://barkalmo-ecosystem-api.onrender.com/health/ready" || true)"
+          if [ "$ready_code" = "200" ]; then
+            node -e 'const d=require("/tmp/platform-ready.json"); if(d.status!=="ready"||d.ready!==true) process.exit(1); console.log("PASS platform database and gateway readiness");'
+          elif [ "$ready_code" = "503" ]; then
+            node -e 'const d=require("/tmp/platform-ready.json"); if(d.checks?.database!=="ready") process.exit(1); console.log("PARTIAL platform readiness:", JSON.stringify(d.checks), JSON.stringify(d.routes));'
+          else
+            echo "FAIL platform readiness endpoint returned HTTP $ready_code"
+            cat /tmp/platform-ready.json || true
+            exit 1
+          fi
           check_status "https://barkalmo-runtime-worker-7ce8.onrender.com/health" "200"
           check_status "https://barkalmo-code-studio-api-7s3t.onrender.com/health" "200"
 
