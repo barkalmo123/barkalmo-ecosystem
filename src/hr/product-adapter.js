@@ -27,6 +27,10 @@ import {createEmployeeRecordsWorkspace} from "./employee-records-workspace.js";
 import {createHrDomainDispatch} from "./hr-domain-http.js";
 import {createTeamWorkOperations} from "./team-work-operations.js";
 import {createTeamWorkDispatch} from "./team-work-http.js";
+import {createDepartmentManagerOperations} from "./department-manager-operations.js";
+import {createDepartmentManagerDispatch} from "./department-manager-http.js";
+import {createDepartmentServicePayments} from "./department-service-payments.js";
+import {createPostgresDepartmentServicePaymentsRepository} from "./postgres-department-service-payments-repository.js";
 
 /**
  * HR uses its dedicated Barkalmo HR database. It is intentionally independent
@@ -106,6 +110,22 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const taxProfiles=createPayrollTaxProfileService({employeeRepository:repositories.employeeRepository,domainRepository:domainRepositories,authorization,scopeResolver,audit});
  const auditRead=async({actor,limit=100})=>{if(!Number.isSafeInteger(limit)||limit<1||limit>500)throw Object.assign(new Error("Limit must be 1..500."),{code:"INVALID_LIMIT"});if(!await authorization({actor,permission:"hr:audit:read"}))throw Object.assign(new Error("Permission denied."),{code:"FORBIDDEN"});return repositories.auditRepository.list({limit});};
  dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles});
+ const departmentPaymentsRepository=createPostgresDepartmentServicePaymentsRepository({pool});
+ const departmentPayments=createDepartmentServicePayments({
+  repository:departmentPaymentsRepository,
+  employeeResolver:({accountId})=>repositories.employeeRepository.getByAccountId({accountId}),
+  departmentScopeResolver:scopeResolver,
+  authorization,
+  audit
+ });
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,departmentPayments});
+ const departmentManagerOperations=createDepartmentManagerOperations({
+  employeeRepository:repositories.employeeRepository,
+  leaveRepository:domainRepositories.leaveRepository,
+  attendanceRepository:domainRepositories.attendanceRepository,
+  scopeResolver,authorization,audit
+ });
+ dispatchers.hrDepartmentManager=createDepartmentManagerDispatch({operations:departmentManagerOperations,departmentPayments});
  const payrollVisibilityService=createPayrollVisibilityService({
   employeeRepository:repositories.employeeRepository,
   paymentStatusRepository:domainRepositories.paymentStatusRepository,
