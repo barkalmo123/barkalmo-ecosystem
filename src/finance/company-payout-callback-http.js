@@ -10,6 +10,7 @@ export function createCompanyPayoutCallbackDispatch({registry,repository,clock=(
   const match=String(request.pathname||"").match(/^\/v1\/finance\/disbursements\/provider-callback\/(mpesa|bank)$/);
   if(!match)return reply(404,{error:{code:"ROUTE_NOT_FOUND"}});
   try{
+   if(!(request.body instanceof Uint8Array)||request.body.length===0||request.body.length>1024*1024)return reply(400,{error:{code:"INVALID_CALLBACK_BODY"}});
    const verifier=await registry.getVerifier(rails[match[1]]);
    if(!verifier)return reply(503,{error:{code:"PAYOUT_PROVIDER_VERIFIER_UNAVAILABLE"}});
    const event=await verifier.verifyCallback({rawBody:request.body,headers:request.headers||{}});
