@@ -13,7 +13,7 @@ The employee destination workflow separates enrollment from payment authorizatio
 
 - The employee dashboard accepts only a provider choice, a masked label, and a reason.
 - The HR payroll workspace exposes a verification queue to accounts with `hr:payment-destinations:verify`. HR may approve identity review for vault verification or reject the request; HR cannot enter or set a beneficiary token.
-- A trusted vault integration must call the internal verification service only after the request reaches `awaiting_vault_verification`. There is no public API route for submitting a token.
+- A trusted vault integration must call the internal verification service only after the request reaches `awaiting_vault_verification`, and the service requires a provider-specific assertion verifier to validate the callback before accepting the token. The verifier is not configured yet, so this transition remains fail-closed. There is no public API route for submitting a token.
 - Vault token references are encrypted with AES-256-GCM before being written to the HR domain record payload. Configure `BARKALMO_HR_BENEFICIARY_TOKEN_KEY` as a base64-encoded 32-byte secret in the HR API service's secret environment. Without a valid key, vault verification and payroll token retrieval fail closed.
 - Keep the key in the service secret store, not source control or browser configuration. Key rotation requires a controlled re-encryption process before replacing the active key; do not simply rotate it while encrypted records remain.
 - The capability catalog migration is proposal-only and has not been applied. Assign the verifier capability only to designated HR verification staff.
