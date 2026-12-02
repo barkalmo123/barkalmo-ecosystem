@@ -90,7 +90,8 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/account.html"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/accept-invitation.html"
-          account_asset="$(grep -oE 'src="[^"]+\\.js"' /tmp/response | tail -n 1 | cut -d '"' -f 2)"
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/account.html" -o /tmp/account.html
+          account_asset="$(grep -oE 'src="[^"]+\\.js"' /tmp/account.html | tail -n 1 | cut -d '"' -f 2)"
           if [ -z "$account_asset" ]; then echo "FAIL Account Centre page has no built JavaScript asset"; exit 1; fi
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com$account_asset" -o /tmp/account-portal.js
           grep -q 'api/sso/authorize' /tmp/account-portal.js
