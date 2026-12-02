@@ -36,3 +36,31 @@ test("readiness endpoint states that its inventory is configuration presence onl
  assert.match(payload.disclaimer,/does not make live provider/i);
  assert.ok(!JSON.stringify(payload).includes("postgres://secret"));
 });
+
+test("Community Hub and LMS SSO remain blocked until both callback allowlists and private client secrets are configured",()=>{
+ const empty=Object.fromEntries(getIntegrationReadiness({}).map(row=>[row.id,row]));
+ for(const id of ["community-sso","lms-school-sso"]){
+  assert.equal(empty[id].status,"needs_configuration");
+  assert.equal(empty[id].configuredCount,0);
+ }
+ const configured=Object.fromEntries(getIntegrationReadiness({
+  BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB:"https://community.example.test/auth/callback",
+  BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-private-secret",
+  BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://school.example.test/auth/callback",
+  BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"school-private-secret",
+  BARKALMO_MODULE_COMMUNITY_UPSTREAM:"https://community.example.test",
+  BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM:"https://school.example.test"
+ }).map(row=>[row.id,row]));
+ assert.equal(configured["community-sso"].status,"configured");
+ assert.equal(configured["lms-school-sso"].status,"configured");
+ assert.equal(configured["module-community"].status,"configured");
+ assert.equal(configured["module-lms-school"].status,"configured");
+ assert.ok(!JSON.stringify(Object.values(configured).filter(row=>["community-sso","lms-school-sso"].includes(row.id))).includes("private-secret"));
+});
+test("Community and LMS readiness inventory preserves product-owned data boundaries",()=>{
+ const rows=getIntegrationReadiness({});
+ assert.match(rows.find(row=>row.id==="community-sso").description,/Community retains its own account roles and database/);
+ assert.match(rows.find(row=>row.id==="lms-school-sso").description,/School memberships and school roles remain in LMS School/);
+ assert.match(rows.find(row=>row.id==="module-community").description,/Standalone Community upstream/);
+ assert.match(rows.find(row=>row.id==="module-lms-school").description,/Independent LMS School upstream/);
+});
