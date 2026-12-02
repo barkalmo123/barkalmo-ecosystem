@@ -39,7 +39,8 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
    const current=view(currentRecord);
    if(!current||current.status!=="pending_superadmin"||current.version!==expectedVersion)fail("DISBURSEMENT_CONFLICT","Disbursement is not awaiting this decision or has changed.");
    if(current.requestedBy===actor.accountId)fail("SEGREGATION_OF_DUTIES","The requester cannot authorize their own disbursement.");
-   const provider=decision==="approve"?await providerResolver({sourceType:current.sourceType}):null;
+   const trustedSource=decision==="approve"?await sourceResolver.resolve({actor,sourceType:current.sourceType,sourceId:current.sourceId}):null;
+   const provider=decision==="approve"?await providerResolver({sourceType:current.sourceType,payoutRail:trustedSource?.payoutRail}):null;
    let beneficiaryToken=null;
    if(provider&&typeof provider.initiate==="function"){
     if(!beneficiaryTokenSealer?.open)fail("BENEFICIARY_TOKEN_ENCRYPTION_UNAVAILABLE","Beneficiary token decryption is not configured.");
