@@ -9,7 +9,7 @@ const view=r=>r?Object.freeze({id:r.id,sourceType:r.source_type??r.sourceType,so
  * The provider adapter is server-side; no dashboard can supply a transfer destination,
  * amount, credential, or mark-paid flag. Provider acceptance is not proof of settlement.
  */
-export function createCompanyDisbursementService({repository,sourceResolver,authorization,providerResolver=()=>null,clock=()=>new Date()}={}){
+export function createCompanyDisbursementService({repository,sourceResolver,authorization,scopeResolver=async()=>({allDepartments:false,departmentIds:[]}),providerResolver=()=>null,clock=()=>new Date()}={}){
  if(!repository?.create||!repository?.get||!repository?.list||!repository?.approve||!repository?.recordProviderResult||typeof sourceResolver?.resolve!=="function"||typeof authorization!=="function")throw new TypeError("Disbursement repository, trusted source resolver and authorization are required.");
  async function access(actor,permission){if(!txt(actor?.accountId))fail("AUTH_REQUIRED","Verified account session required.");if(await authorization({actor,permission})!==true)fail("FORBIDDEN","Disbursement permission denied.");}
  return Object.freeze({
@@ -25,7 +25,9 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
   async list({actor,status=null,limit=100}={}){
    await access(actor,"finance:disbursements:read");
    if(status!==null&&!STATES.has(status)||!Number.isInteger(limit)||limit<1||limit>200)fail("INVALID_QUERY","Disbursement status or limit is invalid.");
-   return (await repository.list({status,limit})).map(view);
+   const scope=await scopeResolver({actor});if(!scope||typeof scope.allDepartments!=="boolean")fail("FORBIDDEN","Trusted department scope is unavailable.");
+   const rows=await repository.list({status,limit,departmentIds:scope.allDepartments?null:scope.departmentIds});
+   return rows.filter(r=>scope.allDepartments===true||scope.departmentIds?.includes(r.department_id??r.departmentId)).map(view);
   },
   async authorize({actor,disbursementId,expectedVersion,decision,reason}){
    await access(actor,"finance:disbursements:authorize");
