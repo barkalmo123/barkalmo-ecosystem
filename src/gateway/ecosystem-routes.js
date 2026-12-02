@@ -1,6 +1,7 @@
 import { employeeOperationsRoutes } from "./employee-operations-routes.js";
 import { publicCompanyTeamRoutes } from "./public-company-team-routes.js";
 import { hrDepartmentRoutes } from "./hr-department-routes.js";
+import { departmentManagerRoutes } from "./department-manager-routes.js";
 import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
 import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
 import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
@@ -50,7 +51,7 @@ import { rideDriverRoutes } from "./ride-driver-routes.js";
 import { integrationReadinessRoutes } from "./integration-readiness-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
-  ...publicCompanyTeamRoutes, ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...workforcePlanningRoutes,
+  ...publicCompanyTeamRoutes, ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...departmentManagerRoutes, ...workforcePlanningRoutes,
   ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...lmsSchoolAdminRoutes, ...lmsSchoolBillingRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes, ...codeStudioRuntimeRoutes, ...integrationReadinessRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
@@ -84,7 +85,7 @@ const routeDispatcherIds = Object.freeze({
   "identity-invitation-accept":"identityAdministration","audit-event-ingest":"auditSecurity","admin-audit-events":"auditSecurity","admin-security-overview":"auditSecurity",
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
   "hr-onboarding-tasks":"hrEmployeeOnboarding","hr-onboarding-documents":"hrEmployeeOnboarding","hr-onboarding-equipment":"hrEmployeeOnboarding","hr-onboarding-account-activation":"hrEmployeeOnboarding","hr-onboarding-directory":"hrEmployeeOnboarding",
-  "hr-domain-operations":"hrDomainOperations",
+  "hr-domain-operations":"hrDomainOperations","hr-manager-team":"hrDepartmentManager","hr-manager-leave-queue":"hrDepartmentManager","hr-manager-leave-review":"hrDepartmentManager","hr-manager-attendance":"hrDepartmentManager","hr-manager-daily-payments":"hrDepartmentManager",
   "hr-exit-directory":"hrEmployeeExit","hr-exit-request":"hrEmployeeExit","hr-exit-decision":"hrEmployeeExit","hr-exit-clearance":"hrEmployeeExit","hr-exit-final-payroll-review":"hrEmployeeExit","hr-exit-process":"hrEmployeeExit","hr-exit-revoke-retry":"hrEmployeeExit","hr-exit-replacement-draft":"hrEmployeeExit",
   "marketplace-storefront-list":"commerce","marketplace-product-list":"commerce","checkout-order-create":"commerce","checkout-order-read":"commerce","checkout-stk-push":"merchantDarajaPayments","daraja-stk-callback":"merchantDarajaPayments","commerce-payment-module-settings":"commercePayments","merchant-commerce-api":"merchantCommerce","merchant-payment-settings":"merchantPaymentSettings","merchant-onboarding-api":"merchantOnboarding","merchant-fulfilment-settings":"merchantFulfilment","commerce-admin-catalogue":"commerceCatalogueAdmin","commerce-merchant-payment-account-review":"commerceMerchantPaymentReview","customer-commerce-api":"commerce","merchant-product-reviews-api":"commerce","public-product-reviews-api":"commerce",
   "website-builder-projects":"websiteBuilder","website-builder-assets":"websiteBuilder","website-builder-publication":"websiteBuilder","website-builder-admin-publications":"websiteBuilder","website-builder-admin-publication-action":"websiteBuilder",
