@@ -40,7 +40,7 @@ function shell() {
           <button data-tab="canvas" role="tab">Design studio</button>
         </div>
         <section id="studio-workspace" class="studio-workspace"></section>
-        <p class="studio-footnote">The design canvas supports layers, text, shapes, imported images and PNG / SVG exports. Drafts remain in this browser; cloud sync, AI generation, collaboration, publishing and paid usage controls are still pending.</p>
+        <p class="studio-footnote">The design canvas supports layers, text, shapes, imported images and PNG / SVG exports. CVs, application letters and layered designs can be saved to your Barkalmo account; image projects remain local. AI generation, collaboration, publishing and paid usage controls are still pending.</p>
       </main>
       <footer class="studio-footer"><span>Learn. Innovate. Create.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
     </div>`;
@@ -135,6 +135,7 @@ function renderLetter(workspace) {
         <label>Relevant experience and skills<textarea id="letter-experience" rows="6" placeholder="Share your real qualifications, experience and achievements."></textarea></label>
         <label>Why are you interested?<textarea id="letter-reason" rows="4" placeholder="What attracts you to this opportunity?"></textarea></label>
         <button id="letter-outline" class="studio-primary">Prepare editable letter draft</button>
+        <div class="image-actions"><button id="letter-cloud-save" class="studio-secondary">Save to Barkalmo account</button><button id="letter-cloud-open" class="studio-secondary">Open cloud letter</button></div>
         <p class="studio-note">This creates a structured, editable starter draft. AI-powered generation will be connected through Barkalmo AI after its authenticated API is configured. Review every claim before sending.</p>
       </div>
       <div class="studio-panel letter-output"><div class="panel-heading"><span>YOUR DOCUMENT</span><strong>Editable application letter</strong></div>
@@ -166,6 +167,22 @@ Yours faithfully,
 ${name}`;
     workspace.querySelector("#letter-output").value=state.letter;
     workspace.querySelector("#letter-status").textContent="Starter draft prepared locally. It is not AI-generated; edit it carefully and ensure every statement is accurate.";
+  });
+  const letterFields=["letter-name","letter-position","letter-company","letter-experience","letter-reason"];
+  workspace.querySelector("#letter-cloud-save").addEventListener("click",async()=>{
+    const data={fields:Object.fromEntries(letterFields.map(id=>[id,workspace.querySelector("#"+id).value])),letter:workspace.querySelector("#letter-output").value};
+    if(!data.letter.trim()){workspace.querySelector("#letter-status").textContent="Prepare or enter a letter before saving.";return;}
+    try{const project=await saveStudioCloud("letter",(data.fields["letter-position"]||"Application")+" letter",data);workspace.querySelector("#letter-status").textContent="Saved to your Barkalmo account · version "+project.currentVersion;}
+    catch(error){workspace.querySelector("#letter-status").textContent=error.message||"Cloud save failed. Your current letter remains available in this browser.";}
+  });
+  workspace.querySelector("#letter-cloud-open").addEventListener("click",async()=>{
+    try{const project=await openStudioCloud("letter",data=>{
+      if(!data||typeof data!=="object"||!data.fields||typeof data.letter!=="string")throw new Error("Saved letter snapshot is invalid.");
+      for(const id of letterFields)workspace.querySelector("#"+id).value=typeof data.fields[id]==="string"?data.fields[id]:"";
+      workspace.querySelector("#letter-output").value=data.letter;state.letter=data.letter;
+    });
+    if(project)workspace.querySelector("#letter-status").textContent="Letter restored from your Barkalmo account · version "+project.currentVersion;}
+    catch(error){workspace.querySelector("#letter-status").textContent=error.message||"Could not open cloud letter.";}
   });
   workspace.querySelector("#letter-copy").addEventListener("click", async () => {
     const output=workspace.querySelector("#letter-output");
