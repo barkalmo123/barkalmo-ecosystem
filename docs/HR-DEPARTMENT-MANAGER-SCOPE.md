@@ -47,3 +47,10 @@ The payment service and PostgreSQL repository are now composed by the dedicated 
 - The reviewer queue is filtered by trusted department scope; review requires `hr:workplace-requests:review`, a reason and optimistic record version.
 - Decisions are approved, declined or returned for more information. Every submission and review is audited.
 - Expense claims store a bounded amount in minor currency units and currency code. This workflow does not initiate a reimbursement or payment; finance settlement remains a separate approval process.
+
+## Finance handoff for approved employee expenses
+- The HR API exposes only approved expense claims to accounts authorized with `finance:company:manage` at `GET /v1/hr/finance/approved-expense-claims`.
+- The feed is filtered by the trusted Finance department scope and contains only expense-category requests with HR status `approved`.
+- The Finance workspace can create a separate `expense_claim` approval using the HR request ID as its reference, preserving the employee claim's department, amount and currency.
+- The Finance approval repository uses a deterministic idempotency key derived from the HR claim ID and version. Finance approval decisions remain a separate permission-checked, audited action.
+- Neither HR approval nor Finance approval initiates a bank transfer. Reimbursement execution and settlement evidence remain separate controls.
