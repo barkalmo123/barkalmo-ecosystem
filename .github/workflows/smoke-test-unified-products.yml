@@ -41,15 +41,36 @@ jobs:
             grep -Eqi '<!doctype html|<html' /tmp/response
           }
 
+          check_same_digital_path() {
+            local url="$1"
+            local path="$2"
+            local result="000"
+            local final_url=""
+            for attempt in $(seq 1 18); do
+              result="$(curl -sS -L --max-time 30 -o /tmp/response -w '%{http_code} %{url_effective}' "$url" || true)"
+              code="${result%% *}"
+              final_url="${result#* }"
+              if [ "$code" = "200" ] && [[ "$final_url" =~ ^https://(barkalmo-ecosystem-api\.onrender\.com|barkalmo\.co\.ke|www\.barkalmo\.co\.ke)${path}(/|$|\?) ]]; then
+                grep -Eqi '<!doctype html|<html' /tmp/response
+                echo "PASS same-domain path $url -> $final_url"
+                return 0
+              fi
+              echo "WAIT $url ended at $final_url with HTTP $code (attempt $attempt/18)"
+              sleep 10
+            done
+            echo "FAIL $url escaped its same-domain path; final URL: $final_url"
+            return 1
+          }
+
           check_status "https://barkalmo-ecosystem-api.onrender.com/health/live" "200"
           check_status "https://barkalmo-runtime-worker-7ce8.onrender.com/health" "200"
           check_status "https://barkalmo-code-studio-api-7s3t.onrender.com/health" "200"
 
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
-          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/community/"
-          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/"
-          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/careers/"
-          check_html "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/"
+          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/community/" "/digital/community"
+          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
+          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
+          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/" "/digital/code-studio"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analysis-classroom/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analytics/"
