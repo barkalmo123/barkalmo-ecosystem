@@ -11,3 +11,9 @@
 
 ## Integration requirements before production
 The migration must be applied to the dedicated HR database. Each provider callback/verification adapter must call the service only after cryptographic/provider verification and exact amount/reference matching. The provider adapter must supply department and employee attribution from trusted service assignment records, never from customer request fields. The read repository and employee/department scope resolvers must be wired into the HR API before the feature is exposed in the employee or HOD dashboard.
+
+## HR API paths added
+- `GET /v1/hr/domain/self/daily-payments` — the signed-in employee's own assigned service-payment history.
+- `GET /v1/hr/domain/department/daily-payments` — the caller's trusted department scope, with optional `departmentId`, `from`, `to`, and bounded `limit` filters.
+- Both endpoints fail closed with `503 DEPARTMENT_PAYMENTS_UNAVAILABLE` until the service is injected into the HR API composition. Query parameters cannot supply employee identity or expand trusted department scope.
+- The service/provider attribution configuration can be completed later in the Super Admin Dashboard. These endpoints do not allow client-side payment creation or configuration.
