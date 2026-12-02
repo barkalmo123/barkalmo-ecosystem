@@ -20,6 +20,17 @@ const CONFIG=Object.freeze({
  */
 export async function createCompanyPayoutProviderRegistry({env=process.env,fetchImpl=fetch}={}){
  const adapters=new Map(),failures=new Map();
+ let beneficiaryResolver=null;
+ const resolverPath=env.BARKALMO_COMPANY_BENEFICIARY_RESOLVER_MODULE;
+ if(text(resolverPath)){
+  try{
+   if(!isAbsolute(resolverPath))throw new Error("Beneficiary resolver module path must be absolute.");
+   const resolverModule=await import(pathToFileURL(resolverPath).href);
+   if(typeof resolverModule.createCompanyBeneficiaryResolver!=="function")throw new Error("Resolver module must export createCompanyBeneficiaryResolver({env}).");
+   beneficiaryResolver=await resolverModule.createCompanyBeneficiaryResolver({env});
+   if(typeof beneficiaryResolver?.resolve!=="function")throw new Error("Beneficiary resolver must implement resolve({token}).");
+  }catch{beneficiaryResolver=null;}
+ }
  for(const [rail,cfg] of Object.entries(CONFIG)){
   const path=env[cfg.env];
   if(!text(path)){failures.set(rail,"Adapter module is not configured.");continue;}
@@ -27,7 +38,7 @@ export async function createCompanyPayoutProviderRegistry({env=process.env,fetch
    if(!isAbsolute(path))throw new Error("Provider adapter module path must be absolute.");
    const mod=await import(pathToFileURL(path).href);
    if(typeof mod.createCompanyPayoutAdapter!=="function")throw new Error("Provider module must export createCompanyPayoutAdapter({env,fetchImpl}).");
-   const adapter=await mod.createCompanyPayoutAdapter({env,fetchImpl});
+   const adapter=await mod.createCompanyPayoutAdapter({env,fetchImpl,beneficiaryResolver});
    if(adapter?.providerId!==cfg.id||typeof adapter.initiate!=="function"||typeof adapter.verifyCallback!=="function"||typeof adapter.healthCheck!=="function")throw new Error("Provider adapter does not satisfy the secure company payout contract.");
    adapters.set(rail,Object.freeze(adapter));
    failures.delete(rail);
