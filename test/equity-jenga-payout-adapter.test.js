@@ -45,7 +45,7 @@ test("Equity Jenga is registered as the built-in bank rail without enabling tran
  assert.equal(readiness.bank.label,"Equity Bank (Jenga)");
  assert.equal(readiness.bank.status,"provider_not_ready");
  assert.equal(readiness.bank.liveTransfersEnabled,false);
- assert.equal(readiness.mpesa.status,"not_connected");
+ assert.equal(readiness.mpesa.status,"provider_not_ready");
  assert.equal(await registry.get("bank"),null);
 });
 
