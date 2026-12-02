@@ -8,7 +8,7 @@ export function createEmployeePaymentDestinations({repository,authorization,audi
   async requestEnrollment({actor,provider,maskedLabel,reason}){
    const employee=await own(actor);if(!providers.has(provider)||!safeText(maskedLabel)||maskedLabel.length>48||/[0-9]{5,}/.test(maskedLabel)||!safeText(reason)||reason.length>500)throw Object.assign(new Error("Provide a supported payout method, a non-sensitive label, and a reason."),{code:"INVALID_DESTINATION_REQUEST"});
    const existing=await repository.getForEmployee({employeeId:employee.id});
-   if(existing?.status==="pending_verification")throw Object.assign(new Error("A destination verification request is already pending."),{code:"DESTINATION_REQUEST_PENDING"});
+   if(["pending_verification","awaiting_vault_verification"].includes(existing?.status))throw Object.assign(new Error("A destination verification request is already pending."),{code:"DESTINATION_REQUEST_PENDING"});
    const record=await repository.create({employeeId:employee.id,provider,maskedLabel,status:"pending_verification",reason,createdBy:actor.accountId,createdAt:clock(),version:1});
    await audit?.({actorId:actor.accountId,action:"hr.payment_destination.enrollment_requested",targetId:record.id,occurredAt:clock()});
    return publicView(record);
