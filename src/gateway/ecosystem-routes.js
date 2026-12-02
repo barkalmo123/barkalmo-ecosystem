@@ -6,6 +6,7 @@ import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
 import { payrollVisibilityRoutes } from "./payroll-visibility-routes.js";
 import { companyFinanceGatewayRoutes } from "./company-finance-gateway-routes.js";
 import { companyDisbursementRoutes } from "./company-disbursement-routes.js";
+import { payrollDisbursementRoutes } from "./payroll-disbursement-routes.js";
 import { careersGatewayRoutes } from "./careers-routes.js";
 import { hybridCyberRoutes } from "./hybrid-cyber-routes.js";
 import { customerCareRoutes } from "./customer-care-routes.js";
@@ -53,7 +54,7 @@ import { integrationReadinessRoutes } from "./integration-readiness-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
   ...publicCompanyTeamRoutes, ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...departmentManagerRoutes, ...workforcePlanningRoutes,
-  ...payrollVisibilityRoutes, ...companyFinanceGatewayRoutes, ...companyDisbursementRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...lmsSchoolAdminRoutes, ...lmsSchoolBillingRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes, ...codeStudioRuntimeRoutes, ...integrationReadinessRoutes
+  ...payrollVisibilityRoutes, ...payrollDisbursementRoutes, ...companyFinanceGatewayRoutes, ...companyDisbursementRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...lmsSchoolAdminRoutes, ...lmsSchoolBillingRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...commerceCheckoutRoutes, ...darajaPaymentRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes, ...codeStudioRuntimeRoutes, ...integrationReadinessRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
 export function validateEcosystemRoutes(routes = ecosystemRoutes) {
@@ -73,7 +74,7 @@ const routeDispatcherIds = Object.freeze({
   "public-company-team":"publicCompanyTeam", "admin-company-team":"publicCompanyTeam",
   "hr-employee-directory":"hrEmployeeOperations","hr-employee-create":"hrEmployeeOperations","hr-employee-item-write":"hrEmployeeOperations",
   "hr-departments-list":"hrEmployeeOperations","hr-departments-create":"hrEmployeeOperations","hr-departments-update":"hrEmployeeOperations","hr-departments-archive":"hrEmployeeOperations",
-  "hr-payroll-workflow":"hrEmployeeOperations","hr-payroll-draft-list":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
+  "hr-payroll-workflow":"hrEmployeeOperations","hr-payroll-draft-list":"hrEmployeeOperations","hr-payroll-disbursement-request":"hrEmployeeOperations","hr-careers-vacancy-sync":"hrEmployeeOperations","hr-team-work-item":"hrEmployeeOperations",
   "hr-workforce-positions":"hrWorkforcePlanning","hr-workforce-position-write":"hrWorkforcePlanning","hr-workforce-requisition-bulk":"hrWorkforcePlanning","hr-workforce-budgets":"hrWorkforcePlanning",
   "hr-workforce-budget-write":"hrWorkforcePlanning","hr-workforce-analysis":"hrWorkforcePlanning",
   "payroll-team-payment-status":"hrPayrollVisibility","payroll-compensation-amounts":"hrPayrollVisibility",
