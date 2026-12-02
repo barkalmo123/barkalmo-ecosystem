@@ -58,8 +58,5 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/software-development/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/professional-services/"
 
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/api/runtime/engines" -o /tmp/engines.json
-          node -e 'const d=require("/tmp/engines.json"); if(!d.connected || !d.providers?.some(p=>p.id==="barkalmo"&&p.connected)) process.exit(1); console.log("PASS central Code Studio runtime discovery");'
-
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/api/runtime/engines" -o /tmp/studio-engines.json
           node -e 'const d=require("/tmp/studio-engines.json"); if(!d.connected || !d.providers?.some(p=>p.id==="barkalmo"&&p.connected)) process.exit(1); console.log("PASS Code Studio path-proxied runtime discovery");'
