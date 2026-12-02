@@ -1,6 +1,6 @@
 const providers=new Set(["mpesa","bank"]);
 const safeText=v=>typeof v==="string"&&v.trim().length>0;
-const publicView=r=>Object.freeze({id:r.id,provider:r.provider,status:r.status,maskedLabel:r.maskedLabel??null,createdAt:r.createdAt??null,verifiedAt:r.verifiedAt??null,version:r.version});
+const publicView=r=>Object.freeze({id:r.id,provider:r.provider,status:r.status,maskedLabel:r.maskedLabel??null,createdAt:r.createdAt??null,verifiedAt:r.verifiedAt??null,employeeName:r.employeeName??null,departmentId:r.departmentId??null,version:r.version});
 export function createEmployeePaymentDestinations({repository,authorization,audit,clock=()=>new Date().toISOString()}={}){
  if(!repository?.create||!repository?.getForEmployee||!repository?.get||!repository?.update||!repository?.listForVerification||typeof authorization!=="function")throw new TypeError("Payment destination repository and authorization are required.");
  async function own(actor){if(!safeText(actor?.accountId))throw Object.assign(new Error("Authentication required."),{code:"AUTH_REQUIRED"});const employee=await repository.resolveEmployee({accountId:actor.accountId});if(!employee?.id)throw Object.assign(new Error("Employee record unavailable."),{code:"EMPLOYEE_NOT_FOUND"});return employee;}
