@@ -50,3 +50,14 @@ test("multi-file submissions forward only validated relative paths and text",asy
  assert.deepEqual(sent.files,[{path:"include/math.hpp",content:"#pragma once"}]);
  assert.equal(sent.filename,"main.cpp");
 });
+
+test("runtime cancellation forwards the verified owner and never exposes the worker credential",async()=>{
+ let call;
+ const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:"https://worker.example",BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async(url,options)=>{call={url,options};return new Response(JSON.stringify({status:"cancelled",cancelled:true}),{status:200});}});
+ const response=await dispatch(route,request("DELETE","/api/code-studio/runtime/jobs/123e4567-e89b-12d3-a456-426614174000"));
+ assert.equal(response.status,200);
+ assert.equal(call.url,"https://worker.example/v1/jobs/123e4567-e89b-12d3-a456-426614174000");
+ assert.equal(call.options.headers.authorization,"Bearer private");
+ assert.equal(call.options.headers["x-barkalmo-owner-id"],"verified-account-uuid");
+ assert.deepEqual(await response.json(),{status:"cancelled",cancelled:true});
+});
