@@ -53,6 +53,12 @@ import {createLmsSchoolAdminDispatch} from "../lms-school/admin-bridge-dispatch.
 import {createLmsSchoolAccountBillingDispatch} from "../lms-school/account-billing-dispatch.js";
 import {createIntegrationReadinessDispatch} from "../admin/integration-readiness.js";
 import {createPublicCompanyTeamDispatch} from "../company/public-team-http.js";
+import {createFinancePostgresRepositories} from "../finance/postgres-repositories.js";
+import {createFinanceOperationalRepositories} from "../finance/postgres-operational-repositories.js";
+import {createPostgresCompanyFinanceControl} from "../finance/postgres-company-finance-facade.js";
+import {createCompanyFinanceDispatch} from "../finance/company-finance-http.js";
+import {createExpenseClaimSettlementService} from "../finance/expense-claim-settlement.js";
+import {createPostgresExpenseClaimSettlementRepository} from "../finance/postgres-expense-claim-settlement-repository.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
@@ -113,5 +119,18 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const routeProvider=createOsrmRouteProvider({baseUrl:env.BARKALMO_ROUTING_API_URL,accessToken:env.BARKALMO_ROUTING_API_TOKEN,fetchImpl});
  const rideBooking=createRideBookingDispatch({pool,resolveAccess:access.resolveAccess,routeProvider});
  const rideDriver=createRideDriverDispatch({pool,resolveAccess:access.resolveAccess});
- return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ let companyFinance=null;
+ try{
+  const schema=await pool.query("select to_regclass('finance.approval_requests') as approvals,to_regclass('finance.expense_claim_settlements') as reimbursements,to_regclass('finance.audit_events') as audit_events,to_regclass('finance.outbox_events') as outbox_events");
+  const ready=Object.values(schema.rows?.[0]||{}).every(Boolean);
+  if(ready){
+   const baseFinanceRepositories=createFinancePostgresRepositories({pool});
+   const financeRepositories=createFinanceOperationalRepositories({pool,baseRepositories:baseFinanceRepositories});
+   const financeControl=createPostgresCompanyFinanceControl({pool,operationalRepositories:financeRepositories,authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId})});
+   const reimbursementService=createExpenseClaimSettlementService({approvalRepository:financeControl.repositories.approvalRepository,repository:createPostgresExpenseClaimSettlementRepository({pool}),authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId})});
+   companyFinance=createCompanyFinanceDispatch({service:financeControl.service,expenseClaimSettlements:reimbursementService});
+   console.info("Company Finance and employee reimbursement APIs enabled; provider verification remains separate.");
+  }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
+ }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
+ return Object.freeze({authenticate:auth,authorize:access.authorize,rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),publicCompanyTeam,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
