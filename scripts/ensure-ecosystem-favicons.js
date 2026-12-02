@@ -23,19 +23,19 @@ async function walk(dir) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".html")) continue;
 
     let html = await readFile(file, "utf8");
-    // Keep an explicit service/product icon whenever one is already configured.
-    if (/<link\\b(?=[^>]*\\brel\\s*=\\s*["'][^"']*(?:^|\\s)(?:icon|shortcut icon|apple-touch-icon)(?:\\s|$)[^"']*["'])[^>]*>/i.test(html)) {
+    // Preserve every service-specific icon already configured on its page.
+    if (/<link\b(?=[^>]*\brel\s*=\s*["'][^"']*(?:^|\s)(?:icon|shortcut icon|apple-touch-icon)(?:\s|$)[^"']*["'])[^>]*>/i.test(html)) {
       preserved++;
       continue;
     }
-    if (!/<head\\b[^>]*>/i.test(html)) continue;
+    if (!/<head\b[^>]*>/i.test(html)) continue;
 
-    html = html.replace(/<head\\b[^>]*>/i, match =>
-      match + '\\n<link rel="icon" type="image/svg+xml" href="/favicon.svg">\\n<link rel="shortcut icon" href="/favicon.svg">');
+    html = html.replace(/<head\b[^>]*>/i, match =>
+      match + '\n<link rel="icon" type="image/svg+xml" href="/favicon.svg">\n<link rel="shortcut icon" href="/favicon.svg">');
     await writeFile(file, html, "utf8");
     updated++;
   }
 }
 
 await walk(root);
-console.log(`Ecosystem favicon fallback: added to ${updated} HTML pages; preserved ${preserved} existing service icons.`);
+console.log(\`Ecosystem favicon fallback: added to \${updated} HTML pages; preserved \${preserved} existing service icons.\`);
