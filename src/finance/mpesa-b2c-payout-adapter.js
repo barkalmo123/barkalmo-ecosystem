@@ -6,13 +6,13 @@ const originatorFor=value=>"BK"+createHash("sha256").update(String(value)).diges
 const phoneFor=value=>{const digits=String(value||"").replace(/\D/g,"");const normalized=digits.startsWith("0")?"254"+digits.slice(1):digits.startsWith("254")?digits:digits.startsWith("7")||digits.startsWith("1")?"254"+digits:"";return /^254[17]\d{8}$/.test(normalized)?normalized:null;};
 /** Daraja B2C adapter. Callback bodies are untrusted; a separately configured verifier
  * must reconcile every receipt against independent Safaricom settlement evidence. */
-export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetch,beneficiaryResolver}={}){
+export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetch,beneficiaryResolver,settlementVerifier:suppliedSettlementVerifier=null}={}){
  const mode=env.BARKALMO_MPESA_MODE==="live"?"live":"sandbox";
  const base=mode==="live"?"https://api.safaricom.co.ke":"https://sandbox.safaricom.co.ke";
  const consumerKey=env.BARKALMO_MPESA_CONSUMER_KEY,consumerSecret=env.BARKALMO_MPESA_CONSUMER_SECRET;
  const initiatorName=env.BARKALMO_MPESA_INITIATOR_NAME,securityCredential=env.BARKALMO_MPESA_SECURITY_CREDENTIAL,shortCode=env.BARKALMO_MPESA_B2C_SHORTCODE;
  const resultUrl=env.BARKALMO_MPESA_B2C_RESULT_URL,timeoutUrl=env.BARKALMO_MPESA_B2C_TIMEOUT_URL;
- let verifier=null;
+ let verifier=suppliedSettlementVerifier;
  const verifierPath=env.BARKALMO_MPESA_SETTLEMENT_VERIFIER_MODULE;
  if(text(verifierPath)){
   try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");if(!isAbsolute(verifierPath))throw new Error("Verifier path must be absolute.");const mod=await import(pathToFileURL(verifierPath).href);if(typeof mod.createMpesaSettlementVerifier!=="function")throw new Error("Verifier factory missing.");verifier=await mod.createMpesaSettlementVerifier({env,fetchImpl});if(typeof verifier?.verifySettlement!=="function")verifier=null;}catch{verifier=null;}
