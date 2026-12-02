@@ -30,7 +30,8 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
   async authorize({actor,disbursementId,expectedVersion,decision,reason}){
    await access(actor,"finance:disbursements:authorize");
    if(!txt(disbursementId)||!Number.isSafeInteger(expectedVersion)||!["approve","reject"].includes(decision)||!txt(reason))fail("INVALID_DISBURSEMENT_DECISION","Super Admin decision, current version and reason are required.");
-   const current=view(await repository.get({disbursementId}));
+   const currentRecord=await repository.get({disbursementId});
+   const current=view(currentRecord);
    if(!current||current.status!=="pending_superadmin"||current.version!==expectedVersion)fail("DISBURSEMENT_CONFLICT","Disbursement is not awaiting this decision or has changed.");
    if(current.requestedBy===actor.accountId)fail("SEGREGATION_OF_DUTIES","The requester cannot authorize their own disbursement.");
    const saved=await repository.approve({disbursementId,expectedVersion,decision,approvedBy:actor.accountId,reason,approvedAt:clock().toISOString()});
@@ -38,7 +39,7 @@ export function createCompanyDisbursementService({repository,sourceResolver,auth
    const provider=await providerResolver({sourceType:current.sourceType});
    if(!provider||typeof provider.initiate!=="function")return Object.freeze({...view(saved),providerConfigured:false,transferInitiated:false,message:"Approved and queued. Configure a company payout provider in Super Admin to initiate the transfer automatically."});
    // Provider receives only server-resolved beneficiary and immutable approved amount.
-   const result=await provider.initiate({idempotencyKey:"barkalmo-disbursement:"+current.id,beneficiaryToken:current.beneficiaryToken,amountMinor:current.amountMinor,currency:current.currency,metadata:{disbursementId:current.id,departmentId:current.departmentId}});
+   const result=await provider.initiate({idempotencyKey:"barkalmo-disbursement:"+current.id,beneficiaryToken:currentRecord.beneficiary_token??currentRecord.beneficiaryToken,amountMinor:current.amountMinor,currency:current.currency,metadata:{disbursementId:current.id,departmentId:current.departmentId}});
    if(!result||!["accepted","pending","failed"].includes(result.status))fail("PROVIDER_RESPONSE_INVALID","Payout provider returned an invalid response.");
    const recorded=await repository.recordProviderResult({disbursementId:current.id,expectedVersion:saved.version,status:result.status==="failed"?"provider_failed":"provider_pending",provider:result.provider,providerReference:result.reference??null,reason:result.message??"Provider accepted the authorized disbursement."});
    return Object.freeze({...view(recorded),transferInitiated:result.status!=="failed",paid:false});
