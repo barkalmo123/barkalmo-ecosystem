@@ -21,3 +21,8 @@ All endpoints require the `team:collaboration:use` capability. The service indep
 After the migration is applied, verify the HR service readiness probe, then sign in as a permitted manager and create, list, update, refresh and re-open a work item. Confirm that another department cannot read it, an inactive/out-of-department employee cannot be assigned, stale versions return a conflict, and the HR audit log records each mutation.
 
 GitHub Actions covers the domain and HTTP contracts; those tests do not substitute for the database migration or a live Render/HR-service check.
+
+
+## Read-boundary hardening
+
+The Team Operations service now applies its own department and status filter after the repository query as a second boundary, and returns only an explicit task-field allowlist (`id`, title/description, team/project/department/assignee identifiers, due date, priority, status, audit timestamps/actors and version). Unknown fields and employee/payroll/private HR attributes are omitted by default. The regression suite covers a deliberately over-broad repository response and injected sensitive fields.
