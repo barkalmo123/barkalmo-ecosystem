@@ -23,6 +23,17 @@ The module must export `createCompanyPayoutAdapter({env, fetchImpl})`. Its resul
 
 The adapter registry rejects relative module paths, invalid provider IDs, incomplete contracts and unhealthy providers. It never returns credentials or beneficiary details. Provider callback processing remains available when new transfer initiation is paused, provided the verifier module and provider health check remain available.
 
+
+## Separate initiation and callback-verification runtimes
+
+Payroll instructions are initiated by the HR service, which has access to the verified HR beneficiary vault. Provider callbacks are received by the central platform service. These are separate processes and intentionally do not share beneficiary data.
+
+Adapters may therefore expose two health methods:
+- `healthCheck()`: full initiation readiness, including the HR beneficiary resolver, source account, credentials and live-mode gate.
+- `verificationHealthCheck()`: callback/settlement-verification readiness only. It must require the provider's server-side authentication and independent transaction lookup credentials, but must not require a beneficiary resolver, employee account details, or permission to initiate a new payout.
+
+The central platform registry uses `verificationHealthCheck()` for callback processing and continues to use `healthCheck()` for new transfers. This lets the callback service verify an already-issued transfer even when initiation is disabled or the HR vault is unavailable. It does not enable new payouts. Keep verification credentials in the central API service's protected Render environment as well as the HR API's environment where required; do not copy secrets into the browser or repository.
+
 ## Global activation gate
 
 `BARKALMO_COMPANY_PAYOUTS_LIVE_ENABLED` defaults to off. It must be explicitly set to `true` before the service will call either provider. The adapter's own health check must also return `transfersEnabled:true`. Turning the global flag off pauses new transfers but does not disable callback verification.
