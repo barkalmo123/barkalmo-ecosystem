@@ -30,6 +30,6 @@ test("Workforce position changes require a reason and never publish a Careers va
  assert.match(source,/position-reason/);
  assert.match(source,/reason:.*\.trim\(\)/);
  assert.match(source,/draft created or already linked/);
- assert.match(source,/separate approval and Careers publication workflow/);
+ assert.match(source,/separate HR approval and Careers publication workflow/);
  assert.doesNotMatch(source,/publishVacancy|publish-vacancy/);
 });
