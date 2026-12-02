@@ -17,6 +17,7 @@ import {createWorkspaceHomeDispatch} from "../admin/workspace-home-http.js";
 import {loadProductDispatchers} from "./product-adapter-contract.js";
 import {createSharedAiClient} from "../ai/shared-ai-client.js";
 import {createAiChatDispatch} from "../ai/ai-chat-http.js";
+import {createEcosystemHelpResponder} from "../ai/ecosystem-help-responder.js";
 import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createCodeStudioRuntimeDispatch} from "../code-studio/runtime-http.js";
@@ -95,7 +96,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
  console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
- const aiChat=createAiChatDispatch({client:sharedAiClient,pool});
+ const aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder()});
  const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
  const codeStudioRuntime=createCodeStudioRuntimeDispatch({env,fetchImpl});
