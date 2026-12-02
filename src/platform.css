@@ -176,14 +176,17 @@
 @media(max-width:600px){.bk-help-dock{right:12px;left:auto;bottom:12px}.bk-help-window{right:0;left:auto;width:calc(100vw - 24px);height:min(620px,calc(100dvh - 100px));bottom:72px}.bk-help-launcher{width:58px;height:58px}.bk-help-nudge{right:70px;bottom:11px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bk-help-pulse,.bk-help-nudge{animation:none!important}}
 
-/* Compact public chat composer and authenticated homepage account controls */
-.bk-help-composer textarea{flex:0 1 82%!important;width:82%!important;max-width:82%!important;min-width:0!important}
+/* Full-width public chat composer; explanatory copy sits beneath the input. */
+.bk-help-window .bk-help-chat{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;box-sizing:border-box}
+.bk-help-window .bk-help-composer{display:flex;align-items:flex-end;gap:7px;width:100%;box-sizing:border-box}
+.bk-help-window .bk-help-composer textarea{display:block;flex:1 1 0!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box;min-height:48px}
+.bk-help-window .bk-help-chat .bk-help-file-note{order:2;display:block;width:100%;box-sizing:border-box;padding:2px 3px 0;line-height:1.4}
 .platform-account-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0}
 .platform-profile-link{display:inline-flex;align-items:center;gap:7px;color:#12345b;font-size:11px;font-weight:800;white-space:nowrap}
 .platform-profile-link svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .platform-signout-link{border:0;padding:0;background:transparent;color:#087f9a;font:700 11px "DM Sans",sans-serif;cursor:pointer}
 .platform-signout-link:disabled{opacity:.55;cursor:wait}
-@media(max-width:600px){.platform-account-actions{gap:10px}.platform-profile-label{display:none}.platform-profile-link svg{width:24px;height:24px}.bk-help-composer textarea{flex-basis:78%!important;width:78%!important;max-width:78%!important}}
+@media(max-width:600px){.platform-account-actions{gap:10px}.platform-profile-label{display:none}.platform-profile-link svg{width:24px;height:24px}}
 
 /* Give the public Help Assistant a wider, comfortable message field without making it full-screen. */
 .bk-help-window .bk-help-chat{width:100%;min-width:0;}
