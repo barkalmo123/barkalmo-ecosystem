@@ -120,7 +120,7 @@ function render() {
       <div class="bk-footer-main"><div class="bk-footer-brand"><a class="platform-brand" href="/"><span class="platform-brand-mark"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo"></span><span>barkalmo<span>.</span></span></a><p>Learn. Innovate. Build.<br>Digital possibilities for people, businesses and communities.</p><a class="bk-footer-contact-link" href="/customer-care.html">Talk to Customer Care <b>↗</b></a></div>
       <div class="bk-footer-column"><b>EXPLORE</b><a href="#explore-ecosystem">Our ecosystem</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/portal.html">All modules</a></div>
       <div class="bk-footer-column"><b>COMPANY</b><a href="/about-us/">About Barkalmo</a><a href="/about-us/#team">Our team</a><a href="/about-us/#location">Address & location</a><a href="/customer-care.html">Contact us</a></div>
-      <div class="bk-footer-column bk-footer-social-column"><b>LET'S CONNECT</b><p>Follow Barkalmo and keep up with what we are building.</p><div class="platform-footer-social" id="bk-footer-socials" aria-label="Social media links"><span class="bk-social-empty">Social links will appear here when configured by an administrator.</span></div><a class="bk-footer-manage-hint" href="/about-us/#socials">Social media directory ↗</a></div></div>
+      <div class="bk-footer-column bk-footer-social-column"><b>LET'S CONNECT</b><p>Follow Barkalmo and keep up with what we are building.</p><div class="platform-footer-social" id="bk-footer-socials" aria-label="Social media links"><span class="bk-social-empty">Social links will appear here when configured by an administrator.</span></div></div></div>
       <div class="bk-footer-bottom"><span>© ${new Date().getFullYear()} Barkalmo. All rights reserved.</span><span>Built to learn, innovate and grow.</span><a href="/about-us/">About Us</a></div>
     </footer>
   </div>`;
@@ -185,3 +185,21 @@ async function loadPublicManagementTeam(){
  }catch{target.replaceChildren();const note=document.createElement("p");note.className="platform-management-loading";note.textContent="Management information is temporarily unavailable. Please check again shortly.";target.append(note);}
 }
 loadPublicManagementTeam();
+async function loadPublicSocialLinks(){
+ const target=app.querySelector("#bk-footer-socials");if(!target)return;
+ const labels={facebook:"Facebook",instagram:"Instagram",x:"X",linkedin:"LinkedIn",youtube:"YouTube",tiktok:"TikTok",whatsapp:"WhatsApp"};
+ try{
+  const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/public/company/social-links",{headers:{Accept:"application/json"},cache:"no-store"});
+  if(!response.ok)throw new Error("Social links unavailable");
+  const payload=await response.json(),links=Array.isArray(payload?.data?.links)?payload.data.links:[];
+  const safeLinks=links.filter(item=>labels[item.platformKey]&&typeof item.destinationUrl==="string"&&/^https:\/\//i.test(item.destinationUrl));
+  target.replaceChildren();
+  if(!safeLinks.length){const empty=document.createElement("span");empty.className="bk-social-empty";empty.textContent="Follow Barkalmo on social media as our official links are added.";target.append(empty);return;}
+  for(const item of safeLinks){
+   const anchor=document.createElement("a");anchor.className="bk-social-link";anchor.href=item.destinationUrl;anchor.target="_blank";anchor.rel="noopener noreferrer";anchor.setAttribute("aria-label",labels[item.platformKey]+" — "+(item.handle||"Barkalmo"));
+   const mark=document.createElement("span");mark.setAttribute("aria-hidden","true");mark.textContent=({facebook:"f",instagram:"◎",x:"𝕏",linkedin:"in",youtube:"▶",tiktok:"♪",whatsapp:"◉"})[item.platformKey];
+   anchor.append(mark);target.append(anchor);
+  }
+ }catch{target.replaceChildren();const note=document.createElement("span");note.className="bk-social-empty";note.textContent="Social links are temporarily unavailable.";target.append(note);}
+}
+loadPublicSocialLinks();
