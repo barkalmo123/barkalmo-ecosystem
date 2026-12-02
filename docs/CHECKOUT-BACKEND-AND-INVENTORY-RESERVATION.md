@@ -29,3 +29,10 @@ Suggested route: `POST /v1/checkout/orders`. Require verified account identity a
 
 ## Preview
 Open `previews/checkout-backend-operations-preview.html` for the backend workflow and operational gates. It is an explanatory preview, not a live admin tool.
+
+
+## Expired reservation worker
+
+`src/commerce/inventory-reservation-expiry-worker.js` exposes a bounded `runOnce()` adapter that calls the database's atomic `commerce.release_expired_inventory_reservations(batchSize)` function. The database function uses row locking with `SKIP LOCKED`, writes idempotent release movements and marks reservations expired. The worker requires a service-role database pool and accepts no browser input.
+
+**Deployment gate:** this worker is not yet attached to a scheduled Render Cron Job or a production scheduler, and migration 006 remains proposal-only. Do not claim that expired reservations are automatically released in production until the migration has been reviewed/applied and a scheduled worker has been configured with the dedicated commerce database credentials. Run it at a short interval (for example every minute) with a bounded batch and monitor failures.
