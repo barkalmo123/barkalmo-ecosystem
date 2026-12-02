@@ -17,7 +17,7 @@ export async function createCompanyPayoutAdapter({env=process.env,fetchImpl=fetc
  if(text(verifierPath)){
   try{const {isAbsolute}=await import("node:path");const {pathToFileURL}=await import("node:url");if(!isAbsolute(verifierPath))throw new Error("Verifier path must be absolute.");const mod=await import(pathToFileURL(verifierPath).href);if(typeof mod.createMpesaSettlementVerifier!=="function")throw new Error("Verifier factory missing.");verifier=await mod.createMpesaSettlementVerifier({env,fetchImpl});if(typeof verifier?.verifySettlement!=="function")verifier=null;}catch{verifier=null;}
  }
- const verificationConfigured=[consumerKey,consumerSecret].every(text)&&typeof verifier?.verifySettlement==="function";
+ const verificationConfigured=[consumerKey,consumerSecret,initiatorName,securityCredential,shortCode,resultUrl,timeoutUrl].every(text)&&/^https:\/\//i.test(resultUrl||"")&&/^https:\/\//i.test(timeoutUrl||"")&&typeof verifier?.verifySettlement==="function";
  const configured=[consumerKey,consumerSecret,initiatorName,securityCredential,shortCode,resultUrl,timeoutUrl].every(text)&&/^https:\/\//i.test(resultUrl||"")&&/^https:\/\//i.test(timeoutUrl||"")&&typeof beneficiaryResolver?.resolve==="function"&&verificationConfigured;
  let token=null,tokenExpiresAt=0;
  async function accessToken(){
