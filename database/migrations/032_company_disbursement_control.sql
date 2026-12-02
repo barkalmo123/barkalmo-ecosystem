@@ -10,7 +10,7 @@ CREATE TABLE finance.company_disbursements (
  employee_id text,
  amount_minor bigint NOT NULL CHECK(amount_minor>0),
  currency char(3) NOT NULL CHECK(currency ~ '^[A-Z]{3}$'),
- beneficiary_token text NOT NULL,
+ beneficiary_token_ciphertext text NOT NULL,
  status text NOT NULL DEFAULT 'pending_superadmin' CHECK(status IN ('pending_superadmin','approved_waiting_provider','provider_pending','provider_failed','verified_paid','rejected')),
  provider text,
  provider_reference text,
@@ -44,7 +44,7 @@ CREATE OR REPLACE FUNCTION finance.guard_company_disbursement()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Disbursements are retained; use a corrective event' USING ERRCODE='55000'; END IF;
- IF NEW.source_type IS DISTINCT FROM OLD.source_type OR NEW.source_id IS DISTINCT FROM OLD.source_id OR NEW.department_id IS DISTINCT FROM OLD.department_id OR NEW.employee_id IS DISTINCT FROM OLD.employee_id OR NEW.amount_minor IS DISTINCT FROM OLD.amount_minor OR NEW.currency IS DISTINCT FROM OLD.currency OR NEW.beneficiary_token IS DISTINCT FROM OLD.beneficiary_token OR NEW.requested_by IS DISTINCT FROM OLD.requested_by OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key THEN RAISE EXCEPTION 'Disbursement source and beneficiary details are immutable' USING ERRCODE='55000'; END IF;
+ IF NEW.source_type IS DISTINCT FROM OLD.source_type OR NEW.source_id IS DISTINCT FROM OLD.source_id OR NEW.department_id IS DISTINCT FROM OLD.department_id OR NEW.employee_id IS DISTINCT FROM OLD.employee_id OR NEW.amount_minor IS DISTINCT FROM OLD.amount_minor OR NEW.currency IS DISTINCT FROM OLD.currency OR NEW.beneficiary_token_ciphertext IS DISTINCT FROM OLD.beneficiary_token_ciphertext OR NEW.requested_by IS DISTINCT FROM OLD.requested_by OR NEW.idempotency_key IS DISTINCT FROM OLD.idempotency_key THEN RAISE EXCEPTION 'Disbursement source and beneficiary details are immutable' USING ERRCODE='55000'; END IF;
  IF NEW.version<>OLD.version+1 THEN RAISE EXCEPTION 'Disbursement version must increment by one' USING ERRCODE='23514'; END IF;
  IF OLD.status='verified_paid' THEN RAISE EXCEPTION 'Verified disbursements are immutable; use a reversal workflow' USING ERRCODE='55000'; END IF;
  IF NEW.status='verified_paid' AND (NEW.provider_reference IS NULL OR NEW.provider IS NULL) THEN RAISE EXCEPTION 'Only verified provider evidence may mark a disbursement paid' USING ERRCODE='23514'; END IF;
