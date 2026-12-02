@@ -60,3 +60,7 @@ The callback verifier is not exposed as a browser route. It must be called only 
 - Destination lookup is server-side only from the dedicated HR database's `hr_private.domain_records` record family `employee_payment_destination`, requiring `payload.status = verified` and an opaque `payload.beneficiaryToken`. No bank account or destination value is exposed in dashboard responses.
 - HR can submit the batch but cannot authorize it. The central disbursement service still requires the separately delegated global Super Admin authorization capability. Provider configuration is deliberately absent, so authorization queues the transfer until a payout adapter is configured.
 - The verified-destination enrollment and encryption/vault lifecycle is not yet exposed as a user workflow; until a protected destination record exists, the batch fails closed.
+
+## Beneficiary token storage
+
+Beneficiary vault references are encrypted with AES-256-GCM before they enter the central Finance disbursement register. The proposed migration stores only `beneficiary_token_ciphertext`; the service decrypts the value only in memory immediately before calling a configured payout provider. If `BARKALMO_HR_BENEFICIARY_TOKEN_KEY` is missing or invalid, request creation and provider execution fail closed. Do not apply an older schema proposal that contains a plaintext `beneficiary_token` column.
