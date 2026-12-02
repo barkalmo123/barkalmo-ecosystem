@@ -9,7 +9,7 @@ test("transaction status client submits an authenticated asynchronous query",asy
  const result=await client.query({transactionId:"QWE1234567",correlationReference:"BK-disbursement-123"});
  assert.equal(result.status,"pending");assert.equal(result.queryConversationId,"query-conv-1");assert.equal(calls.length,2);
  const payload=JSON.parse(calls[1].options.body);assert.equal(payload.CommandID,"TransactionStatusQuery");assert.equal(payload.TransactionID,"QWE1234567");assert.equal(payload.PartyA,"600123");assert.equal(payload.IdentifierType,"4");assert.equal(payload.Occasion,"BK-disbursement-123");
- assert.match(calls[1].url,/mpesa\\/transactionstatus\\/v1\\/query$/);
+ assert.ok(calls[1].url.endsWith("/mpesa/transactionstatus/v1/query"));
 });
 test("transaction status client fails closed without status callback endpoints",async()=>{
  const client=createMpesaTransactionStatusClient({env:{...env,BARKALMO_MPESA_STATUS_RESULT_URL:""}});
