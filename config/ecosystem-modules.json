@@ -23,7 +23,7 @@
       "name": "Cybersecurity Services",
       "group": "Cyber & ICT",
       "description": "Security awareness and approved defensive reviews. Customer enquiries are routed through the shared service queue and require written authorization plus an asset-scope reference; no automated testing is performed by this enquiry workflow.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/cybersecurity/",
       "keywords": [
         "cybersecurity Kenya",
@@ -51,7 +51,7 @@
       "name": "LMS School",
       "group": "Learning",
       "description": "Independent multi-school management product, distinct from Barkalmo Academy. Includes school onboarding, paid or agreement-based complimentary entitlements, editable classes, subjects, terms, fees, student/staff records, attendance, assessments and school-scoped roles. Central administration bridge and deployment configuration are required before release.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/lms-school/",
       "keywords": [
         "school management system",
@@ -64,7 +64,7 @@
       "name": "Data Analysis Classroom",
       "group": "Learning",
       "description": "Practical training in R/statistics, Python analytics, Stata/SPSS and machine learning. Class enquiries are connected to the shared service queue; cohort scheduling, trainer allocation, enrolment and learner workspace remain.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/data-analysis-classroom/",
       "keywords": [
         "data analysis training Kenya",
@@ -77,7 +77,7 @@
       "name": "Code Studio",
       "group": "Technology",
       "description": "Standalone programming workspace connected to central Barkalmo identity and the ecosystem runtime gateway. Account-owned projects and language execution contracts exist; cloud execution remains dependent on the isolated worker configuration and runtime verification.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/code-studio/",
       "keywords": [
         "online coding workspace",
@@ -104,7 +104,7 @@
       "name": "Community Hub",
       "group": "Community",
       "description": "Standalone Community Hub with shared Barkalmo account identity and its own community data and roles. Group messaging, moderation, notifications and AI workflows remain separately deployed and require production verification.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/community-hub/",
       "keywords": [
         "online community platform",
@@ -237,7 +237,7 @@
       "name": "Digital Marketing",
       "group": "Business",
       "description": "SEO, social media, content, campaigns and performance support. Customer enquiries and administrator quoting are connected; publishing, client approval and campaign reporting tools remain.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/digital-marketing/",
       "keywords": [
         "digital marketing Kenya",
@@ -265,7 +265,7 @@
       "name": "Web Development",
       "group": "Professional Services",
       "description": "Business websites, web applications, integrations and maintenance. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/web-development/",
       "keywords": [
         "web development Kenya",
@@ -278,7 +278,7 @@
       "name": "Software Development",
       "group": "Professional Services",
       "description": "Custom software, API integration and workflow automation. Customer project requests use the shared service queue; delivery workspace and release automation remain.",
-      "status": "foundation",
+      "status": "connected",
       "publicPath": "/services/software-development/",
       "keywords": [
         "software development Kenya",
@@ -374,7 +374,7 @@
       "name": "Barkalmo Family System",
       "group": "Restricted Administration",
       "description": "Separate family membership, governance and finance workspace with its own restricted access and data boundaries.",
-      "status": "planned",
+      "status": "connected",
       "private": true,
       "keywords": [],
       "path": "/digital/family/"
