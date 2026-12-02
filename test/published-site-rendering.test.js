@@ -26,3 +26,5 @@ test("Portfolio Builder saves account-owned projects and publishes a public URL"
  assert.match(portfolio,/\/publish/);
  assert.match(portfolio,/published/);
 });
+
+test("Portfolio Builder keeps HTML download locked pending server-verified entitlement",()=>{const html=fs.readFileSync("portfolio-builder.html","utf8");assert.match(html,/id="export" disabled/);assert.match(html,/HTML export is locked until your account has a verified paid entitlement/);});
