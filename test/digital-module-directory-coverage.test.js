@@ -34,7 +34,7 @@ test("service modules open through their own same-domain directory prefixes",asy
  const expected={
   cybersecurity:"/services/cybersecurity/index.html",
   "data-analysis-classroom":"/services/data-analysis-classroom/index.html",
-  "data-analytics":"/data-analysis-consultancy.html",
+  "data-analytics":"/services/data-analytics/index.html",
   "digital-marketing":"/services/digital-marketing/index.html",
   "web-development":"/services/web-development/index.html",
   "software-development":"/services/software-development/index.html",
