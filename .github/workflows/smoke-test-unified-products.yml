@@ -90,7 +90,7 @@ jobs:
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/account.html"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/accept-invitation.html"
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/src/auth/account-portal.js" -o /tmp/account-portal.js
+          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/src/auth/account-portal.js" -o /tmp/account-portal.js
           grep -q 'new URL("api/sso/authorize",document.baseURI)' /tmp/account-portal.js
           echo "PASS Account Centre SSO calls use the digital base path"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/barkalmo-sso.js" -o /tmp/community-sso.js
