@@ -35,3 +35,14 @@ test("company social routes declare public read and authenticated admin write co
   ["admin-company-social-links",["GET","PUT"],true]
  ]);
 });
+
+test("company social settings persist validated destinations and replace removed links",async()=>{
+ const statements=[];
+ const client={query:async(sql,params)=>{statements.push({sql,params});return {rows:[]};},release(){}};
+ const pool={connect:async()=>client,query:async sql=>{statements.push({sql});return {rows:[{platformKey:"instagram"}]};}};
+ const dispatch=createCompanySocialLinksDispatch({pool,resolveAccess:async()=>({capabilities:["admin:accounts:manage"]})});
+ const response=await dispatch({id:"admin-company-social-links"},request({method:"PUT",body:bytes({links:[{platformKey:"instagram",displayLabel:"Instagram",handle:"@barkalmo",destinationUrl:"https://instagram.com/barkalmo",enabled:true,sortOrder:20}]})}));
+ assert.equal(response.status,200);
+ assert.ok(statements.some(item=>item.sql.startsWith("delete from public.company_social_links")));
+ assert.ok(statements.some(item=>item.sql.startsWith("insert into public.company_social_links")));
+});
