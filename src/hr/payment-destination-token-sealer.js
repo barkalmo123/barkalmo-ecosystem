@@ -1,0 +1,6 @@
+import {createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
+const decodeKey=value=>{if(typeof value!=="string"||!value.trim())return null;const key=Buffer.from(value,"base64");return key.length===32?key:null;};
+export function createPaymentDestinationTokenSealer({key}={}){const secret=decodeKey(key);if(!secret)throw new TypeError("BARKALMO_HR_BENEFICIARY_TOKEN_KEY must be a base64-encoded 32-byte key.");return Object.freeze({
+ seal(value){if(typeof value!=="string"||!value.trim())throw new TypeError("Vault token required.");const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",secret,iv);const ciphertext=Buffer.concat([cipher.update(value,"utf8"),cipher.final()]);return ["v1",iv.toString("base64url"),cipher.getAuthTag().toString("base64url"),ciphertext.toString("base64url")].join(".");},
+ open(value){if(typeof value!=="string")throw new TypeError("Encrypted vault token required.");const [version,ivText,tagText,dataText,...rest]=value.split(".");if(version!=="v1"||!ivText||!tagText||!dataText||rest.length)throw new Error("Invalid encrypted beneficiary token.");const decipher=createDecipheriv("aes-256-gcm",secret,Buffer.from(ivText,"base64url"));decipher.setAuthTag(Buffer.from(tagText,"base64url"));return Buffer.concat([decipher.update(Buffer.from(dataText,"base64url")),decipher.final()]).toString("utf8");}
+});}
