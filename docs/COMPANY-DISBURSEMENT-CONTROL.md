@@ -25,3 +25,15 @@ The new schema is a proposal and has not been applied. The domain service, tests
 
 ## Migration order
 Review `database/migrations/032_company_disbursement_control.sql` and `supabase/migrations/20261202160000_company_disbursement_capabilities.sql` with the database/security owner before applying. No migration is applied by this change.
+
+## Provider callback verification foundation
+A provider-neutral HMAC-SHA256 callback verifier and PostgreSQL repository have been added. The verifier accepts raw request bytes, checks the configured provider signature using a server-held secret, validates normalized event ID/reference/amount/currency/status/time, and delegates the final compare-and-set to a database transaction. The repository matches the exact provider/reference, checks amount and currency, rejects cross-disbursement event-ID reuse, treats a replay of the same verified event as idempotent, and records an immutable evidence event before marking verified paid.
+
+The callback verifier is not exposed as a browser route. It must be called only by a provider-specific webhook adapter that preserves raw request bytes and maps the provider's actual signature scheme into this interface. Provider credentials and secrets remain server-side. The verifier and schema extension are not yet connected to a live provider or enabled in production.
+
+## Remaining activation work
+- Wire the repository and service into the platform runtime after migrations 032 and 033 are reviewed and applied.
+- Connect trusted HR payroll, allowance and approved expense source resolvers without copying beneficiary bank/mobile details into dashboards.
+- Add the Super Admin queue and employee/HR request panels, all under the main Barkalmo digital directory.
+- Configure provider payout adapters and signed callback ingress in Super Admin; perform a controlled test payment before enabling production.
+- Build bank-statement reconciliation and exception queue. Imported statement rows remain evidence/candidates and must not independently mark a payment paid.
