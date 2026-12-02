@@ -33,6 +33,8 @@ import {createDepartmentServicePayments} from "./department-service-payments.js"
 import {createPostgresDepartmentServicePaymentsRepository} from "./postgres-department-service-payments-repository.js";
 import {createPayrollDisbursementBridge} from "./payroll-disbursement.js";
 import {createPayrollDisbursementDispatch} from "./payroll-disbursement-http.js";
+import {createEmployeePaymentDestinations} from "./employee-payment-destinations.js";
+import {createEmployeePaymentDestinationDispatch} from "./employee-payment-destination-http.js";
 import {createCompanyDisbursementService} from "../finance/company-disbursements.js";
 import {createPostgresCompanyDisbursementRepository} from "../finance/postgres-company-disbursement-repository.js";
 
@@ -76,6 +78,8 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  }
  const repositories=createPostgresHrRepositories({pool});
  const domainRepositories=createPostgresHrDomainRepositories({pool});
+ const paymentDestinations=createEmployeePaymentDestinations({repository:{...domainRepositories.paymentDestinationRepository,resolveEmployee:({accountId})=>repositories.employeeRepository.getByAccountId({accountId})},authorization,audit:event=>repositories.auditRepository.append({actorId:event.actorId,action:event.action,targetId:event.targetId,reason:"Employee payment destination workflow",occurredAt:event.occurredAt})});
+ const paymentDestinationDispatch=createEmployeePaymentDestinationDispatch({service:paymentDestinations});
  const authorization=async({actor,permission})=>{
   const access=await platform.access.resolveAccess({accountId:actor.accountId});
   return Array.isArray(access?.capabilities)&&access.capabilities.includes(permission);
@@ -134,6 +138,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const departmentOperations=createDepartmentOperations({departmentRepository:repositories.departmentRepository,authorization,audit});
  const departmentDispatch=createDepartmentDispatch({departmentOperations});
  const dispatch=async(route,request)=>{
+  if(route.id==="hr-payment-destination-self")return paymentDestinationDispatch(route,request);
   if(route.id==="hr-payroll-disbursement-request"&&payrollDisbursementDispatch)return payrollDisbursementDispatch(route,request);
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
   if(route.id==="hr-team-work-item")return teamWorkDispatch(route,request);
