@@ -22,7 +22,7 @@ export function createEmployeePaymentDestinations({repository,authorization,audi
    const current=await repository.get({destinationId});if(!current||current.employeeId!==employeeId||current.provider!==provider||current.status!=="awaiting_vault_verification")throw Object.assign(new Error("Destination request cannot be verified."),{code:"DESTINATION_NOT_PENDING"});
    const updated=await repository.update({destinationId,expectedVersion:current.version,patch:{status:"verified",beneficiaryTokenCiphertext:tokenSealer.seal(beneficiaryToken),maskedLabel:maskedLabel??current.maskedLabel,verifiedBy,verifiedAt:clock(),vaultProofId:proofId}});
    if(!updated)throw Object.assign(new Error("Destination changed; refresh and retry."),{code:"DESTINATION_VERSION_CONFLICT"});
-   await audit?.({actorId:verifiedBy,action:"hr.payment_destination.verified",targetId:destinationId,occurredAt:clock()});
+   await audit?.({actorId:null,action:"hr.payment_destination.verified",targetId:destinationId,reason:"Verified by trusted payout vault adapter",occurredAt:clock()});
    return publicView(updated);
   },
   async getVerifiedToken({employeeId}){const record=await repository.getForEmployee({employeeId});if(record?.status!=="verified"||!safeText(record.beneficiaryTokenCiphertext)||!tokenSealer?.open)return null;try{return tokenSealer.open(record.beneficiaryTokenCiphertext);}catch{return null;}}
