@@ -37,3 +37,13 @@ The payment service and PostgreSQL repository are now composed by the dedicated 
 - The API resolves the employee record from the authenticated account; it does not accept an employee ID from the browser.
 - The repository filters by the resolved employee assignment, and the response projects only approved work-item fields.
 - Work inbox access remains governed by `team:collaboration:use`. If no employee record is linked, the endpoint fails closed.
+
+
+## Employee workplace request centre
+- Employees can submit equipment, expense reimbursement, profile correction, IT support and workplace support requests from their self-service workspace.
+- Requests are tied to the employee and department resolved from the verified session. Browser-supplied employee or department IDs are not accepted.
+- Employee request history is private to the requesting employee.
+- HOD / authorized HR reviewers use `GET /v1/hr/manager/workplace-requests` and `POST /v1/hr/manager/workplace-requests/:id/decision`.
+- The reviewer queue is filtered by trusted department scope; review requires `hr:workplace-requests:review`, a reason and optimistic record version.
+- Decisions are approved, declined or returned for more information. Every submission and review is audited.
+- Expense claims store a bounded amount in minor currency units and currency code. This workflow does not initiate a reimbursement or payment; finance settlement remains a separate approval process.
