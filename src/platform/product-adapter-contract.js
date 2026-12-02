@@ -10,6 +10,7 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "hrEmployeeOperations",
   "hrPayrollVisibility",
   "companyFinance",
+  "companyDisbursements",
   "hrWorkforcePlanning",
   "hrEmployeeOnboarding",
   "hrEmployeeExit",
