@@ -12,7 +12,7 @@ export function createPostgresDepartmentServicePaymentsRepository({pool}={}){
    if(q.rows?.[0])return q.rows[0];
    const existing=await query(pool,`select ${columns} from hr_private.department_service_payments where (provider=$1 and provider_reference=$2) or source_reference=$11 limit 1`,params);
    const row=existing.rows?.[0];
-   if(!row||row.serviceKey!==p.serviceKey||row.departmentId!==p.departmentId||Number(row.amountMinor)!==p.amountMinor||row.currency!==p.currency||row.employeeId!==(p.employeeId??null))fail("PAYMENT_REFERENCE_CONFLICT","Payment source reference already exists with different payment details.");
+   if(!row||row.provider!==p.provider||row.providerReference!==p.providerReference||row.sourceReference!==p.sourceReference||row.serviceKey!==p.serviceKey||row.departmentId!==p.departmentId||Number(row.amountMinor)!==p.amountMinor||row.currency!==p.currency||row.employeeId!==(p.employeeId??null))fail("PAYMENT_REFERENCE_CONFLICT","Payment source reference already exists with different payment details.");
    return row;
   },
   async listForEmployee({employeeId,departmentId,from=null,to=null,limit=250}){
