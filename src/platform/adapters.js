@@ -119,7 +119,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   try{
    const q=await pool.query("select to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as events,exists(select 1 from information_schema.columns where table_schema='finance' and table_name='company_disbursements' and column_name='beneficiary_token_ciphertext') as encrypted_column");
    const ready=Boolean(q.rows?.[0]?.disbursements&&q.rows?.[0]?.events&&q.rows?.[0]?.encrypted_column);
-   schema={status:ready?"configured":"needs_migration",detail:ready?"Central disbursement tables and encrypted beneficiary column are present.":"Required central disbursement tables or encrypted beneficiary column are missing; reviewed migrations 032 and 033 have not been verified as applied."};
+   schema={status:ready?"configured":"needs_migration",detail:ready?"Central disbursement tables and encrypted beneficiary column are present.":"Required central disbursement tables or encrypted beneficiary column are missing; the reviewed schema migrations have not been verified as applied."};
   }catch{schema={status:"unknown",detail:"Database schema inspection failed; do not initiate payouts."};}
   const payoutRails=await companyPayoutProviders.readiness();
   return {
@@ -127,7 +127,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    bankTransfer:payoutRails.bank,
    encryption:{status:key.length===32?"configured":"needs_configuration",detail:key.length===32?"A valid 256-bit encryption key is present; its value is never returned.":"A valid base64-encoded 32-byte BARKALMO_HR_BENEFICIARY_TOKEN_KEY is not present."},
    vault:{status:env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE?"configuration_present":"needs_configuration",detail:env.BARKALMO_HR_BENEFICIARY_VAULT_MODULE?"Vault adapter module path is set; successful module loading and callback verification must still be confirmed in HR runtime logs.":"Trusted beneficiary vault adapter module is not configured."},
-   payoutProvider:{status:"not_connected",detail:"No real payout provider adapter is connected. The current provider resolver intentionally returns no provider; transfers remain disabled."},
+   payoutProvider:{status:"rail_specific",detail:"M-Pesa B2C and bank transfer adapter status is reported separately above. Each rail remains independently gated."},
    schema
   };
  }});
