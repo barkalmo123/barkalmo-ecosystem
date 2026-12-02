@@ -40,12 +40,11 @@ test("Creative Studio CV drafts are explicitly saved and restored locally", asyn
   assert.ok(source.includes('id="cv-restore"'));
 });
 
-test("Portfolio Builder exports a standalone HTML draft without pretending to publish", async () => {
-  const html = await read("../portfolio-builder.html");
-  assert.ok(html.includes('id="export"'));
-  assert.match(html, /createHTMLDocument/);
-  assert.match(html, /Publishing is not connected/i);
-  assert.match(html, /not published online/i);
+test("Portfolio Builder keeps HTML download locked pending a verified entitlement", async () => {
+  const html = await read("portfolio-builder.html");
+  assert.ok(html.includes('id="export" disabled'));
+  assert.match(html, /HTML export is locked until your account has a verified paid entitlement/);
+  assert.doesNotMatch(html, /createHTMLDocument/);
 });
 
 test("Offline Company System remains separate from the experimental Barkalmo DB", async () => {
