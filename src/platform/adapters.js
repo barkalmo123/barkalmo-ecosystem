@@ -151,6 +151,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   const schema=await pool.query("select to_regclass('finance.approval_requests') as approvals,to_regclass('finance.expense_claim_settlements') as reimbursements,to_regclass('finance.audit_events') as audit_events,to_regclass('finance.outbox_events') as outbox_events,to_regclass('finance.company_disbursements') as disbursements,to_regclass('finance.company_disbursement_events') as disbursement_events");
   const financeReady=["approvals","reimbursements","audit_events","outbox_events"].every(key=>Boolean(schema.rows?.[0]?.[key]));
   const disbursementReady=Boolean(schema.rows?.[0]?.disbursements&&schema.rows?.[0]?.disbursement_events);
+  const disbursementRepository=disbursementReady?createPostgresCompanyDisbursementRepository({pool}):null;
+  if(disbursementRepository)companyPayoutCallback=createCompanyPayoutCallbackDispatch({registry:companyPayoutProviders,repository:disbursementRepository});
   if(financeReady){
    const baseFinanceRepositories=createFinancePostgresRepositories({pool});
    const financeRepositories=createFinanceOperationalRepositories({pool,baseRepositories:baseFinanceRepositories});
@@ -158,8 +160,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    const reimbursementService=createExpenseClaimSettlementService({approvalRepository:financeControl.repositories.approvalRepository,repository:createPostgresExpenseClaimSettlementRepository({pool}),authorization:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId})});
    companyFinance=createCompanyFinanceDispatch({service:financeControl.service,expenseClaimSettlements:reimbursementService});
    if(disbursementReady){
-    const disbursementRepository=createPostgresCompanyDisbursementRepository({pool});
-    companyPayoutCallback=createCompanyPayoutCallbackDispatch({registry:companyPayoutProviders,repository:disbursementRepository});
     const disbursementService=createCompanyDisbursementService({repository:disbursementRepository,sourceResolver:{resolve:async({sourceType,sourceId})=>{
      if(sourceType!=="employee_reimbursement")return null;
      const approval=await financeControl.repositories.approvalRepository.get({approvalId:sourceId,scope:"barkalmo_company"});
