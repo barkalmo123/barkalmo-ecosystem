@@ -17,3 +17,6 @@ The migration must be applied to the dedicated HR database. Each provider callba
 - `GET /v1/hr/domain/department/daily-payments` — the caller's trusted department scope, with optional `departmentId`, `from`, `to`, and bounded `limit` filters.
 - Both endpoints fail closed with `503 DEPARTMENT_PAYMENTS_UNAVAILABLE` until the service is injected into the HR API composition. Query parameters cannot supply employee identity or expand trusted department scope.
 - The service/provider attribution configuration can be completed later in the Super Admin Dashboard. These endpoints do not allow client-side payment creation or configuration.
+
+- `GET /v1/hr/manager/daily-payments` — department-manager/HOD view; registered in the unified gateway with the dedicated `hr:service-payments:department:read` capability. The payment service still enforces trusted department scope.
+- The employee workspace now has a Daily Payments panel that displays verified attributed receipts and reports when attribution configuration is not yet enabled.
