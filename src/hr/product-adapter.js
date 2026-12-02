@@ -136,6 +136,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
       return Array.isArray(a?.capabilities)&&(a.capabilities.includes(permission)||(permission==="finance:disbursements:request"&&a.capabilities.includes("hr:payroll:submit-for-approval")));
      },
      scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+     beneficiaryTokenSealer:destinationTokenSealer,
      providerResolver:async()=>null
     });
     const bridge=createPayrollDisbursementBridge({payrollRepository:domainRepositories.payrollRepository,destinationRepository,disbursementService:payrollDisbursementService,scopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})});
