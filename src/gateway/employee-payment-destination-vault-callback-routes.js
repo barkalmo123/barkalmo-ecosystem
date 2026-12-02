@@ -1,0 +1,1 @@
+export const employeePaymentDestinationVaultCallbackRoutes=Object.freeze([{id:"hr-payment-destination-vault-callback",productId:"hr",pathPrefix:"/v1/hr/payment-destinations/vault-callback",methods:["POST"],authenticationRequired:false,requiredCapabilities:[]}]);
