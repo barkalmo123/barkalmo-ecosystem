@@ -41,7 +41,7 @@ export function getIntegrationReadiness(env=process.env){
   return Object.freeze({id:item.id,name:item.name,description:item.description,status,requiredCount:item.requirements.length,configuredCount,missingKeys:Object.freeze(missing)});
  }));
 }
-export function createIntegrationReadinessDispatch({env=process.env,resolveAccess}={}){
+export function createIntegrationReadinessDispatch({env=process.env,resolveAccess,getPaymentReadiness=async()=>null}={}){
  if(typeof resolveAccess!=="function")throw new TypeError("Integration readiness requires a trusted access resolver.");
  return async function dispatch(route,request){
   if(route?.id!=="admin-ecosystem-integrations"||request?.method!=="GET")return new Response(JSON.stringify({error:{code:"NOT_FOUND"}}),{status:404,headers:{"content-type":"application/json","cache-control":"no-store"}});
@@ -49,6 +49,7 @@ export function createIntegrationReadinessDispatch({env=process.env,resolveAcces
   if(typeof actor!=="string"||!actor.trim())return new Response(JSON.stringify({error:{code:"AUTH_REQUIRED"}}),{status:401,headers:{"content-type":"application/json","cache-control":"no-store"}});
   const access=await resolveAccess({accountId:actor}),caps=Array.isArray(access?.capabilities)?access.capabilities:[];
   if(!caps.includes("admin:integrations:manage"))return new Response(JSON.stringify({error:{code:"FORBIDDEN"}}),{status:403,headers:{"content-type":"application/json","cache-control":"no-store"}});
-  return new Response(JSON.stringify({data:getIntegrationReadiness(env),generatedAt:new Date().toISOString(),disclaimer:"Configuration presence only; this report does not make live provider, database or upstream network requests."}),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+  const paymentReadiness=await getPaymentReadiness();
+  return new Response(JSON.stringify({data:getIntegrationReadiness(env),paymentReadiness,generatedAt:new Date().toISOString(),disclaimer:"Configuration presence only; this report does not make live provider, database or upstream network requests."}),{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
  };
 }
