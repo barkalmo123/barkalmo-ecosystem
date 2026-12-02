@@ -9,7 +9,7 @@ const RAILS=Object.freeze({
 });
 const CONFIG=Object.freeze({
  mpesa:{env:"BARKALMO_COMPANY_MPESA_B2C_ADAPTER_MODULE",id:"mpesa_b2c",label:"M-Pesa B2C"},
- bank:{env:"BARKALMO_COMPANY_BANK_TRANSFER_ADAPTER_MODULE",id:"bank_transfer",label:"Bank transfer"}
+ bank:{env:"BARKALMO_COMPANY_BANK_TRANSFER_ADAPTER_MODULE",id:"bank_transfer",label:"Equity Bank (Jenga)"}
 });
 
 /**
