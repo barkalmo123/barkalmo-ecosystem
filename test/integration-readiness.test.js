@@ -64,3 +64,25 @@ test("Community and LMS readiness inventory preserves product-owned data boundar
  assert.match(rows.find(row=>row.id==="module-community").description,/Standalone Community upstream/);
  assert.match(rows.find(row=>row.id==="module-lms-school").description,/Independent LMS School upstream/);
 });
+
+test("payment readiness reports encryption, vault, provider and schema without secrets",async()=>{
+ const route=ecosystemRoutes.find(x=>x.id==="admin-ecosystem-integrations");
+ const secret="do-not-return-this-secret";
+ const dispatch=createIntegrationReadinessDispatch({
+  env:{BARKALMO_HR_BENEFICIARY_TOKEN_KEY:secret},
+  resolveAccess:async()=>({capabilities:["admin:integrations:manage"]}),
+  getPaymentReadiness:async()=>({
+   encryption:{status:"configured",detail:"Valid key present; value hidden."},
+   vault:{status:"needs_configuration",detail:"Vault adapter missing."},
+   payoutProvider:{status:"not_connected",detail:"No payout provider adapter."},
+   schema:{status:"needs_migration",detail:"Encrypted column missing."}
+  })
+ });
+ const response=await dispatch(route,{identity:{subject:actor},method:"GET"});
+ const payload=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(payload.paymentReadiness.encryption.status,"configured");
+ assert.equal(payload.paymentReadiness.payoutProvider.status,"not_connected");
+ assert.equal(payload.paymentReadiness.schema.status,"needs_migration");
+ assert.ok(!JSON.stringify(payload).includes(secret));
+});
