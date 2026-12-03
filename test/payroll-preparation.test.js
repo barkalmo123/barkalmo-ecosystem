@@ -8,6 +8,7 @@ function setup({attendance="approved",leave="approved",role=true,departments=["d
   compensationRepository:{getEffectiveForEmployee:async()=>({baseGrossMinor:100000,currency:"KES"})},
   attendanceApprovalRepository:{getApprovedPayrollInput:async()=>({approvalStatus:attendance,approvalReference:"att-1"})},
   leaveRepository:{getPayrollImpact:async()=>({approvalStatus:leave,approvalReference:"leave-1"})},
+  payslipRepository:{createForPayrollEntry:async({snapshot})=>({id:"slip-"+snapshot.employeeId,...snapshot})},
   payrollRepository:{createDraft:async x=>(calls.push(x),{id:"p1",status:"draft",version:1,...x}),get:async()=>({id:"p1",createdBy:"u1",status:draftStatus,version:1,entries:[{departmentId:"d1"}]}),reviewDraft:async x=>x,submitForApproval:async x=>x},
   companyPayrollCalculator:{calculate:async()=>({grossMinor:112000,deductionsMinor:12000,currency:"KES",deductionLines:[{code:"company-tax",amountMinor:12000}],earningLines:[{code:"allowance",amountMinor:12000}],employerCostLines:[],employerCostsMinor:0,calculationVersion:"company-rules-v1",companyRulesetId:"rules-1"})},
   authorization:async()=>role,scopeResolver:async()=>({allDepartments:false,departmentIds:departments}),audit:async()=>{},clock:()=>new Date("2026-11-25T09:00:00Z")
@@ -21,3 +22,19 @@ test("denies unauthorized payroll preparation",async()=>{const {svc}=setup({role
 test("blocks finance submission when an approved draft contains another department",async()=>{const {svc}=setup({departments:["d2"],draftStatus:"approved"});await assert.rejects(()=>svc.submitApprovedDraft({actor:{accountId:"u1"},payrollId:"p1",reason:"Finance handoff",expectedVersion:1}),{code:"FORBIDDEN"});});
 
 test("preparer cannot review their own payroll draft; an independent reviewer can",async()=>{const {svc}=setup();await assert.rejects(()=>svc.reviewDraft({actor:{accountId:"u1"},payrollId:"p1",decision:"approved",reason:"Self approval",expectedVersion:1}),{code:"SELF_REVIEW_NOT_ALLOWED"});const reviewed=await svc.reviewDraft({actor:{accountId:"u2"},payrollId:"p1",decision:"approved",reason:"Independent review",expectedVersion:1});assert.equal(reviewed.reviewedBy,"u2");});
+
+test("publishes immutable employee payslips only from an approved in-scope payroll",async()=>{
+ const {svc}=setup({draftStatus:"approved"});
+ const result=await svc.publishApprovedPayslips({actor:{accountId:"u2"},payrollId:"p1",reason:"Publish approved payslips",expectedVersion:1});
+ assert.equal(result.publishedCount,1);
+ assert.equal(result.payslips[0].employeeId,"e1");
+ assert.equal(result.payslips[0].status,"published");
+});
+test("does not publish payslips from a draft awaiting review or finance submission",async()=>{
+ const {svc}=setup({draftStatus:"draft"});
+ await assert.rejects(()=>svc.publishApprovedPayslips({actor:{accountId:"u2"},payrollId:"p1",reason:"Not approved",expectedVersion:1}),{code:"PAYROLL_NOT_APPROVED"});
+});
+test("does not publish payslips outside the reviewer's department scope",async()=>{
+ const {svc}=setup({departments:["d2"],draftStatus:"approved"});
+ await assert.rejects(()=>svc.publishApprovedPayslips({actor:{accountId:"u2"},payrollId:"p1",reason:"Out of scope",expectedVersion:1}),{code:"FORBIDDEN"});
+});
