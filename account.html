@@ -10,4 +10,16 @@
 <form id="signup-form"><label class="field" for="signup-name">Full name</label><input id="signup-name" autocomplete="name" maxlength="100" required><label class="field" for="signup-email">Email address</label><input id="signup-email" type="email" autocomplete="email" required><label class="field" for="signup-type">Account type</label><select id="signup-type"><option value="customer">Customer</option><option value="business_client">Business client</option></select><label class="field" for="signup-password">Create password</label><input id="signup-password" type="password" autocomplete="new-password" minlength="8" required><label class="field" for="signup-confirm">Confirm password</label><input id="signup-confirm" type="password" autocomplete="new-password" minlength="8" required><button id="signup-submit" class="primary" type="submit">Create my Barkalmo account</button></form><p class="small">By registering, you agree to use your account responsibly. Email verification may be required before protected services become available.</p></section>
 <section id="verify-panel" class="panel-create" hidden><h2>Verify your email</h2><p>Enter the one-time activation code sent to your inbox, or open the activation link in that email.</p><form id="verify-form"><label class="field" for="verify-email">Email address</label><input id="verify-email" type="email" required><label class="field" for="verify-code">Activation code</label><input id="verify-code" inputmode="numeric" autocomplete="one-time-code" minlength="6" maxlength="8" required><button id="verify-submit" class="primary" type="submit">Confirm email and activate account</button></form><button class="text-action" id="resend-code" type="button">Resend confirmation email</button></section>
 <section id="reset-panel" class="panel-create" hidden><h2>Reset your password</h2><form id="reset-request-form"><label class="field" for="reset-email">Account email</label><input id="reset-email" type="email" required><button class="primary" type="submit">Send password reset email</button></form><form id="new-password-form" hidden><label class="field" for="new-password">New password</label><input id="new-password" type="password" minlength="8" required><label class="field" for="new-password-confirm">Confirm new password</label><input id="new-password-confirm" type="password" minlength="8" required><button class="primary" type="submit">Save new password</button></form><button class="text-action" id="back-signin" type="button">Back to sign in</button></section>
-<div class="foot">One secure account for all Barkalmo services. <a href="https://ecosystem.barkalmo.co.ke/" rel="noopener noreferrer">Return to Barkalmo Ecosystem homepage</a></div></section></main><script type="module" src="/src/auth/account-portal.js"></script></body></html>
+<div class="foot">One secure account for all Barkalmo services. <a id="ecosystem-home-link" href="https://barkalmo-ecosystem-preview.onrender.com/" rel="noopener noreferrer">Return to Barkalmo Ecosystem homepage</a></div>
+<script>
+(() => {
+  const link = document.getElementById("ecosystem-home-link");
+  if (!link) return;
+  const apiHost = "barkalmo-ecosystem-api.onrender.com";
+  const currentHost = window.location.hostname.toLowerCase();
+  const home = currentHost === apiHost
+    ? "https://barkalmo-ecosystem-preview.onrender.com/"
+    : new URL("/", window.location.origin).href;
+  link.href = home;
+})();
+</script></section></main><script type="module" src="/src/auth/account-portal.js"></script></body></html>
