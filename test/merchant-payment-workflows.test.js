@@ -4,6 +4,7 @@ import {createMerchantFulfilmentDispatch} from "../src/commerce/merchant-fulfilm
 import {createMerchantPaymentReviewDispatch} from "../src/commerce/merchant-payment-review-http.js";
 import {createCommercePaymentAdminDispatch} from "../src/commerce/commerce-payment-admin-http.js";
 import {createMerchantOnboardingDispatch} from "../src/commerce/merchant-onboarding-http.js";
+import {createMerchantPaymentSettingsDispatch} from "../src/commerce/merchant-payment-settings-http.js";
 import {ecosystemRoutes,ecosystemDispatcherMap,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 
 const route={id:"merchant-fulfilment-settings",productId:"business-eshops"};
@@ -15,6 +16,9 @@ test("merchant fulfilment and admin payment review routes are registered",()=>{
  assert.equal(ecosystemDispatcherMap["merchant-fulfilment-settings"],"merchantFulfilment");
  assert.equal(ecosystemDispatcherMap["commerce-merchant-payment-account-review"],"commerceMerchantPaymentReview");
  assert.ok(ecosystemRoutes.some(x=>x.id==="merchant-fulfilment-settings"));
+ assert.equal(ecosystemRoutes.some(x=>x.id==="checkout-stk-push"||x.id==="daraja-stk-callback"),false);
+ assert.equal(ecosystemDispatcherMap["checkout-stk-push"],undefined);
+ assert.equal(ecosystemDispatcherMap["daraja-stk-callback"],undefined);
  assert.ok(ecosystemRoutes.some(x=>x.id==="commerce-merchant-payment-account-review"));
 });
 
@@ -42,19 +46,24 @@ test("merchant tax policy rejects unregistered businesses with a non-zero rate",
  assert.equal(out.body.error.code,"TAX_RATE_CONFLICT");
 });
 
-test("admin payment account review verifies and enables only after a recorded reference",async()=>{
- const statements=[];
- const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select payment_account_id,tenant_id,method"))return {rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:"encrypted"}]};if(sql.includes("returning payment_account_id as"))return {rows:[{paymentAccountId:"account-1",tenantId:"tenant-1",method:"daraja_stk",status:"verified",enabled:true,verifiedAt:"now",verificationReference:"test-123"}]};return {rows:[]};},release(){}};
+test("admin cannot verify a legacy Daraja STK account even when credentials exist",async()=>{
+ const statements=[];const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select payment_account_id,tenant_id,method"))return {rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:"encrypted"}]};return {rows:[]};},release(){}};
  const dispatch=createMerchantPaymentReviewDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
- const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Successful provider test",reason:"Daraja test payment checked",enable:true},{subject:"admin-1"})));
- assert.equal(out.status,200);assert.equal(out.body.data.paymentAccount.enabled,true);assert.ok(statements.includes("commit"));
+ const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Legacy provider test",reason:"Direct Daraja verification is retired",enable:true},{subject:"admin-1"})));
+ assert.equal(out.status,409);assert.equal(out.body.error.code,"LEGACY_PROVIDER_DISABLED");assert.ok(statements.includes("rollback"));
 });
 
-test("admin cannot verify Daraja without stored credentials",async()=>{
- const client={query:async(sql)=>sql.includes("select payment_account_id,tenant_id,method")?{rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"configured",enabled:false,credentials_ciphertext:null}]}:{rows:[]},release(){}};
+test("merchant settings reject direct Daraja STK configuration",async()=>{
+ const dispatch=createMerchantPaymentSettingsDispatch({pool:{query:async()=>({rows:[]})}});
+ const out=await json(await dispatch({id:"merchant-payment-settings",productId:"business-eshops"},req("POST","/v1/merchant/payment-accounts",{tenantId:"tenant-1",method:"daraja_stk",shortcode:"123456",consumerKey:"legacy",consumerSecret:"legacy",passkey:"legacy"},{subject:"merchant-1"})));
+ assert.equal(out.status,400);assert.equal(out.body.error.code,"UNSUPPORTED_PAYMENT_METHOD");
+});
+
+test("legacy Daraja STK account can be disabled but not re-verified",async()=>{
+ const statements=[];const client={query:async(sql)=>{statements.push(sql);if(sql.includes("select payment_account_id,tenant_id,method"))return {rows:[{payment_account_id:"account-1",tenant_id:"tenant-1",method:"daraja_stk",status:"verified",enabled:true,credentials_ciphertext:"encrypted"}]};if(sql.includes("update commerce.merchant_payment_accounts"))return {rows:[{paymentAccountId:"account-1",tenantId:"tenant-1",method:"daraja_stk",status:"verified",enabled:false,verifiedAt:"now",verificationReference:"test-123"}]};return {rows:[]};},release(){}};
  const dispatch=createMerchantPaymentReviewDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
- const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"verify",verificationReference:"test-123",verificationNotes:"Provider test",reason:"Provider credential verification review",enable:true},{subject:"admin-1"})));
- assert.equal(out.status,400);assert.equal(out.body.error.code,"DARAJA_CREDENTIALS_MISSING");
+ const out=await json(await dispatch({id:"commerce-merchant-payment-account-review",productId:"admin"},req("PATCH","/v1/admin/commerce/merchant-payment-accounts/account-1",{action:"disable",reason:"Disable retired direct Daraja account"},{subject:"admin-1"})));
+ assert.equal(out.status,200);assert.equal(out.body.data.paymentAccount.enabled,false);assert.ok(statements.includes("commit"));
 });
 
 const paymentSettingsRow={module_id:"payment_collection",display_name:"Payment collection",enabled:false,currency:"KES",service_amount_minor:10000,minimum_amount_minor:1000,maximum_amount_minor:100000,platform_fee_bps:0,provider_methods:["mpesa"],provider_status:"pending-verification",provider_reference:null,provider_verified_at:null,admin_approval_required:true,automatic_release_enabled:false,version:1,updated_at:"now"};
