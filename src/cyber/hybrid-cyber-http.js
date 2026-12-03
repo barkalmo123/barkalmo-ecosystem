@@ -14,7 +14,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,recordDepartmentSe
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   const syncDepartmentPayment=async(p,providerReference,paidAt)=>{
-   if(!p.assigned_operator_id)return true;
+   if(!p.assigned_operator_id)return false;
    if(typeof recordDepartmentServicePayment!=="function")return false;
    try{
     const result=await recordDepartmentServicePayment({employeeAccountId:p.assigned_operator_id,providerReference:String(providerReference||p.reference||""),serviceKey:p.service_key,serviceName:p.service_name,sourceReference:"hybrid-cyber:"+p.request_id,amountMinor:Math.round(Number(p.amount)*100),currency:String(p.currency||"KES").toUpperCase(),paidAt:paidAt||p.paid_at||new Date().toISOString(),customerAccountId:p.customer_account_id||null,metadata:{requestReference:p.service_reference||null}});
