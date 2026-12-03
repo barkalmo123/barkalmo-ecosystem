@@ -36,6 +36,28 @@ test("issues only a hashed short-lived code and returns opaque code with state",
  assert.equal(queries[0].values[1],"11111111-1111-4111-8111-111111111111");
 });
 
+test("Code Studio is accepted only on its exact registered callback URLs",async()=>{
+ const {service,queries}=fixture();
+ const callback="https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/";
+ const result=await service.authorize({
+  accessToken:"valid",productId:"code-studio",redirectUri:callback,
+  codeChallenge:challenge,state:"code-studio-state-123"
+ });
+ assert.equal(result.redirectUri,callback);
+ assert.equal(queries[0].values[2],"code-studio");
+ await assert.rejects(()=>service.authorize({
+  accessToken:"valid",productId:"code-studio",
+  redirectUri:"https://attacker.example/digital/code-studio/",
+  codeChallenge:challenge,state:"code-studio-state-123"
+ }),{code:"INVALID_SSO_CLIENT"});
+ const authorization="Basic "+Buffer.from("code-studio:code-studio-secret-for-tests-that-is-long-enough-43chars").toString("base64");
+ const exchanged=await service.exchange({
+  authorization,code:"C".repeat(43),redirectUri:callback,codeVerifier:verifier
+ });
+ assert.equal(exchanged.productId,"code-studio");
+ assert.equal(queries[1].values[1],"code-studio");
+});
+
 test("exchange requires registered client credentials and PKCE verifier",async()=>{
  const {service,queries}=fixture();
  const code="A".repeat(43);
