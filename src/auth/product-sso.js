@@ -2,7 +2,8 @@ import {createHash,randomBytes,timingSafeEqual} from "node:crypto";
 
 const PRODUCT_ENV=Object.freeze({
   "community-hub":"COMMUNITY_HUB",
-  "lms-school":"LMS_SCHOOL"
+  "lms-school":"LMS_SCHOOL",
+  "code-studio":"CODE_STUDIO"
 });
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const b64url=value=>Buffer.from(value).toString("base64url");
