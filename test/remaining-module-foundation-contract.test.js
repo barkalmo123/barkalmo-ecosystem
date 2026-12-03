@@ -70,3 +70,11 @@ test("LMS School remains distinct from Academy and links through the unified dir
   assert.match(html, /href="\/digital\/lms-school\/"/);
   assert.doesNotMatch(html, /https:\/\/lms-school\.onrender\.com/i);
 });
+
+test("Ordering landing page does not invite live checkout before durable storage is ready",async()=>{
+ const page=await read("../public/services/ordering/index.html");
+ assert.match(page,/Customer checkout is paused/i);
+ assert.match(page,/durable cloud storage/i);
+ assert.ok(page.includes("service=ordering"));
+ assert.doesNotMatch(page,/barkalmo-order-platform\.onrender\.com/);
+});
