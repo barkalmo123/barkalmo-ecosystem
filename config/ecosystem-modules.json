@@ -392,16 +392,6 @@
       "keywords": []
     },
     {
-      "id": "barkalmo-family-system",
-      "name": "Barkalmo Family System",
-      "group": "Restricted Administration",
-      "description": "Separate family membership, governance and finance workspace with its own restricted access and data boundaries.",
-      "status": "connected",
-      "private": true,
-      "keywords": [],
-      "path": "/digital/family/"
-    },
-    {
       "id": "admin-accounts",
       "name": "Account Administration",
       "group": "Administration",
