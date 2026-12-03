@@ -17,6 +17,8 @@ import {createWorkforcePlanningDispatch} from "./workforce-planning-http.js";
 import {createPayrollVisibilityService} from "./payroll-visibility.js";
 import {createPayrollPreparation} from "./payroll-preparation.js";
 import {createCompanyPayrollRulesService} from "./company-payroll-rules.js";
+import {createEmployeePrivateDocuments} from "./employee-private-documents.js";
+import {createPrivateHrDocumentAdapter} from "./private-document-adapter.js";
 import {createPayrollInputAdministration} from "./payroll-input-administration.js";
 import {createPayrollTaxProfileService} from "./payroll-tax-profile.js";
 import {createPayrollVisibilityDispatch} from "./payroll-visibility-http.js";
@@ -110,6 +112,8 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
  const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});
  const payrollRules=createCompanyPayrollRulesService({repository:domainRepositories,authorization,audit});
+ const privateDocumentAdapter=createPrivateHrDocumentAdapter({env});
+ const privateDocuments=createEmployeePrivateDocuments({employeeRepository:repositories.employeeRepository,repository:domainRepositories,documentAdapter:privateDocumentAdapter,authorization,scopeResolver,audit});
  const payrollPreparation=createPayrollPreparation({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,leaveRepository:domainRepositories.leaveRepository,payrollRepository:domainRepositories.payrollRepository,companyPayrollCalculator:payrollRules,authorization,scopeResolver,audit});
  let payrollDisbursementDispatch=null;
  if(ecosystemPool){
@@ -170,7 +174,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const payrollInputs=createPayrollInputAdministration({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,attendanceRepository:domainRepositories.attendanceRepository,leaveRepository:domainRepositories.leaveRepository,paymentStatusRepository:domainRepositories.paymentStatusRepository,authorization,scopeResolver,audit});
  const taxProfiles=createPayrollTaxProfileService({employeeRepository:repositories.employeeRepository,domainRepository:domainRepositories,authorization,scopeResolver,audit});
  const auditRead=async({actor,limit=100})=>{if(!Number.isSafeInteger(limit)||limit<1||limit>500)throw Object.assign(new Error("Limit must be 1..500."),{code:"INVALID_LIMIT"});if(!await authorization({actor,permission:"hr:audit:read"}))throw Object.assign(new Error("Permission denied."),{code:"FORBIDDEN"});return repositories.auditRepository.list({limit});};
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,payrollRules});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,payrollRules,privateDocuments});
  const departmentPaymentsRepository=createPostgresDepartmentServicePaymentsRepository({pool});
  const departmentPayments=createDepartmentServicePayments({
   repository:departmentPaymentsRepository,
@@ -179,7 +183,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   authorization,
   audit
  });
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,payrollRules,departmentPayments});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,payrollRules,privateDocuments,departmentPayments});
  const departmentManagerOperations=createDepartmentManagerOperations({
   employeeRepository:repositories.employeeRepository,
   leaveRepository:domainRepositories.leaveRepository,
