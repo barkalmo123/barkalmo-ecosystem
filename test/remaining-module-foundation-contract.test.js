@@ -78,3 +78,10 @@ test("Ordering landing page does not invite live checkout before durable storage
  assert.ok(page.includes("service=ordering"));
  assert.doesNotMatch(page,/barkalmo-order-platform\.onrender\.com/);
 });
+
+test("Careers landing page opens the unified candidate workspace and accurately gates vacancies",async()=>{
+ const page=await read("../public/services/careers/index.html");
+ assert.ok(page.includes('href="/digital/careers/"'));
+ assert.match(page,/Candidate profiles are available/i);
+ assert.match(page,/approved workforce requisitions/i);
+});
