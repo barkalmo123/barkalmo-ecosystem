@@ -1,6 +1,6 @@
 (() => {
  const button=document.getElementById("barkalmo-sso");
- const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo-ecosystem-api.onrender.com/digital/account.html";
+ const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"/account.html";
  const redirectUri=new URL("auth/barkalmo/callback",document.baseURI).href;
  const endpoint=path=>new URL(path,document.baseURI).href;
  const encode=value=>btoa(String.fromCharCode(...new Uint8Array(value))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
@@ -9,7 +9,7 @@
   if(!crypto?.subtle||!crypto?.getRandomValues)throw new Error("This browser cannot start secure sign-in. Update your browser and retry.");
   const verifier=random(),state=random(),digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)),challenge=encode(digest);
   sessionStorage.setItem("barkalmo.lms.sso.transaction",JSON.stringify({verifier,state,redirectUri,createdAt:Date.now()}));
-  const url=new URL(accountCentre);url.searchParams.set("client_id","lms-school");url.searchParams.set("redirect_uri",redirectUri);url.searchParams.set("state",state);url.searchParams.set("code_challenge",challenge);location.assign(url.href);
+  const url=new URL(accountCentre,window.location.origin);url.searchParams.set("client_id","lms-school");url.searchParams.set("redirect_uri",redirectUri);url.searchParams.set("state",state);url.searchParams.set("code_challenge",challenge);location.assign(url.href);
  }
  async function finish(){
   const query=new URLSearchParams(location.search),code=query.get("code");if(!code)return;
