@@ -18,7 +18,6 @@ const mime = {
 function proxy(req, res) {
   const transport = upstream.protocol === "https:" ? httpsRequest : httpRequest;
   const headers = { ...req.headers, host: upstream.host, "x-forwarded-host": req.headers.host || "", "x-forwarded-proto": "https" };
-  delete headers.origin;
   const target = new URL(req.url || "/", upstream);
   const outgoing = transport(target, { method: req.method, headers }, incoming => {
     res.writeHead(incoming.statusCode || 502, incoming.headers);
@@ -73,7 +72,6 @@ const server = createServer(async (req, res) => {
 server.on("upgrade", (req, socket, head) => {
   const transport = upstream.protocol === "https:" ? httpsRequest : httpRequest;
   const headers = { ...req.headers, host: upstream.host, "x-forwarded-host": req.headers.host || "", "x-forwarded-proto":"https" };
-  delete headers.origin;
   const target = new URL(req.url || "/", upstream);
   const outgoing = transport(target, { method:"GET", headers });
   outgoing.on("upgrade", (response, upstreamSocket, upstreamHead) => {
