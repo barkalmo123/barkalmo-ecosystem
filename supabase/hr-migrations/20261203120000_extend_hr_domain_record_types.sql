@@ -36,5 +36,7 @@ alter table hr_private.domain_records
     'employee_onboarding_checklist',
     'payroll_tax_profile',
     'company_payroll_ruleset',
-    'employee_payment_destination'
+    'employee_payment_destination',
+    'workplace_request',
+    'team_work_item'
   ]::text[]));
