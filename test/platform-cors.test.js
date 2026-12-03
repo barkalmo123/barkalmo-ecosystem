@@ -40,4 +40,12 @@ test("CORS allows the public Barkalmo root homepage to call the ecosystem help A
  assert.equal(response.headers.get("access-control-allow-origin"),"https://barkalmo.co.ke");
 });
 
-\ntest("CORS allows the proxy-capable preview origin used for unified module routes",()=>{\n const cors=createCorsPolicy({publicAppUrl:"https://barkalmo-ecosystem-preview.onrender.com"});\n const origin="https://barkalmo-ecosystem-preview-edge.onrender.com";\n assert.equal(cors.isAllowed(origin),true);\n const response=cors.preflight(origin);\n assert.equal(response.status,204);\n assert.equal(response.headers.get("access-control-allow-origin"),origin);\n});\n
+
+test("CORS allows the proxy-capable preview origin used for unified module routes",()=>{
+ const cors=createCorsPolicy({publicAppUrl:"https://barkalmo-ecosystem-preview.onrender.com"});
+ const origin="https://barkalmo-ecosystem-preview-edge.onrender.com";
+ assert.equal(cors.isAllowed(origin),true);
+ const response=cors.preflight(origin);
+ assert.equal(response.status,204);
+ assert.equal(response.headers.get("access-control-allow-origin"),origin);
+});
