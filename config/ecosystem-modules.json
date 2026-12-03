@@ -16,7 +16,8 @@
         "online cyber services",
         "ICT support Kenya"
       ],
-      "path": "/digital/hybrid-cyber/"
+      "path": "/digital/hybrid-cyber/",
+      "workspacePath": "/digital/hybrid-cyber/"
     },
     {
       "id": "cybersecurity",
@@ -30,7 +31,8 @@
         "security awareness",
         "cyber security services"
       ],
-      "path": "/digital/cybersecurity/"
+      "path": "/digital/cybersecurity/",
+      "workspacePath": "/digital/cybersecurity/"
     },
     {
       "id": "academy",
@@ -44,7 +46,8 @@
         "digital skills training",
         "Barkalmo Academy"
       ],
-      "path": "/digital/academy/"
+      "path": "/digital/academy/",
+      "workspacePath": "/digital/academy/"
     },
     {
       "id": "lms-school",
@@ -57,7 +60,8 @@
         "school management system",
         "learning management system Kenya"
       ],
-      "path": "/digital/lms-school/"
+      "path": "/digital/lms-school/",
+      "workspacePath": "/digital/lms-school/"
     },
     {
       "id": "data-analysis-classroom",
@@ -70,7 +74,8 @@
         "data analysis training Kenya",
         "R Python Stata SPSS training"
       ],
-      "path": "/digital/data-analysis-classroom/"
+      "path": "/digital/data-analysis-classroom/",
+      "workspacePath": "/digital/data-analysis-classroom/"
     },
     {
       "id": "code-studio",
@@ -84,7 +89,8 @@
         "programming IDE",
         "learn coding Kenya"
       ],
-      "path": "/digital/code-studio/"
+      "path": "/digital/code-studio/",
+      "workspacePath": "/digital/code-studio/"
     },
     {
       "id": "barkalmo-ai",
@@ -97,7 +103,8 @@
       "keywords": [
         "AI assistant Kenya",
         "business AI tools"
-      ]
+      ],
+      "workspacePath": "/digital/ai/"
     },
     {
       "id": "community-hub",
@@ -110,7 +117,8 @@
         "online community platform",
         "group messaging platform"
       ],
-      "path": "/digital/community/"
+      "path": "/digital/community/",
+      "workspacePath": "/digital/community/"
     },
     {
       "id": "careers",
@@ -124,7 +132,8 @@
         "Barkalmo jobs",
         "careers Kenya",
         "job applications"
-      ]
+      ],
+      "workspacePath": "/digital/careers/"
     },
     {
       "id": "ordering",
@@ -137,7 +146,8 @@
       "keywords": [
         "online ordering platform",
         "order tracking"
-      ]
+      ],
+      "workspacePath": "/services/ordering/"
     },
     {
       "id": "investor-platform",
@@ -150,7 +160,8 @@
         "business investment opportunities",
         "investor portal"
       ],
-      "path": "/digital/investor-platform/"
+      "path": "/digital/investor-platform/",
+      "workspacePath": "/services/investor-platform/"
     },
     {
       "id": "website-builder",
@@ -164,7 +175,8 @@
         "website builder Kenya",
         "create business website",
         "web design tools"
-      ]
+      ],
+      "workspacePath": "/digital/website-builder/"
     },
     {
       "id": "ecommerce-builder",
@@ -177,7 +189,8 @@
       "keywords": [
         "ecommerce website builder",
         "online shop builder Kenya"
-      ]
+      ],
+      "workspacePath": "/digital/ecommerce-builder/"
     },
     {
       "id": "portfolio-builder",
@@ -190,7 +203,8 @@
       "keywords": [
         "online portfolio builder",
         "professional portfolio website"
-      ]
+      ],
+      "workspacePath": "/digital/portfolio-builder/"
     },
     {
       "id": "creative-studio",
@@ -204,7 +218,8 @@
         "CV builder Kenya",
         "resume builder",
         "application letter generator"
-      ]
+      ],
+      "workspacePath": "/digital/creative-studio/"
     },
     {
       "id": "business-eshops",
@@ -217,7 +232,8 @@
       "keywords": [
         "online shops Kenya",
         "business ecommerce storefronts"
-      ]
+      ],
+      "workspacePath": "/digital/business-eshops/"
     },
     {
       "id": "merchant-portal",
@@ -230,7 +246,8 @@
       "keywords": [
         "merchant portal",
         "business ecommerce dashboard"
-      ]
+      ],
+      "workspacePath": "/digital/merchant-portal/"
     },
     {
       "id": "digital-marketing",
@@ -244,7 +261,8 @@
         "SEO services Kenya",
         "social media marketing"
       ],
-      "path": "/digital/digital-marketing/"
+      "path": "/digital/digital-marketing/",
+      "workspacePath": "/digital/digital-marketing/"
     },
     {
       "id": "data-analytics",
@@ -258,7 +276,8 @@
         "statistical analysis services",
         "machine learning consulting"
       ],
-      "path": "/digital/data-analytics/"
+      "path": "/digital/data-analytics/",
+      "workspacePath": "/digital/data-analytics/"
     },
     {
       "id": "web-development",
@@ -271,7 +290,8 @@
         "web development Kenya",
         "business website development"
       ],
-      "path": "/digital/web-development/"
+      "path": "/digital/web-development/",
+      "workspacePath": "/digital/web-development/"
     },
     {
       "id": "software-development",
@@ -284,7 +304,8 @@
         "software development Kenya",
         "business automation"
       ],
-      "path": "/digital/software-development/"
+      "path": "/digital/software-development/",
+      "workspacePath": "/digital/software-development/"
     },
     {
       "id": "professional-services",
@@ -298,7 +319,8 @@
         "IT support Kenya",
         "digital transformation"
       ],
-      "path": "/digital/professional-services/"
+      "path": "/digital/professional-services/",
+      "workspacePath": "/digital/professional-services/"
     },
     {
       "id": "hr-workspace",
