@@ -5,7 +5,7 @@ const studioCloudApi=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_
 const studioCloudState={};
 async function studioCloudToken(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){if(window.barkalmoAuth?.isConfigured){const u=new URL("/account.html",location.origin);u.searchParams.set("mode","signin");u.searchParams.set("returnTo",location.pathname);location.href=u.href;}throw new Error("Sign in to save Creative Studio work to your Barkalmo account.");}}
 async function saveStudioCloud(kind,name,data){await studioCloudToken();const html=JSON.stringify(data);if(html.length>190000)throw new Error("This design is too large for cloud project storage. Reduce imported image sizes or export it locally.");const snapshot={templateId:"barkalmo-creative-studio-"+kind+"-v1",mode:"visual",html,css:"",js:"",contentFields:{kind,product:"creative-studio"},customCodeEnabled:false};const saved=studioCloudState[kind]||JSON.parse(localStorage.getItem("barkalmo.creative-studio."+kind+".cloud")||"null");const result=saved?.projectId?await studioCloudApi.request("/api/v1/builder/projects/"+encodeURIComponent(saved.projectId),{method:"PUT",body:{name,expectedVersion:saved.currentVersion,snapshot}}):await studioCloudApi.request("/api/v1/builder/projects",{method:"POST",body:{name,snapshot}});const project=result.data;studioCloudState[kind]={projectId:project.projectId,currentVersion:project.currentVersion};try{localStorage.setItem("barkalmo.creative-studio."+kind+".cloud",JSON.stringify(studioCloudState[kind]));}catch{}return project;}
-async function openStudioCloud(kind,apply){await studioCloudToken();const result=await studioCloudApi.request("/api/v1/builder/projects"),items=(result.data?.items||[]).filter(x=>x.templateId==="barkalmo-creative-studio-"+kind+"-v1");if(!items.length)throw new Error("No saved "+kind+" documents were found in this account.");const choice=Number(prompt("Choose a saved "+kind+" document:\n"+items.map((x,i)=>(i+1)+". "+x.name).join("\n"),"1"));if(!Number.isInteger(choice)||choice<1||choice>items.length)return null;const project=await studioCloudApi.request("/api/v1/builder/projects/"+encodeURIComponent(items[choice-1].projectId));const data=JSON.parse(project.data.html||"{}");studioCloudState[kind]={projectId:project.data.projectId,currentVersion:project.data.currentVersion};try{localStorage.setItem("barkalmo.creative-studio."+kind+".cloud",JSON.stringify(studioCloudState[kind]));}catch{}apply(data);return project.data;}
+async function openStudioCloud(kind,apply){await studioCloudToken();const result=await studioCloudApi.request("/api/v1/builder/projects"),items=(result.data?.items||[]).filter(x=>x.templateId==="barkalmo-creative-studio-"+kind+"-v1");if(!items.length)throw new Error("No saved "+kind+" documents were found in this account.");const choice=Number(prompt("Choose a saved "+kind+" document:\n"+items.map((x,i)=>(i+1)+". "+x.name).join("\n"),"1"));if(!Number.isInteger(choice)||choice<1||choice>items.length)return null;const project=await studioCloudApi.request("/api/v1/builder/projects/"+encodeURIComponent(items[choice-1].projectId));const data=JSON.parse(project.data.html||"{}");studioCloudState[kind]={projectId:project.data.projectId,currentVersion:project.data.currentVersion};try{localStorage.setItem("barkalmo.creative-studio."+kind+".cloud",JSON.stringify(studioCloudState[kind]));}catch{}await apply(data);return project.data;}
 
 const root = document.querySelector("#studio-app");
 const state = {
@@ -40,7 +40,7 @@ function shell() {
           <button data-tab="canvas" role="tab">Design studio</button>
         </div>
         <section id="studio-workspace" class="studio-workspace"></section>
-        <p class="studio-footnote">The design canvas supports layers, text, shapes, imported images and PNG / SVG exports. CVs, application letters and layered designs can be saved to your Barkalmo account; image projects remain local. AI generation, collaboration, publishing and paid usage controls are still pending.</p>
+        <p class="studio-footnote">The design canvas supports layers, text, shapes, imported images and PNG / SVG exports. CVs, application letters, layered designs and compressed edited-image snapshots can be saved to your Barkalmo account. Full-resolution media-library sync, AI generation, collaboration, publishing and paid usage controls are still pending.</p>
       </main>
       <footer class="studio-footer"><span>Learn. Innovate. Create.</span><span>© ${new Date().getFullYear()} Barkalmo</span></footer>
     </div>`;
@@ -333,8 +333,10 @@ function renderImage(workspace) {
         <label class="upload-zone">Choose an image<input id="image-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>Filter<select id="image-filter"><option value="none">Original</option><option value="grayscale(1)">Grayscale</option><option value="sepia(.8)">Sepia</option><option value="contrast(1.25) saturate(1.15)">Contrast + colour</option><option value="brightness(1.15)">Brighten</option></select></label>
         <div class="image-actions"><button id="rotate-image" class="studio-secondary">Rotate 90°</button><button id="reset-image" class="studio-secondary">Reset</button></div>
+        <div class="image-actions"><button id="image-cloud-save" class="studio-secondary" disabled>Save image to account</button><button id="image-cloud-open" class="studio-secondary">Open saved image</button></div>
         <button id="download-image" class="studio-primary" disabled>Download edited image</button>
-        <p class="studio-note">Image editing happens locally in your browser. Images are not uploaded or stored by this prototype.</p>
+        <p id="image-cloud-status" class="studio-note" role="status" aria-live="polite">Choose an image to enable editing and account saving.</p>
+        <p class="studio-note">Account saving stores a compressed WebP snapshot. Full-resolution media-library storage is a separate integration still pending.</p>
       </div>
       <div class="image-stage"><div id="image-empty">Your image preview will appear here</div><canvas id="image-canvas" hidden></canvas></div>
     </div>`;
@@ -361,13 +363,50 @@ function renderImage(workspace) {
     if(file.size>12*1024*1024){workspace.querySelector("#image-empty").textContent="Image is larger than the 12 MB prototype limit.";return;}
     const url=URL.createObjectURL(file);
     const img=new Image();
-    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;source=img;state.rotation=0;state.filter="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-filter").value="none";draw();};
+    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;state.imageName=file.name;source=img;state.rotation=0;state.filter="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-cloud-status").textContent="Image ready. Save a compressed snapshot to your Barkalmo account when signed in.";draw();};
     img.onerror=()=>{URL.revokeObjectURL(url);workspace.querySelector("#image-empty").textContent="This image could not be opened.";};
     img.src=url;
   });
   workspace.querySelector("#image-filter").addEventListener("change",event=>{state.filter=event.target.value;draw();});
   workspace.querySelector("#rotate-image").addEventListener("click",()=>{state.rotation=(state.rotation+90)%360;draw();});
   workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";workspace.querySelector("#image-filter").value="none";draw();});
+  workspace.querySelector("#image-cloud-save").addEventListener("click",async()=>{
+    const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-save");
+    if(!source){status.textContent="Choose an image before saving.";return;}
+    button.disabled=true;status.textContent="Preparing a private, compressed image snapshot…";
+    try{
+      let scale=Math.min(1,1280/Math.max(canvas.width,canvas.height)),quality=.72,dataUrl="";
+      for(let attempt=0;attempt<14;attempt++){
+        const output=document.createElement("canvas");
+        output.width=Math.max(1,Math.round(canvas.width*scale));output.height=Math.max(1,Math.round(canvas.height*scale));
+        output.getContext("2d").drawImage(canvas,0,0,output.width,output.height);
+        dataUrl=output.toDataURL("image/webp",quality);
+        if(dataUrl.length<=175000)break;
+        if(quality>.4)quality=Math.max(.4,quality-.08);else scale*=.82;
+      }
+      if(!dataUrl.startsWith("data:image/webp,")||dataUrl.length>175000)throw new Error("This image is too detailed for the account snapshot limit. Use a smaller image or download the edited copy.");
+      const project=await saveStudioCloud("image",(state.imageName||"Edited image")+" · Barkalmo edit",{dataUrl,width:canvas.width,height:canvas.height,format:"image/webp"});
+      status.textContent="Saved privately to your Barkalmo account · version "+project.currentVersion+".";
+    }catch(error){status.textContent=error.message||"Cloud image save failed.";}
+    finally{button.disabled=!source;}
+  });
+  workspace.querySelector("#image-cloud-open").addEventListener("click",async()=>{
+    const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-open");
+    button.disabled=true;status.textContent="Loading your saved image…";
+    try{
+      const project=await openStudioCloud("image",async saved=>{
+        if(!saved||typeof saved.dataUrl!=="string"||!saved.dataUrl.startsWith("data:image/webp,"))throw new Error("The saved image snapshot is invalid.");
+        const restored=new Image();
+        await new Promise((resolve,reject)=>{restored.onload=resolve;restored.onerror=()=>reject(new Error("The saved image could not be opened."));restored.src=saved.dataUrl;});
+        if(state.image)URL.revokeObjectURL(state.image);
+        state.image=null;state.imageName=saved.name||"Saved Barkalmo image";source=restored;state.rotation=0;state.filter="none";
+        workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";draw();
+      });
+      if(project)status.textContent="Restored from your Barkalmo account · version "+project.currentVersion+".";
+      else status.textContent="No image was selected.";
+    }catch(error){status.textContent=error.message||"Could not open the saved image.";}
+    finally{button.disabled=false;}
+  });
   workspace.querySelector("#download-image").addEventListener("click",()=>{
     if(!source)return;
     canvas.toBlob(blob=>{
