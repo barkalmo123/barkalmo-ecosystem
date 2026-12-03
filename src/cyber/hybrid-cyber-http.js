@@ -8,11 +8,19 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const hash=v=>createHash("sha256").update(v).digest("hex");
 function bodyOf(bytes){if(!(bytes instanceof Uint8Array))return null;try{const v=JSON.parse(new TextDecoder().decode(bytes));return object(v)?v:null;}catch{return null;}}
 function clean(v,max){return text(v)?v.trim().slice(0,max):null;}
-export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fetchImpl=fetch}={}){
+export function createHybridCyberDispatch({pool,resolveAccess,recordDepartmentServicePayment=null,env=process.env,fetchImpl=fetch}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Hybrid Cyber requires a transaction-capable database pool.");
  if(typeof resolveAccess!=="function")throw new TypeError("Hybrid Cyber requires the trusted access resolver.");
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
+  const syncDepartmentPayment=async(p,providerReference,paidAt)=>{
+   if(!p.assigned_operator_id)return true;
+   if(typeof recordDepartmentServicePayment!=="function")return false;
+   try{
+    const result=await recordDepartmentServicePayment({employeeAccountId:p.assigned_operator_id,providerReference:String(providerReference||p.reference||""),serviceKey:p.service_key,serviceName:p.service_name,sourceReference:"hybrid-cyber:"+p.request_id,amountMinor:Math.round(Number(p.amount)*100),currency:String(p.currency||"KES").toUpperCase(),paidAt:paidAt||p.paid_at||new Date().toISOString(),customerAccountId:p.customer_account_id||null,metadata:{requestReference:p.service_reference||null}});
+    return result?.recorded===true;
+   }catch{return false;}
+  };
   const adminRoute=route.id.startsWith("hybrid-cyber-admin-")||route.id.startsWith("hybrid-cyber-operations-");
   const careRoute=route.id==="hybrid-cyber-care-queue"||route.id==="hybrid-cyber-care-update"||route.id==="hybrid-cyber-care-admin-thread"||route.id==="hybrid-cyber-care-admin-message";
   try{
@@ -76,25 +84,25 @@ export function createHybridCyberDispatch({pool,resolveAccess,env=process.env,fe
    }
    if(route.id==="hybrid-cyber-payment-verify"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!text(b.reference))return fail(400,"PAYMENT_REFERENCE_REQUIRED","Provide your payment reference.");
-    const q=await pool.query("select p.id,p.request_id,p.amount,p.currency,p.status,r.customer_account_id,r.guest_token_hash,r.payment_status from cyber_private.service_payments p join cyber_private.service_requests r on r.id=p.request_id where p.reference=$1",[b.reference]);
+    const q=await pool.query("select p.id,p.request_id,p.amount,p.currency,p.status,p.provider_transaction_id,p.paid_at,r.customer_account_id,r.guest_token_hash,r.payment_status,r.assigned_operator_id,r.service_key,r.reference as service_reference,s.name as service_name from cyber_private.service_payments p join cyber_private.service_requests r on r.id=p.request_id join cyber_private.service_catalogue s on s.service_key=r.service_key where p.reference=$1",[b.reference]);
     if(!q.rowCount)return fail(404,"PAYMENT_NOT_FOUND","Payment reference not found.");
     const p=q.rows[0];if(actor?p.customer_account_id!==actor:(!text(b.guestTrackingToken)||p.guest_token_hash!==hash(b.guestTrackingToken)))return fail(403,"PAYMENT_ACCESS_DENIED","You cannot verify this payment.");
-    if(p.status==="paid")return reply(200,{data:{verified:true,reference:b.reference},message:"Payment already verified."});
+    if(p.status==="paid"){const synced=await syncDepartmentPayment(p,p.provider_transaction_id,p.paid_at);if(!synced)return fail(503,"DEPARTMENT_PAYMENT_SYNC_PENDING","Payment is verified, but the HR service-payment ledger could not be updated yet. Retry verification shortly.");return reply(200,{data:{verified:true,reference:b.reference},message:"Payment already verified."});}
     const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYMENT_NOT_CONFIGURED","Payment verification is not configured yet.");
     const response=await fetchImpl("https://api.paystack.co/transaction/verify/"+encodeURIComponent(b.reference),{headers:{authorization:"Bearer "+secret}});
     const payload=await response.json().catch(()=>null),d=payload?.data;
     if(!response.ok||!payload?.status||!d)return fail(502,"PAYMENT_VERIFICATION_FAILED","Could not verify this payment right now.");
     if(d.status!=="success"||d.reference!==b.reference||Number(d.amount)!==Math.round(Number(p.amount)*100)||String(d.currency).toUpperCase()!==String(p.currency).trim())return fail(409,"PAYMENT_NOT_CONFIRMED","The payment has not been confirmed for the exact amount and currency.");
-    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.id,String(d.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.request_id]);await client.query("commit");return reply(200,{data:{verified:true,reference:b.reference},message:"Payment verified. The Cyber team can now proceed or release the paid deliverable."});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
+    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.id,String(d.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.request_id]);await client.query("commit");const synced=await syncDepartmentPayment(p,d.id,d.paid_at||d.transaction_date);if(!synced&&p.assigned_operator_id)return fail(503,"DEPARTMENT_PAYMENT_SYNC_PENDING","Payment is verified, but the HR service-payment ledger could not be updated yet. Retry verification shortly.");return reply(200,{data:{verified:true,reference:b.reference,departmentPaymentRecorded:synced},message:"Payment verified. The Cyber team can now proceed or release the paid deliverable."});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-paystack-webhook"&&req.method==="POST"){
     const secret=env.PAYSTACK_SECRET_KEY||"";if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Payment webhook verification is not configured.");
     const signature=req.headers?.get?.("x-paystack-signature")||"",expected=createHmac("sha512",secret).update(req.body||new Uint8Array()).digest("hex"),a=Buffer.from(signature),z=Buffer.from(expected);
     if(a.length!==z.length||!timingSafeEqual(a,z))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Invalid payment notification signature.");
     const event=bodyOf(req.body);if(event?.event!=="charge.success"||!text(event.data?.reference))return reply(200,{received:true,ignored:true});
-    const p=await pool.query("select id,request_id,amount,currency from cyber_private.service_payments where reference=$1",[event.data.reference]);if(!p.rowCount)return reply(200,{received:true,processed:false});
+    const p=await pool.query("select p.id,p.request_id,p.amount,p.currency,p.status,p.provider_transaction_id,p.paid_at,r.assigned_operator_id,r.service_key,r.reference as service_reference,r.customer_account_id,s.name as service_name from cyber_private.service_payments p join cyber_private.service_requests r on r.id=p.request_id join cyber_private.service_catalogue s on s.service_key=r.service_key where p.reference=$1",[event.data.reference]);if(!p.rowCount)return reply(200,{received:true,processed:false});
     if(event.data.status!=="success"||Number(event.data.amount)!==Math.round(Number(p.rows[0].amount)*100)||String(event.data.currency).toUpperCase()!==String(p.rows[0].currency).trim())return fail(409,"PAYMENT_MISMATCH","Payment webhook amount or currency did not match.");
-    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.rows[0].id,String(event.data.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.rows[0].request_id]);await client.query("commit");return reply(200,{received:true,processed:true});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
+    const client=await pool.connect();try{await client.query("begin");await client.query("update cyber_private.service_payments set status='paid',provider_transaction_id=$2,paid_at=now(),updated_at=now() where id=$1",[p.rows[0].id,String(event.data.id||"")]);await client.query("update cyber_private.service_requests set payment_status='paid',updated_at=now(),version=version+1 where id=$1",[p.rows[0].request_id]);await client.query("commit");const synced=await syncDepartmentPayment(p.rows[0],event.data.id,event.data.paid_at||event.data.transaction_date);if(!synced&&p.rows[0].assigned_operator_id)return fail(503,"DEPARTMENT_PAYMENT_SYNC_PENDING","Payment is verified, but the HR service-payment ledger could not be updated yet. Paystack may retry this notification.");return reply(200,{received:true,processed:true,departmentPaymentRecorded:synced});}catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
    }
    if(route.id==="hybrid-cyber-public-options"&&req.method==="GET"){
     const serviceKey=clean(new URLSearchParams(req.search||"").get("service"),64);
