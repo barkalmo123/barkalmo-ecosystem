@@ -12,7 +12,7 @@ test("integration readiness covers isolated product upstreams and real release b
  const rows=getIntegrationReadiness({BARKALMO_HR_DATABASE_URL:"postgres://hr",BARKALMO_HR_DATABASE_SSL_CA:"hr-ca",BARKALMO_WEBSITE_ASSET_SCANNER_URL:"https://scanner.example",BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN:"scanner-secret",BARKALMO_HR_MALWARE_SCAN_URL:"https://scanner.example",BARKALMO_HR_MALWARE_SCAN_KEY:"scanner-secret"});
  const byId=Object.fromEntries(rows.map(row=>[row.id,row]));
  assert.equal(byId["hr-database"].status,"configured");
- assert.equal(byId["hr-statutory-payroll"].status,"needs_configuration");
+ assert.equal(byId["hr-statutory-payroll"],undefined);
  assert.equal(byId["hr-private-documents"].status,"partial");
  assert.ok(byId["module-community"].missingKeys.includes("BARKALMO_MODULE_COMMUNITY_UPSTREAM"));
  assert.ok(byId["module-code-studio"].missingKeys.includes("BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM"));
