@@ -40,6 +40,13 @@ if(method==="POST"&&rulesetMatch){if(!payrollRules)return out(503,{error:{code:"
    }
    if(method==="GET"&&path==="/v1/hr/domain/self/attendance")return out(200,{data:{rows:await selfService.myAttendance({actor,from:p.get("from"),to:p.get("to")})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/payslips")return out(200,{data:{rows:await selfService.myPayslips({actor})}});
+   let payslipPublish=path.match(/^\/v1\/hr\/domain\/payroll\/drafts\/([A-Za-z0-9_-]+)\/payslips$/);
+   if(method==="POST"&&payslipPublish){
+    if(!payrollPreparation?.publishApprovedPayslips)return out(503,{error:{code:"PAYSLIP_PUBLISH_UNAVAILABLE",requestId:req.requestId}});
+    const b=await body(req.body);
+    if(Object.keys(b).some(k=>!["reason","expectedVersion"].includes(k))||typeof b.reason!=="string"||!b.reason.trim()||!Number.isSafeInteger(b.expectedVersion)||b.expectedVersion<1)return out(400,{error:{code:"INVALID_BODY",requestId:req.requestId}});
+    return out(200,{data:await payrollPreparation.publishApprovedPayslips({actor,payrollId:payslipPublish[1],...b})});
+   }
    if(method==="GET"&&path==="/v1/hr/domain/self/assets")return out(200,{data:{rows:await assets.myAssets({actor})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/leave-balance")return out(200,{data:{rows:await attendance.leaveBalance({actor})}});
    if(method==="GET"&&path==="/v1/hr/domain/self/workplace-requests")return out(200,{data:{requests:await selfService.myWorkplaceRequests({actor})}});
