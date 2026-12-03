@@ -32,3 +32,11 @@ Register `employeeOperationsRoutes` in the central gateway route bundle and comp
 
 The company defines all earnings, allowances, deductions, tax rules, employer costs, currency and effective dates. Rule drafts require a separate reviewer. The calculation engine has no built-in Kenya Government/KRA/NSSF/SHA or other jurisdiction-specific payroll rates. Ruleset management requires `hr:payroll:rules:manage`; approval requires `hr:payroll:rules:approve`.
 
+## Private employee document API
+
+- `POST /v1/hr/domain/documents/employees/:employeeId/upload` — create a short-lived upload ticket for a permitted document category.
+- `GET /v1/hr/domain/documents/employees/:employeeId` — list scoped document metadata only; raw files and storage keys are never returned.
+- `POST /v1/hr/domain/documents/:documentId/download` — issue a five-minute signed download URL only after the file is retrieved and receives a clean malware verdict.
+
+Allowed categories: identity, employment, education, contracts, performance, disciplinary, exit, onboarding, certifications and other. Only PDF and DOCX are accepted, up to 8 MB. Employee self-service and HR/department access use separate capabilities and trusted department scope. Every upload-ticket and download-ticket action is audited. A missing storage service-role credential or scanner blocks the operation.
+
