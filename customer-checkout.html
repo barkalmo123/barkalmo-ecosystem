@@ -13,7 +13,8 @@
 <script type="module">
 import "/src/auth/supabase-browser.js";
 import {createApiClient} from "/src/api/client.js";
-const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const defaultApiBase=window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin;
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||defaultApiBase,getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 let products=[],cart={},storefront=null,order=null;
 const $=s=>document.querySelector(s),fmt=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
 function notice(message){const n=document.querySelector("#checkoutNotice");if(n)n.textContent=message;else alert(message);}
