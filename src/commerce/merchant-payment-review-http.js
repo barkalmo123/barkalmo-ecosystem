@@ -25,6 +25,7 @@ export function createMerchantPaymentReviewDispatch({pool,idFactory=randomUUID}=
     const prior=await client.query("select payment_account_id,tenant_id,method,status,enabled,credentials_ciphertext from commerce.merchant_payment_accounts where payment_account_id=$1 for update",[match[1]]);
     const account=prior.rows[0];if(!account)fail("PAYMENT_ACCOUNT_NOT_FOUND","Merchant payment account not found.",404);
     let status=account.status,enabled=account.enabled,verifiedAt=null,verificationReference=null,verificationNotes=null;
+    if(action==="verify"&&account.method==="daraja_stk")fail("LEGACY_PROVIDER_DISABLED","Direct Daraja STK verification is disabled. Use the central Paystack integration.",409);
     if(action==="verify"){
      verificationReference=required(v.verificationReference,"Verification reference",160);
      verificationNotes=required(v.verificationNotes||reason,"Verification notes",1000);
