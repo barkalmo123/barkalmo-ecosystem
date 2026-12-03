@@ -12,9 +12,7 @@ const env={
  BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM:"https://studio.example",
  BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM:"https://studio-api.example",
  BARKALMO_MODULE_ORDERING_UPSTREAM:"https://ordering.example",
- BARKALMO_MODULE_FAMILY_UPSTREAM:"https://family.example",
  BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM:"https://investor.example",
- BARKALMO_MODULE_DATABASE_UPSTREAM:"https://database.example"
 };
 
 test("all published digital directory module paths resolve to a static page or named upstream",async()=>{
