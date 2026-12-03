@@ -239,5 +239,10 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
    dispatchers.hrEmployeeExit=createEmployeeExitDispatch({exitService});
   }
  }
- return Object.freeze({dispatchers:Object.freeze(dispatchers)});
+ const recordDepartmentServicePayment=async({employeeAccountId,providerReference,serviceKey,serviceName,sourceReference,amountMinor,currency,paidAt,customerAccountId=null,metadata={}}={})=>{
+  if(typeof employeeAccountId!=="string"||!employeeAccountId.trim())return Object.freeze({recorded:false,reason:"SERVICE_NOT_ASSIGNED_TO_EMPLOYEE"});
+  const payment=await departmentPayments.recordConfirmed({verifiedPayment:{verified:true,provider:"paystack",providerReference,serviceKey,serviceName,employeeAccountId,sourceReference,amountMinor,currency,paidAt,customerAccountId,metadata}});
+  return Object.freeze({recorded:true,payment});
+ };
+ return Object.freeze({dispatchers:Object.freeze(dispatchers),services:Object.freeze({recordDepartmentServicePayment})});
 }
