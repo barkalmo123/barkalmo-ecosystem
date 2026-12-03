@@ -21,7 +21,6 @@ function normalize(input){
  const out={name:input.name.trim(),currency:input.currency,effectiveFrom:input.effectiveFrom,effectiveTo:input.effectiveTo??null,notes:text(input.notes)?input.notes.trim().slice(0,1000):""};
  const seen=new Set();
  for(const [key,kind] of Object.entries(groups)){const rows=input[key]??[];if(!Array.isArray(rows)||rows.length>100)fail("INVALID_PAYROLL_RULESET","Payroll rule groups must be arrays of at most 100 rules.");out[key]=rows.map(r=>{const v=validateRule(r,kind);if(seen.has(v.code))fail("INVALID_PAYROLL_RULESET","Rule codes must be unique across a payroll ruleset.");seen.add(v.code);return v;});}
- if(!out.earningRules.length&&!out.deductionRules.length&&!out.taxRules.length&&!out.employerCostRules.length)fail("INVALID_PAYROLL_RULESET","Configure at least one company payroll rule.");
  return out;
 }
 function evaluate(rule,base){
