@@ -173,7 +173,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const records=createEmployeeRecordsWorkspace({employeeRepository:repositories.employeeRepository,lifecycleHistoryRepository:domainRepositories.lifecycleHistoryRepository,assetAssignmentRepository:domainRepositories.assignmentRepository,paymentStatusRepository:domainRepositories.paymentStatusRepository,departmentScopeResolver:scopeResolver,accessResolver,authorization,audit});
  const payrollInputs=createPayrollInputAdministration({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,attendanceRepository:domainRepositories.attendanceRepository,leaveRepository:domainRepositories.leaveRepository,paymentStatusRepository:domainRepositories.paymentStatusRepository,authorization,scopeResolver,audit});
  const auditRead=async({actor,limit=100})=>{if(!Number.isSafeInteger(limit)||limit<1||limit>500)throw Object.assign(new Error("Limit must be 1..500."),{code:"INVALID_LIMIT"});if(!await authorization({actor,permission:"hr:audit:read"}))throw Object.assign(new Error("Permission denied."),{code:"FORBIDDEN"});return repositories.auditRepository.list({limit});};
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,payrollRules,privateDocuments});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,payrollRules,privateDocuments,payrollPreparation});
  const departmentPaymentsRepository=createPostgresDepartmentServicePaymentsRepository({pool});
  const departmentPayments=createDepartmentServicePayments({
   repository:departmentPaymentsRepository,
@@ -182,7 +182,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   authorization,
   audit
  });
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,payrollRules,privateDocuments,departmentPayments});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,payrollRules,privateDocuments,departmentPayments,payrollPreparation});
  const departmentManagerOperations=createDepartmentManagerOperations({
   employeeRepository:repositories.employeeRepository,
   leaveRepository:domainRepositories.leaveRepository,
