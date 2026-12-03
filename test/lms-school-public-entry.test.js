@@ -15,9 +15,10 @@ test("LMS School public entry uses the unified Barkalmo directory for registrati
   assert.doesNotMatch(page,/https:\/\/lms-school\.onrender\.com/i);
   assert.doesNotMatch(page,/Integration is pending/);
 });
-test("LMS School central account sign-in uses the production Barkalmo account centre",()=>{
-  assert.match(portal,/https:\/\/barkalmo\.co\.ke\/account\.html/);
-  assert.match(sso,/https:\/\/barkalmo\.co\.ke\/account\.html/);
-  assert.doesNotMatch(portal,/barkalmo-ecosystem-preview\.onrender\.com/);
-  assert.doesNotMatch(sso,/barkalmo-ecosystem-preview\.onrender\.com/);
+test("LMS School central account sign-in stays on the current ecosystem origin",()=>{
+  assert.match(portal,/name="barkalmo-account-centre" content="\/account\.html"/);
+  assert.match(sso,/\|\|"\/account\.html"/);
+  assert.match(sso,/new URL\(accountCentre,window.location.origin\)/);
+  assert.doesNotMatch(portal,/barkalmo-ecosystem-api\.onrender\.com\/digital\/account\.html/);
+  assert.doesNotMatch(sso,/barkalmo-ecosystem-api\.onrender\.com\/digital\/account\.html/);
 });
