@@ -185,7 +185,8 @@ try {
  });
  server.on("upgrade",(req,socket,head)=>{if(!modulePathProxy.handleUpgrade(req,socket,head))socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");});
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
- server.listen(port,"0.0.0.0");
+ server.on("error",error=>{console.error("Ecosystem API server bind failed",{code:typeof error?.code==="string"?error.code:"UNKNOWN"});process.exit(1);});
+ server.listen(port,"0.0.0.0",()=>console.info("Barkalmo Ecosystem API listening",{port}));
  let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
  process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
 } catch(error) { await pool.end().catch(()=>{}); throw error; }
