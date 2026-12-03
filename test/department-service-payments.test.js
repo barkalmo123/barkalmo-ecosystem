@@ -15,3 +15,9 @@ test("head of department view is restricted to assigned departments and summariz
 test("department cannot request another department's payments",async()=>{const {service}=setup();await assert.rejects(()=>service.departmentDailyPayments({actor,departmentId:"d2"}),{code:"FORBIDDEN"});});
 test("finance/global scope can see all departments when authorized",async()=>{const {service}=setup({scope:{allDepartments:true,departmentIds:[]}});const r=await service.departmentDailyPayments({actor});assert.equal(r.payments.length,2);});
 test("missing payment permission is denied",async()=>{const {service}=setup({allowed:false});await assert.rejects(()=>service.myDailyPayments({actor}),{code:"FORBIDDEN"});});
+
+test("employee daily payments include verified services paid outside daytime hours",async()=>{
+ const {service}=setup({scope:{allDepartments:false,departmentIds:["d2"]},employee:{id:"e2",departmentId:"d2",status:"active"}});
+ const rows=await service.myDailyPayments({actor,from:"2026-12-02T00:00:00Z",to:"2026-12-02T23:59:59Z"});
+ assert.equal(rows.length,1);assert.equal(rows[0].paymentId,"p2");assert.equal(rows[0].paidAt,"2026-12-02T20:00:00Z");
+});
