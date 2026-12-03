@@ -18,7 +18,16 @@ export function createDepartmentServicePayments({repository,employeeResolver,dep
    const p=verifiedPayment;
    if(!p||p.verified!==true||!text(p.provider)||!text(p.providerReference)||!text(p.serviceKey)||!text(p.serviceName)||!text(p.departmentId)||!text(p.sourceReference)||!Number.isSafeInteger(p.amountMinor)||p.amountMinor<=0||!(/^[A-Z]{3}$/.test(p.currency||""))||!text(p.paidAt)||!Number.isFinite(Date.parse(p.paidAt)))fail("UNVERIFIED_PAYMENT","A complete provider-verified payment is required.");
    if(p.employeeId!==undefined&&p.employeeId!==null&&!text(p.employeeId))fail("INVALID_EMPLOYEE","Employee attribution is invalid.");
-   const row=await repository.insertConfirmed({provider:p.provider,providerReference:p.providerReference,serviceKey:p.serviceKey,serviceName:p.serviceName,departmentId:p.departmentId,employeeId:p.employeeId??null,customerAccountId:text(p.customerAccountId)?p.customerAccountId:null,amountMinor:p.amountMinor,currency:p.currency,paidAt:new Date(p.paidAt).toISOString(),sourceReference:p.sourceReference,metadata:p.metadata&&typeof p.metadata==="object"&&!Array.isArray(p.metadata)?p.metadata:{}});
+   let employee=null;
+   if(text(p.employeeAccountId)){
+    employee=await employeeResolver({accountId:p.employeeAccountId});
+    if(!employee||!text(employee.id)||!text(employee.departmentId)||!["active","on_leave","onboarding"].includes(employee.status))fail("EMPLOYEE_PROFILE_NOT_FOUND","The assigned service employee is not linked to an active HR profile.");
+    if(text(p.departmentId)&&p.departmentId!==employee.departmentId)fail("EMPLOYEE_DEPARTMENT_MISMATCH","The employee's HR department does not match the service assignment.");
+   }
+   const departmentId=employee?.departmentId??p.departmentId;
+   if(!text(departmentId))fail("INVALID_DEPARTMENT","A verified HR department assignment is required before recording this service payment.");
+   const employeeId=employee?.id??p.employeeId??null;
+   const row=await repository.insertConfirmed({provider:p.provider,providerReference:p.providerReference,serviceKey:p.serviceKey,serviceName:p.serviceName,departmentId,employeeId,customerAccountId:text(p.customerAccountId)?p.customerAccountId:null,amountMinor:p.amountMinor,currency:p.currency,paidAt:new Date(p.paidAt).toISOString(),sourceReference:p.sourceReference,metadata:p.metadata&&typeof p.metadata==="object"&&!Array.isArray(p.metadata)?p.metadata:{}});
    return safeRow(row);
   },
   async myDailyPayments({actor,from=null,to=null}={}){
