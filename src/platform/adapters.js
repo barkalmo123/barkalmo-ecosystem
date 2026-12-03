@@ -90,7 +90,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
- const builtInHrDispatchers=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
+ const builtInHrAdapter=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
+ const builtInHrDispatchers=builtInHrAdapter.dispatchers;
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
@@ -108,7 +109,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess});
+ const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess,recordDepartmentServicePayment:builtInHrAdapter.services?.recordDepartmentServicePayment});
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
