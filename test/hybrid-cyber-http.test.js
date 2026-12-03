@@ -1,3 +1,4 @@
+import {createHmac} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHybridCyberDispatch} from "../src/cyber/hybrid-cyber-http.js";
@@ -35,4 +36,29 @@ test("guest request application remains available when administrator pricing is 
  const d=createHybridCyberDispatch({pool:fixture(),resolveAccess:async()=>({capabilities:[]})});
  const r=await d({id:"hybrid-cyber-customer-create"},req(null,"POST","/api/hybrid-cyber/requests",{serviceId:"document-support",deliveryMode:"remote",summary:"Please format my CV",optionId:"option-document",customerName:"Test Customer",contactEmail:"test@example.com",contactPhone:"+254700000000"}));
  assert.equal(r.status,201);
+});
+
+test("verified Paystack Cyber payment is handed to HR only after the payment transaction commits",async()=>{
+ const order=[],events=[];
+ const payment={id:"pay-row",request_id:"request-1",amount:125,currency:"KES",status:"pending",provider_transaction_id:null,paid_at:null,customer_account_id:"acct-1",guest_token_hash:null,payment_status:"awaiting_payment",assigned_operator_id:"staff-account-1",service_key:"document-support",service_reference:"HC-123",service_name:"Document support"};
+ const pool={query:async(sql)=>{if(sql.includes("from cyber_private.service_payments p join cyber_private.service_requests"))return {rowCount:1,rows:[payment]};return {rowCount:0,rows:[]};},connect:async()=>({query:async(sql)=>{order.push(sql);return {rowCount:1,rows:[]};},release(){}})};
+ const d=createHybridCyberDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:"test-secret"},fetchImpl:async()=>({ok:true,json:async()=>({status:true,data:{status:"success",reference:"pay-ref",amount:12500,currency:"KES",id:778,paid_at:"2026-12-03T10:00:00Z"}})}),recordDepartmentServicePayment:async p=>{assert.ok(order.includes("commit"));events.push(p);return {recorded:true};}});
+ const r=await d({id:"hybrid-cyber-payment-verify"}, {...req({subject:"acct-1"},"POST","/api/hybrid-cyber/payments/verify",{reference:"pay-ref"})});
+ assert.equal(r.status,200);assert.equal(events.length,1);assert.equal(events[0].employeeAccountId,"staff-account-1");assert.equal(events[0].amountMinor,12500);assert.equal(events[0].serviceKey,"document-support");assert.equal(events[0].sourceReference,"hybrid-cyber:request-1");
+});
+test("Paystack Cyber webhook sync is retriable and only records provider-verified events",async()=>{
+ const secret="webhook-secret",raw=Buffer.from(JSON.stringify({event:"charge.success",data:{status:"success",reference:"pay-ref",amount:12500,currency:"KES",id:779,paid_at:"2026-12-03T10:05:00Z"}})),signature=createHmac("sha512",secret).update(raw).digest("hex");
+ const order=[],events=[];
+ const payment={id:"pay-row",request_id:"request-2",amount:125,currency:"KES",status:"pending",provider_transaction_id:null,paid_at:null,assigned_operator_id:"staff-account-2",service_key:"web-design",service_reference:"HC-456",customer_account_id:"acct-2",service_name:"Web design"};
+ const pool={query:async(sql)=>sql.includes("from cyber_private.service_payments p join cyber_private.service_requests")?{rowCount:1,rows:[payment]}:{rowCount:0,rows:[]},connect:async()=>({query:async(sql)=>{order.push(sql);return {rowCount:1,rows:[]};},release(){}})};
+ const d=createHybridCyberDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:secret},recordDepartmentServicePayment:async p=>{assert.ok(order.includes("commit"));events.push(p);return {recorded:true};}});
+ const r=await d({id:"hybrid-cyber-paystack-webhook"},{method:"POST",pathname:"/api/public/hybrid-cyber/paystack-webhook",identity:null,headers:new Headers({"x-paystack-signature":signature}),body:new Uint8Array(raw)});
+ assert.equal(r.status,200);assert.equal(events.length,1);assert.equal(events[0].employeeAccountId,"staff-account-2");assert.equal(events[0].providerReference,"779");
+});
+test("assigned Cyber payment reports retryable ledger sync failure instead of silently claiming it was recorded",async()=>{
+ const payment={id:"pay-row",request_id:"request-3",amount:125,currency:"KES",status:"pending",customer_account_id:"acct-3",guest_token_hash:null,payment_status:"awaiting_payment",assigned_operator_id:"staff-account-3",service_key:"document-support",service_reference:"HC-789",service_name:"Document support"};
+ const pool={query:async(sql)=>sql.includes("from cyber_private.service_payments p join cyber_private.service_requests")?{rowCount:1,rows:[payment]}:{rowCount:0,rows:[]},connect:async()=>({query:async()=>({rowCount:1,rows:[]}),release(){}})};
+ const d=createHybridCyberDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:"test-secret"},fetchImpl:async()=>({ok:true,json:async()=>({status:true,data:{status:"success",reference:"pay-ref",amount:12500,currency:"KES",id:778}})}),recordDepartmentServicePayment:async()=>({recorded:false})});
+ const r=await d({id:"hybrid-cyber-payment-verify"},req({subject:"acct-3"},"POST","/api/hybrid-cyber/payments/verify",{reference:"pay-ref"}));
+ assert.equal(r.status,503);assert.equal((await r.json()).error.code,"DEPARTMENT_PAYMENT_SYNC_PENDING");
 });
