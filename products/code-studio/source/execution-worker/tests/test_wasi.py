@@ -62,9 +62,9 @@ class WasiExecutionTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang"), "WASI SDK clang is not installed in this test environment")
     def test_c_program_receives_standard_input(self):
-        source = "\\n".join([
+        source = "\n".join([
             "#include <stdio.h>",
-            "int main(void) { char value[32] = {0}; if (!fgets(value, sizeof(value), stdin)) return 2; printf(\\"received:%s\\", value); return 0; }",
+            "int main(void) { char value[32] = {0}; if (!fgets(value, sizeof(value), stdin)) return 2; printf(\"received:%s\", value); return 0; }",
         ])
         result = _execute_c_family("c", source, "hello from stdin\n")
         self.assertEqual(result["status"], "completed", result["compile_output"] + result["message"])
@@ -72,7 +72,7 @@ class WasiExecutionTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("clang++"), "WASI SDK clang++ is not installed in this test environment")
     def test_cpp_program_compiles_and_runs(self):
-        source = "\\n".join(["#include <stdio.h>", "int main(void) { puts(\\"hello from C++\\"); return 0; }"])
+        source = "\n".join(["#include <stdio.h>", "int main(void) { puts(\"hello from C++\"); return 0; }"])
         result = _execute_c_family("cpp", source)
         self.assertEqual(result["status"], "completed", result["compile_output"] + result["message"])
         self.assertEqual(result["stdout"].strip(), "hello from C++")
