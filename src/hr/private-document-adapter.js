@@ -28,7 +28,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  const bouncerScanner=scannerUrl?.hostname==="api.usebouncer.dev"&&text(scannerKey)?createBouncerWebsiteAssetScanner({endpoint:scannerUrl.href,apiKey:scannerKey,objectStorage:{async createReadUrl({objectKey,expiresInSeconds=300}){const response=await fetchImpl(storageUrl.toString()+"/storage/v1/object/sign/"+encodeURIComponent(bucket)+"/"+encodedPath(objectKey),{method:"POST",headers:{apikey:serviceKey,authorization:"Bearer "+serviceKey,"content-type":"application/json"},body:JSON.stringify({expiresIn:expiresInSeconds}),signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error("Private HR file could not be signed for malware scanning.");const data=await response.json().catch(()=>null),signed=data?.signedURL||data?.signedUrl;if(!text(signed))throw new Error("Storage did not return a scanner read URL.");const url=new URL(signed,storageUrl);if(url.origin!==storageUrl.origin)throw new Error("Storage returned an untrusted scanner URL.");return {url:url.toString()};}},fetchImpl}):null;
  async function createUploadTicket({ownerId,onboardingId,filename,contentType,sizeBytes}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
-  if(!text(ownerId)||!safePath(onboardingId)||onboardingId.includes("/")||!text(filename)||filename.length>180||!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>MAX_BYTES)throw fail("INVALID_DOCUMENT_UPLOAD","Valid candidate, onboarding ID, filename and file size up to 10 MB are required.");
+  if(!text(ownerId)||!safePath(onboardingId)||onboardingId.includes("/")||!text(filename)||filename.length>180||!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>MAX_BYTES)throw fail("INVALID_DOCUMENT_UPLOAD","Valid owner, case ID, filename and file size up to 8 MB are required.");
   const ext=filename.split(".").pop().toLowerCase();
   const allowed=ext==="pdf"&&contentType==="application/pdf"||ext==="docx"&&contentType==="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   if(!allowed)throw fail("DOCUMENT_TYPE_NOT_ALLOWED","Only PDF and DOCX employment documents are accepted.");
@@ -56,7 +56,7 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
  }
  async function getPrivateFile({fileId,ownerId,onboardingId}={}){
   if(!configured)throw fail("DOCUMENT_STORAGE_NOT_CONFIGURED","Dedicated HR private storage and malware scanning are not configured.");
-  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/")||(text(onboardingId)&&!fileId.startsWith(ownerId+"/"+onboardingId+"/")))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified candidate and onboarding case.");
+  if(!text(ownerId)||!safePath(fileId)||!fileId.startsWith(ownerId+"/")||(text(onboardingId)&&!fileId.startsWith(ownerId+"/"+onboardingId+"/")))throw fail("DOCUMENT_NOT_SECURE","The private document path does not belong to this verified owner and case.");
   const ext=fileId.split(".").pop().toLowerCase();
   if(!["pdf","docx"].includes(ext))throw fail("DOCUMENT_TYPE_NOT_ALLOWED","Only PDF and DOCX employment documents are accepted.");
   let stored;
@@ -67,9 +67,9 @@ export function createPrivateHrDocumentAdapter({env=process.env,fetchImpl=fetch}
   }catch{throw fail("DOCUMENT_STORAGE_UNAVAILABLE","The private HR document could not be retrieved.");}
   if(!stored.ok)throw fail("DOCUMENT_STORAGE_UNAVAILABLE","The private HR document could not be retrieved.");
   const length=Number(stored.headers.get("content-length")||0);
-  if(length>MAX_BYTES)throw fail("DOCUMENT_TOO_LARGE","Employment documents must be 10 MB or smaller.");
+  if(length>MAX_BYTES)throw fail("DOCUMENT_TOO_LARGE","Employment documents must be 8 MB or smaller.");
   const bytes=new Uint8Array(await stored.arrayBuffer());
-  if(!bytes.length||bytes.length>MAX_BYTES)throw fail("DOCUMENT_TOO_LARGE","Employment documents must be non-empty and 10 MB or smaller.");
+  if(!bytes.length||bytes.length>MAX_BYTES)throw fail("DOCUMENT_TOO_LARGE","Employment documents must be non-empty and 8 MB or smaller.");
   const signature=ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))==="%PDF-":bytes[0]===0x50&&bytes[1]===0x4b&&bytes[2]===0x03&&bytes[3]===0x04;
   if(!signature)throw fail("DOCUMENT_CONTENT_INVALID","The uploaded file does not match its permitted document type.");
   if(bouncerScanner){
