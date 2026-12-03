@@ -4,12 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
-test("Data Analysis Classroom describes practical tool tracks and uses a real enquiry route", async () => {
+test("Data Analysis Classroom exposes published Academy tracks and an honest quote-first enquiry route", async () => {
   const html = await read("../public/services/data-analysis-classroom/index.html");
-  for (const term of ["R & statistics", "Python analytics", "Stata & SPSS", "Machine learning", "service=data-analysis-classroom"]) {
+  for (const term of ["R & statistics", "Python analytics", "Stata & SPSS", "Machine learning", "service=data-analysis-classroom", "data-analysis-r", "data-analysis-python", "data-analysis-stata", "data-analysis-spss", "machine-learning-r", "machine-learning-python", "Request a training quote", "/digital/academy/"]) {
     assert.ok(html.includes(term), "Missing classroom item: " + term);
   }
-  assert.match(html, /not yet activated|not yet being integrated/i);
+  assert.match(html, /Fees and cohort dates are confirmed individually/i);
+  assert.doesNotMatch(html, /enrolment.*not yet activated/i);
 });
 
 test("Cybersecurity service intake requires explicit authorization and a defined scope", async () => {
