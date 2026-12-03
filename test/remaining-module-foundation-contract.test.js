@@ -140,3 +140,16 @@ test("Merchant workspace and moderation consoles call the same-origin ecosystem 
   assert.ok(source.includes("window.location.origin"));
  }
 });
+
+test("Public marketplace, storefront and checkout use central auth with the unified API origin",async()=>{
+ const directory=await read("../business-eshops.html");
+ const checkout=await read("../customer-checkout.html");
+ const storefront=await read("../src/commerce/public-storefront.js");
+ assert.ok(directory.includes('/src/auth/supabase-browser.js'));
+ for(const source of [directory,checkout,storefront]){
+  assert.ok(source.includes("barkalmo-ecosystem-preview.onrender.com"));
+  assert.ok(source.includes("window.location.origin")||source.includes("location.origin"));
+ }
+ assert.ok(checkout.includes("/src/auth/supabase-browser.js"));
+ assert.ok(storefront.includes("/src/auth/supabase-browser.js"));
+});
