@@ -8,7 +8,7 @@ function setup({attendance="approved",leave="approved",role=true,departments=["d
   compensationRepository:{getEffectiveForEmployee:async()=>({baseGrossMinor:100000,currency:"KES"})},
   attendanceApprovalRepository:{getApprovedPayrollInput:async()=>({approvalStatus:attendance,approvalReference:"att-1"})},
   leaveRepository:{getPayrollImpact:async()=>({approvalStatus:leave,approvalReference:"leave-1"})},
-  payrollRepository:{createDraft:async x=>(calls.push(x),{id:"p1",status:"draft",version:1,...x}),get:async()=>({id:"p1",status:draftStatus,version:1,entries:[{departmentId:"d1"}]}),reviewDraft:async x=>x,submitForApproval:async x=>x},
+  payrollRepository:{createDraft:async x=>(calls.push(x),{id:"p1",status:"draft",version:1,...x}),get:async()=>({id:"p1",createdBy:"u1",status:draftStatus,version:1,entries:[{departmentId:"d1"}]}),reviewDraft:async x=>x,submitForApproval:async x=>x},
   companyPayrollCalculator:{calculate:async()=>({grossMinor:112000,deductionsMinor:12000,currency:"KES",deductionLines:[{code:"company-tax",amountMinor:12000}],earningLines:[{code:"allowance",amountMinor:12000}],employerCostLines:[],employerCostsMinor:0,calculationVersion:"company-rules-v1",companyRulesetId:"rules-1"})},
   authorization:async()=>role,scopeResolver:async()=>({allDepartments:false,departmentIds:departments}),audit:async()=>{},clock:()=>new Date("2026-11-25T09:00:00Z")
  });
@@ -19,3 +19,5 @@ test("blocks unapproved attendance",async()=>{const {svc}=setup({attendance:"pen
 test("blocks unapproved leave reconciliation",async()=>{const {svc}=setup({leave:"pending"});await assert.rejects(()=>svc.prepareDraft({actor:{accountId:"u1"},payPeriod:"2026-11",employeeIds:["e1"],reason:"test"}),{code:"LEAVE_NOT_RECONCILED"});});
 test("denies unauthorized payroll preparation",async()=>{const {svc}=setup({role:false});await assert.rejects(()=>svc.prepareDraft({actor:{accountId:"u1"},payPeriod:"2026-11",employeeIds:["e1"],reason:"test"}),{code:"FORBIDDEN"});});
 test("blocks finance submission when an approved draft contains another department",async()=>{const {svc}=setup({departments:["d2"],draftStatus:"approved"});await assert.rejects(()=>svc.submitApprovedDraft({actor:{accountId:"u1"},payrollId:"p1",reason:"Finance handoff",expectedVersion:1}),{code:"FORBIDDEN"});});
+
+test("preparer cannot review their own payroll draft; an independent reviewer can",async()=>{const {svc}=setup();await assert.rejects(()=>svc.reviewDraft({actor:{accountId:"u1"},payrollId:"p1",decision:"approved",reason:"Self approval",expectedVersion:1}),{code:"SELF_REVIEW_NOT_ALLOWED"});const reviewed=await svc.reviewDraft({actor:{accountId:"u2"},payrollId:"p1",decision:"approved",reason:"Independent review",expectedVersion:1});assert.equal(reviewed.reviewedBy,"u2");});
