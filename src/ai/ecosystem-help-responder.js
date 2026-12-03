@@ -81,7 +81,7 @@ export function createEcosystemHelpResponder(){
   if(!q)return response("Tell me what you need help with. I can guide you through Barkalmo's modules, courses, cyber services, website and e-commerce tools, careers, accounts and customer support.",helpLinks());
   if(/^(hi|hello|hey|good morning|good afternoon|good evening|habari|sasa)$/.test(q))
    return response("Hello! I'm the Barkalmo Help Assistant. I can explain our services, help you find the right module and guide you to the correct page. What would you like to do?",helpLinks());
-  if(/\b(all services|list services|what services|what does barkalmo offer|what can barkalmo do|all modules|show modules)\b/.test(q)){
+  if(/\b(show|list|browse|explore|all)\b.*\b(services|modules)\b|\b(services|modules)\b.*\b(show|list|browse|explore|all)\b|\bwhat services\b|\bwhat does barkalmo offer\b|\bwhat can barkalmo do\b/.test(q)){
    const groups=new Map();for(const row of moduleRows){const group=row.group||"Other services";if(!groups.has(group))groups.set(group,[]);groups.get(group).push(row);}
    const lines=[...groups.entries()].map(([group,rows])=>"**"+group+"**\n"+rows.map(row=>"• "+row.name+" — "+row.description).join("\n")).join("\n\n");
    return response("Here is the Barkalmo service directory, grouped by what each area does:\n\n"+lines,moduleRows.map(row=>({label:row.name,href:routeOf(row)})));
