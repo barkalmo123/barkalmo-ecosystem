@@ -1,8 +1,8 @@
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const money=v=>Number.isSafeInteger(v)&&v>=0&&v<=9_000_000_000_000;
-const date=v=>typeof v==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
-const period=v=>/^\\d{4}-(0[1-9]|1[0-2])$/.test(v??"");
+const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+const period=v=>/^\d{4}-(0[1-9]|1[0-2])$/.test(v??"");
 const RIGHTS=Object.freeze({manage:"hr:payroll:rules:manage",approve:"hr:payroll:rules:approve"});
 function validateRule(rule,kind){
  if(!rule||typeof rule!=="object"||!text(rule.code)||!text(rule.label)||!["fixed","percent_gross","progressive"].includes(rule.type))fail("INVALID_PAYROLL_RULE","Each payroll rule needs a code, label and supported calculation type.");
