@@ -10,9 +10,9 @@ test("LMS School public entry is a static page in the Vite public directory",()=
   assert.ok(fs.existsSync("public/services/lms-school/index.html"));
 });
 test("LMS School public entry uses the unified Barkalmo directory for registration and portal",()=>{
-  assert.match(page,/href="\\/digital\\/lms-school\\/school-onboarding\\.html"/);
-  assert.match(page,/href="\\/digital\\/lms-school\\/"/);
-  assert.doesNotMatch(page,/https:\\/\\/lms-school\\.onrender\\.com/i);
+  assert.match(page,/href="\/digital\/lms-school\/school-onboarding\\.html"/);
+  assert.match(page,/href="\/digital\/lms-school\/"/);
+  assert.doesNotMatch(page,/https:\/\/lms-school\\.onrender\\.com/i);
   assert.doesNotMatch(page,/Integration is pending/);
 });
 test("LMS School central account sign-in uses the production Barkalmo account centre",()=>{
