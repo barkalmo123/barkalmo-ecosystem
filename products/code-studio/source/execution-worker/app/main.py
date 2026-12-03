@@ -129,9 +129,21 @@ def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_pat
         exit_code = int(exc.code)
         status = "completed" if exit_code == 0 else "failed"
     except wasmtime.WasmtimeError as exc:
-        status = "failed"
-        exit_code = 1
-        message = str(exc)[:4000]
+        raw_message = str(exc)
+        marker = "Exited with i32 exit status "
+        guest_exit_code = getattr(exc, "code", None)
+        if not isinstance(guest_exit_code, int) and marker in raw_message:
+            try:
+                guest_exit_code = int(raw_message.split(marker, 1)[1].splitlines()[0].strip().split()[0])
+            except (TypeError, ValueError, IndexError):
+                guest_exit_code = None
+        if isinstance(guest_exit_code, int):
+            exit_code = guest_exit_code
+            status = "completed" if exit_code == 0 else "failed"
+        else:
+            status = "failed"
+            exit_code = 1
+            message = raw_message[:4000]
     except Exception as exc:
         status = "failed"
         exit_code = 1
