@@ -330,7 +330,8 @@
       "status": "connected",
       "path": "/digital/hr-workspace/",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/hr-workspace/"
     },
     {
       "id": "payroll",
@@ -340,7 +341,8 @@
       "status": "foundation",
       "path": "/digital/payroll/",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/payroll/"
     },
     {
       "id": "company-finance",
@@ -350,7 +352,8 @@
       "status": "foundation",
       "path": "/digital/company-finance/",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/company-finance/"
     },
     {
       "id": "admin-control-centre",
@@ -360,7 +363,8 @@
       "status": "foundation",
       "path": "/digital/admin-control-centre/",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-control-centre/"
     },
     {
       "id": "team-operations",
@@ -370,7 +374,8 @@
       "status": "foundation",
       "path": "/digital/team-operations/",
       "private": true,
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/team-operations/"
     },
     {
       "id": "barkalmo-database",
@@ -399,7 +404,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-accounts/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-accounts/"
     },
     {
       "id": "admin-permissions",
@@ -409,7 +415,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-permissions/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-permissions/"
     },
     {
       "id": "admin-audit",
@@ -419,7 +426,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-audit/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-audit/"
     },
     {
       "id": "admin-organization",
@@ -429,7 +437,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-organization/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-organization/"
     },
     {
       "id": "admin-employees",
@@ -439,7 +448,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-employees/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-employees/"
     },
     {
       "id": "admin-departments",
@@ -449,7 +459,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-departments/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-departments/"
     },
     {
       "id": "admin-employee-lifecycle",
@@ -459,7 +470,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-employee-lifecycle/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-employee-lifecycle/"
     },
     {
       "id": "admin-workforce",
@@ -469,7 +481,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/admin-workforce/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/admin-workforce/"
     },
     {
       "id": "employee-self-service",
@@ -479,7 +492,8 @@
       "status": "foundation",
       "private": true,
       "path": "/digital/employee-self-service/",
-      "keywords": []
+      "keywords": [],
+      "workspacePath": "/digital/employee-self-service/"
     }
   ],
   "statusLabels": {
