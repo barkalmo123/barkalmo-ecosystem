@@ -28,7 +28,6 @@ import {createCommercePaymentAdminDispatch} from "../commerce/commerce-payment-a
 import {createMerchantCommerceDispatch} from "../commerce/merchant-commerce-http.js";
 import {createMerchantPaymentSettingsDispatch} from "../commerce/merchant-payment-settings-http.js";
 import {createMerchantOnboardingDispatch} from "../commerce/merchant-onboarding-http.js";
-import {createDarajaStkPushDispatch} from "../commerce/daraja-stk-push-http.js";
 import {createMerchantFulfilmentDispatch} from "../commerce/merchant-fulfilment-http.js";
 import {createMerchantPaymentReviewDispatch} from "../commerce/merchant-payment-review-http.js";
 import {createCommerceCatalogueAdminDispatch} from "../commerce/commerce-catalogue-admin-http.js";
@@ -106,7 +105,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantCommerce=createMerchantCommerceDispatch({pool,env});
  const merchantPaymentSettings=createMerchantPaymentSettingsDispatch({pool,env});
  const merchantOnboarding=createMerchantOnboardingDispatch({pool});
- const merchantDarajaPayments=createDarajaStkPushDispatch({pool,env,fetchImpl});
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
@@ -176,5 +174,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantDarajaPayments,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
