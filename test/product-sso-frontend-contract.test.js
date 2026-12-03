@@ -45,7 +45,9 @@ test("Code Studio is registered in the Account Centre product sign-in flow",()=>
  const portal=readFileSync(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
  const sso=readFileSync(new URL("../src/auth/product-sso.js",import.meta.url),"utf8");
  assert.match(portal,/\["community-hub","lms-school","code-studio"\]/);
- assert.match(portal,/new URL\("\/api\/sso\/authorize",location\.origin\)/);
+ assert.match(portal,/VITE_BARKALMO_API_URL\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
+ assert.match(portal,/new URL\("\/api\/sso\/authorize",configuredApiBase\)/);
+ assert.doesNotMatch(portal,/new URL\("\/api\/sso\/authorize",location\.origin\)/);
  assert.match(sso,/"code-studio":"CODE_STUDIO"/);
 });
 
