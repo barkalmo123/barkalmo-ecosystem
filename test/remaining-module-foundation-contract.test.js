@@ -162,3 +162,10 @@ test("Academy catalogue only offers enrolment when the course is open",async()=>
  assert.ok(page.includes("location.origin"));
  assert.ok(page.includes("Enrolment is currently closed"));
 });
+
+test("Academy portal gives an enquiry path when enrollment is closed and uses the unified API",async()=>{
+ const source=await read("../src/academy/academy-portal.js");
+ assert.ok(source.includes("c.enrollmentOpen?"));
+ assert.ok(source.includes("Request course information"));
+ assert.ok(source.includes("window.location.origin"));
+});
