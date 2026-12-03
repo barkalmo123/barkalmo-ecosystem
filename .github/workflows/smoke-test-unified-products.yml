@@ -130,5 +130,11 @@ jobs:
           test -s /tmp/studio.js
           echo "PASS Code Studio JavaScript bundle is served under the same digital directory path"
 
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/api/runtime/engines" -o /tmp/studio-engines.json
-          node -e 'const d=require("/tmp/studio-engines.json"); if(!d.connected || !d.providers?.some(p=>p.id==="barkalmo"&&p.connected)) process.exit(1); console.log("PASS Code Studio path-proxied runtime discovery");'
+          runtime_code="$(curl -sS --max-time 30 -o /tmp/studio-runtime.json -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "https://barkalmo-ecosystem-api.onrender.com/api/code-studio/runtime/jobs" || true)"
+          if [ "$runtime_code" != "401" ]; then
+            echo "FAIL Code Studio execution gateway expected an unauthenticated 401, got $runtime_code"
+            cat /tmp/studio-runtime.json || true
+            exit 1
+          fi
+          grep -q 'AUTHENTICATION_REQUIRED' /tmp/studio-runtime.json
+          echo "PASS Code Studio execution gateway is mounted and rejects unauthenticated job requests"
