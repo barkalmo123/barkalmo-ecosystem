@@ -1,39 +1,79 @@
-# Phase 44 — Payroll Preparation and Workforce Cost Control
+# HR Payroll — Company-Configured Rules and Workforce Cost Control
 
-## Delivered foundation
-- Payroll preparation orchestrator using active employees, effective-dated compensation, approved attendance inputs and approved leave reconciliation.
-- Injected statutory calculator; no statutory rates or thresholds are hard-coded.
-- Draft review and submission gate with expected-version checks.
-- Department scope and audit requirements.
-- Route declarations, schema, tests and preview.
+## Payroll policy boundary
+
+Barkalmo payroll is an internal company-controlled workflow. It does not call, import, or depend on a Kenya Government payroll, KRA payroll engine, NSSF/SHA/Housing Levy calculator, or any other government payroll provider. No statutory rates, thresholds, reliefs or deductions are hard-coded.
+
+Super Admin defines the company’s own effective-dated rules, including:
+- Base compensation and effective dates per employee.
+- Earnings and allowances as fixed amounts or percentages.
+- Company-defined deductions and tax rules, including progressive brackets.
+- Employer-side costs and benefits.
+- Currency, effective period, rule labels, and policy notes.
+
+The company remains responsible for deciding which rules it adopts. A rule change is versioned, audited, and requires a different authorized reviewer from its creator before it becomes active. Only one active ruleset may cover a given currency and pay period.
+
+## Delivered code foundation
+
+- `src/hr/company-payroll-rules.js` provides the company-owned, effective-dated rules service and calculation engine.
+- Rule types supported: fixed minor-unit amount, percentage of gross, and progressive brackets.
+- The engine calculates earning lines, company deductions, company tax lines, employer cost lines, gross, deductions, net and calculation version.
+- Payroll preparation now calls this company rules engine. It no longer requires an employee tax profile tied to statutory assumptions.
+- Rulesets are stored in the existing dedicated HR database `hr_private.domain_records`; no new database or migration is introduced by this code change.
+- The authenticated HR domain API exposes Super Admin ruleset listing, draft creation, independent review and effective-ruleset lookup.
+- Payroll draft creation still requires active employment, effective compensation, approved attendance and approved leave reconciliation.
+- Draft review, submission for finance approval, department scoping and audit remain separate gates.
+- No payment is initiated by payroll preparation. Disbursement remains a separate finance/provider approval workflow.
+
+## Ruleset API
+
+- `GET /v1/hr/domain/payroll/rulesets?status=active|draft|returned|all`
+- `POST /v1/hr/domain/payroll/rulesets` — create a draft ruleset with an audit reason.
+- `POST /v1/hr/domain/payroll/rulesets/:rulesetId/review` — independently approve or return a draft with an expected version and reason.
+- `GET /v1/hr/domain/payroll/rulesets/effective?period=YYYY-MM&currency=KES` — inspect the single active ruleset for a period/currency.
+
+Required capabilities:
+- `hr:payroll:rules:manage` to list and create rulesets.
+- `hr:payroll:rules:approve` to approve or return rulesets.
+
+The central access-control system must grant these capabilities only to the intended Super Admin/payroll policy authorities. Do not assume that a UI role selector grants access.
 
 ## Payroll workflow
-1. HR/authorized payroll operator selects a pay period and employees.
-2. System requires active employment, effective compensation, approved attendance and approved leave impact.
-3. A versioned statutory calculator returns gross, deduction lines, total deductions, currency and calculation version.
-4. Draft is created; authorized reviewer approves or returns it with reason.
-5. Approved draft is submitted to the finance approval workflow.
-6. Payment remains a separate finance/provider operation; this service never transfers money.
-7. Provider-confirmed evidence is reconciled into payment status; payslips are released only under separate authorization.
 
-## Kenya statutory controls
-Do not deploy a live statutory calculator based on this prototype. Configure and independently verify effective-dated rules for PAYE, NSSF, Social Health Insurance Fund (SHIF), Affordable Housing Levy and any applicable reliefs, exemptions, caps, thresholds and employer contributions against current Kenya Revenue Authority, NSSF, SHA and other official requirements. Rules require effective dates, source references, test vectors, versioning and professional review. Payroll calculations must distinguish employee deductions from employer costs. Confirm treatment for casual/contract/part-time staff, benefits in kind, taxable allowances and retroactive adjustments.
+1. Super Admin creates the company ruleset and defines effective dates, earnings, deductions, tax rules and employer costs.
+2. A separate authorized reviewer checks and approves the ruleset.
+3. HR/payroll operator records effective compensation and confirms approved attendance and leave inputs.
+4. Payroll preparation calculates each employee using the one active company ruleset for the period and currency.
+5. Authorized reviewer approves or returns the versioned payroll draft.
+6. Approved payroll is submitted to finance approval.
+7. Finance/provider workflow performs any eventual payment only after its separate approval and provider verification.
+8. Provider-confirmed evidence is reconciled; payslips are released under separate authorization.
 
-## Workforce cost reporting
-Aggregate gross payroll, employer statutory costs, overtime, allowances and headcount by department and period. Apply finance/CEO/director authorization, suppress small groups where disclosure risk exists, and never expose individual amounts in employee/team views.
+## Calculation controls
 
-## Persistence and security requirements
-- Compensation records are encrypted and access-audited; effective dates cannot overlap without explicit supersession.
-- Attendance and leave inputs must be approved and immutable references retained in payroll.
-- Payroll draft creation, review, submission and payment evidence use atomic expectedVersion checks and append-only audit.
-- Separate preparer, reviewer and finance approver where company policy requires segregation of duties.
-- No employee salary, bank details, tax identifiers or deduction lines are sent to Careers, collaboration or general employee directory consumers.
-- All list queries enforce tenant and department scope in the database before pagination.
+- All amounts are integer minor units; percentage rates are basis points.
+- Progressive brackets must be ascending and end in one unlimited final bracket.
+- Rule codes must be unique within a ruleset.
+- Deductions cannot exceed gross pay.
+- Employer costs are reported separately and are not deducted from employee net pay.
+- Ruleset versions are recorded on each payroll entry for reproducibility.
+- A missing or ambiguous active ruleset blocks payroll preparation.
+- A ruleset creator cannot approve their own ruleset.
+- Overlapping active effective periods for the same currency are rejected.
 
-## Not yet production-connected
-Database adapters, statutory calculator implementation and verification, UI wiring, route mounting, payslip generation, payment provider, finance reconciliation, statutory filing, notifications and payroll tests/build execution remain outstanding. The preview uses illustrative sample values only.
+## Private employee documents
 
+HR documents remain in the separate HR Supabase project and private `hr-private-documents` bucket. They must not be copied into the central Ecosystem database or made publicly readable. The API issues short-lived upload/download tickets, checks owner/case paths, enforces PDF/DOCX type and size limits, validates file signatures, and requires a clean malware scan before download tickets are issued.
 
-## Department-scope enforcement hardening
+The private document adapter is fail-closed. Storage service-role credentials and scanner credentials must be configured on the HR API service before upload/download becomes available. No credential is committed to GitHub or copied into this chat.
 
-Payroll draft listing now passes the trusted department scope into the repository query before pagination, then applies a defensive response filter. Finance submission re-checks every draft entry against the submitter scope; an approved draft containing out-of-scope employees is rejected before handoff. Empty or malformed draft entry sets are not treated as in-scope for restricted users. These controls are covered by the payroll preparation tests and still require production database-adapter acceptance.
+## Still outstanding before production payroll
+
+- Verify the dedicated HR database has the expected `hr_private.domain_records` schema and the private bucket migration applied. This read-only check could not be completed with the connected database account; no migration was applied.
+- Grant the new rules capabilities to the intended Super Admin accounts through the central permissions workspace.
+- Run the Node test suite and deploy the new code; verify the ruleset endpoints with authenticated Super Admin sessions.
+- Confirm the dedicated HR storage service-role credential is set in Render and scanner credentials resolve successfully. The last observed API readiness state said the storage credential was absent.
+- Complete authenticated upload, scan, quarantine, access-denial and signed-download tests for employee records and onboarding documents.
+- Complete end-to-end payroll preparation, review, finance approval and provider-sandbox reconciliation before operational use.
+
+No real payroll was calculated, approved or paid by this implementation work.
