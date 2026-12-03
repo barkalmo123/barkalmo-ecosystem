@@ -27,8 +27,10 @@
 <footer class="foot"><div class="wrap">Barkalmo Business E-shops · Live catalogue from approved merchant storefronts. Checkout is subject to merchant policy and verified payment configuration.</div></footer>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="shopTitle"><div class="panel"><div class="panelhead"><div><div class="eyebrow">BUSINESS STOREFRONT PREVIEW</div><h2 id="shopTitle"></h2></div><button class="close" id="close" aria-label="Close">×</button></div><p id="shopDesc"></p><div class="meta"><span id="shopLocation"></span><span id="shopSlug"></span></div><div class="notice">Published merchant catalogue. Product availability and checkout are confirmed by the merchant backend.</div><h3>Shop products</h3><div class="shopitems" id="shopItems"></div></div></div>
 <script type="module">
+import "/src/auth/supabase-browser.js";
 import "./src/auth/supabase-browser.js";
-const API_BASE=window.BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com";
+const defaultApiBase=window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin;
+const API_BASE=window.BARKALMO_API_BASE_URL||defaultApiBase;
 const q=document.querySelector("#q"),cat=document.querySelector("#category"),sort=document.querySelector("#sort");
 const shopsNode=document.querySelector("#shops"),productsNode=document.querySelector("#products"),countNode=document.querySelector("#count");
 const money=(minor,currency="KES")=>new Intl.NumberFormat("en-KE",{style:"currency",currency}).format(Number(minor||0)/100);
