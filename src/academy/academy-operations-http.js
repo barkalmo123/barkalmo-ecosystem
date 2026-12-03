@@ -34,6 +34,17 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
     if(b.priceAmount!==undefined&&b.pricingStatus===undefined){if(b.priceAmount===null)return fail(400,"PRICING_STATUS_REQUIRED","Set pricing status when removing a fee.");}
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus==="quote_required")return fail(400,"PRICING_CONFLICT","A quote-required course cannot have a fixed fee.");
     if(b.tutorAccountId!==undefined&&!caps.includes("admin:academy:tutors:manage"))return fail(403,"FORBIDDEN","Tutor assignment requires Academy tutor-management permission.");
+    if(b.published===true||b.enrollmentOpen===true){
+     const readiness=await pool.query("select count(distinct m.id)::int as modules,count(distinct m.id) filter(where m.published)::int as published_modules,count(l.id)::int as lessons,count(l.id) filter(where l.published and jsonb_typeof(l.content)='object' and l.content<>'{}'::jsonb)::int as published_lessons from academy_private.courses c left join academy_private.course_modules m on m.course_id=c.id left join academy_private.lessons l on l.module_id=m.id where c.course_key=$1 group by c.id",[m[1]]);
+     const x=readiness.rows[0];
+     if(!x||x.modules===0||x.lessons===0||x.published_modules!==x.modules||x.published_lessons!==x.lessons)return fail(409,"COURSE_CONTENT_INCOMPLETE","Publish every course module and add reviewed, published lesson content before publishing the course or opening enrolment.");
+     if(b.enrollmentOpen===true){
+      const pricing=await pool.query("select pricing_mode from billing_private.service_pricing where service_key='academy.course.'||(select course_key from academy_private.courses where course_key=$1) and active=true",[m[1]]);
+      if(!pricing.rowCount||!["fixed","free","quote_required"].includes(pricing.rows[0].pricing_mode))return fail(409,"COURSE_PRICING_NOT_READY","Configure this course's Academy service pricing before opening enrolment.");
+      const current=await pool.query("select published from academy_private.courses where course_key=$1",[m[1]]);
+      if(b.published!==true&&!current.rows[0]?.published)return fail(409,"COURSE_NOT_PUBLISHED","Publish the course before opening enrolment.");
+     }
+    }
     if(b.priceAmount!==undefined&&b.priceAmount!==null&&b.pricingStatus===undefined)sets.push("pricing_status='fixed'");
     if(b.priceAmount===null&&b.pricingStatus===undefined)sets.push("pricing_status='quote_required'");
     sets.push("updated_at=now()");
@@ -64,12 +75,21 @@ export function createAcademyOperationsDispatch({pool,resolveAccess}={}){
    if(route.id==="academy-tutor-module-publish"&&req.method==="PATCH"){
     const m=/^\/api\/(?:admin|tutor)\/academy\/modules\/([0-9a-f-]{36})$/.exec(req.pathname||"");
     const b=body(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_MODULE_UPDATE","Provide a valid module publication state.");
+    if(b.published===true){
+     const readiness=await pool.query("select count(l.id)::int as lessons,count(l.id) filter(where l.published and jsonb_typeof(l.content)='object' and l.content<>'{}'::jsonb)::int as ready_lessons from academy_private.lessons l where l.module_id=$1",[m[1]]);
+     if(!readiness.rowCount||readiness.rows[0].lessons===0||readiness.rows[0].lessons!==readiness.rows[0].ready_lessons)return fail(409,"MODULE_CONTENT_INCOMPLETE","A module needs reviewed lesson content, and every lesson must be published, before the module can be published.");
+    }
     const q=await pool.query("update academy_private.course_modules cm set published=$2,updated_at=now() from academy_private.courses c where cm.course_id=c.id and cm.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning cm.id,cm.title,cm.published",[m[1],b.published,admin,actor]);
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"MODULE_NOT_FOUND","The module was not found or is not assigned to your account.");
    }
    if(route.id==="academy-tutor-lesson-publish"&&req.method==="PATCH"){
     const m=/^\/api\/(?:admin|tutor)\/academy\/lessons\/([0-9a-f-]{36})$/.exec(req.pathname||"");
     const b=body(req);if(!m||!UUID.test(m[1])||!b||typeof b.published!=="boolean")return fail(400,"INVALID_LESSON_UPDATE","Provide a valid lesson and publication state.");
+    if(b.published===true){
+     const content=await pool.query("select content from academy_private.lessons where id=$1",[m[1]]);
+     if(!content.rowCount)return fail(404,"LESSON_NOT_FOUND","The lesson was not found.");
+     if(!obj(content.rows[0].content)||Object.keys(content.rows[0].content).length===0)return fail(409,"LESSON_CONTENT_EMPTY","Add and review lesson content before publishing this lesson.");
+    }
     const q=await pool.query("update academy_private.lessons l set published=$2,updated_at=now() from academy_private.course_modules m,academy_private.courses c where l.module_id=m.id and m.course_id=c.id and l.id=$1 and ($3::boolean or c.tutor_account_id=$4) returning l.id,l.title,l.published",[m[1],b.published,admin,actor]);
     return q.rowCount?send(200,{data:q.rows[0]}):fail(404,"LESSON_NOT_FOUND","The lesson was not found or is not assigned to your account.");
    }
