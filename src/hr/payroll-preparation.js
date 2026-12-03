@@ -1,4 +1,4 @@
-/** Payroll preparation orchestration. Statutory rules and persistence are injected; no payment is initiated. */
+/** Payroll preparation orchestration. Company-owned rules and persistence are injected; no payment is initiated. */
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const txt=v=>typeof v==="string"&&v.trim().length>0;
 const minor=v=>Number.isSafeInteger(v)&&v>=0;
