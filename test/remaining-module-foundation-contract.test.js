@@ -90,6 +90,7 @@ test("LMS School landing page offers registration and an existing-school workspa
  const page=await read("../public/services/lms-school/index.html");
  assert.ok(page.includes('href="/digital/lms-school/school-onboarding.html"'));
  assert.ok(page.includes('href="/digital/lms-school/"'));
+ assert.match(page,/no school tenants are registered yet/i);
 });
 test("Community Hub landing page describes configured shared sign-in without removing local recovery",async()=>{
  const page=await read("../public/services/community-hub/index.html");
