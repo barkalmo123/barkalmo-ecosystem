@@ -9,7 +9,7 @@ Snapshot: 3 December 2026. This is an engineering readiness target, not a claim 
 - The smoke test verifies Community Hub and LMS health routes, Careers same-domain canonical routing, Code Studio assets, and the central Code Studio execution gateway's unauthenticated rejection behavior.
 - The platform test suite, ecosystem verification workflow, and expanded unified-directory smoke test passed on the latest main commit.
 - The central API readiness endpoint reports 188/203 dispatcher routes configured. The 15 missing dispatchers are the 11 Company Finance routes and 4 company-disbursement/provider-callback routes. Their adapters remain deliberately disabled until reviewed finance migrations 007, 031, 032 and 033 are applied. No production migration was applied as part of this update.
-- HR remains on its dedicated database. The HR schema is detected, but the statutory payroll calculator and HR private-document storage credential are not configured; these workflows remain fail-closed.
+- HR remains on its dedicated database. The HR schema is detected, but the company-owned payroll rules engine and scoped private employee document API are now implemented in code. Production remains gated on capability-catalogue migration, authenticated Super Admin acceptance, and the HR private-storage service-role credential; document workflows remain fail-closed until storage and scanner credentials are present.
 - The Community Hub Render Blueprint now specifies a free web service and the existing Supabase database connection. The Blueprint still requires its DATABASE_URL to be supplied from the existing Supabase project before the new service can be created. No separate Render database was added.
 - Do not interpret the successful HTTP 200 checks as confirmation that each workspace's CRUD, permissions, tenant isolation, notifications, storage, or payment workflows have passed end-to-end acceptance.
 
@@ -34,8 +34,8 @@ A directory link, navigation card, static preview, configured environment variab
 - Website Builder private media runtime reports storage and malware scanner configured.
 - Careers notification polling, commerce order notification polling and invitation delivery polling start.
 - Africa's Talking SMS and WhatsApp delivery are not configured.
-- HR payroll statutory calculator is not configured and correctly fails closed.
-- HR private document storage service-role credential is not configured. Scanner configuration is present, but private document operations remain unavailable.
+- Company-owned payroll rules engine is mounted; no government payroll calculator is used. Payroll remains blocked until an effective Super Admin-approved ruleset and the required capability grants are present.
+- Private employee document API is mounted with owner/department checks, private signed upload/download tickets, PDF/DOCX validation and malware-scan gate. HR private document storage service-role credential is not configured; private document operations remain unavailable until configured.
 - These startup observations verify configuration/initialization, not every provider's end-to-end delivery.
 
 ## Work completed in this workstream
@@ -52,8 +52,8 @@ A directory link, navigation card, static preview, configured environment variab
 |---|---|---|
 | Core Ecosystem API | Render live; central DB-backed adapters initialize | End-to-end route coverage and authenticated smoke checks per route |
 | HR / departments / workforce | Dedicated HR schema verified; workforce services and protected routes exist | Verify workforce API with a permitted HR session; complete position catalogue and approval flow acceptance |
-| Payroll | Preparation foundation exists | Kenya statutory calculator module, private payroll documents, accountant approval, payment evidence and reconciliations |
-| Employee documents | Scanner configured | HR storage service-role credential and private bucket policy verification |
+| Payroll | Company-owned rules engine and versioned approval workflow implemented | Super Admin capability grants, authenticated ruleset UI/acceptance, finance approval, payment evidence and reconciliation |
+| Employee documents | Scoped private employee document API and malware gate implemented | HR storage service-role credential, capability migration, bucket-policy verification and authenticated upload/download acceptance |
 | Barkalmo AI | Connector configured | Test chat, streaming, consent, quotas and each consuming module's authorization boundary |
 | Website Builder | Private S3-compatible storage and scanner configured | Test upload, scan/quarantine, project persistence, preview, publish and custom-domain workflow |
 | Code Studio | Separate Code Studio web/API and runtime worker services exist | Confirm central runtime URL/token, worker authentication, health, execution language matrix, ownership and WebSocket proxy tests |
