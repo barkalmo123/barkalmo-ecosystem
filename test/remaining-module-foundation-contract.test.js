@@ -111,3 +111,23 @@ test("E-commerce service exposes draft store building without promising unconfig
  assert.match(page,/Draft store-building is available/i);
  assert.match(page,/live checkout, tax, shipping, merchant settlement and public publishing remain gated/i);
 });
+
+test("Merchant onboarding is a real signed-in application without public demo review data",async()=>{
+ const page=await read("../merchant-onboarding.html");
+ const script=await read("../src/commerce/merchant-onboarding-live.js");
+ assert.ok(page.includes("Become a Barkalmo Merchant"));
+ assert.ok(page.includes('id="adminMode"'));
+ assert.doesNotMatch(page,/id="adminView"|Admin demo|Save draft/);
+ assert.ok(script.includes('../auth/supabase-browser.js'));
+ assert.ok(script.includes('window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"'));
+ assert.ok(script.includes('/v1/merchant/applications'));
+});
+test("E-shops and merchant portal expose the real merchant application and workspace routes",async()=>{
+ const directory=await read("../public/services/business-eshops/index.html");
+ const portal=await read("../public/services/merchant-portal/index.html");
+ for(const page of [directory,portal]){
+  assert.ok(page.includes('href="/merchant-onboarding.html"'));
+  assert.ok(page.includes('href="/digital/merchant-portal/"'));
+ }
+ assert.match(directory,/no approved public storefronts/i);
+});
