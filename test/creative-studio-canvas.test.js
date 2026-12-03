@@ -20,3 +20,13 @@ test("Creative Studio application letters support account-owned cloud save and r
  assert.match(main,/openStudioCloud\("letter"/);
  assert.match(main,/Saved letter snapshot is invalid/);
 });
+
+test("Creative Studio edited images can be saved and restored as account-owned snapshots",()=>{
+ assert.match(main,/id="image-cloud-save"/);
+ assert.match(main,/id="image-cloud-open"/);
+ assert.match(main,/saveStudioCloud\("image"/);
+ assert.match(main,/openStudioCloud\("image"/);
+ assert.match(main,/data:image\/webp/);
+ assert.match(main,/await apply\(data\)/);
+ assert.match(main,/full-resolution media-library storage is a separate integration still pending/i);
+});
