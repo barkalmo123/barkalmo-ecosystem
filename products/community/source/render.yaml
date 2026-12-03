@@ -1,10 +1,10 @@
-# Community Hub runs on Render free web service; persistent Community records remain in the existing Barkalmo Ecosystem Supabase project.
+# Barkalmo Community: existing free Render web service using the shared Supabase PostgreSQL project.
+# Community data is isolated in the private "community" schema.
 services:
   - type: web
     name: barkalmo-community
     runtime: node
     plan: free
-    region: singapore
     buildCommand: cd products/community/source && npm install --omit=dev && npm run check
     startCommand: cd products/community/source && npm start
     healthCheckPath: /healthz
@@ -13,7 +13,55 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: SSO_SECRET
+        sync: false
+      - key: BARKALMO_SSO_API_URL
+        value: https://barkalmo-ecosystem-api.onrender.com
+      - key: BARKALMO_SSO_CLIENT_SECRET
+        sync: false
+      - key: BARKALMO_SSO_REDIRECT_URI
+        value: https://barkalmo-ecosystem-api.onrender.com/digital/community-hub/auth/barkalmo/callback,https://ecosystem.barkalmo.co.ke/digital/community-hub/auth/barkalmo/callback,https://barkalmo-ecosystem-api.onrender.com/digital/community/auth/barkalmo/callback,https://ecosystem.barkalmo.co.ke/digital/community/auth/barkalmo/callback,https://community.barkalmo.co.ke/auth/barkalmo/callback
+      - key: BARKALMO_IDENTITY_SUPABASE_PUBLISHABLE_KEY
+        sync: false
       - key: BASE_URL
-        value: https://barkalmo-community.onrender.com
+        value: https://barkalmo-ecosystem-api.onrender.com/digital/community
+      - key: BARKALMO_AI_ENGINE_URL
+        value: https://barkalmo-ai-engine-k9tz.onrender.com
+      - key: BARKALMO_AI_APP_KEY
+        sync: false
+      - key: BARKALMO_AI_CONTEXT_SECRET
+        sync: false
       - key: SUPABASE_URL
-        value: https://vlmcfymcwzgzwwoedeoo.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: COMMUNITY_DOWNLOAD_BUCKET
+        value: barkalmo-community-downloads
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        value: barkalmo-community-files
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: SUPERADMIN_EMAILS
+        sync: false
+      - key: SUPERADMIN_EMAIL
+        sync: false
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_NAME
+        value: Barkalmo Community Agent
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_USERNAME
+        sync: false
+      - key: TURN_CREDENTIAL
+        sync: false
