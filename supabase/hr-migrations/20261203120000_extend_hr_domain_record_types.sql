@@ -1,6 +1,7 @@
 -- Barkalmo HR database only.
--- Extends the existing HR domain-record discriminator for records already used
--- by the company-owned payroll rules and employee payment-destination adapters.
+-- Extends the existing HR domain-record discriminator for record types already
+-- used by payroll, payment-destination, private-document, workplace-request,
+-- and team-work-item repositories.
 -- Apply ONLY to the separate Barkalmo HR Supabase project after explicit approval.
 -- Do not apply to the central Ecosystem identity/access database.
 
