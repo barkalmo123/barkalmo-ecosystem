@@ -19,8 +19,8 @@ async function continueAfterAuthentication(){
  if(!["community-hub","lms-school","code-studio"].includes(productId)||!redirectUri||!state||!/^[A-Za-z0-9_-]{43}$/.test(codeChallenge||"")||!/^[A-Za-z0-9_-]{16,128}$/.test(state)){notice("The product sign-in request is incomplete or invalid. Return to the product and try again.","error");return;}
  const token=await window.barkalmoAuth.getAccessToken();
  if(!token){notice("Your Barkalmo session has expired. Please sign in again.","error");return;}
- const configuredApiBase=String(import.meta.env?.VITE_BARKALMO_API_URL||"").trim();
- const authorizeUrl=configuredApiBase?new URL("/api/sso/authorize",configuredApiBase).href:new URL("/api/sso/authorize",location.origin).href;
+ const configuredApiBase=String(import.meta.env?.VITE_BARKALMO_API_URL||"https://barkalmo-ecosystem-api.onrender.com").trim();
+ const authorizeUrl=new URL("/api/sso/authorize",configuredApiBase).href;
  notice("Connecting securely to your product…");
  const response=await fetch(authorizeUrl,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({productId,redirectUri,codeChallenge,state})});
  const payload=await response.json().catch(()=>({}));
