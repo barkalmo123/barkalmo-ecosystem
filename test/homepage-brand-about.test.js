@@ -19,6 +19,10 @@ test("service carousel gives every public module its own image and direct servic
  assert.equal(publicRows.length,22);
  for(const row of publicRows)assert.ok(images.has(row.id),"missing service image for "+row.id);
  assert.equal(new Set(pairs.map(([,url])=>url)).size,publicRows.length,"service images must be unique");
+ const descriptionBlock=homepage.match(/const serviceDemoDescriptions=\{([\s\S]*?)\n  \};/)?.[1]||"";
+ const descriptions=[...descriptionBlock.matchAll(/"([^"]+)":"([^"]+)"/g)];
+ assert.equal(descriptions.length,publicRows.length,"every public module needs concise slide copy");
+ assert.ok(descriptions.every(([,copy])=>copy.length<=90),"slide descriptions should stay brief");
  assert.match(homepage,/setInterval\(\(\)=>\{slideIndex=\(slideIndex\+1\)%heroSlides\.length;paintSlide\(slideIndex\);\},8000\)/);
  assert.match(homepage,/id="bk-carousel-link"/);
  assert.match(homepage,/id="bk-carousel-cta"/);
