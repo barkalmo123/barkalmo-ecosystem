@@ -56,6 +56,7 @@ export default defineConfig({
         "hr-onboarding.html",
         "hr-payroll-inputs.html",
         "hr-company-payroll-rules.html",
+        "hr-private-documents.html",
         "hr-company-payroll-rules.html",
         "hr-payroll-tax-profile.html",
         "hr-payroll-tax-review.html",
