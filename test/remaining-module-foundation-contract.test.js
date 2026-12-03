@@ -55,10 +55,11 @@ test("Offline Company System remains separate from the experimental Barkalmo DB"
   assert.match(doc, /connector remains disabled/i);
 });
 
-test("LMS School remains distinct from Academy and links to real institution onboarding", async () => {
+test("LMS School remains distinct from Academy and links through the unified directory", async () => {
   const html = await read("../public/services/lms-school/index.html");
   assert.match(html, /distinct product/i);
   assert.ok(html.includes("service=lms-school"));
-  assert.match(html, /https:\/\/lms-school\.onrender\.com\/school-onboarding\.html/);
-  assert.match(html, /https:\/\/lms-school\.onrender\.com\//);
+  assert.match(html, /href="\/digital\/lms-school\/school-onboarding\.html"/);
+  assert.match(html, /href="\/digital\/lms-school\/"/);
+  assert.doesNotMatch(html, /https:\/\/lms-school\.onrender\.com/i);
 });
