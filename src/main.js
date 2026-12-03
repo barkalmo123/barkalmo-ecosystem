@@ -12,6 +12,8 @@ const app = document.querySelector("#app");
 const BARKALMO_API_BASE = "https://barkalmo-ecosystem-api.onrender.com";
 const state = { query: "", category: "all", courseQuery: "" };
 const publicModules=(ecosystemModules.modules??[]).filter(m=>!m.private&&m.publicPath);
+const moduleHref=path=>typeof path==="string"&&path.startsWith("/digital/")&&window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"?BARKALMO_API_BASE+path:path;
+const workspacePathFor=module=>module.workspacePath||module.publicPath;
 const moduleGroups=[...new Set(publicModules.map(m=>m.group||"Services"))];
 const showcaseIds=["hybrid-cyber","academy","code-studio","barkalmo-ai","community-hub","careers","website-builder","data-analytics"];
 const categories = [
@@ -69,7 +71,7 @@ function serviceCard(service) {
   return `<article class="platform-service-card">
     <div class="platform-card-top"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><span class="platform-status status-${safe(moduleForService(service)?.status ?? service.status ?? "planned")}">${safe(statusLabel(moduleForService(service)?.status ?? service.status))}</span></div>
     <h3>${safe(service.name)}</h3><p>${safe(service.description)}</p>
-    <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><a class="platform-link" href="${safe(previewFor(service)?.publicPath??"#services")}">Preview service ↗</a></div>
+    <div class="platform-card-bottom"><small>${safe(service.type ?? "Barkalmo service")}</small><a class="platform-link" href="${safe(moduleHref(moduleForService(service)?.workspacePath??previewFor(service)?.workspacePath??previewFor(service)?.publicPath??"#services"))}">Preview service ↗</a></div>
   </article>`;
 }
 function courseCard(course) {
@@ -79,12 +81,12 @@ function courseCard(course) {
 function showService(service) {
   const dialog = document.createElement("dialog");
   dialog.className = "platform-dialog";
-  const route = service.id === "hybrid-cyber" ? "/services/hybrid-cyber/" : service.id === "academy" ? "/academy.html" : service.id === "building-with-barkalmo" ? "/builder.html" : service.id === "ecommerce-builder" ? "/store-builder.html" : service.id === "portfolio-builder" ? "/portfolio-builder.html" : service.id === "business-eshops" ? "/business-eshops.html" : service.id === "customer-checkout" ? "/customer-checkout.html" : service.id === "merchant-portal" ? "/merchant-workspace.html" : service.id === "barkalmo-creative-studio" ? "/studio.html" : service.id === "careers" ? "/careers/" : service.id === "code-studio" ? "/code-studio/overview.html" : previewFor(service)?.publicPath ?? null;
+  const route = service.id === "customer-checkout" ? "/customer-checkout.html" : moduleForService(service)?.workspacePath ?? previewFor(service)?.workspacePath ?? previewFor(service)?.publicPath ?? null;
   dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><button class="platform-dialog-close" aria-label="Close">×</button></div>
   <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
   <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(moduleForService(service)?.status ?? service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required" : "May be optional"}</dd></div></dl>
   <div class="platform-dialog-note">${(moduleForService(service)?.status ?? service.status) === "live" ? "This module is marked live in the Ecosystem catalogue. Individual features may still depend on your account permissions and administrator configuration." : "This module is visible for discovery, but its complete customer journey has not yet passed the Ecosystem release checks. Contact Customer Care for availability updates."}</div>
-  ${route ? `<a class="platform-primary-button" href="${route}">${service.id === "academy" ? "Open Academy portal ↗" : "Open current preview ↗"}</a>` : '<span class="platform-muted">A connected access route is not configured yet.</span>'}`;
+  ${route ? `<a class="platform-primary-button" href="${moduleHref(route)}">${service.id === "academy" ? "Open Academy portal ↗" : "Open current preview ↗"}</a>` : '<span class="platform-muted">A connected access route is not configured yet.</span>'}`;
   app.append(dialog);
   dialog.querySelector(".platform-dialog-close").addEventListener("click",()=>dialog.close());
   dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close();});
@@ -103,7 +105,7 @@ function render() {
       <a class="platform-brand" href="#home" aria-label="Barkalmo home"><span class="platform-brand-mark"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo Digital Platform logo"></span><span>barkalmo<span>.</span></span></a>
       <button class="platform-menu-toggle" aria-expanded="false" aria-controls="platform-nav">☰ <span>Menu</span></button>
       <nav class="platform-nav" id="platform-nav" aria-label="Main navigation">
-        <a href="#home">Home</a><a href="/about-us/">About</a><div class="platform-nav-dropdown"><button class="platform-nav-dropdown-trigger" type="button" aria-expanded="false">All Modules ⌄</button><div class="platform-nav-dropdown-menu">${moduleGroups.map(group=>`<section><b>${safe(group)}</b>${publicModules.filter(m=>(m.group||"Services")===group).map(m=>`<a href="${safe(m.publicPath)}">${safe(m.name)} ↗</a>`).join("")}</section>`).join("")}</div></div>
+        <a href="#home">Home</a><a href="/about-us/">About</a><div class="platform-nav-dropdown"><button class="platform-nav-dropdown-trigger" type="button" aria-expanded="false">All Modules ⌄</button><div class="platform-nav-dropdown-menu">${moduleGroups.map(group=>`<section><b>${safe(group)}</b>${publicModules.filter(m=>(m.group||"Services")===group).map(m=>`<a href="${safe(moduleHref(workspacePathFor(m)))}">${safe(m.name)} ↗</a>`).join("")}</section>`).join("")}</div></div>
       </nav>
       <div class="platform-account-actions" id="platform-account-actions"><a class="platform-header-cta" href="/login.html">Sign in <span>↗</span></a></div>
     </header>
@@ -115,10 +117,10 @@ function render() {
       <section class="bk-experience-section" aria-labelledby="bk-experience-title">
         <div class="bk-experience-heading"><span class="platform-section-kicker">THE BARKALMO EXPERIENCE</span><h2 id="bk-experience-title">A little curiosity can take you <em>farther.</em></h2><p>Whether you are learning a new skill, growing a business or solving a digital challenge, there is a place to begin here.</p></div>
         <div class="bk-experience-path">
-          <article class="bk-experience-card bk-exp-learn"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-orbit"></span><span class="bk-exp-symbol">✦</span><i>01</i></div><span class="bk-exp-kicker">DISCOVER YOUR POTENTIAL</span><h3>Learn something new.</h3><p>Build practical skills with learning experiences designed to move you forward.</p><a href="/services/academy/">Start learning <b>↗</b></a></article>
-          <article class="bk-experience-card bk-exp-create"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-window"><i></i><i></i><i></i><b>your idea<span>_</span></b></span><i>02</i></div><span class="bk-exp-kicker">BRING IDEAS TO LIFE</span><h3>Create without limits.</h3><p>Build websites, digital products and creative work with tools that make ideas real.</p><a href="/builder.html">Start creating <b>↗</b></a></article>
-          <article class="bk-experience-card bk-exp-protect"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-shield">⬡<b>✓</b></span><i>03</i></div><span class="bk-exp-kicker">MOVE WITH CONFIDENCE</span><h3>Stay secure and supported.</h3><p>Find cyber services, digital assistance and helpful people when you need them.</p><a href="/services/hybrid-cyber/">Get support <b>↗</b></a></article>
-          <article class="bk-experience-card bk-exp-connect"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-nodes"><i></i><i></i><i></i><i></i><b>+</b></span><i>04</i></div><span class="bk-exp-kicker">GROW TOGETHER</span><h3>Connect to opportunity.</h3><p>Discover a community, career pathways and digital services for your next step.</p><a href="/careers/">Find your next step <b>↗</b></a></article>
+          <article class="bk-experience-card bk-exp-learn"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-orbit"></span><span class="bk-exp-symbol">✦</span><i>01</i></div><span class="bk-exp-kicker">DISCOVER YOUR POTENTIAL</span><h3>Learn something new.</h3><p>Build practical skills with learning experiences designed to move you forward.</p><a href="/digital/academy/">Start learning <b>↗</b></a></article>
+          <article class="bk-experience-card bk-exp-create"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-window"><i></i><i></i><i></i><b>your idea<span>_</span></b></span><i>02</i></div><span class="bk-exp-kicker">BRING IDEAS TO LIFE</span><h3>Create without limits.</h3><p>Build websites, digital products and creative work with tools that make ideas real.</p><a href="/digital/website-builder/">Start creating <b>↗</b></a></article>
+          <article class="bk-experience-card bk-exp-protect"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-shield">⬡<b>✓</b></span><i>03</i></div><span class="bk-exp-kicker">MOVE WITH CONFIDENCE</span><h3>Stay secure and supported.</h3><p>Find cyber services, digital assistance and helpful people when you need them.</p><a href="/digital/hybrid-cyber/">Get support <b>↗</b></a></article>
+          <article class="bk-experience-card bk-exp-connect"><div class="bk-exp-art" aria-hidden="true"><span class="bk-exp-nodes"><i></i><i></i><i></i><i></i><b>+</b></span><i>04</i></div><span class="bk-exp-kicker">GROW TOGETHER</span><h3>Connect to opportunity.</h3><p>Discover a community, career pathways and digital services for your next step.</p><a href="/digital/careers/">Find your next step <b>↗</b></a></article>
         </div>
         <div class="bk-experience-banner"><div><span>ONE ECOSYSTEM. MANY WAYS TO GROW.</span><h3>Your next big thing can start right here.</h3></div><a href="#explore-ecosystem">Find your starting point <b>↗</b></a><div class="bk-banner-spark" aria-hidden="true">✳</div></div>
       </section>
@@ -128,7 +130,7 @@ function render() {
       <div class="bk-footer-column"><b>EXPLORE</b><a href="#explore-ecosystem">Our ecosystem</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/portal.html">All modules</a></div>
       <div class="bk-footer-column"><b>COMPANY</b><a href="/about-us/">About Barkalmo</a><a href="/about-us/#team">Our team</a><a href="/about-us/#location">Address & location</a><a href="/customer-care.html">Contact us</a></div>
       <div class="bk-footer-column bk-footer-social-column"><b>LET'S CONNECT</b><p>Follow Barkalmo and keep up with what we are building.</p><div class="platform-footer-social" id="bk-footer-socials" aria-label="Social media links"><span class="bk-social-empty">Social links will appear here when configured by an administrator.</span></div></div></div>
-      <nav class="bk-footer-navline" aria-label="Barkalmo site links"><a href="#home">Home</a><a href="/about-us/">About</a><a href="#explore-ecosystem">All services</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/code-studio/overview.html">Code Studio</a><a href="/customer-care.html">Customer Care</a><a href="/login.html">Sign in</a></nav><div class="bk-footer-bottom"><span>© ${new Date().getFullYear()} Barkalmo. All rights reserved.</span><span>Built to learn, innovate and grow.</span><a href="/about-us/">About Us</a></div>
+      <nav class="bk-footer-navline" aria-label="Barkalmo site links"><a href="#home">Home</a><a href="/about-us/">About</a><a href="#explore-ecosystem">All services</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/digital/code-studio/">Code Studio</a><a href="/customer-care.html">Customer Care</a><a href="/login.html">Sign in</a></nav><div class="bk-footer-bottom"><span>© ${new Date().getFullYear()} Barkalmo. All rights reserved.</span><span>Built to learn, innovate and grow.</span><a href="/about-us/">About Us</a></div>
     </footer>
   </div>`;
   const dock=document.createElement("div");dock.className="bk-help-dock";
@@ -163,7 +165,7 @@ function render() {
   renderAccountActions();window.barkalmoAuth?.onAuthStateChange?.(()=>renderAccountActions());
 
   const appendMessage=(role,value)=>{const p=document.createElement("p");p.className="bk-help-message "+role;p.textContent=value;body.append(p);body.scrollTop=body.scrollHeight;return p;};
-  const appendHelpLinks=(node,links)=>{const valid=(Array.isArray(links)?links:[]).filter(link=>link&&typeof link.label==="string"&&typeof link.href==="string"&&link.href.startsWith("/")&&!link.href.startsWith("//"));if(!valid.length)return;const group=document.createElement("div");group.className="bk-help-answer-links";for(const item of valid){const anchor=document.createElement("a");anchor.href=item.href;anchor.textContent=item.label+" ↗";group.append(anchor);}node.append(group);body.scrollTop=body.scrollHeight;};
+  const appendHelpLinks=(node,links)=>{const valid=(Array.isArray(links)?links:[]).filter(link=>link&&typeof link.label==="string"&&typeof link.href==="string"&&link.href.startsWith("/")&&!link.href.startsWith("//"));if(!valid.length)return;const group=document.createElement("div");group.className="bk-help-answer-links";for(const item of valid){const anchor=document.createElement("a");anchor.href=moduleHref(item.href);anchor.textContent=item.label+" ↗";group.append(anchor);}node.append(group);body.scrollTop=body.scrollHeight;};
   const openPanel=()=>{panel.hidden=false;launcher.setAttribute("aria-expanded","true");dock.querySelector(".bk-help-nudge").classList.add("is-hidden");};
   launcher.addEventListener("click",()=>{if(panel.hidden)openPanel();else{panel.hidden=true;launcher.setAttribute("aria-expanded","false");}});
   dock.querySelector(".bk-help-head button").addEventListener("click",()=>{panel.hidden=true;launcher.setAttribute("aria-expanded","false");});
