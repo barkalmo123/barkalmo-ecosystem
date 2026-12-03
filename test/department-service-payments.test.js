@@ -21,3 +21,14 @@ test("employee daily payments include verified services paid outside daytime hou
  const rows=await service.myDailyPayments({actor,from:"2026-12-02T00:00:00Z",to:"2026-12-02T23:59:59Z"});
  assert.equal(rows.length,1);assert.equal(rows[0].paymentId,"p2");assert.equal(rows[0].paidAt,"2026-12-02T20:00:00Z");
 });
+
+test("verified service payment derives employee and department from the HR account mapping",async()=>{
+ const {service,rows}=setup({employee:{id:"employee-real",departmentId:"dept-real",status:"active"}});
+ const p=await service.recordConfirmed({verifiedPayment:{verified:true,provider:"paystack",providerReference:"txn-real",serviceKey:"cyber-doc",serviceName:"Document support",employeeAccountId:"assigned-account",sourceReference:"cyber:request-1",amountMinor:12500,currency:"KES",paidAt:"2026-12-03T08:00:00Z"}});
+ assert.equal(p.employeeId,"employee-real");assert.equal(p.departmentId,"dept-real");
+ assert.equal(rows.at(-1).employeeId,"employee-real");assert.equal(rows.at(-1).departmentId,"dept-real");
+});
+test("verified service payment rejects a conflicting department supplied alongside HR employee mapping",async()=>{
+ const {service}=setup({employee:{id:"employee-real",departmentId:"dept-real",status:"active"}});
+ await assert.rejects(()=>service.recordConfirmed({verifiedPayment:{verified:true,provider:"paystack",providerReference:"txn-conflict",serviceKey:"cyber-doc",serviceName:"Document support",employeeAccountId:"assigned-account",departmentId:"dept-other",sourceReference:"cyber:request-2",amountMinor:12500,currency:"KES",paidAt:"2026-12-03T08:00:00Z"}}),{code:"EMPLOYEE_DEPARTMENT_MISMATCH"});
+});
