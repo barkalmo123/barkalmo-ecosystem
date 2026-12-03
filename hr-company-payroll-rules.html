@@ -7,10 +7,10 @@
 <section class="panel"><h2>Create a company ruleset draft</h2><p class="muted">All amounts use currency minor units (for KES, cents). Percentage rates use basis points: 100 = 1%, 1000 = 10%. Progressive brackets must end with an unlimited bracket whose upToMinor is null.</p>
 <form class="form" id="rulesForm">
 <div class="grid"><label>Ruleset name<input name="name" required maxlength="100" placeholder="Barkalmo monthly payroll policy"></label><label>Currency<input name="currency" required maxlength="3" value="KES"></label><label>Effective from<input name="effectiveFrom" type="date" required></label><label>Effective to (optional)<input name="effectiveTo" type="date"></label></div>
-<label>Company earnings rules — JSON array<textarea name="earningRules">[]</textarea></label>
-<label>Company deductions — JSON array<textarea name="deductionRules">[]</textarea></label>
-<label>Company tax rules — JSON array<textarea name="taxRules">[]</textarea></label>
-<label>Employer costs — JSON array<textarea name="employerCostRules">[]</textarea></label>
+<label>Company earnings rules — JSON array<textarea name="earningRules" placeholder='[{"code":"housing","label":"Housing allowance","type":"fixed","amountMinor":150000}]'>[]</textarea></label>
+<label>Company deductions — JSON array<textarea name="deductionRules" placeholder='[{"code":"staff-welfare","label":"Staff welfare","type":"percent_gross","rateBps":100}]'>[]</textarea></label>
+<label>Company tax rules — JSON array<textarea name="taxRules" placeholder='[{"code":"company-tax","label":"Company-defined tax","type":"progressive","brackets":[{"upToMinor":100000,"rateBps":500},{"upToMinor":null,"rateBps":1000}]}]'>[]</textarea></label>
+<label>Employer costs — JSON array<textarea name="employerCostRules" placeholder='[{"code":"employer-benefit","label":"Employer benefit","type":"fixed","amountMinor":5000}]'>[]</textarea></label>
 <label>Policy notes<textarea name="notes" placeholder="Internal policy notes and rationale"></textarea></label>
 <label>Audit reason<input name="reason" required maxlength="500" placeholder="Why this policy is being created"></label>
 <button type="submit">Save ruleset draft</button></form><p id="saveMessage" class="muted" aria-live="polite"></p></section>
