@@ -12,9 +12,11 @@ This implementation adds the authorization-code broker used by first-party produ
 
 ## Configuration
 
-Current Render callback URIs:
-- Community Hub: `https://community.barkalmo.co.ke/auth/barkalmo/callback` and `https://barkalmo-community.onrender.com/auth/barkalmo/callback`.
-- LMS School: `https://lms-school.onrender.com/auth/barkalmo/callback`.
+Unified directory callback URIs:
+- Community Hub: `https://barkalmo-ecosystem-api.onrender.com/digital/community/auth/barkalmo/callback` and `https://barkalmo.co.ke/digital/community/auth/barkalmo/callback`.
+- LMS School: `https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/auth/barkalmo/callback` and `https://barkalmo.co.ke/digital/lms-school/auth/barkalmo/callback`.
+
+The API-host callbacks are the verified Render path. The `barkalmo.co.ke` callbacks are allowlisted for the final root-domain cutover. Product `BASE_URL` / `APP_URL` values should use the matching `/digital/community` and `/digital/lms-school` paths.
 
 Set these secrets/values on the central Ecosystem API service (never in browser builds):
 
