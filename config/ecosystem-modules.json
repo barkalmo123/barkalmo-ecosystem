@@ -38,8 +38,8 @@
       "id": "academy",
       "name": "Barkalmo Academy",
       "group": "Learning",
-      "description": "Professional courses, instructors, enrolment, learning materials, assessments and certificates.",
-      "status": "live",
+      "description": "Public course catalogue with 13 published course records. Learner enrolment remains closed until lesson content, assessments, activation/pricing configuration and end-to-end learner access are completed and verified.",
+      "status": "foundation",
       "publicPath": "/services/academy/",
       "keywords": [
         "online courses Kenya",
