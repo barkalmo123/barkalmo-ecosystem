@@ -378,16 +378,6 @@
       "workspacePath": "/digital/team-operations/"
     },
     {
-      "id": "barkalmo-database",
-      "name": "Barkalmo Database v1.0",
-      "group": "Platform Infrastructure",
-      "description": "Independent Barkalmo database product, integrated only through approved APIs; it is not merged into the ecosystem identity database.",
-      "status": "planned",
-      "private": true,
-      "keywords": [],
-      "path": "/digital/barkalmo-db/"
-    },
-    {
       "id": "offline-company-system",
       "name": "Offline Company System",
       "group": "Internal Operations",
