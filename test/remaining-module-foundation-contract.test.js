@@ -34,18 +34,24 @@ test("Investor Platform does not advertise an unapproved offer or collect funds"
   assert.ok(html.includes("service=investor-platform"));
 });
 
-test("Creative Studio CV drafts are explicitly saved and restored locally", async () => {
+test("Creative Studio CV drafts are explicitly saved and restored locally and the service page opens the workspace", async () => {
   const source = await read("../src/studio/main.js");
+  const page = await read("../public/services/creative-studio/index.html");
   assert.ok(source.includes("barkalmo.creative-studio.cv.v1"));
   assert.ok(source.includes('id="cv-save"'));
   assert.ok(source.includes('id="cv-restore"'));
+  assert.ok(source.includes('id="image-cloud-save"'));
+  assert.ok(source.includes('id="image-cloud-open"'));
+  assert.ok(page.includes('href="/digital/creative-studio/"'));
 });
 
-test("Portfolio Builder keeps HTML download locked pending a verified entitlement", async () => {
+test("Portfolio Builder keeps HTML download locked pending a verified entitlement and exposes its workspace entry", async () => {
   const html = await read("../portfolio-builder.html");
+  const page = await read("../public/services/portfolio-builder/index.html");
   assert.ok(html.includes('id="export" disabled'));
   assert.match(html, /HTML export is locked until your account has a verified paid entitlement/);
   assert.doesNotMatch(html, /createHTMLDocument/);
+  assert.ok(page.includes('href="/digital/portfolio-builder/"'));
 });
 
 test("Offline Company System remains separate from the experimental Barkalmo DB", async () => {
