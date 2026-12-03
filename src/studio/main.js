@@ -385,7 +385,7 @@ function renderImage(workspace) {
         if(quality>.4)quality=Math.max(.4,quality-.08);else scale*=.82;
       }
       if(!dataUrl.startsWith("data:image/webp,")||dataUrl.length>175000)throw new Error("This image is too detailed for the account snapshot limit. Use a smaller image or download the edited copy.");
-      const project=await saveStudioCloud("image",(state.imageName||"Edited image")+" · Barkalmo edit",{dataUrl,width:canvas.width,height:canvas.height,format:"image/webp"});
+      const project=await saveStudioCloud("image",(state.imageName||"Edited image")+" · Barkalmo edit",{name:state.imageName||"Edited image",dataUrl,width:canvas.width,height:canvas.height,format:"image/webp"});
       status.textContent="Saved privately to your Barkalmo account · version "+project.currentVersion+".";
     }catch(error){status.textContent=error.message||"Cloud image save failed.";}
     finally{button.disabled=!source;}
