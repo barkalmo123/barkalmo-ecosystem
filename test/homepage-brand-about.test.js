@@ -22,7 +22,8 @@ test("service carousel gives every public module its own image and direct servic
  assert.match(homepage,/setInterval\(\(\)=>\{slideIndex=\(slideIndex\+1\)%heroSlides\.length;paintSlide\(slideIndex\);\},8000\)/);
  assert.match(homepage,/id="bk-carousel-link"/);
  assert.match(homepage,/id="bk-carousel-cta"/);
- assert.match(homepage,/https:\/\/barkalmo-ecosystem-api\.onrender\.com\/api\/ai\/chat/);
+ assert.ok(homepage.includes("const BARKALMO_API_BASE = \"https://barkalmo-ecosystem-api.onrender.com\";"));
+ assert.ok(homepage.includes("fetch(`${BARKALMO_API_BASE}/api/ai/chat`"));
  assert.match(platform,/bk-carousel-progress i\{animation-duration:8s\}/);
 });
 test("home showcase honours reduced-motion preferences and pauses while users inspect a slide",()=>{
