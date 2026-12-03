@@ -16,7 +16,7 @@ export function createDepartmentServicePayments({repository,employeeResolver,dep
  return Object.freeze({
   async recordConfirmed({verifiedPayment}={}){
    const p=verifiedPayment;
-   if(!p||p.verified!==true||!text(p.provider)||!text(p.providerReference)||!text(p.serviceKey)||!text(p.serviceName)||!text(p.departmentId)||!text(p.sourceReference)||!Number.isSafeInteger(p.amountMinor)||p.amountMinor<=0||!(/^[A-Z]{3}$/.test(p.currency||""))||!text(p.paidAt)||!Number.isFinite(Date.parse(p.paidAt)))fail("UNVERIFIED_PAYMENT","A complete provider-verified payment is required.");
+   if(!p||p.verified!==true||!text(p.provider)||!text(p.providerReference)||!text(p.serviceKey)||!text(p.serviceName)||(!text(p.departmentId)&&!text(p.employeeAccountId))||!text(p.sourceReference)||!Number.isSafeInteger(p.amountMinor)||p.amountMinor<=0||!(/^[A-Z]{3}$/.test(p.currency||""))||!text(p.paidAt)||!Number.isFinite(Date.parse(p.paidAt)))fail("UNVERIFIED_PAYMENT","A complete provider-verified payment is required.");
    if(p.employeeId!==undefined&&p.employeeId!==null&&!text(p.employeeId))fail("INVALID_EMPLOYEE","Employee attribution is invalid.");
    let employee=null;
    if(text(p.employeeAccountId)){
