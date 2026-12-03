@@ -35,3 +35,14 @@ test("home showcase honours reduced-motion preferences and pauses while users in
  assert.match(homepage,/carousel\?\.addEventListener\("mouseenter",stopHeroRotation\)/);
  assert.match(homepage,/carousel\?\.addEventListener\("focusin",stopHeroRotation\)/);
 });
+
+test("All Modules menu opens unified workspace directories and preview links reach the API gateway",async()=>{
+ const homepage=await read("../src/main.js");
+ const config=JSON.parse(await read("../config/ecosystem-modules.json"));
+ const modules=config.modules.filter(module=>!module.private&&module.publicPath);
+ assert.ok(modules.every(module=>typeof module.workspacePath==="string"&&module.workspacePath.startsWith("/")));
+ assert.match(homepage,/workspacePathFor\(m\)/);
+ assert.match(homepage,/moduleHref\(workspacePathFor\(m\)\)/);
+ assert.match(homepage,/barkalmo-ecosystem-preview\.onrender\.com/);
+ assert.match(homepage,/BARKALMO_API_BASE\+path/);
+});
