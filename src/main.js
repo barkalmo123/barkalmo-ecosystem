@@ -196,9 +196,33 @@ function render() {
     "software-development":"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85",
     "professional-services":"https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=1400&q=85"
   };
+  const serviceDemoDescriptions={
+    "hybrid-cyber":"Request online or in-person cyber-centre and ICT support.",
+    "cybersecurity":"Build safer digital habits and request authorised security reviews.",
+    "academy":"Learn practical skills through courses, assessments and certificates.",
+    "lms-school":"Manage school learning, classes, records and assessments.",
+    "data-analysis-classroom":"Learn R, Python, SPSS, Stata and applied statistics.",
+    "code-studio":"Write, manage and run code in a dedicated workspace.",
+    "barkalmo-ai":"Get AI-powered help for research, writing and problem-solving.",
+    "community-hub":"Connect with groups and communities in one dedicated space.",
+    "careers":"Explore vacancies and manage your recruitment journey.",
+    "ordering":"Browse products, place orders and follow fulfilment.",
+    "investor-platform":"Explore investment opportunities and related applications.",
+    "website-builder":"Design, preview and publish your own website.",
+    "ecommerce-builder":"Set up an online store and manage products and orders.",
+    "portfolio-builder":"Create a professional portfolio and publish your work.",
+    "creative-studio":"Create CVs, letters and visual designs in one studio.",
+    "business-eshops":"Discover merchant storefronts and shop online.",
+    "merchant-portal":"Manage your shop, inventory, orders and settlements.",
+    "digital-marketing":"Plan digital campaigns, content and online growth.",
+    "data-analytics":"Turn data and research into clear insights and dashboards.",
+    "web-development":"Build responsive websites and web applications.",
+    "software-development":"Create custom software, integrations and workflows.",
+    "professional-services":"Request ICT support and professional technology services."
+  };
   const heroSlides=publicModules.map(module=>({
     id:module.id,category:(module.group||"BARKALMO SERVICE").toUpperCase(),name:module.name,
-    copy:module.description||"Explore this Barkalmo service and discover how it can help you.",
+    copy:serviceDemoDescriptions[module.id]||"Explore this Barkalmo service and discover how it can help you.",
     image:serviceDemoImages[module.id],alt:module.name+" — service activity",
     typed:"Explore "+module.name+" with Barkalmo.",href:module.publicPath
   })).filter(slide=>slide.image&&slide.href);
