@@ -1,6 +1,17 @@
 # Ecosystem 90% readiness workstream
 
-Snapshot: 2 December 2026. This is an engineering readiness target, not a claim that all services are production-ready.
+Snapshot: 3 December 2026. This is an engineering readiness target, not a claim that all services are production-ready.
+
+## Live verification update — 3 December 2026
+
+- The latest Render API and web deployments are live.
+- The unified-directory smoke test now checks all 28 in-scope connected/foundation module entry paths (the separate Family System remains outside Ecosystem scope). All checked paths returned HTTP 200; this verifies page delivery and routing only, not authenticated feature acceptance.
+- The smoke test verifies Community Hub and LMS health routes, Careers same-domain canonical routing, Code Studio assets, and the central Code Studio execution gateway's unauthenticated rejection behavior.
+- The platform test suite, ecosystem verification workflow, and expanded unified-directory smoke test passed on the latest main commit.
+- The central API readiness endpoint reports 188/203 dispatcher routes configured. The 15 missing dispatchers are the 11 Company Finance routes and 4 company-disbursement/provider-callback routes. Their adapters remain deliberately disabled until reviewed finance migrations 007, 031, 032 and 033 are applied. No production migration was applied as part of this update.
+- HR remains on its dedicated database. The HR schema is detected, but the statutory payroll calculator and HR private-document storage credential are not configured; these workflows remain fail-closed.
+- The Community Hub Render Blueprint now specifies a free web service and the existing Supabase database connection. The Blueprint still requires its DATABASE_URL to be supplied from the existing Supabase project before the new service can be created. No separate Render database was added.
+- Do not interpret the successful HTTP 200 checks as confirmation that each workspace's CRUD, permissions, tenant isolation, notifications, storage, or payment workflows have passed end-to-end acceptance.
 
 ## What 90% means
 
