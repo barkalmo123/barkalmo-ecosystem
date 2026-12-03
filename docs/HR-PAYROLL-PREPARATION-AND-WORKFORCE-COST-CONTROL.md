@@ -62,6 +62,10 @@ The central access-control system must grant these capabilities only to the inte
 - A ruleset creator cannot approve their own ruleset.
 - Overlapping active effective periods for the same currency are rejected.
 
+## HR database compatibility migration
+
+A read-only inspection of the separate Barkalmo HR project found that `hr_private.domain_records.domain_key` did not yet allow `company_payroll_ruleset`, although the company payroll rules repository writes that record type. The same check also omitted `employee_payment_destination`, which is used by the HR payment-destination repository. The additive HR-only migration `supabase/hr-migrations/20261203120000_extend_hr_domain_record_types.sql` preserves all existing allowed keys and adds these two types. It is committed but **not applied**. It must be reviewed and explicitly authorized before running against the separate Barkalmo HR project; it must never be applied to the central Ecosystem identity/access database.
+
 ## Private employee documents
 
 HR documents remain in the separate HR Supabase project and private `hr-private-documents` bucket. They must not be copied into the central Ecosystem database or made publicly readable. The API issues short-lived upload/download tickets, checks owner/case paths, enforces PDF/DOCX type and size limits, validates file signatures, and requires a clean malware scan before download tickets are issued.
