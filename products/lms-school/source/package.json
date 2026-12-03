@@ -4,7 +4,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check ai-providers.cjs && node --check tenant-management.cjs && node --check security.cjs && node --check exams.js && node --check public/api.js && node --check public/barkalmo-sso.js && node --test test/ai-providers.test.cjs && node --test test/ai-engine-contract.test.cjs test/tenant-payment-contract.test.cjs test/school-preview-contract.test.cjs"
+    "check": "node --check server.js && node --check ai-providers.cjs && node --check tenant-management.cjs && node --check security.cjs && node --check exams.js && node --check public/api.js && node --check public/barkalmo-sso.js && node --test test/ai-providers.test.cjs && node --test test/ai-engine-contract.test.cjs test/tenant-payment-contract.test.cjs test/school-preview-contract.test.cjs",
+    "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=18"
