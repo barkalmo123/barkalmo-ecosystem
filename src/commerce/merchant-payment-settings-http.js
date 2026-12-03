@@ -1,15 +1,9 @@
-import {randomUUID,createCipheriv,randomBytes} from "node:crypto";
+import {randomUUID} from "node:crypto";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:H});
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
 const text=(v,label,max=180)=>{if(typeof v!=="string"||!v.trim()||v.trim().length>max)fail("INVALID_INPUT",label+" is required.");return v.trim();};
 const parse=bytes=>{if(!(bytes instanceof Uint8Array))fail("INVALID_JSON","A JSON body is required.");try{const v=JSON.parse(new TextDecoder().decode(bytes));if(!v||typeof v!=="object"||Array.isArray(v))throw 0;return v;}catch{fail("INVALID_JSON","The body must be a JSON object.");}};
-function encrypt(value,keyText){
- if(typeof keyText!=="string"||!/^[a-f0-9]{64}$/i.test(keyText))fail("CREDENTIAL_ENCRYPTION_UNAVAILABLE","Secure merchant credential storage is not configured.",503);
- const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",Buffer.from(keyText,"hex"),iv);
- const ciphertext=Buffer.concat([cipher.update(JSON.stringify(value),"utf8"),cipher.final()]);
- return {ciphertext:ciphertext.toString("base64"),iv:iv.toString("base64"),tag:cipher.getAuthTag().toString("base64"),keyVersion:1};
-}
 export function createMerchantPaymentSettingsDispatch({pool,env=process.env,idFactory=randomUUID}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL pool is required.");
  return async function dispatch(route,request){
