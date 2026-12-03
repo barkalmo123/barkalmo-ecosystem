@@ -1,5 +1,4 @@
-# Community Hub web service only. Its durable records stay in the existing Barkalmo Ecosystem Supabase project.
-# The database URL is supplied from the existing Supabase project in the Render service environment.
+# Community Hub runs on Render free web service; persistent Community records remain in the existing Barkalmo Ecosystem Supabase project.
 services:
   - type: web
     name: barkalmo-community
@@ -18,17 +17,3 @@ services:
         value: https://barkalmo-community.onrender.com
       - key: SUPABASE_URL
         value: https://vlmcfymcwzgzwwoedeoo.supabase.co
-      - key: BARKALMO_SSO_API_URL
-        value: https://barkalmo-ecosystem-api.onrender.com
-      - key: BARKALMO_SSO_REDIRECT_URI
-        value: https://barkalmo-community.onrender.com/auth/barkalmo/callback
-      - key: BARKALMO_SSO_CLIENT_SECRET
-        sync: false
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
-      - key: BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN
-        sync: false
-      - key: RESEND_API_KEY
-        sync: false
-      - key: MAIL_FROM
-        sync: false
