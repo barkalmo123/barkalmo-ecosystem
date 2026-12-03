@@ -109,7 +109,7 @@ function render() {
     <main>
       <section class="platform-hero platform-home-only bk-hero-showcase" id="home">
         <div class="bk-hero-copy"><span class="platform-eyebrow"><i></i> LEARN · INNOVATE · HYBRID CYBER SERVICES</span><h1 id="bk-hero-title">One ecosystem.<br><em>Many possibilities.</em></h1><p id="bk-hero-description">Discover practical learning, digital tools, cyber services and technology solutions built to help people and organisations move forward.</p><div class="bk-hero-typed-line"><span id="bk-hero-typed">Explore Barkalmo services</span><i aria-hidden="true"></i></div><div class="platform-hero-actions"><a class="platform-primary-button" href="#explore-ecosystem">Explore the ecosystem ↗</a><a class="platform-secondary-link" href="/about-us/">Discover Barkalmo</a></div></div>
-        <div class="bk-service-carousel" aria-label="Barkalmo service showcase"><div class="bk-carousel-image-wrap"><img id="bk-carousel-image" src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=85" alt="Digital services and technology demonstration"><div class="bk-carousel-shade"></div><div class="bk-carousel-caption"><span id="bk-carousel-category">DIGITAL SOLUTIONS</span><h2 id="bk-carousel-name">Build with Barkalmo</h2><p id="bk-carousel-copy">Tools and services that turn ideas into practical digital experiences.</p></div><div class="bk-carousel-progress"><i></i></div></div><div class="bk-carousel-counter"><b id="bk-carousel-current">01</b><span>/</span><span id="bk-carousel-total">08</span><span class="bk-carousel-hint">A new Barkalmo service every 3 seconds</span></div></div>
+        <div class="bk-service-carousel" aria-label="Barkalmo service showcase"><div class="bk-carousel-image-wrap"><img id="bk-carousel-image" src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1200&q=85" alt="Digital services and technology demonstration"><div class="bk-carousel-shade"></div><a id="bk-carousel-link" class="bk-carousel-link" href="/services/hybrid-cyber/" aria-label="Explore the featured Barkalmo service"></a><div class="bk-carousel-caption"><span id="bk-carousel-category">DIGITAL SOLUTIONS</span><h2 id="bk-carousel-name">Build with Barkalmo</h2><p id="bk-carousel-copy">Tools and services that turn ideas into practical digital experiences.</p><a id="bk-carousel-cta" href="/services/hybrid-cyber/">Explore this service <b>↗</b></a></div><div class="bk-carousel-progress"><i></i></div></div><div class="bk-carousel-counter"><b id="bk-carousel-current">01</b><span>/</span><span id="bk-carousel-total">08</span><span class="bk-carousel-hint">A new service spotlight every 8 seconds</span></div></div>
       </section>
       <section class="bk-experience-section" aria-labelledby="bk-experience-title">
         <div class="bk-experience-heading"><span class="platform-section-kicker">THE BARKALMO EXPERIENCE</span><h2 id="bk-experience-title">A little curiosity can take you <em>farther.</em></h2><p>Whether you are learning a new skill, growing a business or solving a digital challenge, there is a place to begin here.</p></div>
@@ -171,26 +171,76 @@ function render() {
   contact.addEventListener("submit",async e=>{e.preventDefault();const values=Object.fromEntries(new FormData(contact).entries());if(!values.contactConsent)return;if(!values.email&&!values.phone){appendMessage("assistant","Please provide either an email address or a phone number so Customer Care can respond.");return;}const button=contact.querySelector("button");button.disabled=true;try{const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/api/customer-care/cases",{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify({customerName:values.customerName,email:values.email,phone:values.phone,moduleKey:"general",category:values.officialClarification?"help_assistant_official_clarification":"help_assistant_handoff",channel:"help_assistant",subject:values.subject,message:values.message}),cache:"no-store"});const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||"Customer Care could not receive the enquiry.");appendMessage("assistant","Your enquiry has been sent to Barkalmo Customer Care. Our team will connect with you as soon as possible. Reference: "+payload.data.reference);contact.reset();contact.hidden=true;}catch(error){appendMessage("assistant",error.message||"Your enquiry could not be sent. Please use the Customer Care page.");}finally{button.disabled=false;}});
   let drag=null;const head=dock.querySelector(".bk-help-head");head.addEventListener("pointerdown",e=>{if(e.target.closest("button"))return;drag={x:e.clientX-dock.offsetLeft,y:e.clientY-dock.offsetTop};head.setPointerCapture(e.pointerId);});head.addEventListener("pointermove",e=>{if(!drag)return;dock.style.left=Math.max(8,Math.min(innerWidth-dock.offsetWidth-8,e.clientX-drag.x))+"px";dock.style.top=Math.max(8,Math.min(innerHeight-dock.offsetHeight-8,e.clientY-drag.y))+"px";dock.style.right="auto";dock.style.bottom="auto";});head.addEventListener("pointerup",()=>drag=null);
   const serviceDemoImages={
-    "barkalmo-ai":"https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1400&q=85",
+    "hybrid-cyber":"https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1400&q=85",
+    "cybersecurity":"https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1400&q=85",
     "academy":"https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1400&q=85",
     "lms-school":"https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1400&q=85",
-    "hybrid-cyber":"https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1400&q=85",
-    "cybersecurity":"https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1400&q=85",
-    "website-builder":"https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?auto=format&fit=crop&w=1400&q=85",
-    "ecommerce-builder":"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=85",
-    "business-eshops":"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=85",
+    "data-analysis-classroom":"https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1400&q=85",
     "code-studio":"https://images.unsplash.com/photo-1461749280684-dccba630e2f6?auto=format&fit=crop&w=1400&q=85",
-    "data-analytics":"https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=85",
-    "creative-studio":"https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=1400&q=85",
+    "barkalmo-ai":"https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1400&q=85",
     "community-hub":"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85",
-    "careers":"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=85"
+    "careers":"https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1400&q=85",
+    "ordering":"https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1400&q=85",
+    "investor-platform":"https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=85",
+    "website-builder":"https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?auto=format&fit=crop&w=1400&q=85",
+    "ecommerce-builder":"https://images.unsplash.com/photo-1556740749-887f6717d7e4?auto=format&fit=crop&w=1400&q=85",
+    "portfolio-builder":"https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1400&q=85",
+    "creative-studio":"https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=1400&q=85",
+    "business-eshops":"https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1400&q=85",
+    "merchant-portal":"https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1400&q=85",
+    "digital-marketing":"https://images.unsplash.com/photo-1533750349088-cd871a92f312?auto=format&fit=crop&w=1400&q=85",
+    "data-analytics":"https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1400&q=85",
+    "web-development":"https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1400&q=85",
+    "software-development":"https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1400&q=85",
+    "professional-services":"https://images.unsplash.com/photo-1521791136064-7986c2920216?auto=format&fit=crop&w=1400&q=85"
   };
-  const heroSlides=publicModules.map(module=>({category:(module.group||"BARKALMO SERVICE").toUpperCase(),name:module.name,copy:module.description||"Explore this Barkalmo service and discover how it can help you.",image:serviceDemoImages[module.id]||"https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1400&q=85",alt:module.name+" service demonstration",typed:"Explore "+module.name+" with Barkalmo."}));
-  let slideIndex=0;
-  let heroTypingTimer;const typeHeroText=(value)=>{window.clearInterval(heroTypingTimer);const target=app.querySelector("#bk-hero-typed");if(!target)return;target.textContent="";let position=0;heroTypingTimer=window.setInterval(()=>{target.textContent=value.slice(0,++position);if(position>=value.length)window.clearInterval(heroTypingTimer);},42);};
-  const paintSlide=()=>{const slide=heroSlides[slideIndex],image=app.querySelector("#bk-carousel-image");if(!image)return;image.classList.add("is-changing");window.setTimeout(()=>{image.src=slide.image;image.alt=slide.alt;app.querySelector("#bk-carousel-category").textContent=slide.category;app.querySelector("#bk-carousel-name").textContent=slide.name;app.querySelector("#bk-carousel-copy").textContent=slide.copy;typeHeroText(slide.typed);app.querySelector("#bk-carousel-current").textContent=String(slideIndex+1).padStart(2,"0");image.classList.remove("is-changing");},220);};
-  app.querySelector("#bk-carousel-total").textContent=String(heroSlides.length).padStart(2,"0");paintSlide();
-  window.setInterval(()=>{slideIndex=(slideIndex+1)%heroSlides.length;paintSlide();},3000);
+  const heroSlides=publicModules.map(module=>({
+    id:module.id,category:(module.group||"BARKALMO SERVICE").toUpperCase(),name:module.name,
+    copy:module.description||"Explore this Barkalmo service and discover how it can help you.",
+    image:serviceDemoImages[module.id],alt:module.name+" — service activity",
+    typed:"Explore "+module.name+" with Barkalmo.",href:module.publicPath
+  })).filter(slide=>slide.image&&slide.href);
+  let slideIndex=0,heroTypingTimer=null,heroAdvanceTimer=null;
+  const reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
+  const typeHeroText=(value)=>{
+    window.clearInterval(heroTypingTimer);const target=app.querySelector("#bk-hero-typed");if(!target)return;
+    if(reducedMotion){target.textContent=value;return;}
+    target.textContent="";let position=0;heroTypingTimer=window.setInterval(()=>{target.textContent=value.slice(0,++position);if(position>=value.length)window.clearInterval(heroTypingTimer);},34);
+  };
+  const paintSlide=(nextIndex,initial=false)=>{
+    const slide=heroSlides[nextIndex],image=app.querySelector("#bk-carousel-image");if(!slide||!image)return;
+    const apply=()=>{
+      image.src=slide.image;image.alt=slide.alt;
+      app.querySelector("#bk-carousel-category").textContent=slide.category;
+      app.querySelector("#bk-carousel-name").textContent=slide.name;
+      app.querySelector("#bk-carousel-copy").textContent=slide.copy;
+      const link=app.querySelector("#bk-carousel-link"),cta=app.querySelector("#bk-carousel-cta");
+      link.href=slide.href;link.setAttribute("aria-label","Explore "+slide.name);
+      cta.href=slide.href;cta.setAttribute("aria-label","Open "+slide.name);
+      typeHeroText(slide.typed);
+      app.querySelector("#bk-carousel-current").textContent=String(nextIndex+1).padStart(2,"0");
+      image.classList.remove("is-changing");
+      const progress=app.querySelector(".bk-carousel-progress i");
+      if(progress){progress.style.animation="none";void progress.offsetWidth;progress.style.animation="";}
+    };
+    if(initial){apply();return;}
+    image.classList.add("is-changing");
+    window.setTimeout(apply,520);
+  };
+  heroSlides.forEach(slide=>{const preload=new Image();preload.src=slide.image;});
+  app.querySelector("#bk-carousel-total").textContent=String(heroSlides.length).padStart(2,"0");
+  paintSlide(0,true);
+  const stopHeroRotation=()=>{if(heroAdvanceTimer)window.clearInterval(heroAdvanceTimer);};
+  const startHeroRotation=()=>{
+    stopHeroRotation();if(reducedMotion||heroSlides.length<2)return;
+    heroAdvanceTimer=window.setInterval(()=>{slideIndex=(slideIndex+1)%heroSlides.length;paintSlide(slideIndex);},8000);
+  };
+  startHeroRotation();
+  const carousel=app.querySelector(".bk-service-carousel");
+  carousel?.addEventListener("mouseenter",stopHeroRotation);
+  carousel?.addEventListener("mouseleave",startHeroRotation);
+  carousel?.addEventListener("focusin",stopHeroRotation);
+  carousel?.addEventListener("focusout",startHeroRotation);
   const orbitWord=app.querySelector("#bk-orbit-word");let wordIndex=0;const brandWord="BARKALMO";const typeBrand=()=>{if(!orbitWord)return;wordIndex=(wordIndex+1)% (brandWord.length+1);orbitWord.textContent=brandWord.slice(0,wordIndex);};typeBrand();window.setInterval(typeBrand,420);
   const dropdown=app.querySelector(".platform-nav-dropdown-trigger");dropdown?.addEventListener("click",()=>{const root=dropdown.parentElement;const open=root.classList.toggle("is-open");dropdown.setAttribute("aria-expanded",String(open));});dropdown?.parentElement.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{dropdown.parentElement.classList.remove("is-open");dropdown.setAttribute("aria-expanded","false");}));
   app.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>{state.category=button.dataset.category;render();}));
