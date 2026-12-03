@@ -166,7 +166,7 @@ BEGIN
  IF v_count<2 OR v_debits<=0 OR v_debits<>v_credits OR v_bad<>0 THEN
   RAISE EXCEPTION 'Journal % is not balanced or contains non-postable accounts',p_journal_id USING ERRCODE='23514';
  END IF;
- UPDATE finance.journals SET debit_total_minor=v_debits::bigint,credit_total_minor=v_credits::bigint WHERE id=p_journal_id;
+ -- Totals are validated here; derive them from immutable journal_lines rather than mutating a posted header.
 END $$;
 
 CREATE OR REPLACE FUNCTION finance.check_journal_integrity_trigger()
