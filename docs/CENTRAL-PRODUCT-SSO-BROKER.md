@@ -1,6 +1,6 @@
 # Central Barkalmo product SSO broker
 
-This implementation adds the authorization-code broker used by first-party products. It is a backend foundation, not a claim that Community Hub or LMS has already migrated.
+The central authorization-code broker is deployed. Community Hub and LMS School now use PKCE callbacks under the unified `/digital/` directory; the remaining acceptance item is a live browser sign-in/linking test for both products.
 
 ## Flow
 
@@ -36,11 +36,11 @@ Apply migration `20261201120000_product_sso_authorization_codes.sql` to the cent
 
 ## Product integration status
 
-- Community Hub now has a central sign-in launcher, PKCE callback, server-side code exchange, and a unique Barkalmo account ID field on its existing users. Existing local accounts are linked only after the user has authenticated locally and completed the short-lived signed link confirmation.
-- LMS School now has a central sign-in launcher, PKCE callback, server-side code exchange, and a separate `barkalmo_account_links` mapping table. School memberships, school roles and records continue to reference the original LMS user ID.
+- Community Hub has a central sign-in launcher, path-derived PKCE callback, server-side code exchange, and a unique Barkalmo account ID field on its existing users. Existing local accounts are linked only after the user has authenticated locally and completed the short-lived signed link confirmation. Its Render base URL and callback allowlist now use `/digital/community/`.
+- LMS School has a central sign-in launcher, path-derived PKCE callback, server-side code exchange, and a separate `barkalmo_account_links` mapping table. School memberships, school roles and records continue to reference the original LMS user ID. Its Render app URL, CORS origins and callback allowlist now use `/digital/lms-school/`.
 - Both products retain their existing local login as a one-time account-linking path. Once linked, central sign-in returns the existing product session. This PR does not merge local product databases or elevate product roles.
 - Apply `products/lms-school/source/migrations/002_barkalmo_central_account_sso.sql` to the dedicated LMS Supabase project. Community Hub adds its nullable mapping column and unique index in its existing database initialization routine.
-- The account-centre URL, exact callback URI and matching high-entropy secrets must be configured before either product can sign in centrally. No product is enabled until those values and migrations are deployed.
+- The central broker migration is applied. Exact API-host and root-domain callback allowlists and matching high-entropy client secrets have been configured on the API and both product services; the LMS admin bridge URL and shared secret are also configured. The three services have redeployed successfully and their CI verification workflows pass. Secrets are stored only in Render environment variables, not in source control.
 
 ## Security and remaining integration
 
@@ -50,5 +50,5 @@ Apply migration `20261201120000_product_sso_authorization_codes.sql` to the cent
 - No role, email, or permission claims are copied from the identity provider.
 - Product-specific roles, memberships, tenant boundaries and local operational records are not merged.
 - Existing Community and LMS accounts must be linked only through a verified, explicit flow. Email matching alone is prohibited.
-- Community Hub and LMS still need their callback endpoints, client-side PKCE launchers, explicit existing-account linking/onboarding, central logout integration, and ecosystem design-system migration. Do not remove their old login until these product-side changes and staging tests are complete.
+- Remaining acceptance: perform a real browser SSO sign-in on the API-host `/digital/` routes for both products, verify existing-account linking and new superadmin provisioning, test logout/session revocation, and confirm cookies, redirects and email links stay under the unified directory. Keep each product's local login as the recovery/account-linking path until those tests pass.
 - The migration and API must be deployed/configured together. Until secrets, callback allowlists and the database migration are installed, the broker fails closed and product SSO is unavailable.
