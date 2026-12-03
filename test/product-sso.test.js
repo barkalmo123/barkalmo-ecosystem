@@ -10,7 +10,7 @@ const env={
  BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://lms.barkalmo.co.ke/auth/barkalmo/callback",
  BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests-that-is-long-enough-43chars",
- BARKALMO_SSO_REDIRECTS__CODE_STUDIO:"https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/auth/barkalmo/callback,https://ecosystem.barkalmo.co.ke/digital/code-studio/auth/barkalmo/callback,https://barkalmo.co.ke/digital/code-studio/auth/barkalmo/callback",
+ BARKALMO_SSO_REDIRECTS__CODE_STUDIO:"https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/,https://ecosystem.barkalmo.co.ke/digital/code-studio/,https://barkalmo-code-studio-web-7s3t.onrender.com/",
  BARKALMO_SSO_CLIENT_SECRET__CODE_STUDIO:"code-studio-secret-for-tests-that-is-long-enough-43chars"
 };
 function fixture(){
