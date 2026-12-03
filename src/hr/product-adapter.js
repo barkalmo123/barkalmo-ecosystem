@@ -113,6 +113,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});
  const payrollRules=createCompanyPayrollRulesService({repository:domainRepositories,authorization,audit});
  const privateDocumentAdapter=createPrivateHrDocumentAdapter({env});
+ console.info("HR private employee document readiness",{configured:privateDocumentAdapter.configured,storageCredentialConfigured:Boolean(env.BARKALMO_HR_STORAGE_SERVICE_ROLE_KEY),scannerConfigured:Boolean((env.BARKALMO_HR_MALWARE_SCAN_URL||env.BARKALMO_WEBSITE_ASSET_SCANNER_URL)&&(env.BARKALMO_HR_MALWARE_SCAN_KEY||env.BARKALMO_WEBSITE_ASSET_SCANNER_TOKEN)});
  const privateDocuments=createEmployeePrivateDocuments({employeeRepository:repositories.employeeRepository,repository:domainRepositories,documentAdapter:privateDocumentAdapter,authorization,scopeResolver,audit});
  const payrollPreparation=createPayrollPreparation({employeeRepository:repositories.employeeRepository,compensationRepository:domainRepositories.compensationRepository,attendanceApprovalRepository:domainRepositories.attendanceApprovalRepository,leaveRepository:domainRepositories.leaveRepository,payrollRepository:domainRepositories.payrollRepository,companyPayrollCalculator:payrollRules,authorization,scopeResolver,audit});
  let payrollDisbursementDispatch=null;
