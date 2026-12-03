@@ -99,14 +99,15 @@ jobs:
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com$account_asset" -o /tmp/account-portal.js
           grep -q 'api/sso/authorize' /tmp/account-portal.js
           echo "PASS Account Centre SSO bundle is served and contains the central authorization route"
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/barkalmo-sso.js" -o /tmp/community-sso.js
-          grep -q 'document.baseURI' /tmp/community-sso.js
-          curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/barkalmo-sso.js" -o /tmp/lms-sso.js
-          grep -q 'document.baseURI' /tmp/lms-sso.js
-          echo "PASS Community and LMS SSO scripts use the active digital base path"
+          # Wake free-tier module services before fetching their static assets.
           check_status "https://barkalmo-ecosystem-api.onrender.com/digital/community/healthz" "200"
           echo "PASS Community Hub upstream health endpoint is reachable"
           check_status "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/health" "200"
+          curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/community/barkalmo-sso.js" -o /tmp/community-sso.js
+          grep -q 'document.baseURI' /tmp/community-sso.js
+          curl --retry 8 --retry-all-errors --retry-delay 3 -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/barkalmo-sso.js" -o /tmp/lms-sso.js
+          grep -q 'document.baseURI' /tmp/lms-sso.js
+          echo "PASS Community and LMS SSO scripts use the active digital base path"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/community/" "/digital/community"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
