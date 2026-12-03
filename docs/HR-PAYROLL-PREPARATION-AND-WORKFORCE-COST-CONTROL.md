@@ -29,7 +29,7 @@ The company remains responsible for deciding which rules it adopts. A rule chang
 
 - `GET /v1/hr/domain/payroll/rulesets?status=active|draft|returned|all`
 - `POST /v1/hr/domain/payroll/rulesets` — create a draft ruleset with an audit reason.
-- `POST /v1/hr/domain/payroll/rulesets/:rulesetId/review` — independently approve or return a draft with an expected version and reason.
+- `POST /v1/hr/domain/payroll/rulesets/:rulesetId/review` — independently approve or return a draft with an expected version and reason.\n- `PATCH /v1/hr/domain/payroll/rulesets/:rulesetId/close` — close an active ruleset period before creating its successor.
 - `GET /v1/hr/domain/payroll/rulesets/effective?period=YYYY-MM&currency=KES` — inspect the single active ruleset for a period/currency.
 
 Required capabilities:
