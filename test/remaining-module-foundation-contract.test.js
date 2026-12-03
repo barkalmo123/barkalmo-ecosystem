@@ -104,3 +104,10 @@ test("Code Studio landing page links to its unified workspace and reports the ru
  assert.match(page,/authenticated in-app execution is still awaiting final account-level verification/i);
  assert.match(page,/workspace sign-in and project account remain separate until central account-link integration is completed/i);
 });
+
+test("E-commerce service exposes draft store building without promising unconfigured live checkout",async()=>{
+ const page=await read("../public/services/ecommerce-builder/index.html");
+ assert.ok(page.includes('href="/digital/ecommerce-builder/"'));
+ assert.match(page,/Draft store-building is available/i);
+ assert.match(page,/live checkout, tax, shipping, merchant settlement and public publishing remain gated/i);
+});
