@@ -20,7 +20,7 @@ async function continueAfterAuthentication(){
  const token=await window.barkalmoAuth.getAccessToken();
  if(!token){notice("Your Barkalmo session has expired. Please sign in again.","error");return;}
  const configuredApiBase=String(import.meta.env?.VITE_BARKALMO_API_URL||"").trim();
- const authorizeUrl=configuredApiBase?new URL("/api/sso/authorize",configuredApiBase).href:new URL("api/sso/authorize",document.baseURI).href;
+ const authorizeUrl=configuredApiBase?new URL("/api/sso/authorize",configuredApiBase).href:new URL("/api/sso/authorize",location.origin).href;
  notice("Connecting securely to your product…");
  const response=await fetch(authorizeUrl,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({productId,redirectUri,codeChallenge,state})});
  const payload=await response.json().catch(()=>({}));
