@@ -193,3 +193,29 @@
 .bk-help-window .bk-help-composer{width:100%;min-width:0;}
 .bk-help-window .bk-help-composer textarea{flex:1 1 auto;width:100%;min-width:0;min-height:48px;box-sizing:border-box;}
 .bk-help-window .bk-help-chat .bk-help-file-note{display:block;}
+
+
+/* December homepage refinement: calm brand background, service-specific transitions and accessible links. */
+.platform-shell{background:#f4f7fb}
+.platform-hero.bk-hero-showcase{
+  background:
+    radial-gradient(ellipse at 78% 40%,rgba(8,127,154,.10),transparent 43%),
+    linear-gradient(135deg,#f7f9fc 0%,#edf3f8 52%,#e7f0f5 100%);
+}
+.bk-carousel-image-wrap{background:#d9e5ee;border:1px solid rgba(18,52,91,.10)}
+.bk-carousel-image-wrap img{transition:opacity .52s ease,transform 8s cubic-bezier(.2,.7,.2,1);transform:scale(1.025)}
+.bk-carousel-image-wrap img.is-changing{opacity:0;transform:scale(1.075)}
+.bk-carousel-link{position:absolute;inset:0;z-index:2;border-radius:inherit;outline-offset:-5px}
+.bk-carousel-link:focus-visible{outline:3px solid #78e5ec}
+.bk-carousel-caption{z-index:3;pointer-events:none}
+.bk-carousel-caption a{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:9px 13px;border:1px solid #ffffff80;border-radius:999px;background:#ffffff18;color:#fff;text-decoration:none;font-size:11px;font-weight:800;backdrop-filter:blur(8px);transition:background .2s,transform .2s}
+.bk-carousel-caption a:hover{background:#ffffff32;transform:translateY(-2px)}
+.bk-carousel-progress i{animation-duration:8s}
+.bk-carousel-hint{font-weight:700}
+.bk-help-answer-links{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.bk-help-answer-links a{display:inline-flex;align-items:center;border:1px solid #cbdbea;border-radius:8px;padding:7px 9px;background:#fff;color:#087f9a;font-size:10px;font-weight:800;text-decoration:none}
+.bk-help-answer-links a:hover{background:#e8f6f7;border-color:#087f9a}
+@media(prefers-reduced-motion:reduce){
+  .bk-carousel-image-wrap img{transition:none;transform:none}
+  .bk-carousel-progress i{animation:none;transform:scaleX(1)}
+}
