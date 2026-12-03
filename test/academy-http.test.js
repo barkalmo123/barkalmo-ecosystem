@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createAcademyDispatch} from "../src/academy/academy-http.js";
+import {createAcademyOperationsDispatch} from "../src/academy/academy-operations-http.js";
 import {validateEcosystemRoutes,ecosystemRoutes,createEcosystemDispatch} from "../src/gateway/ecosystem-routes.js";
 const account="account-learner";
 function fixture({priceAmount=null,enrollmentOpen=true}={}){
@@ -35,4 +36,24 @@ test("learner payment references remain pending until staff verification",async(
  const d=createAcademyDispatch({pool});
  const r=await d({id:"academy-payment-submissions"},req(account,"POST","/api/academy/payment-submissions",{enrollmentId:"11111111-1111-4111-8111-111111111111",paymentMethod:"M-Pesa",amount:3000,currency:"KES",paymentReference:"QWE12345"}));
  assert.equal(r.status,201);assert.ok(calls.some(x=>x.sql.includes("insert into academy_private.payment_submissions")));assert.ok(calls.some(x=>x.sql.includes("payment_submitted")));
+});
+
+const adminAccess=async()=>({capabilities:["admin:academy:courses:manage","admin:academy:tutors:manage"]});
+test("Academy course cannot open enrolment while its modules and lessons remain drafts",async()=>{
+ const calls=[];const pool={query:async(sql,params=[])=>{calls.push(sql);if(sql.includes("count(distinct m.id)"))return {rowCount:1,rows:[{modules:4,published_modules:0,lessons:0,published_lessons:0}]};return {rowCount:0,rows:[]};},connect:async()=>({})};
+ const dispatch=createAcademyOperationsDispatch({pool,resolveAccess:adminAccess});
+ const r=await dispatch({id:"academy-admin-course-update"},req("academy-admin","PATCH","/api/admin/academy/courses/digital-marketing-beginner",{enrollmentOpen:true}));
+ assert.equal(r.status,409);assert.equal((await r.json()).error.code,"COURSE_CONTENT_INCOMPLETE");assert.equal(calls.some(x=>x.startsWith("update academy_private.courses")),false);
+});
+test("Academy module cannot publish without reviewed published lesson content",async()=>{
+ const pool={query:async(sql)=>sql.includes("count(l.id)")?{rowCount:1,rows:[{lessons:0,ready_lessons:0}]}:{rowCount:0,rows:[]},connect:async()=>({})};
+ const dispatch=createAcademyOperationsDispatch({pool,resolveAccess:adminAccess});
+ const r=await dispatch({id:"academy-tutor-module-publish"},req("academy-admin","PATCH","/api/tutor/academy/modules/11111111-1111-4111-8111-111111111111",{published:true}));
+ assert.equal(r.status,409);assert.equal((await r.json()).error.code,"MODULE_CONTENT_INCOMPLETE");
+});
+test("Academy lesson with empty content cannot be published",async()=>{
+ const pool={query:async(sql)=>sql.includes("select content")?{rowCount:1,rows:[{content:{}}]}:{rowCount:0,rows:[]},connect:async()=>({})};
+ const dispatch=createAcademyOperationsDispatch({pool,resolveAccess:adminAccess});
+ const r=await dispatch({id:"academy-tutor-lesson-publish"},req("academy-admin","PATCH","/api/tutor/academy/lessons/11111111-1111-4111-8111-111111111111",{published:true}));
+ assert.equal(r.status,409);assert.equal((await r.json()).error.code,"LESSON_CONTENT_EMPTY");
 });
