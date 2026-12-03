@@ -58,8 +58,6 @@ export default defineConfig({
         "hr-company-payroll-rules.html",
         "hr-private-documents.html",
         "hr-company-payroll-rules.html",
-        "hr-payroll-tax-profile.html",
-        "hr-payroll-tax-review.html",
         "candidate-workspace.html",
         "careers/index.html",
         "careers/recruiter/index.html",
