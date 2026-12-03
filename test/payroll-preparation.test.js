@@ -9,7 +9,7 @@ function setup({attendance="approved",leave="approved",role=true,departments=["d
   attendanceApprovalRepository:{getApprovedPayrollInput:async()=>({approvalStatus:attendance,approvalReference:"att-1"})},
   leaveRepository:{getPayrollImpact:async()=>({approvalStatus:leave,approvalReference:"leave-1"})},
   payslipRepository:{createForPayrollEntry:async({snapshot})=>({id:"slip-"+snapshot.employeeId,...snapshot})},
-  payrollRepository:{createDraft:async x=>(calls.push(x),{id:"p1",status:"draft",version:1,...x}),get:async()=>({id:"p1",createdBy:"u1",status:draftStatus,version:1,entries:[{departmentId:"d1"}]}),reviewDraft:async x=>x,submitForApproval:async x=>x},
+  payrollRepository:{createDraft:async x=>(calls.push(x),{id:"p1",status:"draft",version:1,...x}),get:async()=>({id:"p1",createdBy:"u1",status:draftStatus,version:1,entries:[{employeeId:"e1",departmentId:"d1",payPeriod:"2026-11",currency:"KES",grossMinor:112000,deductionsMinor:12000,netMinor:100000,earningLines:[{code:"allowance",amountMinor:12000}],deductionLines:[{code:"company-tax",amountMinor:12000}],companyRulesetId:"rules-1",attendanceReference:"att-1",leaveReference:"leave-1"}]}),reviewDraft:async x=>x,submitForApproval:async x=>x},
   companyPayrollCalculator:{calculate:async()=>({grossMinor:112000,deductionsMinor:12000,currency:"KES",deductionLines:[{code:"company-tax",amountMinor:12000}],earningLines:[{code:"allowance",amountMinor:12000}],employerCostLines:[],employerCostsMinor:0,calculationVersion:"company-rules-v1",companyRulesetId:"rules-1"})},
   authorization:async()=>role,scopeResolver:async()=>({allDepartments:false,departmentIds:departments}),audit:async()=>{},clock:()=>new Date("2026-11-25T09:00:00Z")
  });
