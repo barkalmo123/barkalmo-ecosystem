@@ -73,7 +73,7 @@ The private document adapter is fail-closed. Storage service-role credentials an
 - Verify the dedicated HR database has the expected `hr_private.domain_records` schema and the private bucket migration applied. This read-only check could not be completed with the connected database account; no migration was applied.
 - Grant the new rules capabilities to the intended Super Admin accounts through the central permissions workspace.
 - Run the Node test suite and deploy the new code; verify the ruleset endpoints with authenticated Super Admin sessions.
-- Confirm the dedicated HR storage service-role credential is set in Render and scanner credentials resolve successfully. The last observed API readiness state said the storage credential was absent.
+- Render configuration checks have previously reported the dedicated HR storage credential and malware scanner as configured. Complete authenticated upload, scan, quarantine, access-denial and signed-download tests against the live dedicated HR database and bucket before production use.
 - Complete authenticated upload, scan, quarantine, access-denial and signed-download tests for employee records and onboarding documents.
 - Complete end-to-end payroll preparation, review, finance approval and provider-sandbox reconciliation before operational use.
 
