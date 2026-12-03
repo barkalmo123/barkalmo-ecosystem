@@ -37,10 +37,12 @@ test("the unified portal is included in the Vite production build",()=>{
 });
 
 
-test("completed Academy is published with learner, tutor, admin and finance pages in the production build",()=>{
+test("Academy catalogue stays in foundation until lessons, assessments and enrolment are ready",()=>{
  const academy=catalogue.modules.find(item=>item.id==="academy");
  assert.ok(academy);
- assert.equal(academy.status,"live");
+ assert.equal(academy.status,"foundation");
+ assert.match(academy.description,/13 published course records/);
+ assert.match(academy.description,/Learner enrolment remains closed/);
  assert.equal(academy.path,"/digital/academy/");
  for(const [id,path] of [["hybrid-cyber","/digital/hybrid-cyber/"],["website-builder","/digital/website-builder/"],["ecommerce-builder","/digital/ecommerce-builder/"],["business-eshops","/digital/business-eshops/"],["merchant-portal","/digital/merchant-portal/"]]){
   const item=catalogue.modules.find(entry=>entry.id===id);
