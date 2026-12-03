@@ -19,7 +19,7 @@ The company remains responsible for deciding which rules it adopts. A rule chang
 - Rule types supported: fixed minor-unit amount, percentage of gross, and progressive brackets.
 - The engine calculates earning lines, company deductions, company tax lines, employer cost lines, gross, deductions, net and calculation version.
 - Payroll preparation now calls this company rules engine. It no longer requires an employee tax profile tied to statutory assumptions.
-- Rulesets are stored in the existing dedicated HR database `hr_private.domain_records`; no new database or migration is introduced by this code change.
+- Rulesets and payroll/payslip records are stored in the existing dedicated HR database `hr_private.domain_records`; this does not create a new database or domain-record table. The separate capability-catalog migration committed for new rules and document permissions is still pending explicit production approval.
 - The authenticated HR domain API exposes Super Admin ruleset listing, draft creation, independent review and effective-ruleset lookup.
 - Payroll draft creation still requires active employment, effective compensation, approved attendance and approved leave reconciliation.
 - Draft review, submission for finance approval, department scoping and audit remain separate gates.
@@ -45,10 +45,10 @@ The central access-control system must grant these capabilities only to the inte
 2. A separate authorized reviewer checks and approves the ruleset.
 3. HR/payroll operator records effective compensation and confirms approved attendance and leave inputs.
 4. Payroll preparation calculates each employee using the one active company ruleset for the period and currency.
-5. Authorized reviewer approves or returns the versioned payroll draft.
-6. Approved payroll is submitted to finance approval.
-7. Finance/provider workflow performs any eventual payment only after its separate approval and provider verification.
-8. Provider-confirmed evidence is reconciled; payslips are released under separate authorization.
+5. An authorized reviewer other than the preparer approves or returns the versioned payroll draft.
+6. HR may publish immutable payslip snapshots from an approved draft. Publication is audited and employee-scoped; it does not mean the payroll has been finance-approved or paid.
+7. Approved payroll is submitted to finance approval. The finance/provider workflow performs any eventual payment only after its separate approval and provider verification.
+8. Provider-confirmed evidence is reconciled separately. The payslip snapshot remains an immutable record of the approved payroll calculation, not proof of settlement.
 
 ## Calculation controls
 
