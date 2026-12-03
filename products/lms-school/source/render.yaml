@@ -16,7 +16,8 @@ services:
       - {key: MAIL_MODE, value: both}
       - {key: MAIL_NAME, value: School}
       - {key: MAIL_FROM, sync: false}
-      - {key: APP_URL, sync: false}
+      - {key: APP_URL, value: https://barkalmo-ecosystem-api.onrender.com/digital/lms-school}
+      - {key: SCHOOL_ALLOWED_ORIGINS, value: https://barkalmo-ecosystem-api.onrender.com,https://barkalmo.co.ke}
       - {key: BARKALMO_LMS_ADMIN_BRIDGE_SECRET, sync: false}
       - {key: BARKALMO_AI_ENGINE_URL, value: https://barkalmo-ai-engine-k9tz.onrender.com}
       - {key: BARKALMO_AI_APP_ID, value: lms}
@@ -24,7 +25,7 @@ services:
       - {key: BARKALMO_AI_CONTEXT_SECRET, sync: false}
       - {key: BARKALMO_SSO_API_URL, value: https://barkalmo-ecosystem-api.onrender.com}
       - {key: BARKALMO_SSO_CLIENT_SECRET, sync: false}
-      - {key: BARKALMO_SSO_REDIRECT_URI, value: https://lms-school.onrender.com/auth/barkalmo/callback}
+      - {key: BARKALMO_SSO_REDIRECT_URI, value: https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/auth/barkalmo/callback,https://barkalmo.co.ke/digital/lms-school/auth/barkalmo/callback}
       - {key: SCHOOL_PAYMENT_ENCRYPTION_KEY, sync: false}
       - {key: SCAN_DAILY_LIMIT, value: 20}
       - {key: PROCTOR_RETENTION_DAYS, value: 30}
