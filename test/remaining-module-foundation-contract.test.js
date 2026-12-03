@@ -154,3 +154,11 @@ test("Public marketplace, storefront and checkout use central auth with the unif
  assert.ok(checkout.includes("/src/auth/supabase-browser.js"));
  assert.ok(storefront.includes("/src/auth/supabase-browser.js"));
 });
+
+test("Academy catalogue only offers enrolment when the course is open",async()=>{
+ const page=await read("../public/services/academy/index.html");
+ assert.ok(page.includes("c.enrollmentOpen"));
+ assert.ok(page.includes("Request course information"));
+ assert.ok(page.includes("location.origin"));
+ assert.ok(page.includes("Enrolment is currently closed"));
+});
