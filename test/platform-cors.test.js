@@ -26,6 +26,13 @@ test("CORS response headers are added only for approved origins",()=>{
  assert.equal(cors.apply(response,"https://barkalmo-ecosystem-preview.onrender.com").headers.get("access-control-allow-origin"),"https://barkalmo-ecosystem-preview.onrender.com");
 });
 
+test("CORS allows the Account Centre hosted on the Ecosystem API origin",()=>{
+ const cors=createCorsPolicy({publicAppUrl:"https://barkalmo-ecosystem-preview.onrender.com"});
+ const response=cors.preflight("https://barkalmo-ecosystem-api.onrender.com");
+ assert.equal(response.status,204);
+ assert.equal(response.headers.get("access-control-allow-origin"),"https://barkalmo-ecosystem-api.onrender.com");
+});
+
 test("CORS allows the public Barkalmo root homepage to call the ecosystem help API",()=>{
  const cors=createCorsPolicy({publicAppUrl:"https://ecosystem.barkalmo.co.ke"});
  const response=cors.preflight("https://barkalmo.co.ke");
