@@ -2,8 +2,8 @@ import modules from "../../config/ecosystem-modules.json" with { type: "json" };
 import services from "../../config/services.example.json" with { type: "json" };
 import courses from "../../config/courses.example.json" with { type: "json" };
 
-const clean=value=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-const tokens=value=>clean(value).split(/\\s+/).filter(x=>x.length>1);
+const clean=value=>String(value??"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const tokens=value=>clean(value).split(/\s+/).filter(x=>x.length>1);
 const unique=values=>[...new Set(values.filter(Boolean))];
 const statusLabel=status=>({live:"Available",available:"Available",connected:"Connected; some release checks may remain",foundation:"In development","in-progress":"In progress",planned:"Planned",maintenance:"Under maintenance",retired:"Retired"}[status]||"Status not confirmed");
 const routeOf=row=>row.publicPath||row.path||row.publicUrl||null;
@@ -81,23 +81,23 @@ export function createEcosystemHelpResponder(){
   if(!q)return response("Tell me what you need help with. I can guide you through Barkalmo's modules, courses, cyber services, website and e-commerce tools, careers, accounts and customer support.",helpLinks());
   if(/^(hi|hello|hey|good morning|good afternoon|good evening|habari|sasa)$/.test(q))
    return response("Hello! I'm the Barkalmo Help Assistant. I can explain our services, help you find the right module and guide you to the correct page. What would you like to do?",helpLinks());
-  if(/\\b(all services|list services|what services|what does barkalmo offer|what can barkalmo do|all modules|show modules)\\b/.test(q)){
+  if(/\b(all services|list services|what services|what does barkalmo offer|what can barkalmo do|all modules|show modules)\b/.test(q)){
    const groups=new Map();for(const row of moduleRows){const group=row.group||"Other services";if(!groups.has(group))groups.set(group,[]);groups.get(group).push(row);}
-   const lines=[...groups.entries()].map(([group,rows])=>"**"+group+"**\\n"+rows.map(row=>"• "+row.name+" — "+row.description).join("\\n")).join("\\n\\n");
-   return response("Here is the Barkalmo service directory, grouped by what each area does:\\n\\n"+lines,moduleRows.map(row=>({label:row.name,href:routeOf(row)})));
+   const lines=[...groups.entries()].map(([group,rows])=>"**"+group+"**\n"+rows.map(row=>"• "+row.name+" — "+row.description).join("\n")).join("\n\n");
+   return response("Here is the Barkalmo service directory, grouped by what each area does:\n\n"+lines,moduleRows.map(row=>({label:row.name,href:routeOf(row)})));
   }
-  if(/\\b(price|pricing|cost|fee|charge|how much|payment|pay|mpesa|m pesa|till|bank account|subscription|subscribe)\\b/.test(q)){
+  if(/\b(price|pricing|cost|fee|charge|how much|payment|pay|mpesa|m pesa|till|bank account|subscription|subscribe)\b/.test(q)){
    const matches=catalogue.map(row=>({row,score:score(message,row)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
    const subject=matches.length?" For the related service"+(matches.length>1?"s":"")+": "+matches.map(item=>item.row.name).join(", ")+".":"";
    return response("Barkalmo service prices and payment options are confirmed through the relevant service page and official checkout. The Help Assistant cannot see your account-specific quote, current amount or payment status. Please do not share an M-Pesa PIN, OTP, password or full payment credentials in chat."+subject,uniqueLinks([...matches.map(item=>({label:"Open "+item.row.name,href:routeOf(item.row)})),{label:"Customer Care",href:"/customer-care.html"}]));
   }
-  if(/\\b(login|log in|sign in|register|registration|create account|new account|forgot password|reset password|account access)\\b/.test(q))
+  if(/\b(login|log in|sign in|register|registration|create account|new account|forgot password|reset password|account access)\b/.test(q))
    return response("Use the central Barkalmo sign-in page to access your account or start registration. If you cannot sign in or need a password reset, use the account recovery options there. Never share your password or one-time code with anyone.",[{label:"Sign in / create account",href:"/login.html"},{label:"Account security",href:"/account-security.html"},{label:"Customer Care",href:"/customer-care.html"}]);
-  if(/\\b(customer care|support agent|human|person|complaint|talk to someone|contact|help desk)\\b/.test(q))
+  if(/\b(customer care|support agent|human|person|complaint|talk to someone|contact|help desk)\b/.test(q))
    return response("I can guide you with public ecosystem information. For an account-specific issue, complaint or request that needs staff action, open Customer Care and submit the affected service and a short description. Do not include passwords, PINs or OTPs.",[{label:"Contact Customer Care",href:"/customer-care.html"}]);
-  if(/\\b(privacy|personal data|password|pin|otp|security|safe|confidential)\\b/.test(q))
+  if(/\b(privacy|personal data|password|pin|otp|security|safe|confidential)\b/.test(q))
    return response("Keep passwords, M-Pesa PINs, OTPs, recovery codes and private employee or customer documents out of this chat. Use the secure account or service workflow for confidential information. For a suspected account issue, contact Customer Care.",[{label:"Account security",href:"/account-security.html"},{label:"Customer Care",href:"/customer-care.html"}]);
-  if(/\\b(what is barkalmo|about barkalmo|who are you|about the company)\\b/.test(q))
+  if(/\b(what is barkalmo|about barkalmo|who are you|about the company)\b/.test(q))
    return response("Barkalmo is a digital learning and technology ecosystem bringing together practical training, cyber and ICT support, digital creation tools, commerce, career opportunities and professional services. The platform is organised into dedicated modules so customers can open the service relevant to their needs.",[{label:"About Barkalmo",href:"/about-us/"},{label:"Browse modules",href:"/portal.html"}]);
   const matches=catalogue.map(row=>({row,score:score(message,row)})).filter(item=>item.score>0).sort((a,b)=>b.score-a.score).slice(0,4);
   const best=matches[0]?.score||0;
@@ -115,6 +115,6 @@ export function createEcosystemHelpResponder(){
    links.push({label:"Open Barkalmo Academy",href:"/academy.html"});
   }
   lines.push("If you tell me your intended outcome, I can narrow this down to the right service and next step. Availability and permissions depend on the module's release status and your account.");
-  return response(lines.join("\\n\\n"),links);
+  return response(lines.join("\n\n"),links);
  };
 }
