@@ -41,6 +41,13 @@ test("both products launch PKCE SSO only through the central Account Centre",()=
  }
 });
 
+test("Code Studio is registered in the Account Centre product sign-in flow",()=>{
+ const portal=readFileSync(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
+ const sso=readFileSync(new URL("../src/auth/product-sso.js",import.meta.url),"utf8");
+ assert.match(portal,/\["community-hub","lms-school","code-studio"\]/);
+ assert.match(sso,/"code-studio":"CODE_STUDIO"/);
+});
+
 test("central SSO regression tests are included in the platform test command",()=>{
  const pkg=JSON.parse(readFileSync(new URL("../package.json",import.meta.url),"utf8"));
  assert.match(pkg.scripts["test:platform"],/test\/product-sso\.test\.js/);
