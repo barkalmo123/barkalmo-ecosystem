@@ -124,17 +124,14 @@ def _run_wasm(wasm_bytes: bytes, stdout_path: Path, stderr_path: Path, stdin_pat
         except KeyError as exc:
             raise ValueError("WASI module must export the _start entry point.") from exc
         entry(store)
+    except wasmtime.ExitTrap as exc:
+        # proc_exit is a distinct Wasmtime exception carrying the guest's exit code.
+        exit_code = int(exc.code)
+        status = "completed" if exit_code == 0 else "failed"
     except wasmtime.WasmtimeError as exc:
-        # WASI proc_exit is surfaced as a WasmtimeError subtype carrying
-        # the guest's process exit code. Other Wasmtime errors are traps.
-        guest_exit_code = getattr(exc, "code", None)
-        if isinstance(guest_exit_code, int):
-            exit_code = guest_exit_code
-            status = "completed" if exit_code == 0 else "failed"
-        else:
-            status = "failed"
-            exit_code = 1
-            message = str(exc)[:4000]
+        status = "failed"
+        exit_code = 1
+        message = str(exc)[:4000]
     except Exception as exc:
         status = "failed"
         exit_code = 1
