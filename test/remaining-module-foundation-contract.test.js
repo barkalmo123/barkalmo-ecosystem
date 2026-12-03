@@ -131,3 +131,12 @@ test("E-shops and merchant portal expose the real merchant application and works
  }
  assert.match(directory,/no approved public storefronts/i);
 });
+
+test("Merchant workspace and moderation consoles call the same-origin ecosystem API",async()=>{
+ const workspace=await read("../src/commerce/merchant-workspace-live.js");
+ const moderation=await read("../src/commerce/catalogue-moderation.js");
+ for(const source of [workspace,moderation]){
+  assert.ok(source.includes('window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"'));
+  assert.ok(source.includes("window.location.origin"));
+ }
+});
