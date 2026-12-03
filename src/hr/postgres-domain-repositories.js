@@ -102,7 +102,24 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
  };
  const compensationRepository={create:({compensation})=>insert("payroll_compensation",compensation),listForEmployee:({employeeId,limit=100})=>list("payroll_compensation",{employeeId,limit}),async getEffectiveForEmployee({employeeId,payPeriod}){const rows=await list("payroll_compensation",{employeeId,limit:100});return rows.find(r=>(r.effectiveFrom??"")<=payPeriod+"-31"&&(!r.effectiveTo||r.effectiveTo>=payPeriod+"-01"))??null;}};
  const attendanceApprovalRepository={record:({approval})=>insert("payroll_attendance_approval",approval),async getApprovedPayrollInput({employeeId,payPeriod}){const rows=await list("payroll_attendance_approval",{employeeId,period:payPeriod,limit:10});return rows.find(r=>r.approvalStatus==="approved")??null;}};
- const payslipRepository={listForEmployee:({employeeId,limit=24})=>list("payroll_payslip",{employeeId,limit})};
+ const payslipRepository={
+  listForEmployee:({employeeId,limit=24})=>list("payroll_payslip",{employeeId,limit}),
+  async createForPayrollEntry({snapshot}={}){
+   if(!snapshot||typeof snapshot.payrollId!=="string"||typeof snapshot.employeeId!=="string"||typeof snapshot.payPeriod!=="string")throw new TypeError("A validated payroll payslip snapshot is required.");
+   const client=await pool.connect();
+   try{
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext($1))",["payroll-payslip:"+snapshot.payrollId+":"+snapshot.employeeId]);
+    const existing=await client.query("select * from hr_private.domain_records where domain_key='payroll_payslip' and employee_id=$1::uuid and period_key=$2 and payload->>'payrollId'=$3 order by created_at limit 1",[snapshot.employeeId,snapshot.payPeriod,snapshot.payrollId]);
+    if(existing.rows?.[0]){await client.query("commit");return row(existing.rows[0]);}
+    const id=idFactory(),payload={...snapshot,id,version:1};
+    const saved=await client.query("insert into hr_private.domain_records(domain_key,record_id,employee_id,department_id,period_key,status,version,payload,created_by) values('payroll_payslip',$1::uuid,$2::uuid,$3::uuid,$4,'published',1,$5::jsonb,$6::uuid) returning *",[id,payload.employeeId,payload.departmentId,payload.payPeriod,JSON.stringify(payload),payload.createdBy]);
+    await client.query("commit");
+    return row(saved.rows?.[0]);
+   }catch(error){try{await client.query("rollback");}catch{}throw error;}
+   finally{client.release();}
+  }
+ };
  const taxProfileRepository={async getForEmployee({employeeId}){const rows=await list("payroll_tax_profile",{employeeId,limit:1});return rows[0]??null;}};
  const onboardingChecklistRepository={
   async getChecklist({employeeId}){const q=await pool.query("select * from hr_private.domain_records where domain_key='employee_onboarding_checklist' and employee_id=$1::uuid order by created_at desc limit 1",[employeeId]);return row(q.rows?.[0]);},
