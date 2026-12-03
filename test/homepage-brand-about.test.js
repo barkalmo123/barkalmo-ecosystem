@@ -12,20 +12,20 @@ test("shared theme uses Barkalmo navy and teal",()=>{assert.match(theme,/--bk-pu
 test("public help control remains a Help Assistant and escalates official clarification requests to Customer Care",()=>{assert.match(homepage,/Help Assistant/);assert.doesNotMatch(homepage,/Barkalmo AI<\/button>/);assert.match(homepage,/help_assistant_official_clarification/);assert.match(homepage,/team will connect with you as soon as possible/);assert.match(homepage,/api\/customer-care\/cases/);});
 
 test("service carousel gives every public module its own image and direct service link",()=>{
- const block=homepage.match(/const serviceDemoImages=\\{([\\s\\S]*?)\\n  \\};/)?.[1]||"";
+ const block=homepage.match(/const serviceDemoImages=\{([\s\S]*?)\n  \};/)?.[1]||"";
  const pairs=[...block.matchAll(/"([^"]+)":"([^"]+)"/g)].map(match=>[match[1],match[2]]);
  const images=new Map(pairs);
  const publicRows=moduleCatalogue.modules.filter(row=>!row.private&&row.publicPath);
  assert.equal(publicRows.length,22);
  for(const row of publicRows)assert.ok(images.has(row.id),"missing service image for "+row.id);
  assert.equal(new Set(pairs.map(([,url])=>url)).size,publicRows.length,"service images must be unique");
- assert.match(homepage,/setInterval\\(\\(\\)=>\\{slideIndex=\\(slideIndex\\+1\\)%heroSlides\\.length;paintSlide\\(slideIndex\\);\\},8000\\)/);
+ assert.match(homepage,/setInterval\(\(\)=>\{slideIndex=\(slideIndex\+1\)%heroSlides\.length;paintSlide\(slideIndex\);\},8000\)/);
  assert.match(homepage,/id="bk-carousel-link"/);
  assert.match(homepage,/id="bk-carousel-cta"/);
- assert.match(platform,/bk-carousel-progress i\\{animation-duration:8s\\}/);
+ assert.match(platform,/bk-carousel-progress i\{animation-duration:8s\}/);
 });
 test("home showcase honours reduced-motion preferences and pauses while users inspect a slide",()=>{
  assert.match(homepage,/prefers-reduced-motion/);
- assert.match(homepage,/carousel\\?\\.addEventListener\\("mouseenter",stopHeroRotation\\)/);
- assert.match(homepage,/carousel\\?\\.addEventListener\\("focusin",stopHeroRotation\\)/);
+ assert.match(homepage,/carousel\?\.addEventListener\("mouseenter",stopHeroRotation\)/);
+ assert.match(homepage,/carousel\?\.addEventListener\("focusin",stopHeroRotation\)/);
 });
