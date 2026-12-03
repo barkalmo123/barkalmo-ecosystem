@@ -102,4 +102,5 @@ test("Code Studio landing page links to its unified workspace and reports the ru
  assert.ok(page.includes('href="/digital/code-studio/"'));
  assert.match(page,/isolated execution worker is connected/i);
  assert.match(page,/authenticated in-app execution is still awaiting final account-level verification/i);
+ assert.match(page,/workspace sign-in and project account remain separate until central account-link integration is completed/i);
 });
