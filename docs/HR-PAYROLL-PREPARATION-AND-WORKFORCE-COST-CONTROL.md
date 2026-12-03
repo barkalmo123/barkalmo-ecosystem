@@ -64,7 +64,7 @@ The central access-control system must grant these capabilities only to the inte
 
 ## HR database compatibility migration
 
-A read-only inspection of the separate Barkalmo HR project found that `hr_private.domain_records.domain_key` did not yet allow `company_payroll_ruleset`, although the company payroll rules repository writes that record type. The same check also omitted `employee_payment_destination`, which is used by the HR payment-destination repository. The additive HR-only migration `supabase/hr-migrations/20261203120000_extend_hr_domain_record_types.sql` preserves all existing allowed keys and adds these two types. It is committed but **not applied**. It must be reviewed and explicitly authorized before running against the separate Barkalmo HR project; it must never be applied to the central Ecosystem identity/access database.
+A read-only inspection of the separate Barkalmo HR project found that `hr_private.domain_records.domain_key` did not yet allow `company_payroll_ruleset`, although the company payroll rules repository writes that record type. The same check also omitted `employee_payment_destination`, `workplace_request`, and `team_work_item`, which are used by existing HR repositories. The additive HR-only migration `supabase/hr-migrations/20261203120000_extend_hr_domain_record_types.sql` preserves all existing allowed keys and adds these two types. It is committed but **not applied**. It must be reviewed and explicitly authorized before running against the separate Barkalmo HR project; it must never be applied to the central Ecosystem identity/access database.
 
 ## Private employee documents
 
