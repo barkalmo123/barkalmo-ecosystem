@@ -182,7 +182,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   authorization,
   audit
  });
- dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,taxProfiles,payrollRules,privateDocuments,departmentPayments});
+ dispatchers.hrDomainOperations=createHrDomainDispatch({attendance,assets,performance,selfService,records,auditRead,payrollInputs,payrollRules,privateDocuments,departmentPayments});
  const departmentManagerOperations=createDepartmentManagerOperations({
   employeeRepository:repositories.employeeRepository,
   leaveRepository:domainRepositories.leaveRepository,
