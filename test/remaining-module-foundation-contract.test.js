@@ -85,3 +85,21 @@ test("Careers landing page opens the unified candidate workspace and accurately 
  assert.match(page,/Candidate profiles are available/i);
  assert.match(page,/approved workforce requisitions/i);
 });
+
+test("LMS School landing page offers registration and an existing-school workspace entry",async()=>{
+ const page=await read("../public/services/lms-school/index.html");
+ assert.ok(page.includes('href="/digital/lms-school/school-onboarding.html"'));
+ assert.ok(page.includes('href="/digital/lms-school/"'));
+});
+test("Community Hub landing page describes configured shared sign-in without removing local recovery",async()=>{
+ const page=await read("../public/services/community-hub/index.html");
+ assert.match(page,/Shared Barkalmo sign-in is configured/i);
+ assert.match(page,/local Community sign-in remains available/i);
+ assert.ok(page.includes('href="/digital/community/"'));
+});
+test("Code Studio landing page links to its unified workspace and reports the runtime acceptance boundary",async()=>{
+ const page=await read("../public/services/code-studio/index.html");
+ assert.ok(page.includes('href="/digital/code-studio/"'));
+ assert.match(page,/isolated execution worker is connected/i);
+ assert.match(page,/authenticated in-app execution is still awaiting final account-level verification/i);
+});
