@@ -4,7 +4,9 @@ test('LMS AI assistant uses the authenticated shared Barkalmo gateway with Gemin
  assert.ok(server.includes("app.post('/api/ai/assist',auth"));
  assert.ok(server.includes("barkalmoAI({userId:q.u.id,message:prompt,system:instruction})"));
  assert.ok(server.includes("BARKALMO_AI_ENGINE_URL")&&server.includes("x-barkalmo-context"));
- assert.ok(server.includes("generateWithProviders"));
+ assert.ok(server.includes("'schooladmin'")&&server.includes("'bursar'")&&server.includes("'registrar'"));
+ assert.ok(server.includes('const base=String(process.env.BARKALMO_AI_ENGINE_URL||"')&&server.includes("Shared Barkalmo AI Engine request failed (HTTP "));
+ assert.ok(!server.includes("generateWithProviders")&&!server.includes("trying direct Gemini/Groq fallback"));
  assert.ok(providers.includes("GEMINI_API_KEY")&&providers.includes("GROQ_API_KEY"));
  assert.ok(api.includes("V['AI Assistant']")&&api.includes("api('POST','/ai/assist'"));
  assert.ok(page.includes("concat(['AI Assistant'])"));
