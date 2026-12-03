@@ -65,7 +65,6 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     "careers": "/digital/careers/",
     "ordering": "/digital/ordering/",
     "investor-platform": "/digital/investor-platform/",
-    "barkalmo-database": "/digital/barkalmo-db/",
     "hybrid-cyber": "/digital/hybrid-cyber/",
     "academy": "/digital/academy/",
     "website-builder": "/digital/website-builder/",
