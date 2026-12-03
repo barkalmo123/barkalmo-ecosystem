@@ -11,7 +11,7 @@ function validateRule(rule,kind){
  if(rule.type==="progressive"){
   if(!Array.isArray(rule.brackets)||!rule.brackets.length)fail("INVALID_PAYROLL_RULE","Progressive rules require at least one bracket.");
   let previous=0;
-  for(let i=0;i<rule.brackets.length;i++){const b=rule.brackets[i];if(!b||!(b.upToMinor===null||money(b.upToMinor))||!Number.isSafeInteger(b.rateBps)||b.rateBps<0||b.rateBps>100000||(b.upToMinor!==null&&b.upToMinor<=previous)||(i===rule.brackets.length-1&&b.upToMinor!==null))fail("INVALID_PAYROLL_RULE","Progressive brackets must be ascending, non-overlapping and end with an unlimited bracket.");previous=b.upToMinor??previous;}
+  for(let i=0;i<rule.brackets.length;i++){const b=rule.brackets[i];if(!b||!(b.upToMinor===null||money(b.upToMinor))||!Number.isSafeInteger(b.rateBps)||b.rateBps<0||b.rateBps>100000||(b.upToMinor!==null&&b.upToMinor<=previous)||(i===rule.brackets.length-1&&b.upToMinor!==null)||(i<rule.brackets.length-1&&b.upToMinor===null))fail("INVALID_PAYROLL_RULE","Progressive brackets must be ascending, non-overlapping and end with an unlimited bracket.");previous=b.upToMinor??previous;}
  }
  return Object.freeze({code:rule.code.trim(),label:rule.label.trim(),type:rule.type,...(rule.type==="fixed"?{amountMinor:rule.amountMinor}:rule.type==="percent_gross"?{rateBps:rule.rateBps}:{brackets:rule.brackets.map(b=>({upToMinor:b.upToMinor,rateBps:b.rateBps}))})});
 }
