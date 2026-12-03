@@ -15,6 +15,7 @@ test("Help Assistant answers from the ecosystem catalogue without calling an AI 
  assert.equal(body.data.provider,"ecosystem-knowledge");
  assert.equal(aiCalled,false);
  assert.match(body.data.text,/Business E-shops|E-commerce Store Builder|Merchant Business Portal/i);
+ assert.ok(body.data.links.some(link=>/e-?commerce|eshop|merchant/i.test(link.label)));
 });
 test("Help Assistant does not require AI consent because no prompt is sent to an AI provider",async()=>{
  const response=await dispatch()(route,req({message:"What is Barkalmo Academy?",product:"assistant"}));
@@ -48,4 +49,29 @@ test("Paid Code Studio AI still respects configured pricing",async()=>{
 test("AI dispatch rejects unknown product scopes",async()=>{
  const response=await dispatch()(route,req({message:"x",product:"hr"}));
  assert.equal(response.status,400);
+});
+
+test("Help Assistant lists the full public module directory with working module links",async()=>{
+ const response=await dispatch()(route,req({message:"Show me all Barkalmo services and modules",product:"assistant"}));
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.match(body.data.text,/Hybrid Cyber Services/);
+ assert.match(body.data.text,/Careers & Recruitment/);
+ assert.match(body.data.text,/Professional & ICT Services/);
+ assert.ok(body.data.links.length>=20);
+ assert.ok(body.data.links.every(link=>link.href.startsWith("/services/")));
+});
+test("Help Assistant explains account access and returns secure navigation links",async()=>{
+ const response=await dispatch()(route,req({message:"I cannot login, how do I reset my password?",product:"assistant"}));
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.match(body.data.text,/central Barkalmo sign-in page/i);
+ assert.ok(body.data.links.some(link=>link.href==="/login.html"));
+});
+test("Help Assistant finds learning courses and directs customers to Academy",async()=>{
+ const response=await dispatch()(route,req({message:"I want SPSS training",product:"assistant"}));
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.match(body.data.text,/Related learning options|Data Analysis/i);
+ assert.ok(body.data.links.some(link=>link.href==="/academy.html"));
 });
