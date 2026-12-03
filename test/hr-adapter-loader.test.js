@@ -25,14 +25,14 @@ test("configured first-party HR adapter mounts its dispatchers",async()=>{
 test("existing external HR adapter is not mounted twice",async()=>{
  let calls=0;
  const result=await loadBuiltInHrDispatchers({env:{BARKALMO_HR_DATABASE_URL:"configured"},existing:{hrEmployeeOperations:async()=>new Response()},createAdapter:async()=>{calls++;return {dispatchers:{},services:{}};}});
- assert.deepEqual(result,{});
+ assert.deepEqual(result,{dispatchers:{},services:{}});
  assert.equal(calls,0);
 });
 
 test("incomplete dedicated HR database configuration fails closed without crashing API startup",async()=>{
  const warnings=[];
  const result=await loadBuiltInHrDispatchers({env:{BARKALMO_HR_DATABASE_URL:"configured"},createAdapter:async()=>{throw Object.assign(new Error("no CA"),{code:"HR_DATABASE_CA_REQUIRED"});},logger:{warn:(...args)=>warnings.push(args)}});
- assert.deepEqual(result,{});
+ assert.deepEqual(result,{dispatchers:{},services:{}});
  assert.equal(warnings.length,1);
  assert.equal(warnings[0][1].code,"HR_DATABASE_CA_REQUIRED");
 });
