@@ -76,7 +76,7 @@ function serviceCard(service) {
 }
 function courseCard(course) {
   return `<article class="platform-course-card"><span class="platform-course-category">${safe(course.category)}</span><h3>${safe(course.title)}</h3>
-  <p>${safe((course.topics ?? []).slice(0,4).join(" · "))}</p><a class="platform-course-state" href="/academy.html">Open live Academy catalogue ↗</a></article>`;
+  <p>${safe((course.topics ?? []).slice(0,4).join(" · "))}</p><a class="platform-course-state" href="/digital/academy/">Open live Academy catalogue ↗</a></article>`;
 }
 function showService(service) {
   const dialog = document.createElement("dialog");
