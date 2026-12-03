@@ -10,6 +10,8 @@ test("only the central Superadmin can enable and revoke pending-school previews"
  assert.match(tenant,/password_hash/);
  assert.match(browser,/data-preview-enable/);
  assert.match(browser,/data-preview-revoke/);
+ const issued=browser.indexOf("if(e.target.dataset.previewEnable)"),refresh=browser.indexOf("await loadSchoolAdminDirectory();",issued),display=browser.indexOf("const out=document.getElementById('school-preview-issued')",issued);
+ assert.ok(refresh>=0&&display>refresh,"one-time credentials must be displayed after refreshing the directory");
 });
 test("preview credentials are isolated, read-only, and expire server-side",()=>{
  assert.match(server,/claims\.preview===true/);
