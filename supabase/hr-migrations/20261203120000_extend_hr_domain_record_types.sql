@@ -38,5 +38,6 @@ alter table hr_private.domain_records
     'company_payroll_ruleset',
     'employee_payment_destination',
     'workplace_request',
-    'team_work_item'
+    'team_work_item',
+    'employee_private_document'
   ]::text[]));
