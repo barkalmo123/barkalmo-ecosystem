@@ -31,13 +31,13 @@ export function createCommunityCentralSessionResolver({ authenticate, pool } = {
               coalesce(u.raw_user_meta_data->>'display_name',
                        u.raw_user_meta_data->>'full_name', a.display_name, '') AS display_name
          FROM identity_private.accounts a
-         JOIN auth.users u ON u.id = a.id::uuid
          JOIN identity_private.external_identities ei
            ON ei.account_id = a.id
           AND ei.provider = 'supabase-auth'
-          AND ei.provider_subject = u.id::text
+          AND ei.provider_subject = $1
           AND ei.active = true
-        WHERE a.id = $1
+         JOIN auth.users u ON u.id = $1::uuid
+        WHERE a.status = 'active'
           AND a.status = 'active'
           AND u.deleted_at IS NULL
           AND u.email_confirmed_at IS NOT NULL
@@ -45,7 +45,7 @@ export function createCommunityCentralSessionResolver({ authenticate, pool } = {
       [subject]
     );
     const account = result.rows?.[0];
-    if (!account || String(account.id) !== subject) return null;
+    if (!account) return null;
     return Object.freeze({
       authenticated: true,
       emailVerified: true,
