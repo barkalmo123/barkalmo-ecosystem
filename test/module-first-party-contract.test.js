@@ -7,42 +7,42 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 test("Careers Academy fallback stays inside the Ecosystem", () => {
   const server = read("products/careers/source/server.js");
   const page = read("products/careers/source/public/index.html");
-  assert.match(server, /COURSES_URL\\s*=\\s*process\\.env\\.COURSES_URL\\s*\\|\\|\\s*"\\/digital\\/academy\\/"?/);
-  assert.match(page, /href="\\/">Main site/);
-  assert.doesNotMatch(page, /https:\\/\\/barkalmo\\.co\\.ke/i);
+  assert.match(server, /COURSES_URL\s*=\s*process\.env\.COURSES_URL\s*\|\|\s*"\/digital\/academy\/"?/);
+  assert.match(page, /href="\/">Main site/);
+  assert.doesNotMatch(page, /https:\/\/barkalmo\.co\.ke/i);
 });
 
 test("Careers browser API requests stay under its Ecosystem module directory", () => {
   const app = read("products/careers/source/public/app.js");
-  assert.match(app, /CAREERS_API_PREFIX\\s*=\\s*location\\.pathname\\.startsWith\\("\\/digital\\/careers"\\)\\s*\\?\\s*"\\/digital\\/careers"\\s*:\\s*""/);
-  assert.match(app, /url\\.startsWith\\("\\/api\\/"\\)\\s*\\?\\s*CAREERS_API_PREFIX\\s*\\+\\s*url/);
-  assert.match(app, /fetch\\(targetUrl/);
+  assert.match(app, /CAREERS_API_PREFIX\s*=\s*location\.pathname\.startsWith\("\/digital\/careers"\)\s*\?\s*"\/digital\/careers"\s*:\s*""/);
+  assert.match(app, /url\.startsWith\("\/api\/"\)\s*\?\s*CAREERS_API_PREFIX\s*\+\s*url/);
+  assert.match(app, /fetch\(targetUrl/);
 });
 
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
   const ordering = read("products/ordering/source/public/index.html");
   const money = read("products/money-market/source/public/js/app.js");
-  assert.match(ordering, /API_ROOT\\s*=\\s*location\\.pathname\\.startsWith\\('\\/digital\\/ordering'\\)\\s*\\?\\s*'\\/digital\\/ordering\\/api'\\s*:\\s*'\\/api'/);
-  assert.match(ordering, /fetch\\(API_ROOT\\s*\\+\\s*p/);
-  assert.match(money, /API_ROOT\\s*=\\s*location\\.pathname\\.startsWith\\('\\/digital\\/investor-platform'\\)\\s*\\?\\s*'\\/digital\\/investor-platform\\/api'\\s*:\\s*'\\/api'/);
-  assert.match(money, /fetch\\(API_ROOT\\s*\\+\\s*p/);
-  assert.match(money, /fetch\\(`\\$\\{API_ROOT\\}\\/ops\\/export/);
-  assert.doesNotMatch(ordering + money, /https:\\/\\/(?:barkalmo[^/]*\\.onrender\\.com|money-market[^/]*\\.onrender\\.com)/i);
+  assert.match(ordering, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/ordering'\)\s*\?\s*'\/digital\/ordering\/api'\s*:\s*'\/api'/);
+  assert.match(ordering, /fetch\(API_ROOT\s*\+\s*p/);
+  assert.match(money, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/investor-platform'\)\s*\?\s*'\/digital\/investor-platform\/api'\s*:\s*'\/api'/);
+  assert.match(money, /fetch\(API_ROOT\s*\+\s*p/);
+  assert.match(money, /fetch\(`\$\{API_ROOT\}\/ops\/export/);
+  assert.doesNotMatch(ordering + money, /https:\/\/(?:barkalmo[^/]*\.onrender\.com|money-market[^/]*\.onrender\.com)/i);
 });
 
 test("Code Studio managed execution uses the same-origin Ecosystem API", () => {
   const cloud = read("products/code-studio/source/src/lib/cloud.js");
-  assert.match(cloud, /\\/api\\/code-studio\\/runtime\\/jobs/);
-  assert.doesNotMatch(cloud, /https:\\/\\/barkalmo-ecosystem-api\\.onrender\\.com/i);
+  assert.match(cloud, /\/api\/code-studio\/runtime\/jobs/);
+  assert.doesNotMatch(cloud, /https:\/\/barkalmo-ecosystem-api\.onrender\.com/i);
 });
 
 test("LMS browser API and relative resources stay beneath the Ecosystem module directory", () => {
   const api = read("products/lms-school/source/public/api.js");
   const page = read("products/lms-school/source/public/index.html");
-  assert.match(api, /LMS_API_ROOT\\s*=\\s*location\\.pathname\\.startsWith\\('\\/digital\\/lms-school'\\)\\s*\\?\\s*'\\/digital\\/lms-school\\/api'\\s*:\\s*'\\/api'/);
-  assert.match(api, /fetch\\(LMS_API_ROOT\\s*\\+\\s*p/);
-  assert.match(page, /<base href="\\/digital\\/lms-school\\/">/);
-  assert.match(page, /href="barkalmo-ecosystem-theme\\.css"/);
+  assert.match(api, /LMS_API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/lms-school'\)\s*\?\s*'\/digital\/lms-school\/api'\s*:\s*'\/api'/);
+  assert.match(api, /fetch\(LMS_API_ROOT\s*\+\s*p/);
+  assert.match(page, /<base href="\/digital\/lms-school\/">/);
+  assert.match(page, /href="barkalmo-ecosystem-theme\.css"/);
 });
 
 test("Code Studio Android installer explicitly installs SDK command-line tools and accepts licences", () => {
@@ -54,9 +54,9 @@ test("Code Studio Android installer explicitly installs SDK command-line tools a
 });
 test("Community browser uses the Ecosystem origin and module-prefixed API and socket paths", () => {
   const page = read("products/community/source/public/index.html");
-  assert.match(page, /const COMMUNITY_BACKEND\\s*=\\s*location\\.origin/);
-  assert.match(page, /API_BASE_URL\\s*=\\s*COMMUNITY_BACKEND\\s*\\+\\s*['"]\\/digital\\/community['"]/);
-  assert.match(page, /fetch\\(API_BASE_URL\\s*\\+\\s*['"]\\/api\\//);
-  assert.match(page, /\\/digital\\/community\\/socket\\.io/);
-  assert.doesNotMatch(page, /https:\\/\\/barkalmo-community[^"'\\s]*/i);
+  assert.match(page, /const COMMUNITY_BACKEND\s*=\s*location\.origin/);
+  assert.match(page, /API_BASE_URL\s*=\s*COMMUNITY_BACKEND\s*\+\s*[\'"]\/digital\/community[\'"]/);
+  assert.match(page, /fetch\(API_BASE_URL\s*\+\s*[\'"]\/api\//);
+  assert.match(page, /\/digital\/community\/socket\.io/);
+  assert.doesNotMatch(page, /https:\/\/barkalmo-community[^"'\s]*/i);
 });
