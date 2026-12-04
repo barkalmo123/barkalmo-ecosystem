@@ -84,3 +84,23 @@ The API should expose explicit resource routes for school membership, student/st
 ## Safety boundary
 
 No migration was applied, no LMS records were moved, no upstream was removed, and no Render service was changed as part of this recovery.
+
+## Authentication cutover finding (confirmed from the live portal source)
+
+The portal's current `public/api.js` keeps a module-local bearer token (`TOK`) and sends `Authorization: Bearer <TOK>` on every API request. The login handler posts username/password to `POST /api/login`, stores the returned token in session storage, and calls the legacy `/api/state` endpoint. This is a separate LMS JWT session, not the central Ecosystem session.
+
+The current central SSO path is also a bridge: `POST /api/sso/login` exchanges a PKCE authorization code with the Ecosystem API server-to-server, resolves or creates a row in the legacy LMS `barkalmo_account_links` table, then returns a separately signed LMS JWT. The portal subsequently uses that LMS JWT. Existing LMS account linking is therefore not yet equivalent to central-session authentication.
+
+**Do not solve this by simply changing `LMS_API_ROOT` or forwarding the central access token into the legacy backend.** The root API needs a central-principal-aware LMS adapter. Until that exists, keep the current proxy fail-closed and preserve the existing SSO bridge only where it is intentionally required for the legacy runtime.
+
+### Authentication cutover acceptance tests
+
+- A central session resolves to exactly one Ecosystem principal; invalid, expired or revoked sessions are rejected.
+- School tenant context is selected from a verified membership, never trusted solely from a browser-supplied school ID.
+- Every read, write, upload, download, admin action and background job is checked against both tenant ownership and role/permission.
+- Existing LMS-to-Barkalmo account links are reconciled without creating duplicate identities or changing school membership ownership.
+- Legacy LMS JWTs cannot be used to access central API routes after the agreed cutover.
+- Central sign-out/revocation and school membership removal take effect on subsequent requests.
+- Superadmin access is sourced from central authorization, not a mutable LMS-local role field.
+- A school user cannot access another school's records by changing IDs, query parameters, route parameters or file keys.
+
