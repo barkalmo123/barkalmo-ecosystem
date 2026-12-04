@@ -42,9 +42,13 @@ The portal still expects a legacy LMS session token and a legacy state response 
 5. Add route-level contract tests and tenant-isolation tests before any schema migration or runtime switch.
 6. Keep the current fail-closed LMS upstream route until the replacement passes the complete login, registration, tenant selection, academic, finance, assessment and file acceptance suite.
 
-## CI finding
+## CI findings and latest verifier correction
 
-Workflow run 47354906799 failed during the root package postinstall build, before test execution. The failure was a malformed regular expression in `scripts/verify-lms-school-assets.js`, not a failing LMS security assertion. The regex was corrected in commit `9fce4043d917bab9c834188d841c10e50b06a921`; a successful rerun has not yet been observed.
+- The earlier malformed-regex issue was corrected, but the next CI run exposed a second verifier defect: the static HTML scan treated a runtime template expression such as `${user.avatar}` as a literal file path.
+- The verifier now excludes runtime template expressions while continuing to enforce directory containment and existence checks for static local assets. The correction is in commit `c9b1956ac4b0568c335ae6b94ea72a672eff0c46`.
+- Added `test/lms-school-assets-verifier.test.js` to verify both behaviors: runtime expressions are ignored, while missing static assets still fail. Test commit: `31ed98daaac9f5142576979bc07daa5845440a4a`.
+- On commit `329ec9a7475cd62270a25ee5c89014f3e86ac967`, the platform test process reported 1,269 passed and 0 failed, but the workflow job remained failed because dependency installation invoked the postinstall build and hit the asset-verifier false positive. Ecosystem verify/build and shared-upload security jobs failed at the same install/build boundary. Code Studio Windows/Linux installer jobs also stopped at ecosystem dependency installation; the Community Hub installer workflow was still in progress at the last check.
+- The verifier correction and focused regression test have been committed after those failed runs. No workflow run for the corrected head has yet been observed, so build and installer status remain pending verification.
 
 ## Safety boundary
 
