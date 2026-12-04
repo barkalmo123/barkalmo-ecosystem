@@ -163,8 +163,11 @@ try {
      sendJson(res,200,{data:result});return;
     }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"SSO_REQUEST_FAILED",message:status>=500?"The SSO request could not be completed.":error.message}});return;}
    }
-   if(modulePathProxy.handleRequest(req,res))return;
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
+   // Serve first-party module documents and packaged assets before the migration proxy.
+   // API and Socket.IO paths continue through the existing bridge until backend cutover is accepted.
+   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute))return;
+   if(modulePathProxy.handleRequest(req,res))return;
    if(staticModuleRoute?.kind==="api"){
     url.pathname=staticModuleRoute.targetPath;
     req.url=url.pathname+url.search;
