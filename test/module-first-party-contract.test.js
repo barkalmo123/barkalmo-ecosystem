@@ -29,7 +29,7 @@ test("Code Studio managed execution uses the same-origin Ecosystem API", () => {
 test("Community browser uses the Ecosystem origin and module-prefixed API and socket paths", () => {
   const page = read("products/community/source/public/index.html");
   assert.match(page, /const COMMUNITY_BACKEND\s*=\s*location\.origin/);
-  assert.match(page, /\/digital\/community\/api/);
+  assert.match(page, /API_BASE_URL\s*=\s*COMMUNITY_BACKEND\s*\+\s*[\'"]\/digital\/community[\'"]/);\n  assert.match(page, /fetch\(API_BASE_URL\s*\+\s*[\'"]\/api\//);
   assert.match(page, /\/digital\/community\/socket\.io/);
   assert.doesNotMatch(page, /https:\/\/barkalmo-community[^"'\s]*/i);
 });
