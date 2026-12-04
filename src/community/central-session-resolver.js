@@ -38,7 +38,6 @@ export function createCommunityCentralSessionResolver({ authenticate, pool } = {
           AND ei.active = true
          JOIN auth.users u ON u.id = $1::uuid
         WHERE a.status = 'active'
-          AND a.status = 'active'
           AND u.deleted_at IS NULL
           AND u.email_confirmed_at IS NOT NULL
         LIMIT 1`,
