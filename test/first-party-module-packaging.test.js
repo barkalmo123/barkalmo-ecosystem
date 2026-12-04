@@ -21,7 +21,8 @@ test("LMS School and Community are emitted beneath their public /digital directo
     await writeFile(join(community, "index.html"), '<html><head><link rel="manifest" href="/manifest.webmanifest"><link href="/barkalmo-ecosystem-theme.css"></head><body><script src="/sw.js"></script></body></html>');
     await writeFile(join(community, "manifest.webmanifest"), '{"start_url":"/digital/community/","icons":[{"src":"/barkalmo-logo.svg"}]}');
     await writeFile(join(community, "sw.js"), "const SHELL=['/digital/community/'];");
-    await writeFile(join(publicRoot, "barkalmo-logo.svg"), "<svg/>");
+    await writeFile(join(community, "app.js"), "const apiPath = '/api/groups';");
+    await writeFile(join(community, "barkalmo-logo.svg"), "<svg/>");
 
     await packageFirstPartyModules({ sourceRoot: products, publicRoot, distRoot: dist, moduleAliases: { "/digital/lms-school": "/unused-lms-entry", "/digital/community": "/unused-community-entry" } });
 
@@ -35,6 +36,8 @@ test("LMS School and Community are emitted beneath their public /digital directo
     const manifest = await readFile(join(dist, "digital", "community", "manifest.webmanifest"), "utf8");
     assert.match(manifest, /"src":"\/digital\/community\/barkalmo-logo\.svg"/);
     await readFile(join(dist, "digital", "community", "barkalmo-logo.svg"), "utf8");
+    const communityJs = await readFile(join(dist, "digital", "community", "app.js"), "utf8");
+    assert.equal(communityJs, "const apiPath = '/api/groups';", "module JavaScript must not be rewritten independently of its API base");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
