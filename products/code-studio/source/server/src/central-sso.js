@@ -7,8 +7,8 @@ function fail(message, statusCode = 400) {
 }
 
 export async function exchangeCentralSsoCode({ code, redirectUri, codeVerifier, env = process.env, fetchImpl = fetch }) {
-  const secret = String(env.BARKALMO_SSO_CLIENT_SECRET || "");
-  const allowedRedirects = String(env.BARKALMO_SSO_REDIRECT_URI || "").split(",").map(value => value.trim()).filter(Boolean);
+  const secret = String(env.BARKALMO_SSO_CLIENT_SECRET__CODE_STUDIO || env.BARKALMO_SSO_CLIENT_SECRET || "");
+  const allowedRedirects = String(env.BARKALMO_SSO_REDIRECTS__CODE_STUDIO || env.BARKALMO_SSO_REDIRECT_URI || "").split(",").map(value => value.trim()).filter(Boolean);
   if (secret.length < 43 || !allowedRedirects.length) throw fail("Central Barkalmo sign-in is not configured for Code Studio.", 503);
   if (typeof code !== "string" || !/^[A-Za-z0-9._~-]{32,128}$/.test(code) || typeof redirectUri !== "string" || !allowedRedirects.includes(redirectUri) || typeof codeVerifier !== "string" || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) throw fail("The central sign-in response is invalid.");
   const rawApiUrl = String(env.BARKALMO_SSO_API_URL || "https://barkalmo-ecosystem-api.onrender.com");
