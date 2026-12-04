@@ -46,3 +46,17 @@ test("service modules open through their own same-domain directory prefixes",asy
  const directory=await read("../public/digital/index.html");
  for(const id of Object.keys(expected))assert.ok(directory.includes("/digital/"+id+"/"),"Directory is missing "+id);
 });
+
+test("LMS and Community portal routes resolve to packaged first-party entry points", async () => {
+ const expected = {
+  "lms-school": { path: "/digital/lms-school/", entry: "/lms-school/index.html" },
+  "community-hub": { path: "/digital/community/", entry: "/community/index.html" }
+ };
+ for (const [id, value] of Object.entries(expected)) {
+  const module = JSON.parse(await read("../config/ecosystem-modules.json")).modules.find(item => item.id === id);
+  assert.equal(module?.path, value.path, id + " catalogue path");
+  const route = resolveStaticModulePath(value.path);
+  assert.equal(route?.kind, "entry", id + " entry route");
+  assert.equal(route?.targetPath, value.entry, id + " packaged entry");
+ }
+});
