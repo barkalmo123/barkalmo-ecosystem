@@ -15,7 +15,7 @@ test('reads Community profile authorization fields with a parameterized query', 
     communityUserId: '17', username: 'member17', role: 'admin', permissions: ['groups']
   });
   assert.deepEqual(calls[0].params, ['17']);
-  assert.match(calls[0].sql, /SELECT id, username, role, perms FROM users/);
+  assert.match(calls[0].sql, /SELECT id, username, role, perms FROM community\\.users/);
 });
 
 test('checks public, member, superadmin and explicitly granted group access in one read-only query', async () => {
@@ -27,8 +27,8 @@ test('checks public, member, superadmin and explicitly granted group access in o
   assert.deepEqual(call.params, ['17', '9']);
   assert.match(call.sql, /g\.is_public = true/);
   assert.match(call.sql, /u\.role = 'superadmin'/);
-  assert.match(call.sql, /FROM members/);
-  assert.match(call.sql, /FROM group_grants/);
+  assert.match(call.sql, /FROM community\\.members/);
+  assert.match(call.sql, /FROM community\\.group_grants/);
   assert.doesNotMatch(call.sql, /INSERT|UPDATE|DELETE|CREATE|ALTER/i);
 });
 
