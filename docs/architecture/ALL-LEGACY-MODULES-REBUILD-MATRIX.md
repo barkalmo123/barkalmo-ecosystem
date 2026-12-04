@@ -353,3 +353,12 @@ Until these checks pass, retain the current fail-closed proxy behavior. Do not a
 - Disabled the inline local registration fallback as well as the previously removed local login fallback. The API-backed `register` implementation in `api.js` replaces the disabled inline function when the backend script loads.
 - Extended `test/lms-school-security.test.js` to assert that local fallback registration cannot push users into the inline in-memory state.
 - The actual registration workflow still depends on the legacy LMS API endpoint and its database. This change prevents a failed/missing API script from appearing to register a user successfully; it does not migrate registration into the central API.
+
+
+## LMS School schema recovery and CI correction — 2026-12-04
+
+- Recovered and reviewed all four SQL migrations under `products/lms-school/source/migrations/`. They provide tenant, membership, academic, student/staff, attendance, assessment/result, invoice/payment, account-link, entitlement and preview foundations, but do not form a complete schema dump for all legacy portal/server tables.
+- Identified overlapping SSO mapping migrations and missing legacy application tables/API contract coverage. No shared-database migration or data movement is authorized by this audit.
+- Recorded detailed findings and the safe integration sequence in `docs/architecture/LMS-SCHOOL-SCHEMA-RECOVERY.md`.
+- CI run `47354906799` failed before test execution because `scripts/verify-lms-school-assets.js` contained an incorrectly escaped regular expression. Corrected in commit `9fce4043d917bab9c834188d841c10e50b06a921`; awaiting a new successful workflow result.
+- The central LMS admin/billing dispatchers do not replace the portal's full legacy API contract. The upstream remains fail-closed until operational routes, tenant isolation, identity mapping and end-to-end acceptance tests are complete.
