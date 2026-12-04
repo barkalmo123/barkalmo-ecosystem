@@ -397,10 +397,10 @@ app.post('/api/login', authLimit, h(async (req, res) => {
 
 // Single sign-on: barkalmo.co.ke signs {email,name,role} with SSO_SECRET (HS256, 5 min) and redirects to BASE/sso?token=...
 async function exchangeCentralBarkalmoCode({code,redirectUri,codeVerifier}){
-  const secret=String(E.BARKALMO_SSO_CLIENT_SECRET||'');
-  const configuredRedirect=String(E.BARKALMO_SSO_REDIRECT_URI||'');
-  if(secret.length<43||!configuredRedirect)return Object.assign(new Error('Central Barkalmo sign-in is not configured on this Community service.'),{status:503});
-  if(redirectUri!==configuredRedirect||typeof code!=='string'||code.length<32||code.length>128||typeof codeVerifier!=='string'||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))return Object.assign(new Error('The central sign-in response is invalid.'),{status:400});
+  const secret=String(E.BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB||E.BARKALMO_SSO_CLIENT_SECRET||'');
+  const configuredRedirects=String(E.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB||E.BARKALMO_SSO_REDIRECT_URI||'').split(',').map(value=>value.trim()).filter(Boolean);
+  if(secret.length<43||!configuredRedirects.length)return Object.assign(new Error('Central Barkalmo sign-in is not configured on this Community service.'),{status:503});
+  if(!configuredRedirects.includes(redirectUri)||typeof code!=='string'||code.length<32||code.length>128||typeof codeVerifier!=='string'||!/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier))return Object.assign(new Error('The central sign-in response is invalid.'),{status:400});
   const apiBase=String(E.BARKALMO_SSO_API_URL||'https://barkalmo-ecosystem-api.onrender.com').replace(/\/+$/,'');
   const response=await fetch(apiBase+'/api/sso/exchange',{method:'POST',headers:{'content-type':'application/json',authorization:'Basic '+Buffer.from('community-hub:'+secret).toString('base64')},body:JSON.stringify({code,redirectUri,codeVerifier}),signal:AbortSignal.timeout(10000)});
   const payload=await response.json().catch(()=>({}));
