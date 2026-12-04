@@ -1,0 +1,32 @@
+/* Barkalmo Ecosystem shared visual tokens — Money Market module */
+:root {
+  --bk-navy: #12345B;
+  --bk-teal: #087F9A;
+  --bk-aqua: #13A7AA;
+  --bk-surface: #F4F8FC;
+  --bk-ink: #17324F;
+  --bk-muted: #61758A;
+  --bk-line: #D8E4EF;
+  --navy: var(--bk-navy);
+  --blue: var(--bk-teal);
+  --blue2: var(--bk-aqua);
+  --sky: #E5F3F6;
+  --grey: var(--bk-muted);
+  --grey2: var(--bk-surface);
+  --line: var(--bk-line);
+  --bg: var(--bk-surface);
+  --card: #fff;
+  --ink: var(--bk-ink);
+  --sh: 0 8px 24px rgba(18,52,91,.08);
+}
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+a { color: var(--bk-teal); }
+header { background: rgba(255,255,255,.94); border-bottom-color: var(--bk-line); }
+nav a:hover, nav button:hover { color: var(--bk-navy); border-color: var(--bk-aqua); }
+.btn { background: var(--bk-teal); box-shadow: 0 6px 16px rgba(8,127,154,.18); }
+.btn:hover { background: var(--bk-aqua); }
+:focus-visible { outline: 3px solid var(--bk-aqua); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

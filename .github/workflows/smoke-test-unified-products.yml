@@ -86,7 +86,8 @@ jobs:
             exit 1
           fi
           check_status "https://barkalmo-runtime-worker-7ce8.onrender.com/health" "200"
-          check_status "https://barkalmo-code-studio-api-7s3t.onrender.com/health" "200"
+          # Code Studio execution is verified through the shared API gateway below;
+          # do not probe a retired standalone Code Studio API service.
 
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/account.html"
@@ -115,7 +116,7 @@ jobs:
           grep -q 'https://barkalmo-ecosystem-api.onrender.com/digital/careers' /tmp/careers.html
           echo "PASS Careers canonical links use the unified digital path"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/" "/digital/code-studio"
-          check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/family/" "/digital/family"
+          # The family heritage system is intentionally excluded from this ecosystem.
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analysis-classroom/"
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/data-analytics/"

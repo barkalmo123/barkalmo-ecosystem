@@ -25,10 +25,6 @@ jobs:
             platform: windows
             bundles: nsis,msi
             artifact: exe-msi
-          - os: macos-latest
-            platform: macos
-            bundles: dmg
-            artifact: dmg
           - os: ubuntu-latest
             platform: linux
             bundles: appimage,deb
@@ -58,50 +54,5 @@ jobs:
         with:
           name: code-studio-${{ matrix.artifact }}-unsigned-validation
           path: products/code-studio/source/src-tauri/target/release/bundle/**/*
-          if-no-files-found: error
-          retention-days: 7
-
-  android:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
-            ndk;27.2.12479018
-      - name: Install Android SDK components
-        run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-      - name: Install ecosystem dependencies
-        run: npm install --no-audit --no-fund
-      - name: Install Code Studio dependencies
-        working-directory: products/code-studio/source
-        run: npm install --no-audit --no-fund
-      - name: Initialize Tauri Android project
-        working-directory: products/code-studio/source
-        run: npm run tauri android init
-      - name: Build debug APK for validation only
-        working-directory: products/code-studio/source
-        run: npm run tauri android build -- --apk --debug
-      - name: Upload debug APK validation artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: code-studio-android-debug-validation
-          path: products/code-studio/source/src-tauri/gen/android/**/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7

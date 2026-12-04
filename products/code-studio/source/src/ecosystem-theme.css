@@ -1,0 +1,45 @@
+/* Shared Barkalmo Ecosystem brand and accessibility layer for the specialist IDE. */
+:root {
+  --bk-brand-navy: #12345b;
+  --bk-brand-teal: #087f9a;
+  --bk-brand-aqua: #13a7aa;
+  --bk-focus-ring: #55c7d0;
+  --bk-ide-bg: #080d17;
+  --bk-ide-panel: #0c1725;
+}
+.barkalmo-app { background: var(--bk-ide-bg); }
+.brand-logo {
+  background: linear-gradient(135deg,var(--bk-brand-navy),var(--bk-brand-teal)) !important;
+  box-shadow: 0 4px 18px rgba(8,127,154,.28) !important;
+}
+.run-button {
+  background: linear-gradient(115deg,var(--bk-brand-teal),var(--bk-brand-aqua)) !important;
+  border-color: var(--bk-brand-aqua) !important;
+  color: #fff !important;
+}
+.run-button:hover { filter: brightness(1.08); }
+.activity-icon.active::before,
+.tab.active::before,
+.panel-tab.active { border-color: var(--bk-brand-aqua) !important; }
+.activity-icon.active { color: #e8ffff !important; }
+.panel-tab.active { border-bottom-color: var(--bk-brand-aqua) !important; }
+:where(button,input,select,textarea,a,[tabindex]):focus-visible {
+  outline: 3px solid var(--bk-focus-ring) !important;
+  outline-offset: 2px !important;
+}
+:where(button,input,select,textarea) { accent-color: var(--bk-brand-aqua); }
+:where(button:disabled,[aria-disabled="true"]) { cursor: not-allowed; }
+:where(.top-button:hover,.icon-button:hover,.mini-icon:hover,.tree-item:hover) {
+  border-color: rgba(19,167,170,.45);
+}
+:where(a) { color: #71d5dd; }
+:where(a:hover) { color: #a1edf0; }
+@media (max-width: 700px) {
+  .topbar { padding-inline: 8px; }
+  .brand { width: auto; min-width: 0; }
+  .brand-product { display: none; }
+  .explorer { min-width: 150px; width: 38vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

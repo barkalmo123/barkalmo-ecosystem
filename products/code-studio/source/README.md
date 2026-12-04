@@ -13,7 +13,8 @@ Barkalmo Code Studio is a cross-platform code editor built with React, Monaco Ed
 - Editor file recognition for additional languages including Stata scripts, SQL, Julia, MATLAB, shell, and PowerShell.
 - In-studio Data Analysis Workbench for CSV/TSV and `.xlsx` workbooks, including sheet selection, row filtering, descriptive statistics (mean, median, population standard deviation, min/max and missing counts), Pearson correlation matrices, simple one-predictor OLS regression, quick numeric charts, filtered CSV export, and downloadable HTML analysis reports.
 - Project file upload for text/code and arbitrary binary attachments, active-file download, Markdown project export, print view, and per-project URL bookmarks.
-- Render-hosted web frontend and API backed by a dedicated private schema in the existing Supabase Money Market project.
+- Ecosystem-embedded browser frontend served from `/digital/code-studio/`; managed execution requests use the same-origin Ecosystem API and its existing shared runtime worker. The browser no longer calls a Code Studio-specific Render API hostname.
+- Project persistence currently uses the central-auth RLS-protected `public.studio_projects` table in the shared Ecosystem Supabase project. The `barkalmo_studio` schema also contains legacy local-user/project tables; do not switch the active client data model to those tables without a tested central-account migration.
 - Free browser execution for JavaScript and TypeScript (Web Workers), Python (Pyodide/WebAssembly), SQLite SQL (sql.js), and HTML/CSS live previews; desktop builds continue to use installed native runtimes when available. The isolated cloud worker supports WASI-based C, C++, Go, Rust, and WAT. C/C++ support multi-file projects; Go supports multiple root-level source files; Rust supports nested `.rs` module paths. Go and Rust use the worker's managed compilers and do not download third-party dependencies.
 
 Cloud C/C++ builds accept up to 100 relative project files and 2 MiB of additional file content; only source and header files are compiled, and project paths are validated independently by the worker. Cloud project sync is currently manual. Automatic background/offline sync, full Git push/pull, additional browser runtimes, Advanced Excel formula recalculation and workbook editing, legacy `.xls` support, full Stata `.dta` support, and verified language runtime packs are still in development. The current workbench reads `.xlsx` sheets and exports filtered data as CSV; it does not write changes back into the original workbook. Statistics and simple OLS regression run locally in the browser; regression currently has no p-values, confidence intervals, robust standard errors, or multi-predictor models. The native runtime detector now inventories 65 language/tool entries and reports whether a desktop execution adapter exists; this catalogue is not a claim that all entries have installable or runnable engines.
@@ -61,6 +62,14 @@ npm run tauri android build
 ```
 
 The GitHub Actions workflow also has an Android build job. See [DEPLOYMENT.md](DEPLOYMENT.md) for how to run it and retrieve the APK artifact. Android publishing requires signing configuration and a Play Console account.
+
+## Ecosystem deployment
+
+The canonical browser entry point is the first-party Ecosystem route `/digital/code-studio/`. The root Vite build compiles the checked-in React/Monaco source into the Ecosystem static output. Cloud execution is submitted to the root Ecosystem API at `/api/code-studio/runtime/jobs`, which forwards authenticated jobs to the existing shared runtime worker. No Code Studio-specific Render frontend/API service is required by this embedded browser path.
+
+The former standalone `server.mjs` is not the embedded runtime and must not be used to provision a separate Code Studio Render service. Its legacy AI Engine and Render control-plane integrations are not part of the first-party browser flow. Any AI features still needed in Studio must be routed through the Ecosystem's shared AI adapter; any execution must use the existing runtime worker through the central API.
+
+Project data remains in the same Ecosystem Supabase project. Browser-side project operations use the central-auth RLS-protected `public.studio_projects` table; keep its owner scoping and do not migrate it to the legacy `barkalmo_studio.projects` local-user model without an explicit identity/data migration and tests.
 
 ## Cloud deployment
 

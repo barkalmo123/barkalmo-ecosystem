@@ -1,8 +1,28 @@
 import { defineConfig } from "vite";
+import { cpSync, mkdirSync } from "node:fs";
+import { resolve } from "node:path";
 
 export default defineConfig({
   base: "/",
   plugins: [
+    {
+      name: "barkalmo-lms-school-public-assets",
+      closeBundle() {
+        const source = resolve("products/lms-school/source/public");
+        const destination = resolve("dist/lms-school");
+        mkdirSync(destination, { recursive: true });
+        cpSync(source, destination, { recursive: true, force: true });
+      }
+    },
+    {
+      name: "barkalmo-community-public-assets",
+      closeBundle() {
+        const source = resolve("products/community/source/public");
+        const destination = resolve("dist/community");
+        mkdirSync(destination, { recursive: true });
+        cpSync(source, destination, { recursive: true, force: true });
+      }
+    },
     {
       name: "barkalmo-low-vision-accessibility",
       transformIndexHtml: {

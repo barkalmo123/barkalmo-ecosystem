@@ -57,3 +57,16 @@ test("LMS server wires security controls into login and registration and retires
   assert.ok(server.includes("status(410)"));
   assert.ok(server.includes("school-specific webhook URL"));
 });
+
+
+test("LMS portal cannot authenticate through a local seeded administrator when its API script fails", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const html = await readFile(new URL("../products/lms-school/source/public/index.html", import.meta.url), "utf8");
+  assert.equal(html.includes("admin@school.ke"), false);
+  assert.equal(html.includes("admin123"), false);
+  assert.ok(html.includes("users:[]"));
+  assert.ok(html.includes("Local sign-in is disabled"));
+  assert.ok(html.includes("Local registration is disabled"));
+  assert.equal(html.includes("DB.pend.push"), false);
+  assert.ok(html.indexOf('<script src="api.js"></script>') > html.indexOf("function login()"));
+});

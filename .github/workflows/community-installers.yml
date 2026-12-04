@@ -24,8 +24,6 @@ jobs:
         include:
           - os: windows-latest
             platform: windows
-          - os: macos-latest
-            platform: macos
           - os: ubuntu-latest
             platform: linux
     runs-on: ${{ matrix.os }}
@@ -43,8 +41,6 @@ jobs:
         run: |
           if [ "${{ matrix.platform }}" = "windows" ]; then
             npx electron-builder --win nsis --x64 --publish never
-          elif [ "${{ matrix.platform }}" = "macos" ]; then
-            npx electron-builder --mac dmg --x64 --publish never
           else
             npx electron-builder --linux AppImage --x64 --publish never
           fi

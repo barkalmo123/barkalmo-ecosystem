@@ -16,7 +16,7 @@ test("LMS School public entry uses the unified Barkalmo directory for registrati
   assert.doesNotMatch(page,/Integration is pending/);
 });
 test("LMS School central account sign-in stays on the current ecosystem origin",()=>{
-  assert.match(portal,/name="barkalmo-account-centre" content="\/account\.html"/);
+  assert.ok(portal.includes('name="barkalmo-account-centre" content="../../account.html"'));
   assert.match(sso,/\|\|"\/account\.html"/);
   assert.match(sso,/new URL\(accountCentre,window.location.origin\)/);
   assert.doesNotMatch(portal,/barkalmo-ecosystem-api\.onrender\.com\/digital\/account\.html/);

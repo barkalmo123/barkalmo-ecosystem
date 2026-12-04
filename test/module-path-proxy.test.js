@@ -13,6 +13,26 @@ test("module paths resolve to configured upstreams while preserving nested paths
   assert.equal(route.target.href, "https://lms.example.test/base/admin/users?page=2");
 });
 
+
+test("Community API and Socket.IO requests resolve through the same module proxy", () => {
+  const env = { BARKALMO_MODULE_COMMUNITY_UPSTREAM: "https://community.example.test" };
+  const api = resolveModuleTarget("/digital/community/api/groups", "?page=2", env);
+  const realtime = resolveModuleTarget("/digital/community/socket.io/", "?EIO=4&transport=polling", env);
+  assert.equal(api.target.href, "https://community.example.test/api/groups?page=2");
+  assert.equal(realtime.target.href, "https://community.example.test/socket.io/?EIO=4&transport=polling");
+});
+
+test("Careers, Ordering, and Money Market module APIs retain their first-party prefixes", () => {
+  const env = {
+    BARKALMO_MODULE_CAREERS_UPSTREAM: "https://careers.example.test",
+    BARKALMO_MODULE_ORDERING_UPSTREAM: "https://ordering.example.test",
+    BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM: "https://investor.example.test"
+  };
+  assert.equal(resolveModuleTarget("/digital/careers/api/jobs", "", env).target.href, "https://careers.example.test/api/jobs");
+  assert.equal(resolveModuleTarget("/digital/ordering/api/orders", "", env).target.href, "https://ordering.example.test/api/orders");
+  assert.equal(resolveModuleTarget("/digital/investor-platform/api/me", "", env).target.href, "https://investor.example.test/api/me");
+});
+
 test("unknown paths are not captured and missing upstreams fail closed", () => {
   assert.equal(resolveModuleTarget("/digital/not-a-module"), null);
   const route = resolveModuleTarget("/digital/community", "", {});
@@ -107,14 +127,14 @@ test("frontend document and script paths are rebased beneath the module director
   assert.ok(html.includes('src="//cdn.example.test/logo.svg"'));
 });
 
-test("Code Studio frontend and API requests use their separate upstream services", () => {
+test("Code Studio is excluded from legacy upstream proxy routing", () => {
   const env = {
     BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM: "https://studio-web.example.test",
     BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM: "https://studio-api.example.test"
   };
-  assert.equal(resolveModuleTarget("/digital/code-studio/", "", env).target.origin, "https://studio-web.example.test");
-  assert.equal(resolveModuleTarget("/digital/code-studio/api/projects", "", env).target.href, "https://studio-api.example.test/api/projects");
-  assert.equal(resolveModuleTarget("/digital/code-studio/ws", "", env).target.origin, "https://studio-api.example.test");
+  assert.equal(resolveModuleTarget("/digital/code-studio/", "", env), null);
+  assert.equal(resolveModuleTarget("/digital/code-studio/api/projects", "", env), null);
+  assert.equal(resolveModuleTarget("/digital/code-studio/ws", "", env), null);
 });
 
 test("module path rewriting does not double-prefix existing digital links", () => {

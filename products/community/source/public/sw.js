@@ -1,5 +1,5 @@
 const CACHE_NAME = 'barkalmo-community-shell-v10';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
+const APP_SHELL = ['/digital/community/', '/digital/community/manifest.webmanifest', '/digital/community/icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', event => {
 
   // Never cache authenticated API responses, chat history, uploads or Socket.IO traffic.
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
-      url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
+      url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/') ||\n      url.pathname.startsWith('/digital/community/api/') || url.pathname.startsWith('/digital/community/socket.io/')) return;
 
   // Keep the application shell available offline. Dynamic community data remains online-only.
   if (request.mode === 'navigate' || APP_SHELL.includes(url.pathname)) {
