@@ -346,3 +346,10 @@ Until these checks pass, retain the current fail-closed proxy behavior. Do not a
 - Replaced the inline fallback login function with a fail-closed message. The actual API-backed login function remains supplied by `api.js`; if that script fails to load, the page no longer accepts the local demo credential.
 - Added a regression test asserting that the seeded credential is absent, the fallback user list is empty, and local fallback login is disabled.
 - This is a source-level security hardening change. It does not repair the missing operational LMS schema, mount the LMS API in the root server, or prove live login. Existing school accounts/data were not modified.
+
+
+## LMS School local fallback registration hardening — 2026-12-04
+
+- Disabled the inline local registration fallback as well as the previously removed local login fallback. The API-backed `register` implementation in `api.js` replaces the disabled inline function when the backend script loads.
+- Extended `test/lms-school-security.test.js` to assert that local fallback registration cannot push users into the inline in-memory state.
+- The actual registration workflow still depends on the legacy LMS API endpoint and its database. This change prevents a failed/missing API script from appearing to register a user successfully; it does not migrate registration into the central API.
