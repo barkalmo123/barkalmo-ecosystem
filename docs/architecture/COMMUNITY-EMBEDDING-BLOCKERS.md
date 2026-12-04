@@ -80,3 +80,14 @@ The earlier PR #59 identity repository targeted the nonexistent `barkalmo_accoun
 The mapping repository update is source-only. No Community users were linked, no records or schemas were modified, and no migration was applied. Account linking still requires explicit proof of control over both accounts; do not backfill these five records by email or by guessed UUID.
 
 The root API integration remains blocked until its central-session resolver is proven to return the Supabase Auth UUID, its database role's access to the `community` schema is verified, and the module's full workflow tests pass.
+
+
+### Central session resolver verification — 2026-12-04
+
+The root API already has a trusted `createSupabaseAuthVerifier` in `src/platform/supabase-auth.js`. It verifies the access token against Supabase Auth over HTTPS, checks JWT subject/session claims, and calls `identity_private.is_auth_session_active`. Its returned contract is `subject` (the Supabase Auth UUID), `sessionId`, and `verifiedIdentity.emailVerified`; it does not return the older Community adapter's expected `authenticated` and top-level `emailVerified` fields.
+
+Added `src/community/central-session-resolver.js` as a strict adapter for that real contract. It accepts only a Bearer token, invokes the root verifier, requires the Supabase Auth provider and verified email, then verifies the active Ecosystem account and matching active `identity_private.external_identities` row before returning the central session object. It does not trust decoded JWT claims on their own and does not match accounts by email.
+
+A read-only aggregate query confirmed 3 currently active central accounts satisfy the resolver's account/provider/email-verification join. This is an eligibility count only; it does not link any Community profiles or imply that those accounts own any of the five existing Community users.
+
+Added `test/community-central-session-resolver.test.js` for bearer validation, verified identity, UUID checks, active account/provider joins and denial cases. The resolver is not yet injected into the Community adapter or mounted in the root API. The next gates remain: run the tests/CI, verify the actual Render database role's privileges and RLS behavior on `community` tables, then mount routes through the existing API server only after backend lifecycle extraction.
