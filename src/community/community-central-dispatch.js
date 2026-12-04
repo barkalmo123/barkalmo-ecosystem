@@ -22,17 +22,17 @@ export function createCommunityCentralDispatcher({authorization}={}) {
     }
     try{
       const principal=await authorization.resolvePrincipal(req.identity);
-      if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") return reply(200,{data:{groups:await authorization.listGroups(principal)}});
+      if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") return reply(200,await authorization.listGroups(principal));
       if(route?.id==="community-messages-read"&&req.method==="GET"&&req.pathname==="/api/community/messages"){
         const query=queryOf(req),groupId=query.get("groupId");
         if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
         const requested=Number(query.get("limit")||50),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):50;
-        return reply(200,{data:{messages:await authorization.listMessages(principal,groupId,limit)}});
+        return reply(200,await authorization.listMessages(principal,groupId,limit));
       }
       if(route?.id==="community-members-read"&&req.method==="GET"&&req.pathname==="/api/community/members"){
         const groupId=queryOf(req).get("groupId");
         if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
-        return reply(200,{data:{members:await authorization.listGroupMembers(principal,groupId)}});
+        return reply(200,await authorization.listGroupMembers(principal,groupId));
       }
     }catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable."}});}
     return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
