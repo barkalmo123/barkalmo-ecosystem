@@ -19,6 +19,14 @@ test("Careers browser API requests stay under its Ecosystem module directory", (
   assert.match(app, /fetch\(targetUrl/);
 });
 
+test("Careers vacancy links remain inside the Ecosystem module directory", () => {
+  const app = read("products/careers/source/public/app.js");
+  assert.match(app, /const CAREERS_PATH_PREFIX = location\.pathname\.startsWith\("\/digital\/careers"\) \? "\/digital\/careers" : ""/);
+  assert.match(app, /const careersPath = path => CAREERS_PATH_PREFIX \+ path/);
+  assert.match(app, /location\.origin\}\$\{careersPath\(\x60\/jobs\/\$\{encodeURIComponent\(id\)\}\x60\)\}/);
+  assert.match(app, /href="\$\{careersPath\(\x60\/jobs\/\$\{encodeURIComponent\(j\.id\)\}\x60\)\}"/);
+});
+
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
   const ordering = read("products/ordering/source/public/index.html");
   const money = read("products/money-market/source/public/js/app.js");
