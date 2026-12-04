@@ -66,3 +66,18 @@ Product subdirectories contain their own `render.yaml` files. These are source a
 - Do not change Supabase production data, schema, secrets or RLS as part of a frontend-only step.
 - Keep HR in its separate database.
 - Do not claim a module is self-contained or live until it no longer needs a legacy host at runtime and its core workflows pass.
+
+## Code Studio implementation now present on this draft branch
+
+The following first-party integration changes have been committed on this PR branch:
+- Added `/digital/code-studio` to the root static alias map, pointing to the root-built `/code-studio/index.html` entry.
+- Removed Code Studio from the legacy module proxy map, so its page, assets and WebSocket-like paths no longer fall through to the former Code Studio web/API upstream variables.
+- Removed the obsolete Code Studio upstream variables from the root `.env.example`.
+- Changed browser cloud execution to call the same-origin `/api/code-studio/runtime/jobs` API rather than an absolute API Render hostname.
+- Added a first-party Code Studio route/API contract test and updated the proxy contract test to assert Code Studio is not sent to a legacy upstream.
+- Added an Ecosystem navy/teal/aqua theme layer to the Code Studio workspace while preserving its specialist dark IDE surface.
+- Updated Code Studio documentation to distinguish the embedded root runtime from the old standalone `server.mjs` and to record the active central-auth project persistence table.
+
+This is source-level integration only. The existing root build/CI must pass, the preview must be deployed from the intended branch, and live browser smoke tests must confirm route assets, sign-in, project CRUD and runtime jobs before Code Studio can be called live. The old standalone `server.mjs` remains in the source tree as legacy code and is not imported by the root API or root Vite entry; remove/retire it only after its remaining features have been mapped to shared Ecosystem adapters and reference checks are complete.
+
+The active browser project store was checked read-only in the existing Ecosystem Supabase project: `public.studio_projects` exists with RLS enabled and an `owner_id -> auth.users.id` foreign key. The `barkalmo_studio` schema also contains older `users`, `projects` and `identity_links` tables. No schema or production data was changed. The current browser client uses the central-auth `public.studio_projects` table; do not switch to the legacy local-user tables without a tested account/data migration.
