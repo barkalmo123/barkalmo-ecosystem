@@ -18,8 +18,18 @@ function normalizeProjectFiles(files){
  return normalized;
 }
 function upstreamStatus(status){return [400,401,404,413,422,429].includes(status)?status:503;}
+function normalizeWorkerBase(value){
+ const raw=String(value||"").trim();
+ if(!raw)return "";
+ try{
+  const url=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)?raw:"https://"+raw);
+  const local=["localhost","127.0.0.1","[::1]"].includes(url.hostname);
+  if((url.protocol!=="https:"&&!(local&&url.protocol==="http:"))||url.username||url.password||url.search||url.hash||url.pathname!=="/")return "";
+  return url.origin;
+ }catch{return "";}
+}
 export function createCodeStudioRuntimeDispatch({env=process.env,fetchImpl=fetch}={}){
- const base=String(env.BARKALMO_EXECUTION_GATEWAY_URL||"").trim().replace(/\/+$/,"");
+ const base=normalizeWorkerBase(env.BARKALMO_EXECUTION_GATEWAY_URL);
  const token=String(env.BARKALMO_EXECUTION_GATEWAY_TOKEN||"").trim();
  return async function dispatch(route,request){
   if(route?.id!=="code-studio-runtime-jobs"||route.productId!=="code-studio"||!["POST","GET","DELETE"].includes(request.method))return json(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request?.requestId}});
