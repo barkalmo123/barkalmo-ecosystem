@@ -44,7 +44,7 @@ test("assisted access is scoped, consented, expiring and revocable", () => {
 });
 
 test("ledger account currency definitions are immutable and trigger execution is private", () => {
-  assert.match(migration, /revoke update, delete, truncate on money_market_private\\.ledger_accounts from barkalmo_backend/i);
-  assert.match(migration, /revoke all on function money_market_private\\.assert_journal_balanced\\(\\) from public, anon, authenticated, service_role/i);
-  assert.match(migration, /grant execute on function money_market_private\\.assert_journal_balanced\\(\\) to barkalmo_backend/i);
+  assert.ok(migration.includes("revoke update, delete, truncate on money_market_private.ledger_accounts from barkalmo_backend"));
+  assert.ok(migration.includes("revoke all on function money_market_private.assert_journal_balanced() from public, anon, authenticated, service_role"));
+  assert.ok(migration.includes("grant execute on function money_market_private.assert_journal_balanced() to barkalmo_backend"));
 });
