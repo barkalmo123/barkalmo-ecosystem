@@ -66,7 +66,7 @@ The API should expose explicit resource routes for school membership, student/st
 
 ## Safe next implementation sequence
 
-1. Capture the actual legacy database schema and constraints from the currently configured LMS database using read-only catalog queries or a verified schema-only export.
+1. COMPLETE: inspect the actual legacy LMS database using read-only catalog queries. The live table/column/key/index inventory and policy/function review are now recorded below.
 2. Build a field-by-field mapping from every portal API operation and payload to an Ecosystem route, tenant scope, permission and repository.
 3. Reconcile central account, LMS user and school membership identity mappings with collision reports.
 4. Extract a side-effect-free LMS router using the existing root HTTP server, shared pool and central identity.
