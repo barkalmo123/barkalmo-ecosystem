@@ -14,6 +14,8 @@ const view = $("#view"), sheet = $("#sheet");
 
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3600); };
 const CAREERS_API_PREFIX = location.pathname.startsWith("/digital/careers") ? "/digital/careers" : "";
+const CAREERS_PATH_PREFIX = location.pathname.startsWith("/digital/careers") ? "/digital/careers" : "";
+const careersPath = path => CAREERS_PATH_PREFIX + path;
 async function api(url, o = {}) {
   const targetUrl = url.startsWith("/api/") ? CAREERS_API_PREFIX + url : url;
   const h = { ...(o.headers || {}) };
@@ -34,7 +36,7 @@ const timeline = h => `<ul class="timeline">${(h || []).map(x => `<li>${fmt(x.cr
 const upskill = j => j.score != null && j.score < 100 ? `<div class="callout"><b>You meet ${j.matched.length} of ${j.qualifications.length} requirements.</b> Close the gap with a Barkalmo course and earn a certificate: <a href="${esc(cfg.courses_url)}" target="_blank" rel="noopener">enrol at barkalmo.co.ke</a>. A verified Barkalmo certificate qualifies you directly for an interview.</div>` : "";
 const track = (n, p = {}) => { try { window.gtag && gtag("event", n, p); } catch { } };
 const days = d => Math.ceil((new Date(d) - Date.now()) / 864e5);
-const jobLink = id => `${location.origin}/jobs/${id}`;
+const jobLink = id => `${location.origin}${careersPath(`/jobs/${encodeURIComponent(id)}`)}`;
 const copyLink = async id => { try { await navigator.clipboard.writeText(jobLink(id)); toast("Link copied. Anyone with it can apply directly."); } catch { prompt("Copy this link", jobLink(id)); } };
 
 /* ---------- modal ---------- */
@@ -55,7 +57,7 @@ function renderJobs() {
   $("#jobs").innerHTML = list.length ? list.map(j => {
     const isNew = Date.now() - new Date(j.created_at) < 7 * 864e5, left = j.deadline ? days(j.deadline) : null;
     const url = encodeURIComponent(jobLink(j.id)), text = encodeURIComponent(`${j.title} at Barkalmo`);
-    return `<article class="card"><div class="sp"><h3><a href="/jobs/${esc(j.id)}">${esc(j.title)}</a></h3><span class="badge">${esc(j.employment_type || "Role")}</span></div>
+    return `<article class="card"><div class="sp"><h3><a href="${careersPath(`/jobs/${encodeURIComponent(j.id)}`)}">${esc(j.title)}</a></h3><span class="badge">${esc(j.employment_type || "Role")}</span></div>
     <div class="meta">${esc([j.department, j.location].filter(Boolean).join(" · "))}</div>
     <div>${isNew ? '<span class="badge good">New</span> ' : ""}${left != null && left >= 0 && left <= 7 ? `<span class="badge warn">Closes in ${left} day${left === 1 ? "" : "s"}</span>` : ""}</div>
     <p>${esc(j.description)}</p><div class="chips">${chips(j.qualifications, "")}</div>
