@@ -15,8 +15,11 @@ test("Careers Academy fallback stays inside the Ecosystem", () => {
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
   const ordering = read("products/ordering/source/public/index.html");
   const money = read("products/money-market/source/public/js/app.js");
-  assert.match(ordering, /fetch\('\/api'\s*\+/);
-  assert.match(money, /fetch\("\/api"\s*\+/);
+  assert.match(ordering, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/ordering'\)\s*\?\s*'\/digital\/ordering\/api'\s*:\s*'\/api'/);
+  assert.match(ordering, /fetch\(API_ROOT\s*\+\s*p/);
+  assert.match(money, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/investor-platform'\)\s*\?\s*'\/digital\/investor-platform\/api'\s*:\s*'\/api'/);
+  assert.match(money, /fetch\(API_ROOT\s*\+\s*p/);
+  assert.match(money, /fetch\(`\$\{API_ROOT\}\/ops\/export/);
   assert.doesNotMatch(ordering + money, /https:\/\/(?:barkalmo[^/]*\.onrender\.com|money-market[^/]*\.onrender\.com)/i);
 });
 
