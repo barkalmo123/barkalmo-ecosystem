@@ -362,3 +362,40 @@ Until these checks pass, retain the current fail-closed proxy behavior. Do not a
 - Recorded detailed findings and the safe integration sequence in `docs/architecture/LMS-SCHOOL-SCHEMA-RECOVERY.md`.
 - CI run `47354906799` failed before test execution because `scripts/verify-lms-school-assets.js` contained an incorrectly escaped regular expression. Corrected in commit `9fce4043d917bab9c834188d841c10e50b06a921`; awaiting a new successful workflow result.
 - The central LMS admin/billing dispatchers do not replace the portal's full legacy API contract. The upstream remains fail-closed until operational routes, tenant isolation, identity mapping and end-to-end acceptance tests are complete.
+
+## Money Market / Investor API and identity parity audit — 2026-12-04
+
+A direct read of the copied browser client `products/money-market/source/public/js/app.js` and standalone `products/money-market/source/server.js` confirms that this module is still a separate application, not a first-party Ecosystem backend.
+
+### Browser workflows and legacy API families
+
+The browser client calls the following same-origin API families:
+
+- Public/contact and account: `/public`, `/contact`, `/register`, `/login`, `/forgot`, `/reset`, `/me`, `/me/summary`.
+- Investing/transactions: `/checkout`, `/withdrawals`.
+- User assistance: `/me/assist`, `/me/assist/:id`, `/me/assist/:id/revoke`.
+- Administration: `/admin/stats`, `/admin/users`, `/admin/users/:id`, user status/unlock, withdrawal decisions, messages and logo upload.
+- Operations/finance: `/ops/payments`, `/ops/withdrawals`, `/ops/export/:type`, `/finance/summary`, finance withdrawal payment.
+- Superadmin: valuation, settings, user roles, audit and user portal/assistance actions.
+
+The standalone server implements these route families and also owns a Paystack webhook. The browser code uses its own API client and does not use Supabase Auth's `signInWithPassword` or `signUp` as its identity provider.
+
+### Confirmed integration boundary
+
+- The module's standalone server owns local login/registration/password-reset and role checks; this is a second identity authority.
+- The server was copied byte-identically from the source module and still depends on its separate service-role/data-access assumptions.
+- The live Ecosystem database inventory has no dedicated Money Market/Investor operational schema, and the root dispatcher search found no Money Market route family.
+- Therefore, same-origin URLs and Ecosystem styling do not make this module centrally authenticated, tenant-safe or functionally integrated.
+- Investment balances, checkout, withdrawals, payment webhooks, finance actions, valuation/settings and superadmin actions are high-impact workflows. Do not route them into an unrelated Commerce/Rides schema or create superficial endpoint aliases.
+
+### Required rebuild sequence
+
+1. Define the product's legal/business operating model and approved account, ledger, investment, payment, withdrawal, fee, audit and reconciliation entities.
+2. Design a dedicated module-private schema with explicit account ownership, immutable ledger entries, idempotency keys, transaction boundaries, reconciliation and tenant/user isolation.
+3. Map every route above to a central principal, permission, request/response contract and repository operation.
+4. Replace local credentials and role authority with Ecosystem central sessions and centrally managed roles; retain account-link reconciliation as an explicit migration.
+5. Implement provider webhook signature verification, idempotent payment posting, withdrawal approval/payment controls, audit trails and export authorization.
+6. Add ledger invariants, replay/idempotency, cross-account isolation, permission escalation, payment webhook and withdrawal lifecycle tests before any route cutover.
+
+No schema, balances, transactions, credentials, webhooks or Render configuration were changed by this audit. The legacy module remains isolated; its financial workflows must not be exposed as live Ecosystem services until the ledger and authorization model are reviewed and tested.
+
