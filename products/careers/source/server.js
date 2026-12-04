@@ -6,7 +6,7 @@ const pdfParse = require("pdf-parse/lib/pdf-parse.js"), mammoth = require("mammo
 
 const { SUPABASE_URL: URL_, SUPABASE_ANON_KEY: ANON, SUPABASE_SERVICE_ROLE_KEY: KEY } = process.env;
 const BUCKET = process.env.SUPABASE_CV_BUCKET || "career-cvs";
-const COURSES_URL = process.env.COURSES_URL || "https://barkalmo.co.ke";
+const COURSES_URL = process.env.COURSES_URL || "/digital/academy/";
 const DEMO = !(URL_ && ANON && KEY);
 const SERVERLESS = !!(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const ENV_ADMIN = String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
