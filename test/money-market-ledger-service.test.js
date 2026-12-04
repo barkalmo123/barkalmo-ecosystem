@@ -20,8 +20,6 @@ function memoryRepository() {
   return {
     journals, lines,
     async withTransaction(work) {
-      // The test adapter serializes calls just like the repository contract
-      // must serialize a key with a unique constraint/advisory lock in Postgres.
       return work({
         findJournalByIdempotencyKey: async key => journals.get(key) || null,
         insertJournal: async row => {
@@ -56,13 +54,12 @@ test("rejects an unbalanced journal before opening a transaction", async () => {
 
 test("posts journal header and lines through one repository transaction", async () => {
   const repository = memoryRepository();
-  const service = createMoneyMarketLedgerService({ repository });
-  const result = await service.post(journal());
+  const result = await createMoneyMarketLedgerService({ repository }).post(journal());
   assert.equal(result.replayed, false);
   assert.equal(repository.lines.get(result.id).length, 2);
 });
 
-test("replays an identical idempotency key without creating duplicate journal lines", async () => {
+test("replays an identical idempotency key without duplicate journal lines", async () => {
   const repository = memoryRepository();
   const service = createMoneyMarketLedgerService({ repository });
   const first = await service.post(journal());
