@@ -27,7 +27,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
     },
     async listGroups(communityUserId) {
       const userId = asId(communityUserId);
-      const result = await pool.query(`SELECT g.id,g.name,g.description,g.is_public,g.ai_assistant,g.created_by,
+      const result = await pool.query(`SELECT g.id,g.name,g.description,g.is_public,g.ai_assistant,g.created_by,true AS joined,
         (SELECT count(*)::int FROM ${table('members')} m WHERE m.group_id=g.id) AS member_count
         FROM ${table('chat_groups')} g JOIN ${table('users')} u ON u.id=$1
         WHERE g.is_public=true OR u.role='superadmin'
@@ -47,8 +47,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
     async listGroupMembers(groupId) {
       const group = asId(groupId);
       const result = await pool.query(`SELECT u.id,u.username,u.display_name,u.role,u.bio
-        FROM ${table('users')} u WHERE EXISTS (SELECT 1 FROM ${table('members')} m WHERE m.group_id=$1 AND m.user_id=u.id)
-          OR EXISTS (SELECT 1 FROM ${table('chat_groups')} g WHERE g.id=$1 AND g.is_public=true) ORDER BY u.username ASC`, [group]);
+        FROM ${table('members')} m JOIN ${table('users')} u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY u.username ASC`, [group]);
       return result.rows || [];
     }
   });
