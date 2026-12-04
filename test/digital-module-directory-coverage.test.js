@@ -30,13 +30,13 @@ test("all published digital directory module paths resolve to a static page or n
 test("service modules open through their own same-domain directory prefixes",async()=>{
  const config=JSON.parse(await read("../config/ecosystem-modules.json"));
  const expected={
-  cybersecurity:"/services/cybersecurity/index.html",
-  "data-analysis-classroom":"/services/data-analysis-classroom/index.html",
-  "data-analytics":"/services/data-analytics/index.html",
-  "digital-marketing":"/services/digital-marketing/index.html",
-  "web-development":"/services/web-development/index.html",
-  "software-development":"/services/software-development/index.html",
-  "professional-services":"/services/professional-services/index.html"
+  cybersecurity:"/digital/cybersecurity/index.html",
+  "data-analysis-classroom":"/digital/data-analysis-classroom/index.html",
+  "data-analytics":"/digital/data-analytics/index.html",
+  "digital-marketing":"/digital/digital-marketing/index.html",
+  "web-development":"/digital/web-development/index.html",
+  "software-development":"/digital/software-development/index.html",
+  "professional-services":"/digital/professional-services/index.html"
  };
  for(const [id,target] of Object.entries(expected)){
   const module=config.modules.find(item=>item.id===id);
@@ -69,7 +69,7 @@ test("service module landing pages exist in the public build source", async () =
  const ids=["cybersecurity","data-analysis-classroom","data-analytics","digital-marketing","web-development","software-development","professional-services"];
  for(const id of ids){
   const html=await read("../public/services/"+id+"/index.html");
-  assert.match(html,/<title>.+Barkalmo<\\/title>/);
+  assert.ok(html.includes("<title>") && html.includes("Barkalmo</title>"),id+" page title");
   assert.ok(html.includes("../../service-request.html?service="+id),id+" service request route");
  }
 });
