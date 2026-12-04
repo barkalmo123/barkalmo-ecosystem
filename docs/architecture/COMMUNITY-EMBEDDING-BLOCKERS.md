@@ -105,3 +105,14 @@ A further read-only inspection confirmed that the authorization repository's ref
 The database metadata reports RLS enabled on the inspected Community tables, but `pg_policies` returned no policies for `users`, `chat_groups`, `members` or `group_grants`. The role-grant inspection returned table privileges for `postgres` only among the checked roles (`postgres`, `service_role`, `authenticated`, `anon`). This is not proof that the Render API connection uses `postgres`; its configured connection role has not been verified.
 
 **Security consequence:** do not mount the Community routes yet. First establish the actual database role used by `BARKALMO_DATABASE_URL`, its schema/table privileges, and the intended server-side RLS bypass or policy strategy. The Community authorization layer must enforce membership and grants in trusted server code, and tests must prove private group data is not exposed. Do not create broad grants or permissive policies to make integration work.
+
+
+### Identity account-key correction — 2026-12-04
+
+A deeper column-level inspection found that `identity_private.accounts.id` is **text**, not UUID. The original resolver draft incorrectly assumed it could cast the account ID to UUID and equate it with the Supabase Auth user ID. That assumption is not part of the schema contract.
+
+Corrected `src/community/central-session-resolver.js` to resolve the account through the explicit `identity_private.external_identities` row instead: match `provider='supabase-auth'`, `provider_subject` to the verified Supabase Auth UUID, `active=true`, and `account_id` to the text account primary key. It separately verifies the Auth user record and active account status. No account-ID cast and no email-based matching are used. Added a regression assertion for this distinction.
+
+The read-only eligibility count was repeated using the explicit provider-subject mapping and still returned 3 active, confirmed-email central accounts. This is not evidence that any Community profile belongs to those accounts; the five existing Community profiles remain unlinked.
+
+The root API pool factory reads `BARKALMO_DATABASE_URL`, enforces PostgreSQL TLS certificate verification, and uses a small shared pool. Render service metadata confirms the existing API remains on the target repository's `main` branch. Render's service metadata does not expose the connection role, and the database SQL inspection tool runs with its own privileged SQL-editor context. Therefore the deployed API role remains unverified; do not infer it from SQL-editor grants or service metadata.
