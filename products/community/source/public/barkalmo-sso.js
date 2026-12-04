@@ -1,7 +1,7 @@
 (() => {
  const button=document.getElementById("centralSignIn");
  const message=document.getElementById("amsg");
- const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"https://barkalmo-ecosystem-api.onrender.com/digital/account.html";
+ const accountCentre=document.querySelector('meta[name="barkalmo-account-centre"]')?.content||"/digital/account.html";
  const callbackPath="/auth/barkalmo/callback";
  const appBase=()=>{
   const current=new URL(location.href);
