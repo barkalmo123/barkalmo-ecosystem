@@ -104,3 +104,9 @@ The existing central SSO bridge in the source still issues a Community-local ses
 The current root proxy still handles Community routes before static routing. Do not remove that mapping or claim the portal is usable without its old upstream until the embedded API and Socket.IO handler are implemented and tested. The old Render host has been removed from the Community browser source, but the proxy mapping remains temporarily as a migration bridge. This means this source cleanup alone does not yet guarantee that the existing deployed proxy can continue to reach its upstream; validate the proxy deployment configuration before any cutover.
 
 No database tables, RLS, Supabase settings, Render services or production data were changed in this step.
+
+### Community browser-to-proxy routing correction
+
+The Community browser now uses `/digital/community` as its API base instead of calling root-level `/api/*` endpoints. Its Socket.IO client connects to the Ecosystem origin with the explicit Engine.IO path `/digital/community/socket.io`; the Socket.IO browser script is also rewritten beneath the module prefix by the existing proxy response rewriter. The existing proxy maps these suffixes back to the upstream Community server's `/api/*` and `/socket.io/*` paths, including polling and WebSocket upgrades.
+
+Contract coverage now checks both the browser client paths and the proxy's resolved upstream paths. These are source-level tests only; no successful CI run or deployed smoke test is available yet. Keep the Community upstream configuration in place until the backend is embedded and tested end-to-end.
