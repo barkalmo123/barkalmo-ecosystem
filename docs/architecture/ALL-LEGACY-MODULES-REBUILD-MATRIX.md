@@ -1,0 +1,83 @@
+# Legacy Module Rebuild and Completion Matrix
+
+Audit date: 2026-12-04
+Destination: barkalmo123/barkalmo-ecosystem
+Working branch: architecture/self-contained-ecosystem-modules
+Release policy: complete all in-scope modules as one coordinated Ecosystem release. Do not deploy partially migrated modules or remove migration bridges before acceptance tests pass.
+
+## Source-account inventory
+
+The connected source GitHub account barkalmo currently exposes these repositories:
+
+| Source repository | Classification | Current integration state |
+|---|---|---|
+| barkalmo_community | Community Hub | Source exists under products/community/source. Browser first-party cleanup and central-identity groundwork are in progress. Backend router, Socket.IO, role/RLS integration and workflow verification remain. |
+| barkalmo-order-platform | Ordering / Commerce / Rides | Full source-to-target inventory and feature-by-feature reconciliation remain. Existing Ecosystem commerce and ride APIs do not prove parity with every source workflow. |
+| lms-school | LMS School | Source exists under products/lms-school/source. Operational schema recovery, embedded server/WebSocket factories, tenant identity and end-to-end portal verification remain. |
+| money-market | Investor / Money Market | Full source-to-target inventory and feature-by-feature rebuild remain. The investor upstream proxy is still a migration bridge. |
+| barkalmo-careers | Careers | Source exists under products/careers/source. Confirm all workflows and move runtime off the legacy upstream before completion. |
+| barkalmo-code-studio | Code Studio | Source exists under products/code-studio/source. Same-origin integration and theme groundwork are committed; build, worker, project, editor and installer smoke tests remain. |
+| Barkalmo-database | Database/platform repository, not a user-facing module | Excluded from this module rebuild. Do not merge its database or service boundary into the Ecosystem. |
+| barkalmo-database-v1.0 | Legacy database product | Excluded from this module rebuild. Do not import it into the shared Ecosystem database. |
+
+This inventory confirms repository availability and current known integration state. It does not claim all six in-scope modules have been copied or rebuilt. Keep source repositories as read-only references until every feature, asset, migration, environment variable and dependency requirement is reconciled.
+
+## Required coordinated completion set
+
+1. Community Hub
+2. Ordering / Commerce / Rides
+3. LMS School
+4. Money Market / Investor
+5. Careers
+6. Code Studio
+
+The two database repositories are deliberately excluded. HR remains in its separate database. Family-system components remain excluded.
+
+## Shared implementation contract
+
+- Required application source, static assets, styles, tests, migrations and server-side logic must be checked into this canonical repository.
+- Every module uses Ecosystem design tokens, shared navigation, central account/session, account recovery, role-aware access and accessible responsive shell.
+- Preserve specialist UI patterns where essential (IDE, school administration, community conversations, finance dashboards), while applying Ecosystem branding and accessibility.
+- Use same-origin /digital/<module>/ browser routes and same-origin APIs or module-prefixed API/WebSocket paths.
+- Use the existing Ecosystem API, existing runtime worker where required, and the existing three Render services. No module-specific Render service, old host, GitHub raw URL, Pages URL or external account repository may be a production runtime dependency.
+- Use the existing Ecosystem Supabase project with explicit schema boundaries, central identity and tenant isolation. No email-only account linking and no broad RLS grants or policies.
+- Preserve each module's core workflows and data semantics. A visual shell or static page alone is not a rebuild.
+- Add tests for routes, API contracts, authorization, tenant isolation, persistence, uploads/downloads, payments where applicable, and accessibility-critical behavior.
+- Pass root build, complete test suite, module tests, preview smoke tests and rollback rehearsal before cutover.
+
+## Module acceptance gates
+
+| Module | Minimum functional acceptance |
+|---|---|
+| Community Hub | Central sign-in and explicit legacy-profile linking; roles, permissions, groups, membership/grants, direct/group messaging, attachments/scanning, announcements, calls/signalling, notifications, presence, admin settings and PWA scope; sockets attached to the existing API server. |
+| Ordering / Commerce / Rides | Customer discovery and ordering, merchant onboarding/portal, catalogue and inventory, checkout, configurable commission and pricing, order lifecycle, fulfilment, payments, customer location, ride booking/driver workflows, admin reporting and notifications. |
+| LMS School | School tenant registration and administration, subjects/classes/learners/staff, school-owned fee/payment methods, lessons/resources, homework/submissions, attendance/timetable, exams/questions/attempts/marks, assessment timing/proctoring, subscriptions/entitlements, central login and tenant isolation. |
+| Money Market / Investor | Reconcile every source workflow and data model first; preserve supported market/investor research, portfolio/watchlist, transaction/valuation/reporting and admin features actually present in source; central identity, authorization and safe data access; no guessed financial schema. |
+| Careers | Public careers pages, vacancy management, applications, candidate accounts/status, CV/document upload and scanning, staff review/workflow, notifications and central administration. |
+| Code Studio | Editor/Monaco, project/file CRUD, supported language runtimes, job execution via existing runtime worker, terminal/output, data-analysis workbench, uploads/downloads, central auth/persistence, PWA/desktop installers and in-app updates. |
+
+Acceptance must be feature-by-feature against the source repository. Remove an acceptance item only after the source audit establishes that the feature is not part of the original module.
+
+## Verified blockers and safeguards
+
+- Community is a standalone CommonJS Express/Socket.IO process with its own pool, local JWT/password auth, schema bootstrap and listener. Extract it into injectable factories before mounting in the root API. The actual Community table RLS policies and deployed API database role are not yet proven safe for mounting.
+- Community had five existing local profile rows and zero explicit central Supabase user links in the last read-only audit. Do not auto-link by email or create links without proof of control.
+- LMS operational tables used by its server were not present in the inspected Ecosystem schema; available migrations are incomplete. Recover exact schema and tenant/data relationships before enabling its backend.
+- Code Studio's active browser project store is public.studio_projects with RLS enabled and owner references to auth.users. This does not verify the runtime worker or complete IDE workflows.
+- Careers, Ordering/Rides and Money Market still need full source inventories and workflow parity tests.
+- Proxy bridges remain for Community, LMS, Careers, Ordering/Rides and Investor/Money Market. Do not remove them until equivalent embedded routes pass end-to-end tests.
+- Keep the three current Render services unchanged: Ecosystem API, runtime worker and preview. Do not add module-specific services.
+- No production schema, data, secrets, Render configuration or service deployment is changed by this audit.
+
+## Coordinated delivery sequence
+
+1. Complete source inventory and dependency/licence review for all six modules.
+2. Reconcile routes, data models, auth, permissions, storage, mail, AI, payments and background jobs against existing Ecosystem adapters.
+3. Rebuild or port all missing source and workflows into this repository, using one shared theme and shell.
+4. Pass isolated module tests, cross-module integration tests and full root CI.
+5. Validate preview against the existing three Render services and shared Supabase project; preserve migration bridges until acceptance is proven.
+6. Cut over all six modules together in one reviewed release. Keep PRs draft/unmerged and production unchanged until the user approves the final release.
+
+## Completion status
+
+NOT COMPLETE. This is the source-account inventory and coordinated acceptance contract, not a substitute for remaining source migrations, functional rebuilds, tests or deployment verification.
