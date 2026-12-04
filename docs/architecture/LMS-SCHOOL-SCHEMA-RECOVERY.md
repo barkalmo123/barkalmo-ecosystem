@@ -104,3 +104,20 @@ The current central SSO path is also a bridge: `POST /api/sso/login` exchanges a
 - Superadmin access is sourced from central authorization, not a mutable LMS-local role field.
 - A school user cannot access another school's records by changing IDs, query parameters, route parameters or file keys.
 
+
+
+## Follow-up source and live-project inspection (2026-12-04)
+
+A fresh read-only inspection confirmed that the copied repository does contain the four migration files listed above. The LMS operational migration set is therefore partially recoverable from the repository; the user does not need to export those four files manually.
+
+The connected Ecosystem Supabase project was also inspected read-only. It currently contains the `billing_private.lms_school_*` subscription/entitlement tables, but it does **not** contain the operational `schools`, `school_memberships`, `school_students`, `school_classes`, `school_attendance`, `school_assessments`, `school_results`, `school_invoices`, `school_payment_records`, or `school_payment_methods` tables. The live project also has no Money Market-specific schema. The separate HR project remains separate and was not queried or changed.
+
+The four copied LMS migrations are not safe to apply as-is to the shared Ecosystem database:
+- They target the legacy `public` schema and include a legacy Supabase `service_role` trust model.
+- The SSO migration 002 and 003 overlap and need a single canonical definition.
+- The first migration intentionally omits the existing portal's legacy `users`, `settings`, activity log and multiple academic/assessment tables.
+- The payment confirmation function uses `SECURITY DEFINER`; it requires a dedicated privilege and search-path review before any adoption.
+
+Accordingly, the next implementation artifact must be a reviewed `lms_private` schema design and a tenant-safe migration, not a blind replay of the legacy public-schema SQL. The existing legacy LMS database itself is not among the connected Supabase projects, so historical rows and its complete catalog constraints cannot be extracted through the current account connection.
+
+No production schema, row, RLS policy, or function was changed during this inspection.
