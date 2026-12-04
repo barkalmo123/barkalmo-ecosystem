@@ -17,6 +17,9 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     throw new TypeError('A Community authorization repository is required.');
   }
 
+  const can = (principal, permission) => Boolean(principal && typeof permission === 'string' && permission.trim() &&
+    (principal.role === 'superadmin' || (principal.role === 'admin' && principal.permissions.includes(permission))));
+
   return Object.freeze({
     async resolvePrincipal(authorization) {
       const linked = await identity.resolve(authorization);
@@ -36,11 +39,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
       });
     },
 
-    can(principal, permission) {
-      if (!principal || typeof permission !== 'string' || !permission.trim()) return false;
-      return principal.role === 'superadmin' ||
-        (principal.role === 'admin' && principal.permissions.includes(permission));
-    },
+    can,
 
     async requireGroupAccess(principal, groupId) {
       if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
@@ -50,7 +49,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     },
 
     requirePermission(principal, permission) {
-      if (!this.can(principal, permission)) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
+      if (!can(principal, permission)) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
       return true;
     }
   });
