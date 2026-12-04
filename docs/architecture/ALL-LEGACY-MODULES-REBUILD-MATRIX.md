@@ -146,3 +146,21 @@ Added `test/all-module-ecosystem-theme.test.js` to assert that each of the six m
 - Money Market now prefixes API requests and its CSV export endpoint with `/digital/investor-platform` when opened through the Ecosystem directory.
 - Added proxy contract coverage for Careers, Ordering, and Money Market API prefixes. These client changes retain the existing upstream bridge; they do not claim the standalone backends have been extracted.
 - Code Studio Android workflow now explicitly accepts SDK package licences before package installation; the workflow must be rerun on the latest branch head before Android build readiness can be claimed.
+
+## Live shared-database and installer checkpoint — 2026-12-04
+
+Read-only inspection of the configured Ecosystem Supabase project `vlmcfymcwzgzwwoedeoo` confirms the following current state. Table presence is not equivalent to a completed migration or a successful module runtime.
+
+- **Community Hub:** the `community` schema exists and contains 5 legacy user profiles, 2 groups and related messages/membership/settings tables. The earlier identity audit found 0 of the 5 profiles explicitly linked to central accounts. Keep the standalone backend/proxy isolated until the actual Render database role, RLS policy model and approved explicit account-link process are verified.
+- **LMS School:** no operational LMS School schema/tables were returned by the live schema inventory. The separate billing entitlement tables exist under `billing_private`, but they do not replace the missing school/course/class/assessment operational schema. Do not point the portal at empty or invented tables.
+- **Code Studio:** `public.studio_projects` exists with RLS enabled, and the legacy `barkalmo_studio` users/projects/identity_links tables also exist but are empty. The browser's central-auth project path and shared runtime gateway are present in source; worker execution and authenticated project save/load still require end-to-end runtime tests.
+- **Careers:** `careers_private` contains the central candidate, vacancy, application, interview, assessment, offer, CV and notification tables; inspected rows are currently zero. Root API dispatchers use the Ecosystem pool and central verified identity, and shared CV storage/scanning/AI adapters are composed. The legacy standalone service-role/demo server remains in the source tree and must not be used as the production runtime. Confirm the Careers browser/API route reaches the root gateway rather than the legacy proxy before removing that bridge.
+- **Ordering / Commerce / Rides:** central `commerce` and `ride_private` schemas and dispatchers exist, including merchant, storefront, order, payment, commission and ride request tables. The inspected commerce data is largely empty; legacy Ordering SQLite/local-auth records have not been proven migrated. The browser prefix still has an upstream proxy bridge, so do not cut it over until every required storefront, merchant, checkout, payment, order and ride workflow is mapped and smoke-tested.
+- **Money Market / Investor:** no dedicated Money Market/Investor operational schema or root API dispatcher was present in the live schema inventory. The legacy source server still uses its own service-role client and local auth. This remains a rebuild, not an embedded runtime.
+
+### Installer workflow adjustment
+
+- Commit `68cce52b698ac039dfb4be0e645cfc752f26124d` removes Code Studio macOS from the installer matrix as requested.
+- The same commit changes Android SDK licence acceptance so the expected SIGPIPE from the `yes` producer cannot fail the workflow under `pipefail`. The fresh Android run is still in progress; do not mark Android successful until its job and APK artifact are verified.
+- Code Studio Windows and Linux passed on the preceding head. Community Hub Linux passed on the new head; Windows is still running and macOS remains queued. Community macOS has not been excluded.
+- On the new head, platform tests, Ecosystem verify/build, unified gateway tests and shared-upload security checks passed.
