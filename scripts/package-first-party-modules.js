@@ -7,8 +7,6 @@ import { rewriteModuleText } from "../src/platform/module-path-proxy.js";
 
 const TEXT_TYPES = Object.freeze({
   ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8"
 });
@@ -21,6 +19,26 @@ const SOURCE_MODULES = Object.freeze({
   "investor-platform": "money-market"
 });
 
+function rewriteHtmlAssetAttributes(html, prefix) {
+  let rewritten = String(html).replace(
+    /(\\b(?:href|src|action|poster|data-[\\w-]+)\\s*=\\s*["'])\\/(?!\\/)([^"']*)(["'])/gi,
+    (match, start, path, end) => {
+      const cleanPath = path.split(/[?#]/, 1)[0];
+      if (cleanPath === prefix || cleanPath.startsWith(prefix + "/")) return match;
+      return start + prefix + "/" + path + end;
+    }
+  );
+  rewritten = rewritten.replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, block =>
+    block.replace(/<style(\\b[^>]*)>([\\s\\S]*?)<\\/style>/i, (whole, attrs, css) =>
+      "<style" + attrs + ">" + rewriteModuleText(css, "text/css; charset=utf-8", prefix) + "</style>"
+    )
+  );
+  if (!/<base\\b/i.test(rewritten)) {
+    rewritten = rewritten.replace(/<head\\b[^>]*>/i, head => head + '<base href="' + prefix + '/">');
+  }
+  return rewritten;
+}
+
 async function rewritePackagedFiles(directory, prefix) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
@@ -28,10 +46,12 @@ async function rewritePackagedFiles(directory, prefix) {
       await rewritePackagedFiles(path, prefix);
       continue;
     }
-    const contentType = TEXT_TYPES[extname(entry.name).toLowerCase()];
-    if (!contentType) continue;
+    const extension = extname(entry.name).toLowerCase();
+    const contentType = TEXT_TYPES[extension];
+    if (extension !== ".html" && !contentType) continue;
     const source = await readFile(path, "utf8");
-    await writeFile(path, rewriteModuleText(source, contentType, prefix), "utf8");
+    const rewritten = extension === ".html" ? rewriteHtmlAssetAttributes(source, prefix) : rewriteModuleText(source, contentType, prefix);
+    await writeFile(path, rewritten, "utf8");
   }
 }
 
