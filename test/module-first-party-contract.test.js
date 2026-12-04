@@ -12,6 +12,13 @@ test("Careers Academy fallback stays inside the Ecosystem", () => {
   assert.doesNotMatch(page, /https:\/\/barkalmo\.co\.ke/i);
 });
 
+test("Careers browser API requests stay under its Ecosystem module directory", () => {
+  const app = read("products/careers/source/public/app.js");
+  assert.match(app, /CAREERS_API_PREFIX\s*=\s*location\.pathname\.startsWith\("\/digital\/careers"\)\s*\?\s*"\/digital\/careers"\s*:\s*""/);
+  assert.match(app, /url\.startsWith\("\/api\/"\)\s*\?\s*CAREERS_API_PREFIX\s*\+\s*url/);
+  assert.match(app, /fetch\(targetUrl/);
+});
+
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
   const ordering = read("products/ordering/source/public/index.html");
   const money = read("products/money-market/source/public/js/app.js");
