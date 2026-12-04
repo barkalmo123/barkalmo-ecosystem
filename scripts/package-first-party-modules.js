@@ -70,7 +70,8 @@ export async function packageFirstPartyModules({
       continue;
     }
 
-    const sourcePath = join(distRoot, sourceEntry.replace(/^\/+/, ""));
+    const relativeEntry = sourceEntry.startsWith("/") ? sourceEntry.slice(1) : sourceEntry;
+    const sourcePath = join(distRoot, relativeEntry);
     if (!existsSync(sourcePath)) {
       throw new Error("Missing built entry for " + prefix + ": " + sourcePath);
     }
@@ -78,7 +79,6 @@ export async function packageFirstPartyModules({
     if (info.isDirectory()) {
       await cp(sourcePath, destination, { recursive: true, force: true });
     } else {
-      const relativeEntry = sourceEntry.replace(/^\\/+/, "");
       const sourceDirectory = dirname(sourcePath);
       if (relativeEntry.includes("/") && sourceDirectory !== distRoot && existsSync(sourceDirectory)) {
         await cp(sourceDirectory, destination, { recursive: true, force: true });
