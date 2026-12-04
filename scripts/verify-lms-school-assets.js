@@ -9,7 +9,10 @@ assert.ok(existsSync(entry), "LMS School portal entry must be packaged at dist/l
 const html = readFileSync(entry, "utf8");
 const references = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi)]
   .map(match => match[1])
-  .filter(value => value && !/^(?:[a-z]+:|\/|#)/i.test(value));
+  // Inline application templates may contain runtime expressions such as ${user.avatar};
+  // these are not build-time asset paths and must be resolved by the running application.
+  .filter(value => value && !/\$\{[^}]*\}|\{\{[^}]*\}\}/.test(value))
+  .filter(value => !/^(?:[a-z]+:|\/|#)/i.test(value));
 
 for (const reference of references) {
   const pathname = decodeURIComponent(reference.split(/[?#]/, 1)[0]);
@@ -19,4 +22,4 @@ for (const reference of references) {
   assert.ok(existsSync(target), "Missing packaged LMS School asset: " + reference);
 }
 
-console.log("LMS School public assets verified:", references.length, "local references");
+console.log("LMS School public assets verified:", references.length, "static local references");
