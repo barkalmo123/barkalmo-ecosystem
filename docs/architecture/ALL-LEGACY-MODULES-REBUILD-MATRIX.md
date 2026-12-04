@@ -221,3 +221,16 @@ Installer artifacts and remaining workflow results are not yet verified. This CI
 - The deployed worker's public service URL is `https://barkalmo-runtime-worker-7ce8.onrender.com`; the service runs one instance and keeps job records in process memory. Do not scale horizontally until durable shared job state exists.
 - Render service metadata does not expose secret values. Matching `EXECUTION_GATEWAY_TOKEN` and `BARKALMO_EXECUTION_GATEWAY_TOKEN` and the API worker URL remain unverified; no credentials were overwritten and no production restart was triggered.
 - Latest tests for commit `1375e44bcdd3e851032b9adda9c65f046972b65f` have been queued. The prior reduced installer run passed Community Hub Windows/Linux; Code Studio Windows/Linux was still building at the latest poll.
+
+## LMS School portal safety finding — 2026-12-04
+
+A deeper inspection of `products/lms-school/source/public/index.html` found that the copied portal still initializes a browser-side demo database with a seeded `admin@school.ke` account and a literal default password, and its current `save` function is a no-op. The login routine compares credentials against this in-memory seed. This is not central authentication, durable storage, or tenant isolation.
+
+Release consequence:
+- Treat the current LMS page as a non-production prototype; do not expose it as a working school portal or use the seeded credentials.
+- Remove the seeded administrator and browser-only authentication/data store as part of the LMS rebuild.
+- Replace them with the central Ecosystem sign-in/session and tenant-scoped API only after the exact operational schema, account mapping and authorization model have been recovered.
+- Add tests proving there are no default credentials, no client-side password authority, and that school records are loaded/saved through authenticated tenant-scoped API routes.
+- Keep LMS upstream and production routes unchanged until these tests and live preview checks pass.
+
+This is an additional confirmed blocker, not a schema migration or live configuration change.
