@@ -7,9 +7,9 @@ const entry = resolve(root, "index.html");
 assert.ok(existsSync(entry), "LMS School portal entry must be packaged at dist/lms-school/index.html");
 
 const html = readFileSync(entry, "utf8");
-const references = [...html.matchAll(/\\b(?:src|href)\\s*=\\s*["']([^"']+)["']/gi)]
+const references = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/gi)]
   .map(match => match[1])
-  .filter(value => value && !/^(?:[a-z]+:|\\/|#)/i.test(value));
+  .filter(value => value && !/^(?:[a-z]+:|\/|#)/i.test(value));
 
 for (const reference of references) {
   const pathname = decodeURIComponent(reference.split(/[?#]/, 1)[0]);
