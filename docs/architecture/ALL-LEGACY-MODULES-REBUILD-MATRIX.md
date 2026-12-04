@@ -480,3 +480,15 @@ Do not rewrite the proxy or route every legacy request to Commerce or Ride by pr
 
 No legacy routes were redirected, no payment integration was changed, and no live data or deployment was modified during this audit.
 
+
+
+## Careers first-party public vacancy bridge — 2026-12-04
+
+A limited first-party public vacancy bridge has now been added on this draft branch:
+- The central gateway exposes unauthenticated GET /api/jobs and GET /api/jobs/:id compatibility routes.
+- Both routes read only published, non-expired vacancies from careers_private.vacancies.
+- Responses translate central requirements.items and closing_at into the legacy public page's qualifications and deadline fields.
+- The copied Careers browser client sends only public vacancy list/detail calls directly to the first-party root gateway; its other legacy endpoints remain on the previous path until individually migrated.
+- Contract tests cover list, detail, missing-vacancy behavior and browser routing.
+
+This does not complete candidate auth, application submission, recruiter operations, certificates, inbox, notifications or full browser-to-API integration. Keep the Careers upstream mapping until those workflows pass end-to-end tests. No database migration, data copy, proxy removal, Render change or production deployment was performed.
