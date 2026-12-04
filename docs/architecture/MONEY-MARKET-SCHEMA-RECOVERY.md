@@ -105,3 +105,19 @@ The exact live function signature is `public.request_withdrawal(p_user uuid, p_i
 The database has no policies and no trigger-based guardrails. The function is not declared `SECURITY DEFINER`; preserve least privilege and add explicit execute grants only to the trusted API role in the target design.
 
 This removes the earlier need for a user-supplied schema export: the legacy catalog and withdrawal function are now accessible through the connected account. A schema-only export artifact is still not checked into this repository; the catalog findings above are verified directly from the source database.
+
+## First-party ledger domain foundation — 2026-12-04
+
+Added `src/money-market/ledger-service.js` and `test/money-market-ledger-service.test.js`.
+
+The domain boundary now:
+- validates positive safe-integer minor-unit amounts and a single ISO-style currency code;
+- rejects unbalanced journals before a transaction begins;
+- requires an idempotency key and stable source reference;
+- fingerprints the financial event and rejects reuse of a key for different content;
+- delegates journal header and line insertion to one transaction-capable repository contract;
+- treats a repeat of the same financial event as a replay, not a second posting.
+
+This is intentionally a domain foundation, not a live ledger cutover. There is no Money Market database repository wired into production yet, and the shared database does not yet have the reviewed `money_market_private` schema. The legacy service still runs independently. Do not enable investment capture, webhook posting, withdrawals or payouts through this module until the schema, repository, authorization, provider verification, ledger reconciliation and concurrency tests are complete.
+
+The latest full platform test suite and ecosystem verification workflow both passed on commit `19fafeb8b0d0f8898e5fd298f9c99ac6d5f65336`, including the new Money Market unit tests.
