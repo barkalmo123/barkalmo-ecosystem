@@ -25,6 +25,7 @@ test("ledger idempotency and deferred double-entry balancing are enforced in Pos
   assert.match(migration, /create constraint trigger money_market_journal_entries_balanced/i);
   assert.match(migration, /deferrable initially deferred/i);
   assert.match(migration, /v_debits <> v_credits or v_debits <> v_total/i);
+  assert.match(migration, /v_invalid_currency_count/i);
 });
 
 test("private schema tables force RLS and grant backend-only access", () => {
