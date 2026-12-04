@@ -24,7 +24,7 @@ test('findByCentralSubject reads the existing Community Supabase Auth UUID mappi
   const repo = createCommunityIdentityMappingRepository({ pool });
   assert.deepEqual(await repo.findByCentralSubject(CENTRAL_ID), { communityUserId: '12', centralSubject: CENTRAL_ID });
   assert.deepEqual(calls[0].params, [CENTRAL_ID]);
-  assert.match(calls[0].sql, /community\\.users/);
+  assert.match(calls[0].sql, /community\.users/);
   assert.match(calls[0].sql, /supabase_user_id = \$1::uuid/);
 });
 
