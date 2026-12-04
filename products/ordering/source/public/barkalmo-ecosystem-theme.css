@@ -1,0 +1,33 @@
+/* Barkalmo Ecosystem shared visual tokens — Ordering / Rides module */
+:root {
+  --bk-navy: #12345B;
+  --bk-teal: #087F9A;
+  --bk-aqua: #13A7AA;
+  --bk-surface: #F4F8FC;
+  --bk-ink: #17324F;
+  --bk-muted: #61758A;
+  --bk-line: #D8E4EF;
+  --ac: var(--bk-teal);
+  --ac2: var(--bk-aqua);
+  --bg: var(--bk-surface);
+  --card: #fff;
+  --tx: var(--bk-ink);
+  --mu: var(--bk-muted);
+  --bd: var(--bk-line);
+  --ok: #16804A;
+  --bad: #B42318;
+  --sh: 0 6px 20px rgba(18, 52, 91, .08);
+}
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--tx); }
+a { color: var(--bk-teal); }
+.top { background: linear-gradient(100deg, var(--bk-navy), var(--bk-teal)); }
+.top button { background: rgba(255,255,255,.18); }
+#side button.on { background: var(--bk-teal); border-color: var(--bk-teal); color: #fff; }
+button { transition: background-color .15s ease, border-color .15s ease, opacity .15s ease; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--bk-aqua); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
