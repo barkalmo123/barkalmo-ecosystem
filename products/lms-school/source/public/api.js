@@ -4,7 +4,7 @@ let TOK='',X={},xn=0,RN='',VA=null,ROV=false,ALLU=[];
 const SK=new Set(['avatar','logo','file','marked','rs','ru']);
 const esc=v=>typeof v=='string'?v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):Array.isArray(v)?v.map(esc):v&&typeof v=='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,SK.has(k)?x:esc(x)])):v;
 const idn=u=>{const k=Object.keys(X).find(n=>X[n]==u);if(k)return +k;X[++xn]=u;return xn};
-async function api(m,p,b){if(ROV&&m!='GET')throw new Error('Read-only: you are viewing this portal as admin');const r=await fetch('/api'+p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+TOK},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
+const LMS_API_ROOT=location.pathname.startsWith('/digital/lms-school')?'/digital/lms-school/api':'/api'; async function api(m,p,b){if(ROV&&m!='GET')throw new Error('Read-only: you are viewing this portal as admin');const r=await fetch(LMS_API_ROOT+p,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+TOK},body:b?JSON.stringify(b):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok||j.error)throw new Error(j.error||('Error '+r.status));return j}
 const T=(t,b)=>api('POST','/t/'+t,b);
 const aiMarkup=value=>{
  let s=String(value??'').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
