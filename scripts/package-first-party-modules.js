@@ -62,7 +62,7 @@ export async function packageFirstPartyModules({
       if (!existsSync(source)) throw new Error("Missing first-party module source directory: " + source);
       await cp(source, destination, { recursive: true, force: true });
       await copySharedAssets(distRoot, destination);
-      const sharedLogo = join(publicRoot, "barkalmo-logo.svg");
+      const sharedLogo = join(source, "barkalmo-logo.svg");
       if (moduleId === "community" && existsSync(sharedLogo)) {
         await copyFile(sharedLogo, join(destination, "barkalmo-logo.svg"));
       }
