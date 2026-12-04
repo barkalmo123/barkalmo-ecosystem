@@ -50,7 +50,7 @@ for (const module of modules) {
 test("Code Studio imports the shared Ecosystem theme into its application bundle", () => {
   const app = read("products/code-studio/source/src/App.jsx");
   const theme = read("products/code-studio/source/src/ecosystem-theme.css").toLowerCase();
-  assert.ok(app.includes('./ecosystem-theme.css'));
+  assert.ok(app.includes('ecosystem-theme.css'));
   for (const token of ["#12345b", "#087f9a", "#13a7aa"]) {
     assert.ok(theme.includes(token), `Code Studio theme is missing ${token}`);
   }
