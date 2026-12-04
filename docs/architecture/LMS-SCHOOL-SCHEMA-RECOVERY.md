@@ -121,3 +121,24 @@ The four copied LMS migrations are not safe to apply as-is to the shared Ecosyst
 Accordingly, the next implementation artifact must be a reviewed `lms_private` schema design and a tenant-safe migration, not a blind replay of the legacy public-schema SQL. The existing legacy LMS database itself is not among the connected Supabase projects, so historical rows and its complete catalog constraints cannot be extracted through the current account connection.
 
 No production schema, row, RLS policy, or function was changed during this inspection.
+
+
+## Verified legacy LMS Supabase catalog (read-only, 2026-12-04)
+
+The legacy LMS project was found through the connected primary Supabase account and inspected read-only (ACTIVE_HEALTHY, Postgres 17). The live database contains 52 public tables spanning:
+
+- Core identities/configuration: `users`, `settings`, `activity_log`.
+- School academics: levies, payments, marks, homework, submissions, comments, remarks, lessons, meetings, salaries, calendar events, timetable, requirements and attendance.
+- Forum and assessment: forum posts, game permits, exams, exam questions, exam attempts and proctor snippets.
+- Legacy Careers records: profiles, jobs, applications, history, votes, notifications, certificates, subscribers, messages and updates.
+- Multi-tenant LMS: schools, memberships, academic years, terms, classes, subjects, fee structures, students, staff, attendance, assessments, results, invoices, payment records, payment methods, entitlement mirror, audit events, central account links and preview sessions/credentials.
+
+The actual live column definitions, primary keys, foreign keys and indexes were retrieved. Notable unique constraints include school-scoped student admission numbers, school-scoped class names/streams, school-scoped invoice numbers, school-scoped memberships, unique assessment/student results, unique payment references, unique timetable slots, unique exam attempts per exam/registration number, and one-to-one central-account/LMS-user links.
+
+The legacy LMS project currently has no school user, school, membership, academic or payment records; the observed non-zero data is six activity-log rows and one career profile. Do not assume these rows are disposable; preserve and account for them in any migration plan.
+
+The live public schema has RLS enabled on all inspected tables but only two policies were found: public SELECT on published `career_jobs` and public SELECT on published `career_updates`. All other tables have no RLS policies. The legacy backend uses its own Supabase service-role client, so this is not a safe policy model to carry into the shared Ecosystem database.
+
+The live project has no user-defined triggers in the public schema. It contains the expected school functions `confirm_school_payment` and `sync_lms_account_entitlement`, plus the RLS auto-enable event-trigger function. Both school functions are `SECURITY DEFINER` with a fixed `public` search path; they require a fresh privilege and schema review before any target implementation. The two overlapping central SSO migrations remain redundant even though the live table has the merged columns.
+
+This removes the earlier need for a user-supplied LMS schema export: the legacy operational catalog is now accessible through the connected account. The migration target must still be redesigned for the Ecosystem's private schemas and central identity; do not replay legacy `public` migrations directly.
