@@ -643,7 +643,7 @@ const COMMUNITY_BACKEND = location.origin;
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const API_BASE_URL = COMMUNITY_BACKEND + '/digital/community';
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/digital/community/sw.js').catch(() => {});
 const $ = id => document.getElementById(id);
 let networkAvailable = navigator.onLine;
 const isOnline = () => navigator.onLine;
@@ -925,7 +925,7 @@ if ($('leds')) for (let i = 0; i < 14; i++) $('leds').append(el('i', { style: `a
 async function loadHomepageContent(){
   const root=document.querySelector('#serviceShowcase .service-slides'); if(!root) return;
   try {
-    const response=await fetch('/api/homepage-content',{headers:{Accept:'application/json'}});
+    const response=await fetch(API_BASE_URL + '/api/homepage-content',{headers:{Accept:'application/json'}});
     if(!response.ok) return;
     const items=await response.json(); if(!Array.isArray(items)||!items.length) return;
     // Keep the built-in Barkalmo demo scenes. Admin-uploaded scenes are additions,
