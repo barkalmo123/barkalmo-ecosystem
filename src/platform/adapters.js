@@ -1,5 +1,6 @@
 import {randomUUID} from "node:crypto";
 import {createSupabaseAuthVerifier} from "./supabase-auth.js";
+import {createCommunityRuntimeServices} from "../community/community-runtime-services.js";
 import {createPostgresAccountAdministrationRepository} from "../identity/postgres-account-administration-repository.js";
 import {createAccountAdministrationService} from "../identity/account-administration-service.js";
 import {createAccountAdministrationDispatch} from "../identity/account-administration-http.js";
@@ -71,6 +72,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const companyPayoutProviders=await createCompanyPayoutProviderRegistry({env,fetchImpl});
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
+ const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth});
  let companyBeneficiaryTokenSealer=null;
  if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{companyBeneficiaryTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch{console.warn("Company disbursement beneficiary encryption unavailable; payout requests remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
 
@@ -88,7 +90,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const sealInvitationToken=async context=>{invitationSealer??=createInvitationTokenSealer({key:env.BARKALMO_INVITATION_ENCRYPTION_KEY});return invitationSealer.seal(context);};
  const identityService=createAccountAdministrationService({repository:identityRepository,resolveAccess:access.resolveAccess,verifyProviderAssertion:async()=>null,idFactory:randomUUID,sealInvitationToken});
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
- const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService});
+ const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService,communityAuthorization});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
  const builtInHrAdapter=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
  const builtInHrDispatchers=builtInHrAdapter.dispatchers;
@@ -175,5 +177,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
