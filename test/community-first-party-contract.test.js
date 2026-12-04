@@ -10,6 +10,8 @@ test("Community portal has no legacy module-host or external font runtime depend
   assert.doesNotMatch(html, /barkalmo-community\.onrender\.com|community\.barkalmo\.co\.ke|code\.barkalmo\.co\.ke|https:\/\/barkalmo\.co\.ke/i);
   assert.doesNotMatch(html, /fonts\.googleapis\.com/i);
   assert.match(html, /const COMMUNITY_BACKEND = location\.origin/);
+  assert.match(html, /const API_BASE_URL = COMMUNITY_BACKEND \+ '\/digital\/community'/);
+  assert.match(html, /io\(location\.origin, \{ path: '\/digital\/community\/socket\.io'/);
   assert.match(html, /href="\/digital\/code-studio\//);
   assert.match(html, /href="\/digital\/community\//);
   assert.match(sso, /\/digital\/account\.html/);
