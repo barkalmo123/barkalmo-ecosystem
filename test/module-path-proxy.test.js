@@ -13,6 +13,15 @@ test("module paths resolve to configured upstreams while preserving nested paths
   assert.equal(route.target.href, "https://lms.example.test/base/admin/users?page=2");
 });
 
+
+test("Community API and Socket.IO requests resolve through the same module proxy", () => {
+  const env = { BARKALMO_MODULE_COMMUNITY_UPSTREAM: "https://community.example.test" };
+  const api = resolveModuleTarget("/digital/community/api/groups", "?page=2", env);
+  const realtime = resolveModuleTarget("/digital/community/socket.io/", "?EIO=4&transport=polling", env);
+  assert.equal(api.target.href, "https://community.example.test/api/groups?page=2");
+  assert.equal(realtime.target.href, "https://community.example.test/socket.io/?EIO=4&transport=polling");
+});
+
 test("unknown paths are not captured and missing upstreams fail closed", () => {
   assert.equal(resolveModuleTarget("/digital/not-a-module"), null);
   const route = resolveModuleTarget("/digital/community", "", {});
