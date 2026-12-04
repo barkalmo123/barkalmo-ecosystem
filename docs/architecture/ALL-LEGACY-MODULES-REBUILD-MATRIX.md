@@ -244,3 +244,37 @@ The preceding note correctly identified a seeded demo object in the HTML shell, 
 - The inline seed and no-op `save` remain misleading fallback code in the page source, but they are not by themselves proof that the live login uses the seeded password.
 
 The confirmed LMS blockers therefore remain the more substantive ones: standalone Express listener, independent Supabase service-role data access, missing operational schema in the Ecosystem project, unresolved route/tenant integration and no verified end-to-end portal runtime. Remove the unused demo seed/fallback to prevent accidental fallback behavior, but do not replace the functioning legacy login until central SSO and tenant API cutover are proven. This clarification supersedes any implication that the live server accepts the hard-coded demo credentials.
+
+
+## Careers API compatibility audit — 2026-12-04
+
+A direct route inventory of `products/careers/source/public/app.js` against `src/careers/central-careers-adapter.js` confirms that the first-party URL prefix change is not a backend compatibility layer.
+
+### Legacy browser contract still requested by the portal
+
+The copied Careers browser currently requests these legacy endpoint families (some are parameterized):
+
+- Public: `GET /api/jobs`, `GET /api/jobs/:id`, `GET /api/updates`, `POST /api/subscribe`.
+- Candidate: `GET /api/me`, `POST/PATCH /api/me`, `GET /api/matches`, `GET/POST /api/applications`, application vote/withdrawal actions, CV upload/list/import/confirmation, certificate operations, notifications and notification-read actions, and AI chat.
+- Recruiter/admin: application lists and review/vote actions, vacancy CRUD, auto-review/shortlisting, CV and certificate review, updates, messages/replies, staff administration, and configuration.
+
+### Current central Careers dispatcher contract
+
+The central adapter currently handles the new contract families:
+
+- Public vacancies: `GET /api/public/careers/vacancies` and `GET /api/careers/vacancies`.
+- Candidate workspace: `GET /api/careers/me`, `PATCH /api/careers/me/profile`, `POST /api/careers/applications`, application withdrawal, candidate matches and CV list/upload-url/finalize/import/confirm.
+- Recruiter/admin: `/api/admin/careers/applications`, `/api/admin/careers/vacancies`, assessments and hire handoffs.
+
+The route sets and payloads are not equivalent. In particular, the central dispatcher does not currently provide the legacy `/api/jobs`, `/api/me`, `/api/matches`, legacy CV/certificate, messaging, staff, subscription or config endpoints. The public vacancy fields also need explicit shape mapping (for example legacy `deadline`/`qualifications` versus central `closing_at`/`requirements`).
+
+### Safe implementation decision
+
+- Do not remove the Careers upstream proxy and do not point the browser directly at the central dispatcher yet.
+- Do not add a blind prefix rewrite: it changes the URL but not route semantics, authorization or response shapes.
+- Build a tested compatibility layer that maps each retained legacy workflow to an approved central service, or rebuild the browser client against the central contract feature-by-feature.
+- Use the central verified account identity for candidate and recruiter actions; do not keep direct browser Supabase sign-up/sign-in as a second identity authority.
+- Preserve unsupported features as explicitly unavailable until their central equivalents, data model, storage/scanning and notification flows are implemented. Do not silently fake success.
+- Add request/response contract tests for each public, candidate and recruiter route before any proxy cutover.
+
+This audit was read-only. It does not change the database, runtime routing, source data, secrets or deployment configuration.
