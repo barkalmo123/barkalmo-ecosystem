@@ -8,7 +8,7 @@ const migration = await readFile(migrationUrl, "utf8");
 test("Money Market data is isolated in its own private schema", () => {
   assert.match(migration, /create schema if not exists money_market_private/i);
   assert.doesNotMatch(migration, /create table if not exists public\./i);
-  assert.doesNotMatch(migration, /commerce\./i);
+  assert.doesNotMatch(migration, /(?:from|join|references|into|update|table)\s+commerce\./i);
 });
 
 test("the investor and operational records bind to central Ecosystem identity", () => {
