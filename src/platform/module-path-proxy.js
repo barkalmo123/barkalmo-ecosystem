@@ -6,7 +6,6 @@ const MODULES = Object.freeze({
   "community-hub": "BARKALMO_MODULE_COMMUNITY_UPSTREAM",
   "lms-school": "BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM",
   "careers": "BARKALMO_MODULE_CAREERS_UPSTREAM",
-  "code-studio": "BARKALMO_MODULE_CODE_STUDIO_WEB_UPSTREAM",
   "ordering": "BARKALMO_MODULE_ORDERING_UPSTREAM",
   "rides": "BARKALMO_MODULE_ORDERING_UPSTREAM",
   "investor-platform": "BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM",
@@ -21,10 +20,7 @@ function moduleMatch(pathname) {
   const slash = rest.indexOf("/");
   const id = (slash < 0 ? rest : rest.slice(0, slash)).toLowerCase();
   const suffix = slash < 0 ? "/" : rest.slice(slash);
-  let envKey = MODULES[id];
-  if (id === "code-studio" && (/^\/api(?:\/|$)/.test(suffix) || /^\/(?:ws|socket\.io)(?:\/|$)/.test(suffix))) {
-    envKey = "BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM";
-  }
+  const envKey = MODULES[id];
   return envKey ? { id, envKey, legacyEnvKey: envKey.replace(/_UPSTREAM$/, "_LEGACY_HOSTS"), suffix } : null;
 }
 
