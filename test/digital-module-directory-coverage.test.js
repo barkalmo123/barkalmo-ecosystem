@@ -49,8 +49,12 @@ test("service modules open through their own same-domain directory prefixes",asy
 
 test("LMS and Community portal routes resolve to packaged first-party entry points", async () => {
  const expected = {
-  "lms-school": { path: "/digital/lms-school/", entry: "/lms-school/index.html" },
-  "community-hub": { path: "/digital/community/", entry: "/community/index.html" }
+  "lms-school": { path: "/digital/lms-school/", entry: "/digital/lms-school/index.html" },
+  "community-hub": { path: "/digital/community/", entry: "/digital/community/index.html" },
+  "careers": { path: "/digital/careers/", entry: "/digital/careers/index.html" },
+  "ordering": { path: "/digital/ordering/", entry: "/digital/ordering/index.html" },
+  "investor-platform": { path: "/digital/investor-platform/", entry: "/digital/investor-platform/index.html" },
+  "code-studio": { path: "/digital/code-studio/", entry: "/digital/code-studio/index.html" }
  };
  for (const [id, value] of Object.entries(expected)) {
   const module = JSON.parse(await read("../config/ecosystem-modules.json")).modules.find(item => item.id === id);
@@ -58,5 +62,14 @@ test("LMS and Community portal routes resolve to packaged first-party entry poin
   const route = resolveStaticModulePath(value.path);
   assert.equal(route?.kind, "entry", id + " entry route");
   assert.equal(route?.targetPath, value.entry, id + " packaged entry");
+ }
+});
+
+test("service module landing pages exist in the public build source", async () => {
+ const ids=["cybersecurity","data-analysis-classroom","data-analytics","digital-marketing","web-development","software-development","professional-services"];
+ for(const id of ids){
+  const html=await read("../public/services/"+id+"/index.html");
+  assert.match(html,/<title>.+Barkalmo<\\/title>/);
+  assert.ok(html.includes("../../service-request.html?service="+id),id+" service request route");
  }
 });
