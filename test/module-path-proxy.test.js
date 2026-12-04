@@ -22,6 +22,17 @@ test("Community API and Socket.IO requests resolve through the same module proxy
   assert.equal(realtime.target.href, "https://community.example.test/socket.io/?EIO=4&transport=polling");
 });
 
+test("Careers, Ordering, and Money Market module APIs retain their first-party prefixes", () => {
+  const env = {
+    BARKALMO_MODULE_CAREERS_UPSTREAM: "https://careers.example.test",
+    BARKALMO_MODULE_ORDERING_UPSTREAM: "https://ordering.example.test",
+    BARKALMO_MODULE_INVESTOR_PLATFORM_UPSTREAM: "https://investor.example.test"
+  };
+  assert.equal(resolveModuleTarget("/digital/careers/api/jobs", "", env).target.href, "https://careers.example.test/api/jobs");
+  assert.equal(resolveModuleTarget("/digital/ordering/api/orders", "", env).target.href, "https://ordering.example.test/api/orders");
+  assert.equal(resolveModuleTarget("/digital/investor-platform/api/me", "", env).target.href, "https://investor.example.test/api/me");
+});
+
 test("unknown paths are not captured and missing upstreams fail closed", () => {
   assert.equal(resolveModuleTarget("/digital/not-a-module"), null);
   const route = resolveModuleTarget("/digital/community", "", {});
