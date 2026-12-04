@@ -62,7 +62,8 @@ create table if not exists money_market_private.investments (
   source_legacy_id bigint unique,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((payment_status <> 'paid') or (paid_at is not null and fund_index_at_purchase is not null and units_purchased is not null))
+  check ((payment_status <> 'paid') or (paid_at is not null and fund_index_at_purchase is not null and units_purchased is not null)),
+  unique(id, account_id)
 );
 create index if not exists money_market_investments_account_idx
   on money_market_private.investments(account_id, created_at desc);
@@ -72,7 +73,7 @@ create index if not exists money_market_investments_paid_idx
 create table if not exists money_market_private.withdrawal_requests (
   id uuid primary key default gen_random_uuid(),
   account_id text not null references money_market_private.investor_profiles(account_id) on delete restrict,
-  investment_id uuid not null references money_market_private.investments(id) on delete restrict,
+  investment_id uuid not null,
   amount_minor bigint not null check (amount_minor >= 10000),
   currency char(3) not null default 'KES' check (currency ~ '^[A-Z]{3}$'),
   status text not null default 'pending' check (status in ('pending','approved','processing','paid','rejected','cancelled','failed','reversed')),
@@ -86,6 +87,7 @@ create table if not exists money_market_private.withdrawal_requests (
   failure_code text,
   failure_note text,
   source_legacy_id bigint unique,
+  foreign key (investment_id, account_id) references money_market_private.investments(id, account_id) on delete restrict,
   check (status <> 'paid' or (paid_at is not null and payout_reference is not null)),
   check (status not in ('approved','processing') or (approved_by_account_id is not null and approved_at is not null))
 );
@@ -221,7 +223,8 @@ create table if not exists money_market_private.assisted_access_grants (
   revoked_at timestamptz,
   created_at timestamptz not null default now(),
   check (expires_at > consented_at),
-  check (revoked_at is null or revoked_at >= consented_at)
+  check (revoked_at is null or revoked_at >= consented_at),
+  check (helper_account_id <> investor_account_id)
 );
 create index if not exists money_market_assisted_grants_active_idx
   on money_market_private.assisted_access_grants(investor_account_id, expires_at)
@@ -266,6 +269,7 @@ $$;
 revoke update, delete, truncate on money_market_private.journals from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.journal_entries from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.audit_events from barkalmo_backend;
+revoke update, delete, truncate on money_market_private.fund_index_snapshots from barkalmo_backend;
 grant execute on function money_market_private.assert_journal_balanced() to barkalmo_backend;
 alter default privileges in schema money_market_private revoke all on tables from public, anon, authenticated, service_role;
 alter default privileges in schema money_market_private grant all on tables to barkalmo_backend;
