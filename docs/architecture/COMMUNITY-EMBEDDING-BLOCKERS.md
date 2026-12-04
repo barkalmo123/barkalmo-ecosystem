@@ -116,3 +116,14 @@ Corrected `src/community/central-session-resolver.js` to resolve the account thr
 The read-only eligibility count was repeated using the explicit provider-subject mapping and still returned 3 active, confirmed-email central accounts. This is not evidence that any Community profile belongs to those accounts; the five existing Community profiles remain unlinked.
 
 The root API pool factory reads `BARKALMO_DATABASE_URL`, enforces PostgreSQL TLS certificate verification, and uses a small shared pool. Render service metadata confirms the existing API remains on the target repository's `main` branch. Render's service metadata does not expose the connection role, and the database SQL inspection tool runs with its own privileged SQL-editor context. Therefore the deployed API role remains unverified; do not infer it from SQL-editor grants or service metadata.
+
+
+### Render runtime baseline — 2026-12-04
+
+Read-only Render metadata confirms the existing three services remain attached to `barkalmo123/barkalmo-ecosystem`, branch `main`, with no new module service created:
+
+- API `barkalmo-ecosystem-api`: `srv-dc3j8756e07s73ckaag0`.
+- Code Studio execution worker `barkalmo-runtime-worker`: `srv-dc57b6gu01pc73fmvfbg`.
+- Static preview `barkalmo-ecosystem-preview`: `srv-dc3i2o29lscs73b0cokg`.
+
+The latest live deploy records inspected for all three services point to main commit `39534dc085af27ad114d778ca0184545f8544966`. PR #59's branch is not deployed by these services. No Render service settings, environment variables, deployments or runtime services were changed in this inspection.
