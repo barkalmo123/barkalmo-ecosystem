@@ -138,3 +138,11 @@ Added `test/all-module-ecosystem-theme.test.js` to assert that each of the six m
 - The Android installer workflow pins command-line tools to avoid relying on the runner's mismatched preinstalled SDK manager. This is awaiting a fresh workflow result.
 - The current branch has a new platform test run for these changes; do not describe it as passing until the run completes.
 - These are client routing and verification improvements only. They do not restore the missing LMS operational database, mount LMS/Community backend routes, migrate identity records, or switch any production proxy. Existing backend safety gates remain in force.
+
+## Additional first-party API path corrections (2026-12-04)
+
+- Careers now prefixes browser API requests with `/digital/careers` when opened through the Ecosystem directory, while retaining the existing `/api` development behavior. The Careers footer now returns to the Ecosystem root.
+- Ordering now prefixes API requests with `/digital/ordering` when opened through the Ecosystem directory.
+- Money Market now prefixes API requests and its CSV export endpoint with `/digital/investor-platform` when opened through the Ecosystem directory.
+- Added proxy contract coverage for Careers, Ordering, and Money Market API prefixes. These client changes retain the existing upstream bridge; they do not claim the standalone backends have been extracted.
+- Code Studio Android workflow now explicitly accepts SDK package licences before package installation; the workflow must be rerun on the latest branch head before Android build readiness can be claimed.
