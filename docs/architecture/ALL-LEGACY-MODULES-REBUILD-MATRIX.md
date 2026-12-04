@@ -202,3 +202,14 @@ No live Supabase schema, records, credentials, Render configuration, deployment,
 - **Code Studio:** the central runtime route is present, but deployment readiness still depends on verified worker credentials/URL and end-to-end owner-scoped job lifecycle and project persistence checks.
 
 No proxy cutover is authorized by these findings. This checkpoint intentionally records why partial path rewrites are unsafe.
+## Latest CI poll — 2026-12-04, head 5a6d87b7888abe5dead5fa1051225c4fe0b8a8c6
+
+- Platform test workflow passed: 1,265 tests.
+- Ecosystem verify/build was pending at the latest poll.
+- Unified gateway tests were queued.
+- Shared upload security was in progress.
+- Code Studio Windows/Linux installer jobs were queued.
+- Community Hub Windows/Linux installer jobs were queued.
+- Android and macOS Code Studio jobs and Community Hub macOS are absent from the reduced matrices, as requested.
+
+Installer artifacts and remaining workflow results are not yet verified. This CI pass validates repository tests, not the live six-module runtime cutover.
