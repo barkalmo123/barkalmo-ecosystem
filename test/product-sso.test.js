@@ -10,6 +10,8 @@ const env={
  BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB:"community-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__LMS_SCHOOL:"https://lms.barkalmo.co.ke/auth/barkalmo/callback",
  BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL:"lms-secret-for-tests-that-is-long-enough-43chars",
+ BARKALMO_SSO_REDIRECTS__CAREERS:"https://barkalmo-ecosystem-preview.onrender.com/digital/careers/auth/barkalmo/callback,https://ecosystem.barkalmo.co.ke/digital/careers/auth/barkalmo/callback",
+ BARKALMO_SSO_CLIENT_SECRET__CAREERS:"careers-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__CODE_STUDIO:"https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/,https://ecosystem.barkalmo.co.ke/digital/code-studio/,https://barkalmo-code-studio-web-7s3t.onrender.com/",
  BARKALMO_SSO_CLIENT_SECRET__CODE_STUDIO:"code-studio-secret-for-tests-that-is-long-enough-43chars"
 };
@@ -80,4 +82,27 @@ test("consumes the code with a single atomic delete and rejects replay",async()=
  await service.exchange(input);
  await assert.rejects(()=>service.exchange(input),{code:"INVALID_OR_EXPIRED_CODE"});
  assert.match(queries[0].sql,/delete from identity_private\.product_sso_authorization_codes/);
+});
+
+
+test("Careers SSO is registered only for its exact first-party callbacks",async()=>{
+ const {service,queries}=fixture();
+ const callback="https://barkalmo-ecosystem-preview.onrender.com/digital/careers/auth/barkalmo/callback";
+ const result=await service.authorize({
+  accessToken:"valid",productId:"careers",redirectUri:callback,
+  codeChallenge:challenge,state:"careers-state-123456"
+ });
+ assert.equal(result.redirectUri,callback);
+ assert.equal(queries[0].values[2],"careers");
+ await assert.rejects(()=>service.authorize({
+  accessToken:"valid",productId:"careers",
+  redirectUri:"https://attacker.example/auth/barkalmo/callback",
+  codeChallenge:challenge,state:"careers-state-123456"
+ }),{code:"INVALID_SSO_CLIENT"});
+ const authorization="Basic "+Buffer.from("careers:careers-secret-for-tests-that-is-long-enough-43chars").toString("base64");
+ const exchanged=await service.exchange({
+  authorization,code:"D".repeat(43),redirectUri:callback,codeVerifier:verifier
+ });
+ assert.equal(exchanged.productId,"careers");
+ assert.equal(queries[1].values[1],"careers");
 });
