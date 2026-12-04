@@ -70,6 +70,6 @@ test("service module landing pages exist in the public build source", async () =
  for(const id of ids){
   const html=await read("../public/services/"+id+"/index.html");
   assert.ok(html.includes("<title>") && html.includes("Barkalmo</title>"),id+" page title");
-  assert.ok(html.includes("../../service-request.html?service="+id),id+" service request route");
+  assert.ok(html.includes('href="/service-request.html?service='+id+'"'),id+" service request route");
  }
 });
