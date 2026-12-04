@@ -7,7 +7,7 @@ const identityConflict = (message = 'The Community identity is already linked to
 
 const asCommunityId = value => {
   const id = String(value ?? '').trim();
-  if (!/^[1-9]\\d*$/.test(id)) throw new TypeError('Community user ID must be a positive integer.');
+  if (!/^[1-9]\d*$/.test(id)) throw new TypeError('Community user ID must be a positive integer.');
   return id;
 };
 
