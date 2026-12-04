@@ -35,9 +35,18 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
 export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
-  if(route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies"){
-   try{const q=await pool.query("select id,title,department,employment_type,location,description,closing_at,approved_headcount,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100");return reply(200,{data:q.rows});}
-   catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
+  if((route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies")||
+     (route?.id==="careers-public-jobs-compat"&&req.method==="GET"&&(/^\/api\/jobs$/.test(req.pathname)||/^\/api\/jobs\/[0-9a-f-]{36}$/.test(req.pathname)))){
+   try{
+    const detail=/^\/api\/jobs\/([0-9a-f-]{36})$/.exec(req.pathname);
+    const q=await pool.query("select id,title,department,employment_type,location,description,requirements,closing_at,created_at,approved_headcount,is_featured as featured,featured_until as \"featuredUntil\" from careers_private.vacancies where status='published' and (closing_at is null or closing_at>now()) and ($1::uuid is null or id=$1::uuid) order by (is_featured and (featured_until is null or featured_until>now())) desc,created_at desc limit 100",[detail?.[1]||null]);
+    if(route.id==="careers-public-jobs-compat"){
+     const jobs=q.rows.map(row=>({...row,deadline:row.closing_at,qualifications:Array.isArray(row.requirements?.items)?row.requirements.items:[]}));
+     if(detail)return jobs.length?reply(200,{job:jobs[0]}):fail(404,"JOB_NOT_FOUND","This vacancy was not found.");
+     return reply(200,{jobs});
+    }
+    return reply(200,{data:q.rows});
+   }catch{return fail(503,"CAREERS_UNAVAILABLE","Open vacancies are temporarily unavailable.");}
   }
   if(route?.id==="careers-admin-api"){
    const adminId=req.identity?.subject;
