@@ -1,61 +1,40 @@
 const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:JSON_HEADERS});
-const bodyOf=req=>{
-  try{
-    const value=JSON.parse(new TextDecoder().decode(req.body||new Uint8Array()));
-    return value&&typeof value==="object"&&!Array.isArray(value)?value:null;
-  }catch{return null;}
-};
+const bodyOf=req=>{try{const value=JSON.parse(new TextDecoder().decode(req.body||new Uint8Array()));return value&&typeof value==="object"&&!Array.isArray(value)?value:null;}catch{return null;}};
+const safeError=(error)=>({status:Number.isInteger(error?.status)?error.status:503,code:typeof error?.code==="string"?error.code:"COMMUNITY_OPERATION_UNAVAILABLE"});
+const queryOf=req=>new URLSearchParams(req.search||"");
 
-/**
- * Central Community session and verified profile-link endpoints. Linking uses
- * the existing Community password through the shared API; it never matches by
- * email alone, creates profiles, or issues a legacy Community JWT.
- */
+/** Central Community session, explicit profile linking and read-only workspace APIs. */
 export function createCommunityCentralDispatcher({authorization}={}) {
-  if(!authorization||typeof authorization.resolvePrincipal!=="function"||
-     typeof authorization.linkProfile!=="function") {
-    throw new TypeError("Community central authorization and linking services are required.");
+  if(!authorization||typeof authorization.resolvePrincipal!=="function"||typeof authorization.linkProfile!=="function"||
+     typeof authorization.listGroups!=="function"||typeof authorization.listMessages!=="function"||typeof authorization.listGroupMembers!=="function") {
+    throw new TypeError("Community central authorization, read and linking services are required.");
   }
   return async function dispatch(route,req) {
     if(route?.id==="community-central-session"&&req.method==="GET"&&req.pathname==="/api/community/me"){
-      try{
-        const principal=await authorization.resolvePrincipal(req.identity);
-        return reply(200,{data:{
-          communityUserId:principal.communityUserId,
-          username:principal.username,
-          role:principal.role,
-          permissions:principal.permissions
-        }});
-      }catch(error){
-        const status=Number.isInteger(error?.status)?error.status:503;
-        const code=typeof error?.code==="string"?error.code:"COMMUNITY_SESSION_UNAVAILABLE";
-        const message=status===409?"This Barkalmo account needs an explicit Community profile link.":
-          status===401?"A verified Barkalmo account session is required.":
-          status===403?"You do not have access to this Community profile.":"Community is temporarily unavailable.";
-        return reply(status,{error:{code,message}});
-      }
+      try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:{communityUserId:p.communityUserId,username:p.username,role:p.role,permissions:p.permissions}});}
+      catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===409?"This Barkalmo account needs an explicit Community profile link.":e.status===401?"A verified Barkalmo account session is required.":e.status===403?"You do not have access to this Community profile.":"Community is temporarily unavailable."}});}
     }
     if(route?.id==="community-central-link"&&req.method==="POST"&&req.pathname==="/api/community/link"){
-      const body=bodyOf(req);
-      if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid JSON request is required."}});
-      try{
-        const result=await authorization.linkProfile({
-          identity:req.identity,
-          identifier:body.identifier,
-          password:body.password
-        });
-        return reply(200,{data:result});
-      }catch(error){
-        const status=Number.isInteger(error?.status)?error.status:503;
-        const code=typeof error?.code==="string"?error.code:"COMMUNITY_LINK_UNAVAILABLE";
-        const message=status===400?"Enter your existing Community username or email and password.":
-          status===401?"The Community credentials or Barkalmo session could not be verified.":
-          status===409?"This Community profile or Barkalmo account is already linked elsewhere.":
-          "Community account linking is temporarily unavailable.";
-        return reply(status,{error:{code,message}});
-      }
+      const body=bodyOf(req);if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid JSON request is required."}});
+      try{return reply(200,{data:await authorization.linkProfile({identity:req.identity,identifier:body.identifier,password:body.password})});}
+      catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===400?"Enter your existing Community username or email and password.":e.status===401?"The Community credentials or Barkalmo session could not be verified.":e.status===409?"This Community profile or Barkalmo account is already linked elsewhere.":"Community account linking is temporarily unavailable."}});}
     }
+    try{
+      const principal=await authorization.resolvePrincipal(req.identity);
+      if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") return reply(200,{data:{groups:await authorization.listGroups(principal)}});
+      if(route?.id==="community-messages-read"&&req.method==="GET"&&req.pathname==="/api/community/messages"){
+        const query=queryOf(req),groupId=query.get("groupId");
+        if(!groupId||! /^[1-9]\\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+        const requested=Number(query.get("limit")||50),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):50;
+        return reply(200,{data:{messages:await authorization.listMessages(principal,groupId,limit)}});
+      }
+      if(route?.id==="community-members-read"&&req.method==="GET"&&req.pathname==="/api/community/members"){
+        const groupId=queryOf(req).get("groupId");
+        if(!groupId||! /^[1-9]\\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+        return reply(200,{data:{members:await authorization.listGroupMembers(principal,groupId)}});
+      }
+    }catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable."}});}
     return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
   };
 }
