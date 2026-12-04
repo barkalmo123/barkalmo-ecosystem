@@ -21,20 +21,20 @@ const SOURCE_MODULES = Object.freeze({
 
 function rewriteHtmlAssetAttributes(html, prefix) {
   let rewritten = String(html).replace(
-    /(\\b(?:href|src|action|poster|data-[\\w-]+)\\s*=\\s*["'])\\/(?!\\/)([^"']*)(["'])/gi,
+    /(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*["'])\/(?!\/)([^"']*)(["'])/gi,
     (match, start, path, end) => {
       const cleanPath = path.split(/[?#]/, 1)[0];
       if (cleanPath === prefix || cleanPath.startsWith(prefix + "/")) return match;
       return start + prefix + "/" + path + end;
     }
   );
-  rewritten = rewritten.replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, block =>
-    block.replace(/<style(\\b[^>]*)>([\\s\\S]*?)<\\/style>/i, (whole, attrs, css) =>
+  rewritten = rewritten.replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, block =>
+    block.replace(/<style(\b[^>]*)>([\s\S]*?)<\/style>/i, (whole, attrs, css) =>
       "<style" + attrs + ">" + rewriteModuleText(css, "text/css; charset=utf-8", prefix) + "</style>"
     )
   );
-  if (!/<base\\b/i.test(rewritten)) {
-    rewritten = rewritten.replace(/<head\\b[^>]*>/i, head => head + '<base href="' + prefix + '/">');
+  if (!/<base\b/i.test(rewritten)) {
+    rewritten = rewritten.replace(/<head\b[^>]*>/i, head => head + '<base href="' + prefix + '/">');
   }
   return rewritten;
 }
