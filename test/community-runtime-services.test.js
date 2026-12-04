@@ -57,7 +57,7 @@ test("resolves a Community principal through central verified identity and expli
     permissions: []
   });
   assert.equal(calls.length, 4);
-  assert.ok(calls.every(call => !/^\\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER)\\b/i.test(call.sql)));
+  assert.ok(calls.every(call => !/^\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER)\b/i.test(call.sql)));
 });
 
 test("rejects an unlinked Community profile without email-based matching", async () => {
