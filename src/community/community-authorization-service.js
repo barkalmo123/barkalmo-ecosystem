@@ -17,7 +17,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
       const linked = await identity.resolve(authorization);
       const user = await repository.findUserAuthorization(linked.communityUserId);
       if (!user) { const error = new Error('The linked Community profile is no longer available.'); error.status = 409; error.code = 'COMMUNITY_PROFILE_UNAVAILABLE'; throw error; }
-      return Object.freeze({ centralSubject: linked.centralSubject, communityUserId: user.communityUserId, username: user.username, role: user.role, permissions: Object.freeze([...user.permissions]) });
+      return Object.freeze({ centralSubject: linked.centralSubject, communityUserId: user.communityUserId, username: user.username, role: user.role, permissions: Object.freeze([...user.permissions]), displayName: user.displayName, bio: user.bio, email: user.email, phone: user.phone, aiAutoReply: user.aiAutoReply });
     },
     can,
     requireGroupAccess,
