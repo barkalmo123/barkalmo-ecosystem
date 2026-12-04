@@ -8,7 +8,7 @@ const read=path=>readFile(new URL(path,import.meta.url),"utf8");
 test("Workforce Planning is mounted under the private digital directory",async()=>{
  const html=await read("../admin-workforce.html");
  const route=resolveStaticModulePath("/digital/admin-workforce/");
- assert.equal(route?.entryPath,"/admin-workforce.html");
+ assert.equal(route?.entryPath,"/digital/admin-workforce/index.html");
  assert.match(html,/src\/admin\/workforce\.js/);
  assert.match(html,/id="position-form"/);
  assert.match(html,/id="handoff"/);
