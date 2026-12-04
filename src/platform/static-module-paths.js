@@ -3,6 +3,9 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/hybrid-cyber": "/hybrid-cyber.html",
   "/digital/academy": "/academy.html",
   "/digital/code-studio": "/code-studio/index.html",
+  "/digital/careers": "/careers/index.html",
+  "/digital/ordering": "/ordering/index.html",
+  "/digital/investor-platform": "/money-market/index.html",
   "/digital/lms-school": "/lms-school/index.html",
   "/digital/community": "/community/index.html",
   "/digital/ai": "/ai-assistant/",
@@ -45,17 +48,16 @@ export function resolveStaticModulePath(pathname) {
   if (suffix === "/api" || suffix.startsWith("/api/")) {
     return { prefix, kind: "api", targetPath: "/api" + suffix.slice(4), entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
   }
-  if (!suffix || suffix === "/") {
-    return { prefix, kind: "entry", targetPath: STATIC_MODULE_ALIASES[prefix], entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
+  if (prefix === "/digital") {
+    if (!suffix || suffix === "/") {
+      return { prefix, kind: "entry", targetPath: STATIC_MODULE_ALIASES[prefix], entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
+    }
+    return { prefix, kind: "file", targetPath: suffix, entryPath: STATIC_MODULE_ALIASES[prefix], suffix };
   }
-  const entryPath = STATIC_MODULE_ALIASES[prefix];
-  const moduleDirectory = entryPath.slice(0, entryPath.lastIndexOf("/"));
-  const isolatedAssetDirectory = prefix === "/digital/lms-school" || prefix === "/digital/community";
-  return {
-    prefix,
-    kind: "file",
-    targetPath: isolatedAssetDirectory ? moduleDirectory + suffix : suffix,
-    entryPath,
-    suffix
-  };
+  const moduleId = prefix.slice("/digital/".length);
+  const entryPath = "/digital/" + moduleId + "/index.html";
+  if (!suffix || suffix === "/") {
+    return { prefix, kind: "entry", targetPath: entryPath, entryPath, suffix };
+  }
+  return { prefix, kind: "file", targetPath: "/digital/" + moduleId + suffix, entryPath, suffix };
 }
