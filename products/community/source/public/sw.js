@@ -23,7 +23,7 @@ self.addEventListener('fetch', event => {
 
   // Never cache authenticated API responses, chat history, uploads or Socket.IO traffic.
   if (request.method !== 'GET' || url.origin !== self.location.origin ||
-      url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return;
+      url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/') ||\n      url.pathname.startsWith('/digital/community/api/') || url.pathname.startsWith('/digital/community/socket.io/')) return;
 
   // Keep the application shell available offline. Dynamic community data remains online-only.
   if (request.mode === 'navigate' || APP_SHELL.includes(url.pathname)) {
