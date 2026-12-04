@@ -67,6 +67,6 @@ test("LMS portal cannot authenticate through a local seeded administrator when i
   assert.ok(html.includes("users:[]"));
   assert.ok(html.includes("Local sign-in is disabled"));
   assert.ok(html.includes("Local registration is disabled"));
-  assert.doesNotMatch(html, /DB\\.pend\\.push/);
+  assert.equal(html.includes("DB.pend.push"), false);
   assert.ok(html.indexOf('<script src="api.js"></script>') > html.indexOf("function login()"));
 });
