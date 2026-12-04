@@ -9,6 +9,9 @@ const authorization = "Bearer " + "a".repeat(32);
 function fixture({ linked = true } = {}) {
   const calls = [];
   const pool = {
+    async connect() {
+      return { query: this.query.bind(this), release() {} };
+    },
     async query(sql, params) {
       calls.push({ sql, params });
       if (sql.includes("identity_private.accounts")) {
@@ -43,7 +46,7 @@ test("constructs without database queries, listeners, or profile-link writes", (
   assert.equal(calls.length, 0);
   assert.equal(typeof services.resolvePrincipal, "function");
   assert.equal(typeof services.requireGroupAccess, "function");
-  assert.equal("link" in services, false);
+  assert.equal(typeof services.linkProfile, "function");
 });
 
 test("resolves a Community principal through central verified identity and explicit mapping", async () => {
