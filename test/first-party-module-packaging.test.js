@@ -23,7 +23,7 @@ test("LMS School and Community are emitted beneath their public /digital directo
     await writeFile(join(community, "sw.js"), "const SHELL=['/digital/community/'];");
     await writeFile(join(publicRoot, "barkalmo-logo.svg"), "<svg/>");
 
-    await packageFirstPartyModules({ sourceRoot: products, publicRoot, distRoot: dist });
+    await packageFirstPartyModules({ sourceRoot: products, publicRoot, distRoot: dist, moduleAliases: { "/digital/lms-school": "/unused-lms-entry", "/digital/community": "/unused-community-entry" } });
 
     const lmsHtml = await readFile(join(dist, "digital", "lms-school", "index.html"), "utf8");
     assert.match(lmsHtml, /href="\/digital\/lms-school\/theme\.css"/);
@@ -44,7 +44,7 @@ test("packager fails closed when a required module source is missing", async () 
   const root = await mkdtemp(join(tmpdir(), "barkalmo-module-package-missing-"));
   try {
     await assert.rejects(
-      packageFirstPartyModules({ sourceRoot: join(root, "products"), publicRoot: join(root, "public"), distRoot: join(root, "dist") }),
+      packageFirstPartyModules({ sourceRoot: join(root, "products"), publicRoot: join(root, "public"), distRoot: join(root, "dist"), moduleAliases: { "/digital/lms-school": "/unused-lms-entry" } }),
       /Missing first-party module source directory/
     );
   } finally {
