@@ -37,16 +37,16 @@ test("native module nested page requests retain the module prefix for fallback h
 test("LMS School and Community portals resolve to isolated packaged directories", () => {
   const lms = resolveStaticModulePath("/digital/lms-school/");
   assert.equal(lms.kind, "entry");
-  assert.equal(lms.targetPath, "/lms-school/index.html");
+  assert.equal(lms.targetPath, "/digital/lms-school/index.html");
   const lmsAsset = resolveStaticModulePath("/digital/lms-school/barkalmo-ecosystem-theme.css");
   assert.equal(lmsAsset.kind, "file");
-  assert.equal(lmsAsset.targetPath, "/lms-school/barkalmo-ecosystem-theme.css");
+  assert.equal(lmsAsset.targetPath, "/digital/lms-school/barkalmo-ecosystem-theme.css");
   const community = resolveStaticModulePath("/digital/community/");
   assert.equal(community.kind, "entry");
-  assert.equal(community.targetPath, "/community/index.html");
+  assert.equal(community.targetPath, "/digital/community/index.html");
   const communityAsset = resolveStaticModulePath("/digital/community/manifest.webmanifest");
   assert.equal(communityAsset.kind, "file");
-  assert.equal(communityAsset.targetPath, "/community/manifest.webmanifest");
+  assert.equal(communityAsset.targetPath, "/digital/community/manifest.webmanifest");
 });
 
 test("LMS and Community API requests remain assigned to the migration proxy", () => {
