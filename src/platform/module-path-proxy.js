@@ -224,10 +224,3 @@ export function createModulePathProxy({ env = process.env, logger = console } = 
 }
 
 export const modulePathProxyConfig = MODULES;
-
-export function resolveCentralModuleApiPath(pathname) {
-  if (typeof pathname !== "string") return null;
-  const prefix = "/digital/careers";
-  if (pathname !== prefix + "/api" && !pathname.startsWith(prefix + "/api/")) return null;
-  return pathname.slice(prefix.length) || "/api";
-}
