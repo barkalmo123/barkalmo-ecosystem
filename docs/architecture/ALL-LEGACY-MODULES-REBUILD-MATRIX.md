@@ -441,3 +441,42 @@ The central dispatcher uses the verified Ecosystem identity and a CSRF/origin ch
 
 No authentication provider, route proxy, database, existing application data or live deployment was changed by this audit.
 
+## Ordering / Rides frontend-to-central API parity audit — 2026-12-04
+
+The copied Ordering browser and standalone server were compared with the central Commerce and Ride gateway registries and dispatchers.
+
+### Legacy Ordering API surface observed
+
+The Ordering client still expects its standalone API, including:
+- Session/profile/configuration: `/me`, `/me/settings`, `/config`, `/me/avatar`.
+- Public catalogue: `/banners`, `/menu`, `/offers`, `/items`.
+- Customer order lifecycle: `/orders`, `/orders/:id/pay`, `/track`, `/location`, `/customer`, `/payment-status`, `/cancel`, `/refund-request`, `/messages`.
+- Driver workflow: `/drivers`, `/orders/:id/driver`, `/depart`, `/deliver`, `/assign`, `/prep`.
+- Operations and finance: `/finance/payments`, `/withdrawals`, `/payment-requests`, `/approvals`, exports and manual payout decisions.
+- Administrative catalogue and promotion management, user approval and account operations.
+
+The standalone server retains its own local session and backend assumptions. The browser also calls public OpenStreetMap geocoding and Paystack directly for parts of its old flow.
+
+### Central APIs found
+
+- Central Commerce dispatcher is scoped to `business-eshops` and provides first-party checkout/order/payment-option, manual payment receipt, published review and merchant review operations, plus customer commerce APIs through separate dispatchers.
+- Central Ride gateway registry exposes `/api/rides`, `/api/ride-notifications` and `/api/admin/rides` with central authentication and capability policy. Ride booking and driver dispatchers are composed in the platform adapters.
+- The module path proxy still maps both `ordering` and `rides` to `BARKALMO_MODULE_ORDERING_UPSTREAM`.
+
+### Remaining parity gap
+
+The existing central Commerce API is not a drop-in implementation of the Ordering backend. The legacy module includes food/menu catalogue, driver dispatch, preparation, live location, customer support, refunds, operations and finance flows that are not proven to exist in the current central Commerce dispatcher. Likewise, a central Ride route registry alone does not prove the old ride UI's response contract or lifecycle parity.
+
+Do not rewrite the proxy or route every legacy request to Commerce or Ride by prefix. Doing so would misroute unrelated workflows and could expose local-auth operations through the central gateway.
+
+### Required cutover gates
+
+1. Split the old Ordering product surface into tenant-owned eShop/catalogue, food ordering, and driver/delivery capabilities; decide which are retained as products and which are retired.
+2. Map each legacy route to a central route, request schema, response schema, central principal, permission, tenant scope and audit event.
+3. Keep customer payment initiation and provider callbacks idempotent and tied to the correct merchant/order; do not allow the browser to mark orders paid.
+4. Rebuild driver assignment, location, preparation, delivery, cancellation/refund and customer message flows with explicit state transitions and authorization.
+5. Add end-to-end contract tests for customer checkout/payment, merchant fulfilment, driver lifecycle, admin operations and cross-tenant object access.
+6. Retain the legacy upstream only as an isolated fallback until all supported workflows pass; then retire it through a separately approved cutover.
+
+No legacy routes were redirected, no payment integration was changed, and no live data or deployment was modified during this audit.
+
