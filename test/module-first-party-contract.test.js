@@ -35,6 +35,13 @@ test("LMS browser API and relative resources stay beneath the Ecosystem module d
   assert.match(page, /href="barkalmo-ecosystem-theme\.css"/);
 });
 
+test("Code Studio Android installer accepts SDK licences before package installation", () => {
+  const workflow = read(".github/workflows/code-studio-installers.yml");
+  assert.match(workflow, /cmdline-tools-version:\s*13114758/);
+  assert.match(workflow, /yes \| sdkmanager --licenses \|\| true/);
+  assert.match(workflow, /sdkmanager --install .*platforms;android-35/);
+});
+
 test("Community browser uses the Ecosystem origin and module-prefixed API and socket paths", () => {
   const page = read("products/community/source/public/index.html");
   assert.match(page, /const COMMUNITY_BACKEND\s*=\s*location\.origin/);
