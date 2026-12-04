@@ -329,3 +329,12 @@ Adding an LMS entry alias now would point the static server at a file that the r
 5. Add integration tests for `/digital/lms-school/`, deep links, static assets, API requests, SSO callback and tenant isolation before removing the legacy upstream fallback.
 
 Until these checks pass, retain the current fail-closed proxy behavior. Do not add a static alias or remove the existing LMS upstream configuration as a cosmetic 404 fix.
+
+
+## LMS School build packaging progress — 2026-12-04
+
+- Added a Vite build plugin that copies `products/lms-school/source/public/` into `dist/lms-school/` after the root bundle is emitted.
+- Added `scripts/verify-lms-school-assets.js` and wired it into the root `npm run build` command. It checks that the portal entry exists and that local `src`/`href` references in the entry document resolve inside the packaged directory.
+- This closes the identified missing-static-assets build step, subject to a successful CI/build run on the resulting commit.
+- The `/digital/lms-school` route remains on its fail-closed legacy upstream proxy. It has not been switched to the static bundle: the proxy runs before static path resolution, and the operational LMS API/schema, central login and tenant workflows are not yet ready.
+- No LMS alias was added, no API route was mounted, and no database migration or production change was performed.
