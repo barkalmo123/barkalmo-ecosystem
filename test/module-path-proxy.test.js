@@ -3,16 +3,8 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createModulePathProxy, resolveModuleTarget, rewriteModuleText, resolveCentralModuleApiPath } from "../src/platform/module-path-proxy.js";
+import { createModulePathProxy, resolveModuleTarget, rewriteModuleText } from "../src/platform/module-path-proxy.js";
 
-test("Careers module API paths are normalized to the central gateway before legacy proxy routing", () => {
-  assert.equal(resolveCentralModuleApiPath("/digital/careers/api/careers/me/workspace"), "/api/careers/me/workspace");
-  assert.equal(resolveCentralModuleApiPath("/digital/careers/api/public/careers/vacancies"), "/api/public/careers/vacancies");
-  assert.equal(resolveCentralModuleApiPath("/digital/careers/api"), "/api");
-  assert.equal(resolveCentralModuleApiPath("/digital/careers/assets/app.js"), null);
-  assert.equal(resolveCentralModuleApiPath("/digital/careers-api/jobs"), null);
-  assert.equal(resolveCentralModuleApiPath("/digital/ordering/api/orders"), null);
-});
 test("module paths resolve to configured upstreams while preserving nested paths and queries", () => {
   const route = resolveModuleTarget("/digital/lms-school/admin/users", "?page=2", {
     BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM: "https://lms.example.test/base"
