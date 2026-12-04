@@ -213,3 +213,11 @@ No proxy cutover is authorized by these findings. This checkpoint intentionally 
 - Android and macOS Code Studio jobs and Community Hub macOS are absent from the reduced matrices, as requested.
 
 Installer artifacts and remaining workflow results are not yet verified. This CI pass validates repository tests, not the live six-module runtime cutover.
+## Code Studio worker gateway hardening — 2026-12-04
+
+- Root `src/code-studio/runtime-http.js` now normalizes Render's hostname-only service binding to HTTPS before making worker requests.
+- Worker origins are rejected if they use insecure remote HTTP, credentials, query strings, fragments or non-root paths. Local HTTP is allowed only for localhost loopback.
+- Added tests for hostname-only Render binding and fail-closed handling of unsafe origins. Commit: `031807826bc0787b94c08060dc1cf76f873f5e16` (implementation); `1375e44bcdd3e851032b9adda9c65f046972b65f` (tests).
+- The deployed worker's public service URL is `https://barkalmo-runtime-worker-7ce8.onrender.com`; the service runs one instance and keeps job records in process memory. Do not scale horizontally until durable shared job state exists.
+- Render service metadata does not expose secret values. Matching `EXECUTION_GATEWAY_TOKEN` and `BARKALMO_EXECUTION_GATEWAY_TOKEN` and the API worker URL remain unverified; no credentials were overwritten and no production restart was triggered.
+- Latest tests for commit `1375e44bcdd3e851032b9adda9c65f046972b65f` have been queued. The prior reduced installer run passed Community Hub Windows/Linux; Code Studio Windows/Linux was still building at the latest poll.
