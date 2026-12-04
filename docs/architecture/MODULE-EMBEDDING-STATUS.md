@@ -81,3 +81,26 @@ The following first-party integration changes have been committed on this PR bra
 This is source-level integration only. The existing root build/CI must pass, the preview must be deployed from the intended branch, and live browser smoke tests must confirm route assets, sign-in, project CRUD and runtime jobs before Code Studio can be called live. The old standalone `server.mjs` remains in the source tree as legacy code and is not imported by the root API or root Vite entry; remove/retire it only after its remaining features have been mapped to shared Ecosystem adapters and reference checks are complete.
 
 The active browser project store was checked read-only in the existing Ecosystem Supabase project: `public.studio_projects` exists with RLS enabled and an `owner_id -> auth.users.id` foreign key. The `barkalmo_studio` schema also contains older `users`, `projects` and `identity_links` tables. No schema or production data was changed. The current browser client uses the central-auth `public.studio_projects` table; do not switch to the legacy local-user tables without a tested account/data migration.
+
+## Community Hub first-party cleanup now present on this draft branch
+
+The checked-in Community browser source has now been updated to:
+- Remove the hard-coded Community Render backend fallback; browser API calls now select the current origin.
+- Remove the Google Fonts network dependency and use the local/system font stack plus the shared Ecosystem theme stylesheet.
+- Change the Community brand/home links to the Ecosystem root and the Code Studio promo link to `/digital/code-studio/`.
+- Point the central account-centre fallback to the first-party `/digital/account.html` route.
+- Scope the install manifest and offline service-worker shell to `/digital/community/`.
+- Add a contract test that guards against reintroducing the former Community Render host, former Community/Code Studio domains, or Google Fonts.
+
+This is a browser-source cleanup, not yet a completed Community Hub cutover. The root API currently does not mount the Community backend. The Community `server.js` remains a standalone CommonJS Express/Socket.IO application that:
+- requires its own `DATABASE_URL` and `JWT_SECRET` at import/start time;
+- creates a PostgreSQL pool with `search_path=community,public`;
+- creates/updates a local `users` table with password hashes and local roles;
+- starts its own HTTP listener and Socket.IO server;
+- uses object storage and malware-scanner adapters for uploads.
+
+The existing central SSO bridge in the source still issues a Community-local session token after exchanging the Ecosystem login ticket. Existing local user/profile IDs and memberships must be explicitly mapped to central identity; no email-only auto-linking. A proper embedded factory must inject the existing Ecosystem PostgreSQL pool and central-account resolver, mount the API below `/digital/community/api`, attach Socket.IO to the existing API HTTP server under a dedicated path, and provide explicit lifecycle/shutdown ownership. It must not start a second listener or require a Community-specific Render service.
+
+The current root proxy still handles Community routes before static routing. Do not remove that mapping or claim the portal is usable without its old upstream until the embedded API and Socket.IO handler are implemented and tested. The old Render host has been removed from the Community browser source, but the proxy mapping remains temporarily as a migration bridge. This means this source cleanup alone does not yet guarantee that the existing deployed proxy can continue to reach its upstream; validate the proxy deployment configuration before any cutover.
+
+No database tables, RLS, Supabase settings, Render services or production data were changed in this step.
