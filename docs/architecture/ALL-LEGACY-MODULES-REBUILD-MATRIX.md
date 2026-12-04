@@ -338,3 +338,11 @@ Until these checks pass, retain the current fail-closed proxy behavior. Do not a
 - This closes the identified missing-static-assets build step, subject to a successful CI/build run on the resulting commit.
 - The `/digital/lms-school` route remains on its fail-closed legacy upstream proxy. It has not been switched to the static bundle: the proxy runs before static path resolution, and the operational LMS API/schema, central login and tenant workflows are not yet ready.
 - No LMS alias was added, no API route was mounted, and no database migration or production change was performed.
+
+
+## LMS School local fallback authentication hardening — 2026-12-04
+
+- Removed the hard-coded local demo administrator from the portal's inline seed state (`admin@school.ke` / `admin123`).
+- Replaced the inline fallback login function with a fail-closed message. The actual API-backed login function remains supplied by `api.js`; if that script fails to load, the page no longer accepts the local demo credential.
+- Added a regression test asserting that the seeded credential is absent, the fallback user list is empty, and local fallback login is disabled.
+- This is a source-level security hardening change. It does not repair the missing operational LMS schema, mount the LMS API in the root server, or prove live login. Existing school accounts/data were not modified.
