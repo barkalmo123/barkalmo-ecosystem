@@ -644,7 +644,7 @@ const COMMUNITY_BACKEND = location.origin;
 </script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const API_BASE_URL = COMMUNITY_BACKEND;
+const API_BASE_URL = COMMUNITY_BACKEND + '/digital/community';
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 const $ = id => document.getElementById(id);
 let networkAvailable = navigator.onLine;
@@ -1313,7 +1313,7 @@ async function dash(tab) {
 function connect() {
   if (!isOnline()) return null;
   if (sock) { if (!sock.connected && !sock.active) sock.connect(); return sock; }
-  sock = io(API_BASE_URL, { auth: { token }, transports: ['polling', 'websocket'], upgrade: true, rememberUpgrade: false, reconnection: true, timeout: 12000 });
+  sock = io(location.origin, { path: '/digital/community/socket.io', auth: { token }, transports: ['polling', 'websocket'], upgrade: true, rememberUpgrade: false, reconnection: true, timeout: 12000 });
   sock.on('connect', () => {
     networkAvailable = true;
     document.documentElement.classList.toggle('offline', !navigator.onLine);
