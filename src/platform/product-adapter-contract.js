@@ -18,6 +18,7 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "hrDomainOperations",
   "hrDepartmentManager",
   "careers",
+  "communityCentral",
   "aiChat",
   "commerce",
   "commercePayments",
