@@ -81,3 +81,27 @@ All financial mutations should be performed by narrowly scoped, transaction-safe
 ## Current safe boundary
 
 No Money Market production data was read or changed. No schema was created or applied. No user balances, payment settings, provider secrets, or financial records were modified. The target schema and migration remain a design task until the original database constraints and withdrawal function can be verified.
+
+
+## Verified legacy Supabase catalog (read-only, 2026-12-04)
+
+The legacy Money Market project was found through the connected primary Supabase account and inspected without reading user PII or changing data. It is ACTIVE_HEALTHY (Postgres 17). The database contains exactly these eight public tables:
+
+- `users` — 3 rows
+- `investments` — 0 rows
+- `withdrawals` — 0 rows
+- `reset_codes` — 0 rows
+- `messages` — 0 rows
+- `audit_log` — 2 rows
+- `settings` — 5 rows
+- `assist_grants` — 0 rows
+
+The exact table columns, primary keys and foreign keys were recovered from the live catalog. The legacy indexes include unique `investments.paystack_ref`, unique `users.email`, `users.username`, `users.client_no`, and `users.ref_code`, plus the withdrawal and investment lookup indexes. There are no user-defined triggers in the inspected public schema.
+
+All eight tables have RLS enabled, but the live project has **zero RLS policies**. The legacy server uses a Supabase service-role client, which bypasses RLS. The target backend must not inherit this broad service-role model.
+
+The exact live function signature is `public.request_withdrawal(p_user uuid, p_inv uuid, p_amt numeric)`. Its implementation locks the matching paid investment row, enforces a three-day activation delay and KES 100 minimum, reads the current fund index and plan withdrawal limit, calculates the Nairobi-day cap and available value, subtracts pending withdrawals, updates the investment's daily reservation fields, and inserts a pending withdrawal in the same database function transaction. This source has now been recovered and must be preserved as the baseline behavior while strengthening auditability and testing.
+
+The database has no policies and no trigger-based guardrails. The function is not declared `SECURITY DEFINER`; preserve least privilege and add explicit execute grants only to the trusted API role in the target design.
+
+This removes the earlier need for a user-supplied schema export: the legacy catalog and withdrawal function are now accessible through the connected account. A schema-only export artifact is still not checked into this repository; the catalog findings above are verified directly from the source database.
