@@ -56,6 +56,12 @@ test("Code Studio imports the shared Ecosystem theme into its application bundle
   }
 });
 
+test("Ordering defaults to the Ecosystem teal and aqua accent", () => {
+  const html = read("products/ordering/source/public/index.html");
+  assert.match(html, /ecosystem:\s*\['#087f9a',\s*'#13a7aa'\]/i);
+  assert.match(html, /accent:\s*'ecosystem'/i);
+});
+
 test("Careers and Money Market do not require remote Google Fonts", () => {
   for (const path of [
     "products/careers/source/public/index.html",
