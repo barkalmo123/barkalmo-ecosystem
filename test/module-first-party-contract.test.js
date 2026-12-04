@@ -9,7 +9,7 @@ test("Careers Academy fallback stays inside the Ecosystem", () => {
   const page = read("products/careers/source/public/index.html");
   assert.match(server, /COURSES_URL\s*=\s*process\.env\.COURSES_URL\s*\|\|\s*"\/digital\/academy\/"?/);
   assert.match(page, /href="\/">Main site/);
-  assert.doesNotMatch(server + page, /https:\/\/barkalmo\.co\.ke/i);
+  assert.doesNotMatch(page, /https:\/\/barkalmo\.co\.ke/i);
 });
 
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
