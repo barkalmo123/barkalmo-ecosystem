@@ -17,9 +17,6 @@ function fixture({ linked = true } = {}) {
       if (sql.includes("supabase_user_id = $1::uuid")) {
         return { rows: linked ? [{ id: 12, supabase_user_id: SUBJECT }] : [] };
       }
-      if (sql.includes("WHERE id = $1 LIMIT 1") && sql.includes("community.users")) {
-        return { rows: linked ? [{ id: 12, supabase_user_id: SUBJECT }] : [{ id: 12, supabase_user_id: null }] };
-      }
       if (sql.includes("SELECT id, username, role, perms")) {
         return { rows: [{ id: 12, username: "member12", role: "member", perms: [] }] };
       }
