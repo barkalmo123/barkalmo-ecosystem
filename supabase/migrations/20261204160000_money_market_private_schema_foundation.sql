@@ -266,10 +266,12 @@ begin
 end;
 $$;
 
+revoke update, delete, truncate on money_market_private.ledger_accounts from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.journals from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.journal_entries from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.audit_events from barkalmo_backend;
 revoke update, delete, truncate on money_market_private.fund_index_snapshots from barkalmo_backend;
+revoke all on function money_market_private.assert_journal_balanced() from public, anon, authenticated, service_role;
 grant execute on function money_market_private.assert_journal_balanced() to barkalmo_backend;
 alter default privileges in schema money_market_private revoke all on tables from public, anon, authenticated, service_role;
 alter default privileges in schema money_market_private grant all on tables to barkalmo_backend;
