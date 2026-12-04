@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Barkalmo Community</title>
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1d4ed8"><meta name="api-base-url" content=""><meta name="barkalmo-account-centre" content="/digital/account.html"><link rel="icon" type="image/svg+xml" href="/barkalmo-logo.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Lora:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="">
+<link href="/css2?family=Inter:wght@400;500;700&family=Lora:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* THEME: replace --brand and the font stacks in FONTS (script) with the exact ones used on barkalmo.co.ke */
+/* Ecosystem theme overrides are loaded from the adjacent first-party stylesheet. */
 :root{--font:'Plus Jakarta Sans',system-ui,sans-serif;--fs:15px;--brand:#1d4ed8;--brand-ink:#fff;--bg:#f5f7fb;--panel:#fff;
 --ink:#14213d;--muted:#64748b;--line:#e2e8f0;--mine:#dbe7ff;--danger:#b42318;--radius:10px;
 --rbg:linear-gradient(90deg,#e11d48,#ea580c,#ca8a04,#16a34a,#0891b2,#2563eb,#7c3aed,#e11d48)}
@@ -512,7 +512,7 @@ html[data-calm=on] #vGroups .b{animation:none}
 <body>
 
 <form id="auth" class="auth" autocomplete="on">
-  <a class="auth-logo-link" href="https://barkalmo.co.ke" aria-label="Open Barkalmo Digital Platform"><img class="auth-logo" src="/barkalmo-logo.svg" alt="Barkalmo"></a>
+  <a class="auth-logo-link" href="/" aria-label="Open Barkalmo Digital Platform"><img class="auth-logo" src="/barkalmo-logo.svg" alt="Barkalmo"></a>
   <h1>Barkalmo Community</h1>
   <button id="barkalmo-sso" type="button" class="primary">Continue with Barkalmo Account</button>
   <p class="muted" style="text-align:center;margin:0">Use your central Barkalmo account. Existing Community accounts can be linked once below.</p>
@@ -537,12 +537,12 @@ html[data-calm=on] #vGroups .b{animation:none}
 <div id="app" class="shell hidden">
   <header id="nav" class="nav">
     <button id="navTog" class="navtog" aria-label="Expand or minimise the menu" aria-expanded="false">☰</button>
-    <a id="brand" class="brand" href="https://barkalmo.co.ke" aria-label="Open Barkalmo Digital Platform"><img src="/barkalmo-logo.svg" alt="Barkalmo logo"><b>Barkalmo</b></a>
+    <a id="brand" class="brand" href="/" aria-label="Open Barkalmo Digital Platform"><img src="/barkalmo-logo.svg" alt="Barkalmo logo"><b>Barkalmo</b></a>
     <nav class="links" aria-label="Main">
       <button data-v="vAnn" class="on"><i>🏠</i><span>Home</span></button>
       <button data-v="vGroups"><i>💬</i><span>Groups</span></button>
       <button data-v="vSet"><i>⚙️</i><span>Settings</span></button>
-      <a class="nav-web-link" href="https://community.barkalmo.co.ke/?openInBrowser=1" target="_blank" rel="noopener noreferrer"><i>🌐</i><span>Continue on web</span></a>
+      <a class="nav-web-link" href="/digital/community/" target="_blank" rel="noopener noreferrer"><i>🌐</i><span>Continue on web</span></a>
       <button data-v="vDash" id="nDash" class="hidden"><i>🛡️</i><span>Admin</span></button>
     </nav>
   </header>
@@ -552,16 +552,16 @@ html[data-calm=on] #vGroups .b{animation:none}
       <section class="service-showcase" id="serviceShowcase" aria-label="Barkalmo services" aria-roledescription="carousel">
         <div class="service-slides">
           <article class="service-slide active" style="--slide-image:url('https://images.unsplash.com/photo-1759143545924-beb85b33c0f1?auto=format&fit=crop&w=1600&q=85')" aria-hidden="false">
-            <div class="service-copy"><span class="service-kicker">WELCOME TO BARKALMO</span><h2>Digital help, made human.</h2><p>Get friendly assistance with everyday computer use, online services and practical digital tasks.</p><a href="https://barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Explore Barkalmo <span>↗</span></a></div>
+            <div class="service-copy"><span class="service-kicker">WELCOME TO BARKALMO</span><h2>Digital help, made human.</h2><p>Get friendly assistance with everyday computer use, online services and practical digital tasks.</p><a href="/" target="_blank" rel="noopener noreferrer">Explore Barkalmo <span>↗</span></a></div>
           </article>
           <article class="service-slide" style="--slide-image:url('https://images.unsplash.com/photo-1758270705317-3ef6142d306f?auto=format&fit=crop&w=1600&q=85')" aria-hidden="true">
-            <div class="service-copy"><span class="service-kicker">LEARN · PRACTISE · GROW</span><h2>Build skills for the digital world.</h2><p>Learn Microsoft Office, coding and practical technology skills through guided, hands-on training at Barkalmo Code Studio.</p><a href="https://barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Discover learning <span>↗</span></a></div>
+            <div class="service-copy"><span class="service-kicker">LEARN · PRACTISE · GROW</span><h2>Build skills for the digital world.</h2><p>Learn Microsoft Office, coding and practical technology skills through guided, hands-on training at Barkalmo Code Studio.</p><a href="/" target="_blank" rel="noopener noreferrer">Discover learning <span>↗</span></a></div>
           </article>
           <article class="service-slide" style="--slide-image:url('https://images.unsplash.com/photo-1758873268745-dd2cf0d677b5?auto=format&fit=crop&w=1600&q=85')" aria-hidden="true">
-            <div class="service-copy"><span class="service-kicker">DATA · INSIGHT · INNOVATION</span><h2>Make your data work for you.</h2><p>Get support in data analysis, visualisation, statistical tools, predictive modelling and AI-powered solutions.</p><a href="https://barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Explore data services <span>↗</span></a></div>
+            <div class="service-copy"><span class="service-kicker">DATA · INSIGHT · INNOVATION</span><h2>Make your data work for you.</h2><p>Get support in data analysis, visualisation, statistical tools, predictive modelling and AI-powered solutions.</p><a href="/" target="_blank" rel="noopener noreferrer">Explore data services <span>↗</span></a></div>
           </article>
           <article class="service-slide robot-demo-slide" style="--slide-image:linear-gradient(115deg,#06152a,#0b2450 58%,#102e58)" aria-hidden="true">
-            <div class="robot-demo-copy"><span class="service-kicker">BARKALMO CODE STUDIO · LIVE DEMO</span><h2>Code it. Execute it. Watch the robot move.</h2><p>A mini robotics programming demonstration with animated execution and visible test results.</p><a href="https://code.barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Explore Code Studio <span>↗</span></a></div>
+            <div class="robot-demo-copy"><span class="service-kicker">BARKALMO CODE STUDIO · LIVE DEMO</span><h2>Code it. Execute it. Watch the robot move.</h2><p>A mini robotics programming demonstration with animated execution and visible test results.</p><a href="/digital/code-studio/" target="_blank" rel="noopener noreferrer">Explore Code Studio <span>↗</span></a></div>
             <div class="robot-desktop" aria-label="Animated robotics coding demo">
               <div class="robot-desktop-top"><span><i></i> BARKALMO ROBOTICS IDE</span><b class="robot-run-state">READY</b></div>
               <div class="robot-desktop-grid">
@@ -580,7 +580,7 @@ html[data-calm=on] #vGroups .b{animation:none}
             </div>
           </article>
           <article class="service-slide" style="--slide-image:url('https://images.unsplash.com/photo-1766074903112-79661da9ab45?auto=format&fit=crop&w=1600&q=85')" aria-hidden="true">
-            <div class="service-copy"><span class="service-kicker">CONNECT FROM ANYWHERE</span><h2>Work together. Stay connected.</h2><p>Collaborate on projects, grow your digital presence, learn digital marketing and connect through online sessions and community spaces.</p><a href="https://barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Connect with Barkalmo <span>↗</span></a></div>
+            <div class="service-copy"><span class="service-kicker">CONNECT FROM ANYWHERE</span><h2>Work together. Stay connected.</h2><p>Collaborate on projects, grow your digital presence, learn digital marketing and connect through online sessions and community spaces.</p><a href="/" target="_blank" rel="noopener noreferrer">Connect with Barkalmo <span>↗</span></a></div>
           </article>
         </div>
         </section>
@@ -597,7 +597,7 @@ html[data-calm=on] #vGroups .b{animation:none}
         <div class="home-downloads"><div><strong>Get Barkalmo Community</strong><p>Download the native installer or install the browser app. Downloads start directly from this page.</p></div><div class="row"><button id="homeAndroidDownload" class="btn" type="button">Android APK</button><button id="homeWindowsDownload" class="btn" type="button">Windows setup</button><button id="homeInstallApp" class="btn" type="button">Install web app</button></div></div>
         <div id="offlineBanner" class="offline-banner" role="status">You are offline. This view is read-only; reconnect to load community data or make changes.</div>
       </section>
-      <footer class="community-footer">Powered by <a href="https://barkalmo.co.ke" target="_blank" rel="noopener noreferrer">Barkalmo Digital Platform</a></footer>
+      <footer class="community-footer">Powered by <a href="/" target="_blank" rel="noopener noreferrer">Barkalmo Digital Platform</a></footer>
     </div></section>
 
     <section id="vAnnouncement" class="view hidden">
@@ -640,8 +640,7 @@ html[data-calm=on] #vGroups .b{animation:none}
 <div id="toast" class="hidden" role="status"></div>
 
 <script>
-const RENDER_BACKEND = 'https://barkalmo-community.onrender.com';
-const COMMUNITY_BACKEND = (location.protocol === 'http:' || location.protocol === 'https:') && !['localhost', '127.0.0.1'].includes(location.hostname) ? location.origin : RENDER_BACKEND;
+const COMMUNITY_BACKEND = location.origin;
 </script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -947,7 +946,7 @@ async function loadHomepageContent(){
       const link=document.createElement('a');
       link.textContent=(x.cta||'Learn more')+' ↗';
       const copyText=[x.kicker,x.title,x.description,x.cta].filter(Boolean).join(' ');
-      link.href=/code\s*studio/i.test(copyText) ? 'https://code.barkalmo.co.ke' : (/^https:\/\//i.test(x.url||'') ? x.url : 'https://barkalmo.co.ke');
+      link.href=/code\s*studio/i.test(copyText) ? '/digital/code-studio/' : (/^https:\/\//i.test(x.url||'') ? x.url : '/');
       link.target='_blank';link.rel='noopener noreferrer';
       copy.append(kicker,title,desc,link);article.append(copy);return article;
     });
@@ -1266,7 +1265,7 @@ async function dash(tab) {
       draw();
       box.replaceChildren(el('div',{className:'card'},el('h2',{},'Homepage content studio'),
         el('p',{className:'muted'},'Edit the promotional scenes shown on the homepage. Use HTTPS links for buttons and background images. Upload images or videos directly to Supabase Storage. Each media file is limited to 5 MB; videos autoplay muted and loop where the browser supports playback.'),
-        el('div',{className:'row'},el('button',{onclick:()=>{if(items.length>=12)return toast('Maximum 12 scenes.');items.push({id:'scene-'+Date.now(),kicker:'',title:'New scene',description:'Describe this Barkalmo service or activity.',cta:'Learn more',url:'https://barkalmo.co.ke',image:'',enabled:true});draw();}},'Add scene'),
+        el('div',{className:'row'},el('button',{onclick:()=>{if(items.length>=12)return toast('Maximum 12 scenes.');items.push({id:'scene-'+Date.now(),kicker:'',title:'New scene',description:'Describe this Barkalmo service or activity.',cta:'Learn more',url:'/',image:'',enabled:true});draw();}},'Add scene'),
           el('button',{className:'primary',onclick:async()=>{try{await save();}catch(e){toast(e.message);}}},'Save homepage changes'))),list);
     } else if (tab === 'rights') {
       const d = await api('/api/admin/admins'), gs = await api('/api/admin/groups'), grants = d.grants;
