@@ -29,7 +29,7 @@ test("group list is returned only through the resolved central Community princip
   const result=await json(await dispatch(route("community-groups-read"),req("/api/community/groups")));
   assert.equal(seenIdentity.subject,"central-user");
   assert.equal(result.status,200);
-  assert.deepEqual(result.body.data.groups,[{id:2,name:"Group"}]);
+  assert.deepEqual(result.body,[{id:2,name:"Group"}]);
 });
 
 test("messages and member lists require valid group IDs and preserve group authorization",async()=>{
@@ -46,7 +46,7 @@ test("messages and member lists require valid group IDs and preserve group autho
   assert.deepEqual(accessed,{id:"2",limit:100});
   const members=await json(await dispatch(route("community-members-read"),req("/api/community/members","?groupId=2")));
   assert.equal(members.status,200);
-  assert.deepEqual(members.body.data.members,[{id:7,username:"member"}]);
+  assert.deepEqual(members.body,[{id:7,username:"member"}]);
 });
 
 test("authorization denial is returned without exposing group messages",async()=>{
