@@ -30,7 +30,7 @@ import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
-import { createModulePathProxy, rewriteModuleText } from "./module-path-proxy.js";
+import { createModulePathProxy, rewriteModuleText, resolveCentralModuleApiPath } from "./module-path-proxy.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
@@ -162,6 +162,11 @@ try {
      const result=await productSso.exchange({authorization:String(req.headers.authorization||""),code:body.code,redirectUri:body.redirectUri,codeVerifier:body.codeVerifier});
      sendJson(res,200,{data:result});return;
     }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"SSO_REQUEST_FAILED",message:status>=500?"The SSO request could not be completed.":error.message}});return;}
+   }
+   const centralModuleApiPath=resolveCentralModuleApiPath(url.pathname);
+   if(centralModuleApiPath){
+    url.pathname=centralModuleApiPath;
+    req.url=url.pathname+url.search;
    }
    if(modulePathProxy.handleRequest(req,res))return;
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
