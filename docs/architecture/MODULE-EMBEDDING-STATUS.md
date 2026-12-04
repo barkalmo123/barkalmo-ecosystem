@@ -110,3 +110,7 @@ No database tables, RLS, Supabase settings, Render services or production data w
 The Community browser now uses `/digital/community` as its API base instead of calling root-level `/api/*` endpoints. Its Socket.IO client connects to the Ecosystem origin with the explicit Engine.IO path `/digital/community/socket.io`; the Socket.IO browser script is also rewritten beneath the module prefix by the existing proxy response rewriter. The existing proxy maps these suffixes back to the upstream Community server's `/api/*` and `/socket.io/*` paths, including polling and WebSocket upgrades.
 
 Contract coverage now checks both the browser client paths and the proxy's resolved upstream paths. These are source-level tests only; no successful CI run or deployed smoke test is available yet. Keep the Community upstream configuration in place until the backend is embedded and tested end-to-end.
+
+## Consolidated five-workstream programme
+
+The coordinated scope, shared platform contract, module-specific blockers, implementation tracks and single release acceptance checklist are maintained in [`FIVE-WORKSTREAM-ECOSYSTEM-CONSOLIDATION.md`](./FIVE-WORKSTREAM-ECOSYSTEM-CONSOLIDATION.md). This supersedes the earlier module-by-module sequencing as the programme-level plan; it does not imply any module cutover is complete.
