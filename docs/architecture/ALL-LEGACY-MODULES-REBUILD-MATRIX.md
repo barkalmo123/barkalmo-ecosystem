@@ -278,3 +278,31 @@ The route sets and payloads are not equivalent. In particular, the central dispa
 - Add request/response contract tests for each public, candidate and recruiter route before any proxy cutover.
 
 This audit was read-only. It does not change the database, runtime routing, source data, secrets or deployment configuration.
+
+
+## Shared database inventory recheck — 2026-12-04
+
+A fresh read-only query against the active Ecosystem Supabase project `vlmcfymcwzgzwwoedeoo` enumerated base tables in the public and module-private schemas. This is a current table-presence check, not a complete schema or runtime authorization test.
+
+### Confirmed present
+- `careers_private`: candidate profiles, vacancies, applications, interviews, assessments, offers, CV files/extractions, hire handoffs and notification outbox.
+- `community`: users, members, chat groups, messages, direct messages, files, group grants, settings and audit/login tables.
+- `commerce`: merchant tenants/memberships, storefronts, catalogue, orders, payment intents, payment attempts, commissions, refunds, fulfilment/shipping, payout and reconciliation tables.
+- `ride_private`: driver profiles, ride requests/events, notifications and driver audit events.
+- `identity_private`: accounts, external identities, SSO authorization codes, provider assertions, invitations and revoked-session records.
+- `billing_private`: service pricing, payment provider settings/accounts/audit, platform payment intents/settlements/fee rules and LMS subscription/entitlement tables.
+- `public`: Code Studio `studio_projects` plus company public team/social-link tables.
+
+### Still absent from this inventory
+- No `lms_school_private` operational tables and no operational LMS tables in `public`. The only LMS-named tables found are billing/entitlement records in `billing_private`.
+- No dedicated Money Market / Investor operational schema or tables.
+- No HR tables were inspected or moved as part of this module inventory; HR remains separately bounded.
+
+### What this does and does not prove
+- The presence of Commerce, Rides and Careers tables does not prove that legacy module records have been migrated or that every route is wired to them.
+- The presence of Community tables does not prove the Render API database role has the required grants or that row-level policies safely permit intended access. Keep Community route/socket mounting blocked until that is verified.
+- The `studio_projects` table presence does not prove Code Studio's worker job state or full editor workflow is production-ready.
+- The LMS billing tables do not replace the missing school, membership, course, class, attendance, assessment and other operational data model.
+- The Money Market frontend must not be switched to an invented schema. Its operational data model and authorization boundary must be designed and tested before migration.
+
+This check was read-only: no DDL, DML, grants, RLS policies, secrets or service configuration were changed.
