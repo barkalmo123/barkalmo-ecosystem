@@ -12,7 +12,7 @@ export function createCommunityCentralDispatcher({authorization}={}) {
   }
   return async function dispatch(route,req) {
     if(route?.id==="community-central-session"&&req.method==="GET"&&req.pathname==="/api/community/me"){
-      try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:{communityUserId:p.communityUserId,username:p.username,role:p.role,permissions:p.permissions}});}
+      try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:{communityUserId:p.communityUserId,username:p.username,displayName:p.displayName,bio:p.bio,email:p.email,phone:p.phone,aiAutoReply:p.aiAutoReply,role:p.role,permissions:p.permissions}});}
       catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===409?"This Barkalmo account needs an explicit Community profile link.":e.status===401?"A verified Barkalmo account session is required.":e.status===403?"You do not have access to this Community profile.":"Community is temporarily unavailable."}});}
     }
     if(route?.id==="community-central-link"&&req.method==="POST"&&req.pathname==="/api/community/link"){
