@@ -11,11 +11,14 @@ test("LMS School and Community are emitted beneath their public /digital directo
     const products = join(root, "products");
     const publicRoot = join(root, "public");
     const dist = join(root, "dist");
+    const builtService = join(dist, "services", "cybersecurity");
     const lms = join(products, "lms-school", "source", "public");
     const community = join(products, "community", "source", "public");
     await mkdir(lms, { recursive: true });
     await mkdir(community, { recursive: true });
     await mkdir(publicRoot, { recursive: true });
+    await mkdir(builtService, { recursive: true });
+    await writeFile(join(builtService, "index.html"), "<!doctype html><title>Cybersecurity service</title>");
     await writeFile(join(lms, "index.html"), '<html><head><base href="/digital/lms-school/"><link href="/theme.css"></head><body><script src="/api.js"></script></body></html>');
     await writeFile(join(lms, "theme.css"), "body{background:url('/school-bg.png')}");
     await writeFile(join(community, "index.html"), '<html><head><link rel="manifest" href="/manifest.webmanifest"><link href="/barkalmo-ecosystem-theme.css"></head><body><script src="/sw.js"></script></body></html>');
@@ -24,8 +27,10 @@ test("LMS School and Community are emitted beneath their public /digital directo
     await writeFile(join(community, "app.js"), "const apiPath = '/api/groups';");
     await writeFile(join(community, "barkalmo-logo.svg"), "<svg/>");
 
-    await packageFirstPartyModules({ sourceRoot: products, publicRoot, distRoot: dist, moduleAliases: { "/digital/lms-school": "/unused-lms-entry", "/digital/community": "/unused-community-entry" } });
+    await packageFirstPartyModules({ sourceRoot: products, publicRoot, distRoot: dist, moduleAliases: { "/digital/lms-school": "/unused-lms-entry", "/digital/community": "/unused-community-entry", "/digital/cybersecurity": "/services/cybersecurity/index.html" } });
 
+    const serviceHtml = await readFile(join(dist, "digital", "cybersecurity", "index.html"), "utf8");
+    assert.match(serviceHtml, /Cybersecurity service/);
     const lmsHtml = await readFile(join(dist, "digital", "lms-school", "index.html"), "utf8");
     assert.match(lmsHtml, /href="\/digital\/lms-school\/theme\.css"/);
     assert.match(lmsHtml, /src="\/digital\/lms-school\/api\.js"/);
