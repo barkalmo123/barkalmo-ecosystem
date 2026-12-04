@@ -149,3 +149,14 @@ test("linked vacancies cannot be published before HR approves the requisition",a
  const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/vacancies/"+id+"/publish",identity:{subject:id},body:new TextEncoder().encode(JSON.stringify({closingAt:"2099-01-01T00:00:00.000Z"}))}));
  assert.equal(response.status,409);assert.match(statement,/workforce_approved_at is not null/);
 });
+
+test("legacy public Careers jobs list and detail routes map to the central vacancy repository",async()=>{
+ const pool={query:async(sql,values)=>({rows:[{id:id,title:"Analyst",employment_type:"Full time",closing_at:"2099-12-31T00:00:00.000Z",requirements:{items:["SQL","Statistics"]},created_at:"2026-12-01T00:00:00.000Z"}].filter(row=>!values?.[0]||row.id===values[0])}),connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const list=await dispatch({id:"careers-public-jobs-compat"},{method:"GET",pathname:"/api/jobs",body:new Uint8Array()});
+ assert.equal(list.status,200);const payload=await list.json();assert.equal(payload.jobs[0].qualifications.length,2);assert.equal(payload.jobs[0].deadline,"2099-12-31T00:00:00.000Z");
+ const detail=await dispatch({id:"careers-public-jobs-compat"},{method:"GET",pathname:"/api/jobs/"+id,body:new Uint8Array()});
+ assert.equal(detail.status,200);assert.equal((await detail.json()).job.id,id);
+ const missing=await dispatch({id:"careers-public-jobs-compat"},{method:"GET",pathname:"/api/jobs/123e4567-e89b-42d3-a456-426614174001",body:new Uint8Array()});
+ assert.equal(missing.status,404);
+});
