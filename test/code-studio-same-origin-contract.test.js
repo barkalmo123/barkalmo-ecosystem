@@ -7,13 +7,13 @@ test("Code Studio is served from the first-party Ecosystem directory", () => {
   assert.deepEqual(resolveStaticModulePath("/digital/code-studio/"), {
     prefix: "/digital/code-studio",
     kind: "entry",
-    targetPath: "/code-studio/index.html",
-    entryPath: "/code-studio/index.html",
+    targetPath: "/digital/code-studio/index.html",
+    entryPath: "/digital/code-studio/index.html",
     suffix: "/"
   });
   const assets = resolveStaticModulePath("/digital/code-studio/assets/index.js");
   assert.equal(assets.kind, "file");
-  assert.equal(assets.targetPath, "/assets/index.js");
+  assert.equal(assets.targetPath, "/digital/code-studio/assets/index.js");
 });
 
 test("Code Studio cloud execution uses the same-origin Ecosystem API, not a module host", async () => {
