@@ -1,7 +1,8 @@
-import { cp, copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { cp, copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
+import { STATIC_MODULE_ALIASES } from "../src/platform/static-module-paths.js";
 import { rewriteModuleText } from "../src/platform/module-path-proxy.js";
 
 const TEXT_TYPES = Object.freeze({
@@ -10,6 +11,14 @@ const TEXT_TYPES = Object.freeze({
   ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8"
+});
+
+const SOURCE_MODULES = Object.freeze({
+  careers: "careers",
+  community: "community",
+  "lms-school": "lms-school",
+  ordering: "ordering",
+  "investor-platform": "money-market"
 });
 
 async function rewritePackagedFiles(directory, prefix) {
@@ -26,29 +35,49 @@ async function rewritePackagedFiles(directory, prefix) {
   }
 }
 
+async function copySharedAssets(distRoot, destination) {
+  const assets = join(distRoot, "assets");
+  if (existsSync(assets)) await cp(assets, join(destination, "assets"), { recursive: true, force: true });
+  for (const filename of ["barkalmo-logo.svg", "favicon.ico", "favicon.svg"]) {
+    const source = join(distRoot, filename);
+    if (existsSync(source)) await copyFile(source, join(destination, filename));
+  }
+}
+
 export async function packageFirstPartyModules({
   sourceRoot = resolve("products"),
   publicRoot = resolve("public"),
   distRoot = resolve("dist")
 } = {}) {
-  const modules = [
-    { id: "lms-school", source: join(sourceRoot, "lms-school", "source", "public") },
-    { id: "community", source: join(sourceRoot, "community", "source", "public") }
-  ];
+  for (const [prefix, sourceEntry] of Object.entries(STATIC_MODULE_ALIASES)) {
+    if (prefix === "/digital") continue;
+    const moduleId = prefix.slice("/digital/".length);
+    const destination = join(distRoot, "digital", moduleId);
+    await mkdir(destination, { recursive: true });
 
-  for (const module of modules) {
-    if (!existsSync(module.source)) {
-      throw new Error("Missing first-party module source directory: " + module.source);
-    }
-    const destination = join(distRoot, "digital", module.id);
-    await mkdir(dirname(destination), { recursive: true });
-    await cp(module.source, destination, { recursive: true, force: true });
-    await rewritePackagedFiles(destination, "/digital/" + module.id);
-    if (module.id === "community") {
+    const sourceFolder = SOURCE_MODULES[moduleId];
+    if (sourceFolder) {
+      const source = join(sourceRoot, sourceFolder, "source", "public");
+      if (!existsSync(source)) throw new Error("Missing first-party module source directory: " + source);
+      await cp(source, destination, { recursive: true, force: true });
+      await copySharedAssets(distRoot, destination);
       const sharedLogo = join(publicRoot, "barkalmo-logo.svg");
-      if (existsSync(sharedLogo)) {
+      if (moduleId === "community" && existsSync(sharedLogo)) {
         await copyFile(sharedLogo, join(destination, "barkalmo-logo.svg"));
       }
+      await rewritePackagedFiles(destination, prefix);
+      continue;
+    }
+
+    const sourcePath = join(distRoot, sourceEntry.replace(/^\/+/, ""));
+    if (!existsSync(sourcePath)) {
+      throw new Error("Missing built entry for " + prefix + ": " + sourcePath);
+    }
+    const info = await stat(sourcePath);
+    if (info.isDirectory()) {
+      await cp(sourcePath, destination, { recursive: true, force: true });
+    } else {
+      await copyFile(sourcePath, join(destination, "index.html"));
     }
   }
 }
@@ -56,7 +85,7 @@ export async function packageFirstPartyModules({
 const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   packageFirstPartyModules().then(() => {
-    console.log("Packaged LMS School and Community under dist/digital/");
+    console.log("Packaged all registered digital module routes under dist/digital/");
   }).catch(error => {
     console.error(error);
     process.exitCode = 1;
