@@ -5,9 +5,9 @@ Branch: architecture/self-contained-ecosystem-modules
 
 ## Recovery result
 
-The complete Money Market application source is present in `products/money-market/source`, but there is no checked-in SQL schema or migration directory alongside it. The currently connected Ecosystem Supabase project has no dedicated Money Market schema. The only connected Supabase projects are the Ecosystem project and the separate HR project; no legacy Money Market Supabase project is available through the current connection.
+The complete Money Market application source is present in `products/money-market/source`, but there is no checked-in SQL schema or migration directory alongside it. The shared Ecosystem Supabase project has no dedicated Money Market schema. A separate legacy Money Market Supabase project was subsequently found through the primary Supabase connection and its live catalog and function definitions were inspected read-only; see the verified catalog section below.
 
-This means the application contract can be recovered from source, but the original database constraints, triggers, indexes, row-level security policies, and historical data cannot be truthfully reconstructed from the JavaScript alone.
+The legacy source code alone was insufficient to reconstruct the database. The original database is now accessible, and its tables, columns, keys, indexes, RLS state and withdrawal function have been verified directly. Historical data migration still requires reconciliation and backup planning.
 
 ## Tables and database functions referenced by the server
 
