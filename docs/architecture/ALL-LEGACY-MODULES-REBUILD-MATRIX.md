@@ -306,3 +306,26 @@ A fresh read-only query against the active Ecosystem Supabase project `vlmcfymcw
 - The Money Market frontend must not be switched to an invented schema. Its operational data model and authorization boundary must be designed and tested before migration.
 
 This check was read-only: no DDL, DML, grants, RLS policies, secrets or service configuration were changed.
+
+
+## LMS School directory and build-path verification — 2026-12-04
+
+A further source-level check traced the public URL through the actual production server and build configuration.
+
+### Current request path
+- `src/platform/server.js` evaluates `modulePathProxy.handleRequest(req,res)` before `resolveStaticModulePath()` and `serveStaticFrontend()`.
+- `src/platform/module-path-proxy.js` maps `/digital/lms-school/*` to `BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM`. If that setting is absent, the request returns a deliberate 503; it does not fall through to a local LMS portal.
+- `src/platform/static-module-paths.js` has no native `/digital/lms-school` alias.
+- Root `vite.config.js` does not include the LMS School portal HTML as a build input. The source portal exists under `products/lms-school/source/public/index.html`, but that source location alone does not make it part of the root `dist` output.
+
+### Why a quick alias is unsafe
+Adding an LMS entry alias now would point the static server at a file that the root build does not currently emit. Even if the HTML were copied, its browser API calls require the LMS operational backend, and the live shared database inventory still has no LMS school operational schema. A static-page alias would therefore risk replacing a clear 503 with a misleading 404 or a portal that renders but cannot authenticate or load school data.
+
+### Safe implementation sequence
+1. Bundle the LMS portal and all required public assets into the root build under a stable `dist/lms-school/` path; add build-output assertions.
+2. Replace legacy LMS API calls with a complete central API contract, including login/session restoration, school tenant selection, memberships, student/staff workflows, billing and assessment paths.
+3. Recover and review the exact operational schema and tenant relationships; do not infer missing columns or seed production records.
+4. Mount the backend as a side-effect-free router using the root API server, shared pool and central identity, with lifecycle-managed WebSocket support.
+5. Add integration tests for `/digital/lms-school/`, deep links, static assets, API requests, SSO callback and tenant isolation before removing the legacy upstream fallback.
+
+Until these checks pass, retain the current fail-closed proxy behavior. Do not add a static alias or remove the existing LMS upstream configuration as a cosmetic 404 fix.
