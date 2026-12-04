@@ -115,3 +115,16 @@ A direct comparison of the source-account server entry points with the correspon
 ### Integration decision
 
 The source repositories are now confirmed accessible and the six-module release scope is explicit, but three module backends still require full source reconciliation and all six require functional acceptance. In particular, do not mount the legacy server entry points directly into the root ESM API. Extract side-effect-free router/service factories, inject existing Ecosystem adapters, and prove role, tenant, data and lifecycle behavior first.
+
+
+## Shared theme progress — 2026-12-04
+
+The six module front ends now have a shared-theme implementation path:
+
+- Careers: added `products/careers/source/public/barkalmo-ecosystem-theme.css`, linked it after the existing Careers stylesheet, removed the remote Google Fonts dependency, and changed its Main site navigation to the Ecosystem root.
+- Ordering / Rides: added and linked `products/ordering/source/public/barkalmo-ecosystem-theme.css` after the existing inline styles. It maps the module's accent, surface, text, border and status tokens to Ecosystem navy/teal/aqua and adds visible focus and reduced-motion rules. Legacy Barkalmo root links in this entry page now resolve to `/`.
+- Money Market: added and linked `products/money-market/source/public/barkalmo-ecosystem-theme.css`, mapped its design tokens to Ecosystem navy/teal/aqua, removed remote Google Fonts dependencies and normalized legacy Barkalmo root links in its entry page.
+- Community Hub and LMS School already load their Ecosystem theme stylesheets.
+- Code Studio already imports its Ecosystem theme from the application bundle while preserving its specialist dark IDE surface.
+
+Added `test/all-module-ecosystem-theme.test.js` to assert that each of the six module entry points loads/imports a first-party theme and that each theme contains the canonical navy `#12345B`, teal `#087F9A` and aqua `#13A7AA) tokens. It also checks Careers and Money Market no longer require Google Fonts. This is a UI consistency gate, not proof of backend integration or full module completion.
