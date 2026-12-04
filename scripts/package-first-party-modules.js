@@ -47,9 +47,10 @@ async function copySharedAssets(distRoot, destination) {
 export async function packageFirstPartyModules({
   sourceRoot = resolve("products"),
   publicRoot = resolve("public"),
-  distRoot = resolve("dist")
+  distRoot = resolve("dist"),
+  moduleAliases = STATIC_MODULE_ALIASES
 } = {}) {
-  for (const [prefix, sourceEntry] of Object.entries(STATIC_MODULE_ALIASES)) {
+  for (const [prefix, sourceEntry] of Object.entries(moduleAliases)) {
     if (prefix === "/digital") continue;
     const moduleId = prefix.slice("/digital/".length);
     const destination = join(distRoot, "digital", moduleId);
