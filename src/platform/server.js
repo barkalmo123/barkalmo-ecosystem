@@ -30,7 +30,7 @@ import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
-import { createModulePathProxy, rewriteModuleText } from "./module-path-proxy.js";
+import { createModulePathProxy } from "./module-path-proxy.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
@@ -50,7 +50,6 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null){
  catch{return false;}
  if(pathname.startsWith("/api/")||pathname==="/api"||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
  const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
- const modulePrefix=moduleRoute?.prefix||null;
  if(moduleRoute?.kind==="api")return false;
  if(moduleRoute)pathname=moduleRoute.targetPath;
  let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
@@ -69,9 +68,6 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null){
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
  const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
- if(modulePrefix&&/^(text\/html|text\/css|text\/javascript|application\/(?:javascript|x-javascript|manifest\+json))\b/i.test(contentType)){
-  body=Buffer.from(rewriteModuleText(body.toString("utf8"),contentType,modulePrefix));
- }
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
  if(req.method==="HEAD"){res.end();return true;}
