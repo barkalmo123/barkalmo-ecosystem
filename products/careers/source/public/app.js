@@ -13,11 +13,13 @@ let cfg, sbc, token = null, me = null, allJobs = [];
 const view = $("#view"), sheet = $("#sheet");
 
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3600); };
+const CAREERS_API_PREFIX = location.pathname.startsWith("/digital/careers") ? "/digital/careers" : "";
 async function api(url, o = {}) {
+  const targetUrl = url.startsWith("/api/") ? CAREERS_API_PREFIX + url : url;
   const h = { ...(o.headers || {}) };
   if (token) h.Authorization = "Bearer " + token;
   if (o.json) { h["Content-Type"] = "application/json"; o.body = JSON.stringify(o.json); }
-  const r = await fetch(url, { ...o, headers: h });
+  const r = await fetch(targetUrl, { ...o, headers: h });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || "Request failed");
   return d;
