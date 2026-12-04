@@ -128,3 +128,13 @@ The six module front ends now have a shared-theme implementation path:
 - Code Studio already imports its Ecosystem theme from the application bundle while preserving its specialist dark IDE surface.
 
 Added `test/all-module-ecosystem-theme.test.js` to assert that each of the six module entry points loads/imports a first-party theme and that each theme contains the canonical navy `#12345B`, teal `#087F9A` and aqua `#13A7AA) tokens. It also checks Careers and Money Market no longer require Google Fonts. This is a UI consistency gate, not proof of backend integration or full module completion.
+
+## Latest coordinated continuation — LMS route correctness and CI repairs (2026-12-04)
+
+- LMS browser API requests now select `/digital/lms-school/api` when running under the Ecosystem module directory, while preserving `/api` for its standalone local development mode. This aligns browser requests with the existing same-origin gateway prefix and avoids silently sending authenticated LMS requests to the Ecosystem root API.
+- LMS portal document now declares `/digital/lms-school/` as its base URL and resolves the Ecosystem theme stylesheet relative to that directory. This also makes its relative API and SSO callback URLs deterministic when opened from the module path.
+- Added a first-party contract test for the LMS API prefix and module-relative resources.
+- Corrected the Careers contract test: the old Barkalmo homepage URL is retained only in server-generated Schema.org organization metadata, not in the Careers browser navigation. The test now checks browser links rather than falsely treating SEO metadata as a runtime navigation dependency.
+- The Android installer workflow pins command-line tools to avoid relying on the runner's mismatched preinstalled SDK manager. This is awaiting a fresh workflow result.
+- The current branch has a new platform test run for these changes; do not describe it as passing until the run completes.
+- These are client routing and verification improvements only. They do not restore the missing LMS operational database, mount LMS/Community backend routes, migrate identity records, or switch any production proxy. Existing backend safety gates remain in force.
