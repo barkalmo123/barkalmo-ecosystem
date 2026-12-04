@@ -22,27 +22,22 @@ function normalizeJournal(input) {
   const credit = entries.filter(x => x.side === "credit").reduce((sum, x) => sum + BigInt(x.amountMinor), 0n);
   if (debit === 0n || credit === 0n || debit !== credit) throw fail(422, "UNBALANCED_JOURNAL", "Total debits must equal total credits and both sides must be non-zero.");
   const canonical = JSON.stringify({ reference: input.reference, eventType: input.eventType, currency, entries });
-  const fingerprint = createHash("sha256").update(canonical).digest("hex");
   return Object.freeze({
     idempotencyKey: input.idempotencyKey.trim(),
     reference: input.reference.trim(),
     eventType: input.eventType.trim(),
     currency,
     totalMinor: debit.toString(),
-    fingerprint,
+    fingerprint: createHash("sha256").update(canonical).digest("hex"),
     entries,
     metadata: input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata) ? input.metadata : {}
   });
 }
 
 /**
- * Financial journal domain boundary.
- *
- * The repository must provide withTransaction(work), findJournalByIdempotencyKey,
- * insertJournal and insertJournalEntries on the transaction object. A database
- * implementation must enforce a UNIQUE idempotency key and insert journal plus
- * lines in the same database transaction. This module intentionally has no
- * connection to Commerce, legacy Money Market credentials or a live database.
+ * Money Market-only ledger boundary. The injected repository must atomically
+ * insert the journal header and all lines, and enforce a unique idempotency key.
+ * No Commerce ledger, legacy credential, network or database is accessed here.
  */
 export function createMoneyMarketLedgerService({ repository } = {}) {
   if (!repository || typeof repository.withTransaction !== "function") {
