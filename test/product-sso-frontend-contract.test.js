@@ -39,6 +39,12 @@ test("both products launch PKCE SSO only through the central Account Centre",()=
   assert.match(source,/auth\/barkalmo\/callback/);
   assert.match(source,/ACCOUNT_LINK_REQUIRED/);
  }
+ const communityServer=readFileSync(new URL("../products/community/source/server.js",import.meta.url),"utf8");
+ const lmsServer=readFileSync(new URL("../products/lms-school/source/server.js",import.meta.url),"utf8");
+ assert.match(communityServer,/BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB\|\|E\.BARKALMO_SSO_CLIENT_SECRET/);
+ assert.match(communityServer,/BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB\|\|E\.BARKALMO_SSO_REDIRECT_URI/);
+ assert.match(lmsServer,/BARKALMO_SSO_CLIENT_SECRET__LMS_SCHOOL\|\|process\.env\.BARKALMO_SSO_CLIENT_SECRET/);
+ assert.match(lmsServer,/BARKALMO_SSO_REDIRECTS__LMS_SCHOOL\|\|process\.env\.BARKALMO_SSO_REDIRECT_URI/);
 });
 
 test("Code Studio is registered in the Account Centre product sign-in flow",()=>{
