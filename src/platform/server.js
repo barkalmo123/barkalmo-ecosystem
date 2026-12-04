@@ -31,6 +31,7 @@ import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-send
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
 import { createModulePathProxy } from "./module-path-proxy.js";
+import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
@@ -161,9 +162,11 @@ try {
    }
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
    // Serve first-party module documents and packaged assets before the migration proxy.
-   // API and Socket.IO paths continue through the existing bridge until backend cutover is accepted.
    if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute))return;
-   if(modulePathProxy.handleRequest(req,res))return;
+   // Only explicitly registered first-party Careers API operations bypass the legacy bridge.
+   // Unmigrated module endpoints continue to use their configured upstream until cutover is tested.
+   const centralModuleApiRoute=isCentralModuleApiRoute(staticModuleRoute,req.method);
+   if(!centralModuleApiRoute && modulePathProxy.handleRequest(req,res))return;
    if(staticModuleRoute?.kind==="api"){
     url.pathname=staticModuleRoute.targetPath;
     req.url=url.pathname+url.search;
