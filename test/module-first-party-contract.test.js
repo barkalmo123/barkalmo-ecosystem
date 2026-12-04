@@ -26,6 +26,15 @@ test("Code Studio managed execution uses the same-origin Ecosystem API", () => {
   assert.doesNotMatch(cloud, /https:\/\/barkalmo-ecosystem-api\.onrender\.com/i);
 });
 
+test("LMS browser API and relative resources stay beneath the Ecosystem module directory", () => {
+  const api = read("products/lms-school/source/public/api.js");
+  const page = read("products/lms-school/source/public/index.html");
+  assert.match(api, /LMS_API_ROOT\s*=\s*location\.pathname\.startsWith\('\/digital\/lms-school'\)\s*\?\s*'\/digital\/lms-school\/api'\s*:\s*'\/api'/);
+  assert.match(api, /fetch\(LMS_API_ROOT\s*\+\s*p/);
+  assert.match(page, /<base href="\/digital\/lms-school\/">/);
+  assert.match(page, /href="barkalmo-ecosystem-theme\.css"/);
+});
+
 test("Community browser uses the Ecosystem origin and module-prefixed API and socket paths", () => {
   const page = read("products/community/source/public/index.html");
   assert.match(page, /const COMMUNITY_BACKEND\s*=\s*location\.origin/);
