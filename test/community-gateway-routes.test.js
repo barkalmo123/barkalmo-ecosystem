@@ -3,14 +3,18 @@ import assert from "node:assert/strict";
 import {isCentralModuleApiRoute} from "../src/platform/central-module-api-paths.js";
 import {ecosystemRoutes,validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 
-test("Community profile endpoint is routed to the central API gateway",()=>{
+test("Community session and linking endpoints are routed to the central API gateway",()=>{
  assert.equal(isCentralModuleApiRoute({kind:"api",targetPath:"/api/community/me"},"GET"),true);
- assert.equal(isCentralModuleApiRoute({kind:"api",targetPath:"/api/community/me"},"POST"),false);
+ assert.equal(isCentralModuleApiRoute({kind:"api",targetPath:"/api/community/link"},"POST"),true);
+ assert.equal(isCentralModuleApiRoute({kind:"api",targetPath:"/api/community/link"},"GET"),false);
 });
-test("Community central session route is authenticated and uniquely registered",()=>{
- const route=ecosystemRoutes.find(x=>x.id==="community-central-session");
- assert.ok(route);
- assert.equal(route.authenticationRequired,true);
- assert.deepEqual(route.methods,["GET"]);
+test("Community central routes are authenticated and uniquely registered",()=>{
+ const session=ecosystemRoutes.find(x=>x.id==="community-central-session");
+ const link=ecosystemRoutes.find(x=>x.id==="community-central-link");
+ assert.ok(session);assert.ok(link);
+ assert.equal(session.authenticationRequired,true);
+ assert.deepEqual(session.methods,["GET"]);
+ assert.equal(link.authenticationRequired,true);
+ assert.deepEqual(link.methods,["POST"]);
  assert.deepEqual(validateEcosystemRoutes(),[]);
 });

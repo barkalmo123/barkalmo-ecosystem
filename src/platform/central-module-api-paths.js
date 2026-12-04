@@ -7,6 +7,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (verb === "GET" && (path === "/api/public/careers/vacancies" ||
       path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
   if (verb === "GET" && path === "/api/community/me") return true;
+  if (verb === "POST" && path === "/api/community/link") return true;
   if (["GET", "PATCH", "POST"].includes(verb) &&
       (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
   if (["GET", "POST", "PATCH"].includes(verb) &&
