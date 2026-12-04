@@ -60,3 +60,23 @@ Community Hub browser source is now routed through first-party Ecosystem paths, 
 - CI and deployed end-to-end smoke tests: not established by this audit.
 
 This document records blockers and acceptance gates; it does not claim Community Hub is live or self-contained.
+
+
+## Live shared-database schema verification — 2026-12-04
+
+A read-only inspection of the configured Ecosystem Supabase project confirmed that the Community schema already exists. It is not an empty schema to be bootstrapped.
+
+- The existing `community.users` table has an integer primary key and a nullable UUID column named `supabase_user_id`. It does **not** have `barkalmo_account_id`.
+- The database has a partial unique index, `users_supabase_user_id_unique`, on non-null `community.users.supabase_user_id`. This is the supported existing one-to-one link to a Supabase Auth user UUID.
+- Read-only aggregate counts at inspection time: 5 Community user rows; 0 linked `supabase_user_id` values; 5 unlinked rows. No duplicate non-null Supabase user IDs were found.
+- Existing Community operational tables include `chat_groups`, `members`, `group_grants`, `messages`, `dm_messages`, `ai_private_messages`, `files`, `announcements`, `settings`, `login_events`, `audit_logs` and `pw_resets`. The table inventory also returned their current column definitions and primary keys.
+- The `community` schema is explicitly present and the inspected tables report RLS enabled. RLS being enabled does not by itself prove that the root API's database role has the intended privileges or that all policies are correct; those must be checked before mounting routes.
+- `identity_private.external_identities` contains active `supabase-auth` provider records. The central session resolver must supply the actual Supabase Auth user UUID as its subject for the `supabase_user_id` mapping. A text Ecosystem account ID is not interchangeable with that UUID.
+
+### Corrective implementation note
+
+The earlier PR #59 identity repository targeted the nonexistent `barkalmo_account_id` column. That assumption is now superseded: the repository has been updated to use the existing `community.users.supabase_user_id` UUID field, qualify the Community schema explicitly, and validate the central subject as a UUID. The authorization repository has also been changed to qualify its Community table references instead of relying on a session-level `search_path`.
+
+The mapping repository update is source-only. No Community users were linked, no records or schemas were modified, and no migration was applied. Account linking still requires explicit proof of control over both accounts; do not backfill these five records by email or by guessed UUID.
+
+The root API integration remains blocked until its central-session resolver is proven to return the Supabase Auth UUID, its database role's access to the `community` schema is verified, and the module's full workflow tests pass.
