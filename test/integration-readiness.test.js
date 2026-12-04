@@ -59,10 +59,10 @@ test("Community Hub and LMS SSO remain blocked until both callback allowlists an
 });
 test("Community and LMS readiness inventory preserves product-owned data boundaries",()=>{
  const rows=getIntegrationReadiness({});
- assert.match(rows.find(row=>row.id==="community-sso").description,/Community retains its own account roles and database/);
- assert.match(rows.find(row=>row.id==="lms-school-sso").description,/School memberships and school roles remain in LMS School/);
- assert.match(rows.find(row=>row.id==="module-community").description,/Standalone Community upstream/);
- assert.match(rows.find(row=>row.id==="module-lms-school").description,/Independent LMS School upstream/);
+ assert.match(rows.find(row=>row.id==="community-sso").description,/central Ecosystem identity with Community domain data isolated in the shared project/);
+ assert.match(rows.find(row=>row.id==="lms-school-sso").description,/central Ecosystem identity with school memberships and tenant data isolated in the shared project/);
+ assert.match(rows.find(row=>row.id==="module-community").description,/Temporary legacy Community upstream bridge/);
+ assert.match(rows.find(row=>row.id==="module-lms-school").description,/Temporary legacy LMS upstream bridge/);
 });
 
 test("payment readiness reports encryption, vault, provider and schema without secrets",async()=>{
