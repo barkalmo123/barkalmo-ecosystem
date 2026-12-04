@@ -12,13 +12,13 @@ test("native module entry resolves to its existing page", () => {
   const route = resolveStaticModulePath("/digital/academy/");
   assert.equal(route.prefix, "/digital/academy");
   assert.equal(route.kind, "entry");
-  assert.equal(route.targetPath, "/academy.html");
+  assert.equal(route.targetPath, "/digital/academy/index.html");
 });
 
 test("native module assets map back to the built static asset directory", () => {
   const route = resolveStaticModulePath("/digital/academy/assets/app.js");
   assert.equal(route.kind, "file");
-  assert.equal(route.targetPath, "/assets/app.js");
+  assert.equal(route.targetPath, "/digital/academy/assets/app.js");
 });
 
 test("native module API requests are mapped to the central platform API", () => {
@@ -31,7 +31,7 @@ test("native module nested page requests retain the module prefix for fallback h
   const route = resolveStaticModulePath("/digital/website-builder/projects");
   assert.equal(route.kind, "file");
   assert.equal(route.prefix, "/digital/website-builder");
-  assert.equal(route.targetPath, "/projects");
+  assert.equal(route.targetPath, "/digital/website-builder/projects");
 });
 
 test("LMS School and Community portals resolve to isolated packaged directories", () => {
