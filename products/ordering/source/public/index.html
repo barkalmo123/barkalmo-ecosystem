@@ -69,10 +69,10 @@ body.guest #side,body.guest #burger{display:none}td select,td input{width:auto;m
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // ---------- settings (saved on the device and, when signed in, on the account)
-const ACC={orange:['#e8590c','#f59f00'],green:['#2b8a3e','#82c91e'],blue:['#1c7ed6','#22b8cf'],purple:['#7048e8','#be4bdb'],red:['#e03131','#ff922b']};
-let SET={theme:'auto',accent:'orange',anim:true,sound:true,toasts:true,compact:false,size:'m'};
+const ACC={ecosystem:['#087f9a','#13a7aa'],orange:['#e8590c','#f59f00'],green:['#2b8a3e','#82c91e'],blue:['#1c7ed6','#22b8cf'],purple:['#7048e8','#be4bdb'],red:['#e03131','#ff922b']};
+let SET={theme:'auto',accent:'ecosystem',anim:true,sound:true,toasts:true,compact:false,size:'m'};
 try{SET={...SET,...JSON.parse(localStorage.s||'{}')}}catch{}
-function applySet(){const r=document.documentElement;r.dataset.theme=SET.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):SET.theme;const a=ACC[SET.accent]||ACC.orange;r.style.setProperty('--ac',a[0]);r.style.setProperty('--ac2',a[1]);r.style.setProperty('--fs',{s:'13.5px',m:'15px',l:'17px'}[SET.size]||'15px');document.body.classList.toggle('noanim',!SET.anim);document.body.classList.toggle('compact',!!SET.compact)}
+function applySet(){const r=document.documentElement;r.dataset.theme=SET.theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):SET.theme;const a=ACC[SET.accent]||ACC.ecosystem;r.style.setProperty('--ac',a[0]);r.style.setProperty('--ac2',a[1]);r.style.setProperty('--fs',{s:'13.5px',m:'15px',l:'17px'}[SET.size]||'15px');document.body.classList.toggle('noanim',!SET.anim);document.body.classList.toggle('compact',!!SET.compact)}
 function setSet(k,v){SET[k]=v;localStorage.s=JSON.stringify(SET);if(T)api('/me/settings',{method:'PUT',body:{settings:SET}}).catch(()=>{});render()}
 // ---------- state
 let RATE=50,rideDest=null,editId=null,qt=null,prefill='',trackOpen=null,ACTIVE=[],wid=null,lastSent={},UR={},SH={from:'',to:'',type:'all',status:'all',pay:'all',driver:'all',q:'',n:100},SHX=new Set();
