@@ -7,19 +7,24 @@ function bearerToken(value) {
 }
 
 /**
- * Adapts the root API's verified Supabase session contract to Community's
- * central-session contract. The verifier checks the JWT with Supabase and
- * validates the active session; this resolver additionally checks the
- * canonical Ecosystem account and active provider link in PostgreSQL.
+ * Resolves either a bearer token (for trusted server-side callers) or the
+ * already-verified identity object supplied by the Ecosystem API gateway.
+ * The latter avoids forwarding raw credentials beyond the gateway boundary.
+ * Both paths re-check the active central account/provider link in PostgreSQL.
  */
 export function createCommunityCentralSessionResolver({ authenticate, pool } = {}) {
-  if (typeof authenticate !== 'function') throw new TypeError('The root Supabase Auth verifier is required.');
+  if ( typeof authenticate !== 'function') throw new TypeError('The root Supabase Auth verifier is required.');
   if (!pool || typeof pool.query !== 'function') throw new TypeError('The Ecosystem PostgreSQL pool is required.');
 
-  return async function resolveCentralSession(authorization) {
-    const token = bearerToken(authorization);
-    if (!token) return null;
-    const identity = await authenticate(token);
+  return async function resolveCentralSession(credential) {
+    let identity = null;
+    if (credential && typeof credential === 'object' && !Array.isArray(credential)) {
+      identity = credential;
+    } else {
+      const token = bearerToken(credential);
+      if (!token) return null;
+      identity = await authenticate(token);
+    }
     const subject = identity?.subject;
     if (!identity || typeof subject !== 'string' || !UUID.test(subject) ||
         typeof identity.sessionId !== 'string' || !UUID.test(identity.sessionId) ||
