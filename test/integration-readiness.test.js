@@ -15,7 +15,7 @@ test("integration readiness covers isolated product upstreams and real release b
  assert.equal(byId["hr-statutory-payroll"],undefined);
  assert.equal(byId["hr-private-documents"].status,"partial");
  assert.ok(byId["module-community"].missingKeys.includes("BARKALMO_MODULE_COMMUNITY_UPSTREAM"));
- assert.ok(byId["module-code-studio"].missingKeys.includes("BARKALMO_MODULE_CODE_STUDIO_API_UPSTREAM"));
+ assert.equal(byId["module-code-studio"],undefined);
  assert.equal(byId["module-database"].status,"needs_configuration");
  assert.ok(byId["commerce-sms"].missingKeys.includes("AT_USERNAME"));
  assert.ok(!JSON.stringify(rows).includes("scanner-secret"));
