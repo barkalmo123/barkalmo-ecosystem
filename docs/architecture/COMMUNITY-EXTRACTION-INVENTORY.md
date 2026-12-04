@@ -120,3 +120,22 @@ Do not add the entire legacy dependency set blindly. The embedded API should onl
 - Schema/data changes: none.
 - Render service or environment changes: none.
 - Proxy bridge: retained.
+
+## First read-only runtime service composition — 2026-12-04
+
+Added `src/community/community-runtime-services.js` and composed it from the existing `createPlatformAdapters({pool, env})` using the already verified root Supabase Auth verifier and the existing Ecosystem PostgreSQL pool.
+
+The composed service exposes only:
+
+- `resolvePrincipal(authorization)`
+- `can(principal, permission)`
+- `requireGroupAccess(principal, groupId)`
+- `requirePermission(principal, permission)`
+
+It performs no query at construction time, creates no new pool, starts no server, registers no routes or socket handlers, and performs no identity writes. It resolves the central Supabase Auth UUID through the existing active account/provider mapping, then requires the explicit `community.users.supabase_user_id` mapping and reads the existing Community role/permission data. Group access uses the schema-qualified read-only authorization repository.
+
+The profile-link proof verifier is deliberately fail-closed (`false`) in this composition. The returned runtime surface does not expose a link operation. There is no automatic linking or email matching. A future explicit link workflow must be separately reviewed and must prove control of both accounts.
+
+The runtime service is available to the internal platform adapter context for future first-party route handlers, but **no Community HTTP routes or Socket.IO handlers have been mounted**. This does not remove the live proxy bridge and does not resolve the deployed database-role/RLS blocker. The composition tests cover lazy query behavior, verified central identity, explicit profile mapping, read-only queries, group access and module permissions.
+
+A duplicate `a.status = 'active'` predicate in the central-session resolver was also removed; query semantics are unchanged.
