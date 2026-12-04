@@ -110,3 +110,5 @@ jobs:
           path: products/code-studio/source/src-tauri/gen/android/**/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
+
+# Android SDK bootstrap is managed explicitly above to avoid retired sdkmanager packages.
