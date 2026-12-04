@@ -46,6 +46,15 @@ The original LMS is not currently mountable as a library:
 
 A safe single-service integration needs a side-effect-free LMS app factory, an internal-only mount/proxy path, explicit WebSocket upgrade routing, dependency installation in the existing API build, and an authenticated database adapter/schema strategy. None of those may create a fourth Render service or expose LMS tables directly to browser roles.
 
+The source inspection adds these concrete requirements:
+
+- `products/lms-school/source/server.js` currently validates environment variables and creates its Supabase client and Express app at module load, then calls `app.listen(...)` unconditionally. It must be refactored into a side-effect-free runtime factory before it can be imported by the API process; importing it today would attempt a second listener.
+- The LMS WebSocket server is attached to that standalone HTTP server at `/ws`. The ecosystem API already handles HTTP upgrades for its module proxy, so an embedded LMS WebSocket handler must be registered on the existing server and accept only the LMS-prefixed upgrade path. It must not start another listener.
+- `products/lms-school/source/exams.js` is loaded by the main LMS server and starts a 30-second interval sweeper. Its storage bucket initialization also runs when the exam module is loaded. Both need explicit lifecycle ownership, one-time initialization, cleanup on shutdown, and an injectable clock/timer/storage adapter for tests.
+- The LMS frontend's `public/api.js` currently calls root-relative `/api/...`. Its portal API base must become configurable and default to the same-origin `/digital/lms-school/api` prefix when embedded. The SSO callback and static asset URLs must use the same mount base. Rewriting requests must preserve query strings, request bodies, cookies/authorization headers, and upload content types.
+- The root package is ESM and currently does not declare the LMS Express, `ws`, `bcryptjs`, `jsonwebtoken`, `cors`, or `nodemailer` dependencies. The LMS package has its own dependency manifest but no shared root lockfile update has been prepared. Dependencies must be pinned and committed to the root lockfile before the API imports the LMS runtime.
+- The API must fail closed if the LMS runtime is not configured, while leaving the public marketing page available. No runtime enablement should happen until the legacy schema and central-account compatibility tests are complete.
+
 ## Required recovery and cutover sequence
 
 1. Recover every selected column, insert/update payload, filter, ordering, relationship, RPC and uniqueness rule from all LMS route handlers (including `exams.js`), browser API calls, and existing data exports/backups.
