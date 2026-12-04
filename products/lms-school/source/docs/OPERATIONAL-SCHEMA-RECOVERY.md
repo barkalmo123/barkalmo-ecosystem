@@ -4,7 +4,7 @@ Status: verified source inventory; implementation is intentionally blocked pendi
 
 ## Why this is required
 
-The LMS server and tenant-management module issue Supabase queries against the following relations. The original `barkalmo/lms-school` repository contains the four tenant, payment, central-account-link, and preview migrations, but no SQL dump or complete DDL for the legacy operational tables. The existing Ecosystem Supabase project also has no LMS operational tables in `public` or `lms_school_private`.
+The LMS server, tenant-management module, and the separately loaded exam module issue Supabase queries against the following relations. The audit includes `server.js`, `tenant-management.cjs`, and `exams.js` (mounted by `server.js`). The original `barkalmo/lms-school` repository contains the four tenant, payment, central-account-link, and preview migrations, but no SQL dump or complete DDL for the legacy operational tables. The existing Ecosystem Supabase project also has no LMS operational tables in `public` or `lms_school_private`.
 
 The private-schema foundation in PR #55 is therefore not, by itself, a deployable LMS database migration. Do not apply it and then point the existing server at that schema until the operational contract below is implemented and verified.
 
@@ -22,15 +22,33 @@ The private-schema foundation in PR #55 is therefore not, by itself, a deployabl
 | `lessons` | Lesson content and learning material | Preserve school, class, subject and author ownership |
 | `requirements` | School/learner requirements workflow | Recover exact status and ownership rules from route handlers before DDL |
 | `submissions` | Learner work submission | Preserve homework/assessment and learner references; reconcile with assessment results |
-| `timetable` | Timetable generation and remedial scheduling | Preserve class, teacher, subject and schedule constraints |
+| `timetable` | Timetable generation and remedial scheduling; exam scheduling | Preserve class, teacher, subject and schedule constraints |
+| `exams` | Exam definitions, publishing and release | Preserve school ownership, schedule, publication and release rules |
+| `exam_questions` | Exam question bank and question ordering | Preserve question content, scoring, ordering and exam ownership |
+| `exam_attempts` | Learner exam attempts, answers and results | Preserve attempt lifecycle, learner/exam links, timestamps and scoring state |
+| `marks` | Legacy markbook and exam result workflow | Reconcile with tenant `school_results`; define one canonical result model |
+| `proctor` | Exam proctoring events and violations | Preserve exam-attempt ownership, event type and timestamps |
+| `proctor_snips` | Proctoring evidence snapshots | Preserve evidence references and access controls; never expose publicly |
 | `schools`, `school_memberships`, `school_* ` | Multi-tenant management | Use the private-schema model from PR #55; verify all route references and tenant RLS/service-role access |
 | `barkalmo_account_links` | Central SSO mapping to legacy LMS profile | Retain only as a migration bridge; enforce one central account to one LMS profile and preserve prior school roles |
 
-The list above is the exact set of relation names referenced through Supabase `.from(...)` calls in the LMS server and tenant-management source at the time of this audit. It is not a claim that all columns have been recovered.
+The list above is the relation inventory referenced through Supabase `.from(...)` calls in `server.js`, `tenant-management.cjs`, and `exams.js` at the time of this audit. It is not a claim that all columns have been recovered. The central billing lookup is handled separately by the correction in PR #58 and must use `billing_private.lms_school_account_subscriptions`, not a duplicate public entitlement mirror.
+
+## Runtime integration findings
+
+The original LMS is not currently mountable as a library:
+
+- The ecosystem API is an ES-module Node HTTP server using a Fetch-standard gateway; the root `package.json` does not directly declare the LMS Express/WebSocket stack.
+- The LMS `server.js` is CommonJS, creates its own Express app and Supabase client at module load, starts its own HTTP listener with `app.listen`, and attaches a WebSocket server to that listener. It does not export a side-effect-free app factory.
+- The existing module proxy routes `/digital/lms-school/*` to `BARKALMO_MODULE_LMS_SCHOOL_UPSTREAM`; without that environment value, the route intentionally returns 503. No standalone LMS Render service is present or should be added.
+- `public/services/lms-school/index.html` is the public marketing/onboarding page, not the authenticated portal. The actual portal HTML, browser API client, SSO callback, and supporting assets live under `products/lms-school/source/public/`.
+- The browser API client currently calls root-relative `/api/...` endpoints. A same-domain mount therefore needs an explicit collision-safe API prefix/rewrite and a WebSocket upgrade path; otherwise LMS calls would enter the ecosystem API gateway and fail or hit unrelated routes.
+
+A safe single-service integration needs a side-effect-free LMS app factory, an internal-only mount/proxy path, explicit WebSocket upgrade routing, dependency installation in the existing API build, and an authenticated database adapter/schema strategy. None of those may create a fourth Render service or expose LMS tables directly to browser roles.
 
 ## Required recovery and cutover sequence
 
-1. Recover every selected column, insert/update payload, filter, ordering, relationship, RPC and uniqueness rule from all LMS route handlers, browser API calls, and existing data exports/backups.
+1. Recover every selected column, insert/update payload, filter, ordering, relationship, RPC and uniqueness rule from all LMS route handlers (including `exams.js`), browser API calls, and existing data exports/backups.
 2. Create a reviewed field-level mapping from each legacy relation to its canonical private-schema relation. In particular, reconcile legacy `attendance`, `homework`, `lessons`, `submissions` and `timetable` with the newer `school_*` tenant resources instead of creating duplicate stores.
 3. Define a profile-to-central-account mapping that preserves LMS profile IDs and school memberships while using `identity_private.accounts` as the central identity source. Do not automatically link by email alone.
 4. Add additive migration SQL under `lms_school_private`; do not alter HR schemas, public tables, or unrelated modules.
