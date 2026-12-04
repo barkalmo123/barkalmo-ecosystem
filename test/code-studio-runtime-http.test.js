@@ -16,6 +16,21 @@ test("runtime result lookup scopes the job to the verified account",async()=>{
  assert.equal(response.status,200);assert.equal(call.options.headers["x-barkalmo-owner-id"],"verified-account-uuid");
  assert.equal((await response.json()).stdout,"ok");
 });
+test("Render hostname-only worker bindings are normalized to HTTPS",async()=>{
+ let calledUrl;
+ const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:"barkalmo-runtime-worker-7ce8.onrender.com",BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async(url)=>{calledUrl=url;return new Response(JSON.stringify({job_id:"123e4567-e89b-12d3-a456-426614174000"}),{status:200});}});
+ const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"c",source:"int main(){}"}));
+ assert.equal(response.status,202);
+ assert.equal(calledUrl,"https://barkalmo-runtime-worker-7ce8.onrender.com/v1/jobs");
+});
+test("worker URL rejects insecure remote origins and URL injection",async()=>{
+ for(const value of ["http://worker.example","https://user:pass@worker.example","https://worker.example/path","https://worker.example?override=1"]){
+  const dispatch=createCodeStudioRuntimeDispatch({env:{BARKALMO_EXECUTION_GATEWAY_URL:value,BARKALMO_EXECUTION_GATEWAY_TOKEN:"private"},fetchImpl:async()=>{throw new Error("must not call");}});
+  const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"c",source:"int main(){}"}));
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).error.code,"RUNTIME_NOT_CONFIGURED");
+ }
+});
 test("runtime endpoint fails closed when worker credentials are missing",async()=>{
  const dispatch=createCodeStudioRuntimeDispatch({env:{},fetchImpl:async()=>{throw new Error("must not call");}});
  const response=await dispatch(route,request("POST","/api/code-studio/runtime/jobs",{language:"c",source:"int main(){}"}));
