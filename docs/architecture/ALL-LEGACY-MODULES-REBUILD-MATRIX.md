@@ -81,3 +81,37 @@ Acceptance must be feature-by-feature against the source repository. Remove an a
 ## Completion status
 
 NOT COMPLETE. This is the source-account inventory and coordinated acceptance contract, not a substitute for remaining source migrations, functional rebuilds, tests or deployment verification.
+
+## Second source/backend audit — 2026-12-04
+
+A direct comparison of the source-account server entry points with the corresponding files in the Ecosystem repository confirms that file presence is not equivalent to a finished rebuild:
+
+| Module | Source server | Ecosystem copy | Byte-for-byte match | Finding |
+|---|---:|---:|---|---|
+| Careers | 53,055 bytes | 53,063 bytes | No | Small divergence exists; review the diff and reconcile all routes before declaring parity |
+| Community | 87,220 bytes | 78,903 bytes | No | Significant divergence; reconcile every backend route and feature before retiring the source reference |
+| LMS School | 52,521 bytes | 52,521 bytes | Yes | Backend entry point is copied exactly, but remains a standalone server and must be extracted safely |
+| Money Market | 29,054 bytes | 29,054 bytes | Yes | Backend entry point is copied exactly, but still uses a separate service-role Supabase client and local JWT model |
+| Ordering / Rides | 38,448 bytes | 39,385 bytes | No | Divergence exists; compare source and target route behavior and preserve target fixes while reconciling features |
+
+### Newly verified legacy runtime risks
+
+**Ordering / Rides**
+- The source package uses Express, better-sqlite3, local bcrypt password hashes, local JWTs, local filesystem uploads and SMTP. Its Render manifest provisions a dedicated web service and persistent SQLite disk.
+- The source server creates its own SQLite schema and performs ALTER TABLE bootstrapping at process start.
+- Its API includes local register/login/profile, menu/catalogue, quote/pricing, orders, rides, payment initiation/verification/webhook, driver assignment, location tracking, delivery lifecycle, withdrawals, finance, approvals, banners, offers and admin configuration.
+- It must be translated to Ecosystem central identity, the existing Postgres/Supabase schema and payment/storage adapters. Do not copy the SQLite database or create a new Render service.
+
+**Money Market / Investor**
+- The source package uses Express, a standalone Supabase service-role client, local JWT/bcrypt auth, local role checks, Resend and TalkSasa provider calls.
+- Its API includes registration/login/password reset, member summaries, checkout, withdrawals, admin users and messages, operations exports, finance summaries/payments, superadmin valuation/settings/roles/audit and consent-based support assistance.
+- Its Render manifest expects a separate service and service-role secret. These are not acceptable production dependencies for the embedded module. Rebuild the business workflows on the existing Ecosystem identity, authorization, billing and database boundaries; do not blindly reuse its service-role client or assume its legacy tables exist.
+
+**Careers**
+- The source package uses a standalone Express service, its own Supabase service-role and anonymous clients, optional in-memory demo storage, CV/certificate upload and parsing dependencies, and separate mail/SMS settings.
+- Its routes include public vacancy browsing, candidate profile, CV/certificate uploads, matching, applications, notifications, staff review, vacancy administration, auto-review/shortlisting, certificates, updates, staff administration, messaging and subscriptions.
+- The source Render manifest includes independent Supabase credentials and a separate service URL. The embedded implementation must use Ecosystem central auth and approved shared storage/scanning/mail/AI adapters; demo in-memory mode must not be mistaken for persistent production functionality.
+
+### Integration decision
+
+The source repositories are now confirmed accessible and the six-module release scope is explicit, but three module backends still require full source reconciliation and all six require functional acceptance. In particular, do not mount the legacy server entry points directly into the root ESM API. Extract side-effect-free router/service factories, inject existing Ecosystem adapters, and prove role, tenant, data and lifecycle behavior first.
