@@ -42,6 +42,7 @@ import {
 } from "./lib/tauri";
 
 import "./App.css";
+import "./ecosystem-theme.css";
 import * as cloudApi from "./lib/cloud.js";
 
 
