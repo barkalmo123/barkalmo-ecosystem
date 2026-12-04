@@ -492,3 +492,18 @@ A limited first-party public vacancy bridge has now been added on this draft bra
 - Contract tests cover list, detail, missing-vacancy behavior and browser routing.
 
 This does not complete candidate auth, application submission, recruiter operations, certificates, inbox, notifications or full browser-to-API integration. Keep the Careers upstream mapping until those workflows pass end-to-end tests. No database migration, data copy, proxy removal, Render change or production deployment was performed.
+
+
+## Legacy database access recovered — 2026-12-04
+
+The earlier blocker stating that LMS and Money Market legacy schemas could not be inspected has been resolved. The primary Supabase account connection exposes both legacy projects, and both were inspected using read-only catalog queries:
+
+- **LMS legacy project:** 52 public tables. The operational catalog includes the original portal's users/settings/activity log, academic records, attendance, exams/proctoring, legacy Careers tables, multi-tenant schools/memberships, tenant-owned payment methods, invoices/payment records, entitlement mirror, central-account links and time-limited preview credentials. The project has RLS enabled across the inspected tables, but only two public SELECT policies were found (published jobs and published updates); all other tables have no policies. Six activity-log rows and one Careers profile row were observed; the school and academic tenant tables were empty. The live functions include school payment confirmation and monotonic LMS entitlement sync, both SECURITY DEFINER and requiring a new target privilege/search-path review.
+- **Money Market legacy project:** 8 public tables: users (3 rows), investments (0), withdrawals (0), reset_codes (0), messages (0), audit_log (2), settings (5), and assist_grants (0). The unique Paystack investment reference and user uniqueness indexes were confirmed. The exact live `request_withdrawal(p_user uuid, p_inv uuid, p_amt numeric)` function was recovered; it locks the paid investment, enforces the three-day activation delay and minimum withdrawal, computes the daily Nairobi-time limit and available value, reserves the amount and inserts a pending withdrawal atomically. All eight tables have RLS enabled but zero policies; the legacy server relies on a service-role client.
+- No legacy rows were copied, no production schema or policy was changed, and no credentials were read or modified.
+
+Detailed findings are recorded in:
+- `docs/architecture/LMS-SCHOOL-SCHEMA-RECOVERY.md`
+- `docs/architecture/MONEY-MARKET-SCHEMA-RECOVERY.md`
+
+This resolves the **schema discovery** gate, not the backend migration or data cutover gates. The next implementation step is to build reviewed private-schema migration drafts and central-auth adapters from these verified catalogs, with explicit preservation of the legacy data and financial invariants. Do not replay the legacy `public` migrations or enable the old service-role clients in the Ecosystem runtime.
