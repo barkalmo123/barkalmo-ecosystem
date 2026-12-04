@@ -50,8 +50,10 @@ function mountSchoolManagementRoutes({ app, db, auth, registrationLimit, bridgeS
     if(schoolError) throw schoolError;
     const accountId=String(school?.ecosystem_account_id||"").trim();
     if(!accountId) return null;
-    const {data,error}=await db.from("ecosystem_account_entitlements").select("*")
-      .eq("account_id",accountId).eq("product_id","lms-school").maybeSingle();
+    // Subscription state is owned by the Ecosystem billing schema. The old
+    // public-schema entitlement mirror was retired by the private LMS foundation.
+    const {data,error}=await db.schema("billing_private").from("lms_school_account_subscriptions").select("*")
+      .eq("account_id",accountId).maybeSingle();
     if(error) throw error;
     if(!data) return null;
     const now=Date.now(),start=data.current_period_start?new Date(data.current_period_start).getTime():0;
