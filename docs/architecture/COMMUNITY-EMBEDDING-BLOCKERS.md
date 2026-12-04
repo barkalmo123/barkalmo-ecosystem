@@ -91,3 +91,17 @@ Added `src/community/central-session-resolver.js` as a strict adapter for that r
 A read-only aggregate query confirmed 3 currently active central accounts satisfy the resolver's account/provider/email-verification join. This is an eligibility count only; it does not link any Community profiles or imply that those accounts own any of the five existing Community users.
 
 Added `test/community-central-session-resolver.test.js` for bearer validation, verified identity, UUID checks, active account/provider joins and denial cases. The resolver is not yet injected into the Community adapter or mounted in the root API. The next gates remain: run the tests/CI, verify the actual Render database role's privileges and RLS behavior on `community` tables, then mount routes through the existing API server only after backend lifecycle extraction.
+
+
+### Community schema access and RLS review — 2026-12-04
+
+A further read-only inspection confirmed that the authorization repository's referenced columns exist:
+
+- `community.users`: `id`, `username`, `role`, `perms`, `supabase_user_id` (alongside legacy profile/authentication fields).
+- `community.chat_groups`: `id`, `is_public`.
+- `community.members`: `group_id`, `user_id`.
+- `community.group_grants`: `group_id`, `user_id`.
+
+The database metadata reports RLS enabled on the inspected Community tables, but `pg_policies` returned no policies for `users`, `chat_groups`, `members` or `group_grants`. The role-grant inspection returned table privileges for `postgres` only among the checked roles (`postgres`, `service_role`, `authenticated`, `anon`). This is not proof that the Render API connection uses `postgres`; its configured connection role has not been verified.
+
+**Security consequence:** do not mount the Community routes yet. First establish the actual database role used by `BARKALMO_DATABASE_URL`, its schema/table privileges, and the intended server-side RLS bypass or policy strategy. The Community authorization layer must enforce membership and grants in trusted server code, and tests must prove private group data is not exposed. Do not create broad grants or permissive policies to make integration work.
