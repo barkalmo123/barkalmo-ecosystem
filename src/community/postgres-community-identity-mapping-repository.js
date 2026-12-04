@@ -5,50 +5,67 @@ const identityConflict = (message = 'The Community identity is already linked to
   return error;
 };
 
-const asId = value => {
+const asCommunityId = value => {
   const id = String(value ?? '').trim();
-  if (!/^[1-9]\d*$/.test(id)) throw new TypeError('Community user ID must be a positive integer.');
+  if (!/^[1-9]\\d*$/.test(id)) throw new TypeError('Community user ID must be a positive integer.');
   return id;
 };
 
+const asCentralSubject = value => {
+  const subject = String(value ?? '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(subject)) {
+    throw new TypeError('Central subject must be a valid Supabase Auth UUID.');
+  }
+  return subject;
+};
+
 /**
- * PostgreSQL repository for the existing Community users.barkalmo_account_id
- * mapping column. It does not create tables or run migrations.
+ * Uses the existing community.users.supabase_user_id UUID column.
+ * This column links a Community profile to the central Supabase Auth user;
+ * no table or column is created and no migration is run.
  */
-export function createCommunityIdentityMappingRepository({ pool }) {
+export function createCommunityIdentityMappingRepository({ pool, schema = 'community' }) {
   if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL-compatible pool is required.');
+  if (!['community', 'public'].includes(schema)) throw new TypeError('Unsupported Community schema.');
+  const table = schema + '.users';
+
+  async function findByCentralSubject(subject) {
+    const centralId = asCentralSubject(subject);
+    const result = await pool.query(
+      `SELECT id, supabase_user_id FROM ${table} WHERE supabase_user_id = $1::uuid LIMIT 1`,
+      [centralId]
+    );
+    const row = result.rows?.[0];
+    return row ? Object.freeze({ communityUserId: String(row.id), centralSubject: String(row.supabase_user_id) }) : null;
+  }
+
+  async function findByCommunityUserId(communityUserId) {
+    const id = asCommunityId(communityUserId);
+    const result = await pool.query(
+      `SELECT id, supabase_user_id FROM ${table} WHERE id = $1 LIMIT 1`,
+      [id]
+    );
+    const row = result.rows?.[0];
+    return row?.supabase_user_id
+      ? Object.freeze({ communityUserId: String(row.id), centralSubject: String(row.supabase_user_id) })
+      : null;
+  }
+
   return Object.freeze({
-    async findByCentralSubject(subject) {
-      if (typeof subject !== 'string' || !subject.trim()) throw new TypeError('Central subject is required.');
-      const result = await pool.query(
-        'SELECT id, barkalmo_account_id FROM users WHERE barkalmo_account_id = $1 LIMIT 1',
-        [subject.trim()]
-      );
-      const row = result.rows?.[0];
-      return row ? Object.freeze({ communityUserId: String(row.id), centralSubject: row.barkalmo_account_id }) : null;
-    },
-    async findByCommunityUserId(communityUserId) {
-      const id = asId(communityUserId);
-      const result = await pool.query(
-        'SELECT id, barkalmo_account_id FROM users WHERE id = $1 LIMIT 1',
-        [id]
-      );
-      const row = result.rows?.[0];
-      return row?.barkalmo_account_id
-        ? Object.freeze({ communityUserId: String(row.id), centralSubject: row.barkalmo_account_id })
-        : null;
-    },
+    findByCentralSubject,
+    findByCommunityUserId,
     async create({ centralSubject, communityUserId }) {
-      if (typeof centralSubject !== 'string' || !centralSubject.trim()) throw new TypeError('Central subject is required.');
-      const id = asId(communityUserId);
+      const centralId = asCentralSubject(centralSubject);
+      const id = asCommunityId(communityUserId);
       try {
         const result = await pool.query(
-          'UPDATE users SET barkalmo_account_id = $1 WHERE id = $2 AND barkalmo_account_id IS NULL RETURNING id',
-          [centralSubject.trim(), id]
+          `UPDATE ${table} SET supabase_user_id = $1::uuid
+            WHERE id = $2 AND supabase_user_id IS NULL RETURNING id`,
+          [centralId, id]
         );
-        if (result.rowCount === 1) return Object.freeze({ centralSubject: centralSubject.trim(), communityUserId: id });
-        const existing = await this.findByCommunityUserId(id);
-        if (existing?.centralSubject === centralSubject.trim()) return Object.freeze({ ...existing, alreadyLinked: true });
+        if (result.rowCount === 1) return Object.freeze({ centralSubject: centralId, communityUserId: id });
+        const existing = await findByCommunityUserId(id);
+        if (existing?.centralSubject === centralId) return Object.freeze({ ...existing, alreadyLinked: true });
         throw identityConflict();
       } catch (error) {
         if (error?.code === '23505') throw identityConflict();
