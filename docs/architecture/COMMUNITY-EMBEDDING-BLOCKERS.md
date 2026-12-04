@@ -1,0 +1,62 @@
+# Community Hub embedding audit and safe integration plan
+
+Audit date: 2026-12-04  
+Target branch: `architecture/self-contained-ecosystem-modules` (PR #59)  
+Scope: read-only source inspection. No production configuration, database, secrets, or runtime was changed.
+
+## Finding
+
+Community Hub browser source is now routed through first-party Ecosystem paths, but the backend is **not embedded**. The current `products/community/source/server.js` is a standalone CommonJS application, not an importable router or application factory. It must not be imported by the root API in its current form.
+
+## Verified technical blockers
+
+1. **Module format mismatch.** The root repository declares `"type": "module"`; Community's server starts with CommonJS `require(...)`. A direct static import is not a safe integration strategy.
+2. **Dependencies are not installed at the root.** The Community manifest declares Express 4, Socket.IO 4, bcryptjs, jsonwebtoken, nodemailer, helmet, express-rate-limit, dotenv and S3 SDK dependencies. The root manifest currently has `pg`, Supabase and S3 SDK packages, but does not declare Express, Socket.IO, bcryptjs, jsonwebtoken, nodemailer, helmet, express-rate-limit or dotenv. A module-local package manifest does not make those packages resolvable from the root API process.
+3. **Import-time environment requirements and resources.** The standalone server loads dotenv, requires `JWT_SECRET` and `DATABASE_URL`, creates its own PostgreSQL pool with `search_path=community,public`, creates an HTTP server and Socket.IO instance, and owns its own application middleware/routes. This conflicts with the root API's existing shared pool and HTTP server.
+4. **Schema ownership is not reconciled.** Its `init()` routine creates and alters numerous tables in the `community` schema (including users, groups, memberships, messages, settings, login/audit events and file metadata). Do not call this routine against the shared Ecosystem database until the exact existing schema, constraints, indexes, data and RLS/security posture have been recovered and compared. No migration is authorized by this audit.
+5. **Separate local identity remains active.** The server has local password hashes, local JWT sessions and local roles. Its newer central SSO flow maps a central account ID to `users.barkalmo_account_id`, but still authenticates against a Community-local user row and signs a Community-local JWT. Existing account IDs, group membership, grants and admin permissions need a deliberate identity mapping; never auto-link by email alone and never silently replace the local authorization model.
+6. **Central SSO endpoint still has a legacy default.** The Community SSO exchange uses `BARKALMO_SSO_API_URL` with a fallback to the old API Render hostname. The embedded version must use a configured same-origin/Ecosystem-owned server-side SSO adapter and must not retain a legacy host fallback.
+7. **Socket.IO lifecycle is separate.** The standalone app constructs Socket.IO against its own HTTP server. The Ecosystem API already creates its own native HTTP server and owns its upgrade handler. Community real-time events must be registered on that existing server at the dedicated `/digital/community/socket.io` path, with explicit ownership and shutdown; a second listener is not acceptable.
+8. **Browser prefix and server route contract must agree.** The browser now calls `/digital/community/api/*` and uses `/digital/community/socket.io`. The standalone Express routes are currently registered at `/api/*`. The embedded router must strip/handle the module prefix exactly once, preserve query strings and request bodies, and avoid intercepting unrelated Ecosystem routes.
+9. **Provider/storage concerns need adapter injection.** Community currently reads its own environment configuration for mail, AI, S3-compatible storage, Supabase Storage and Bouncer scanning. The embedded implementation must use approved Ecosystem-owned adapters and existing service environment values, with no secrets in browser code and recoverable provider-failure responses.
+10. **Static hosting is separate from API hosting.** Community public files already live in this repository, but the root build/static output must serve the portal and its assets under `/digital/community/`; the old proxy must not be removed until this and all API/socket workflows have been proven.
+
+## Safe implementation sequence
+
+### A. Freeze the current bridge
+- Keep the existing Community proxy mapping while the old upstream remains the only proven backend.
+- Do not remove the mapping merely because browser URLs now use the Ecosystem origin.
+- Confirm the required upstream configuration is present before changing browser traffic or deploying; this audit cannot inspect or disclose Render secrets.
+
+### B. Recover and map the data model
+- Inventory every Community table, column, constraint, index, sequence, foreign key, trigger, function, and existing row count in the source database using read-only queries.
+- Compare that inventory with the existing Ecosystem Supabase/PostgreSQL project and its `community` schema.
+- Identify the canonical central account identifier and map existing Community user IDs, group memberships, grants, admin permissions and ownership references without changing IDs prematurely.
+- Review RLS and server-role access. Do not enable a new route until authorization tests prove members cannot cross group or account boundaries.
+- Produce a reviewed, reversible migration plan and backup/restore check before any schema or data write.
+
+### C. Extract side-effect-free backend components
+- Refactor the Community implementation into an injectable service/repository layer and an Express router factory, with no listener, pool, dotenv load, required secrets, schema initialization, timer, or network connection at import time.
+- Inject the existing Ecosystem database access and central identity/authorization services.
+- Replace Community-local password and JWT ownership with the central session/identity contract while preserving the module's group-level roles and grants as module-scoped authorization.
+- Move email, AI, file storage and malware scanning behind existing Ecosystem adapters.
+- Add a Socket.IO registration function that attaches to the root API HTTP server and returns a cleanup function; it must not create or listen on another server.
+
+### D. Mount and verify before cutover
+- Mount HTTP routes under `/digital/community/api` and Socket.IO under `/digital/community/socket.io`.
+- Test central login, account linking with explicit proof of control, registration policy, password recovery, groups, grants, group chat, direct messages, file upload/download, calls/signalling, notifications, AI, admin actions and audit history.
+- Test mobile browser navigation, PWA scope, deep links, offline/reconnect states, prefix rewriting, polling and WebSocket upgrade.
+- Run root tests/build and end-to-end preview smoke tests. Verify that no request reaches a legacy Community hostname or separate module service.
+- Only after all gates pass should the proxy mapping and legacy environment variables be retired through a reviewed change.
+
+## Current status
+
+- Browser first-party URL/theme/PWA cleanup: present on PR #59.
+- Community API and Socket.IO proxy path contract tests: present on PR #59.
+- Embedded Community backend: not implemented.
+- Central identity conversion and existing-account migration: not implemented.
+- Community database schema/data migration: not performed.
+- Render or Supabase production changes: none.
+- CI and deployed end-to-end smoke tests: not established by this audit.
+
+This document records blockers and acceptance gates; it does not claim Community Hub is live or self-contained.
