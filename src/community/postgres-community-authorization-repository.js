@@ -12,10 +12,10 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
   return Object.freeze({
     async findUserAuthorization(communityUserId) {
       const id = asId(communityUserId);
-      const result = await pool.query(`SELECT id, username, role, perms FROM ${table('users')} WHERE id = $1 LIMIT 1`, [id]);
+      const result = await pool.query(`SELECT id, username, role, perms, display_name, bio, email, phone, ai_auto_reply FROM ${table('users')} WHERE id = $1 LIMIT 1`, [id]);
       const row = result.rows?.[0];
       if (!row) return null;
-      return Object.freeze({ communityUserId: String(row.id), username: String(row.username), role: String(row.role), permissions: Array.isArray(row.perms) ? [...row.perms] : [] });
+      return Object.freeze({ communityUserId: String(row.id), username: String(row.username), role: String(row.role), permissions: Array.isArray(row.perms) ? [...row.perms] : [], displayName: row.display_name ?? null, bio: row.bio ?? null, email: row.email ?? null, phone: row.phone ?? null, aiAutoReply: row.ai_auto_reply === true });
     },
     async canAccessGroup(communityUserId, groupId) {
       const userId = asId(communityUserId), group = asId(groupId);
@@ -33,22 +33,22 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
         WHERE g.is_public=true OR u.role='superadmin'
           OR EXISTS (SELECT 1 FROM ${table('members')} m WHERE m.group_id=g.id AND m.user_id=u.id)
           OR (u.role='admin' AND EXISTS (SELECT 1 FROM ${table('group_grants')} gg WHERE gg.group_id=g.id AND gg.user_id=u.id))
-        ORDER BY g.id ASC`, [userId]);
+        ORDER BY g.ai_assistant DESC,g.name ASC`, [userId]);
       return result.rows || [];
     },
     async listMessages(groupId, limit) {
       const group = asId(groupId);
       const result = await pool.query(`SELECT m.id,m.group_id,m.user_id,m.kind,m.body,m.ts,m.reply_to_id,
-        u.username,u.display_name FROM ${table('messages')} m
-        JOIN ${table('users')} u ON u.id=m.user_id
-        WHERE m.group_id=$1 ORDER BY m.ts DESC,m.id DESC LIMIT $2`, [group, limit]);
+        u.username,u.display_name,p.body AS reply_body,pu.username AS reply_username FROM ${table('messages')} m
+        JOIN ${table('users')} u ON u.id=m.user_id LEFT JOIN ${table('messages')} p ON p.id=m.reply_to_id LEFT JOIN ${table('users')} pu ON pu.id=p.user_id
+        WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT $2`, [group, limit]);
       return (result.rows || []).reverse();
     },
     async listGroupMembers(groupId) {
       const group = asId(groupId);
       const result = await pool.query(`SELECT u.id,u.username,u.display_name,u.role,u.bio
-        FROM ${table('members')} m JOIN ${table('users')} u ON u.id=m.user_id
-        WHERE m.group_id=$1 ORDER BY u.username ASC`, [group]);
+        FROM ${table('users')} u WHERE EXISTS (SELECT 1 FROM ${table('members')} m WHERE m.group_id=$1 AND m.user_id=u.id)
+          OR EXISTS (SELECT 1 FROM ${table('chat_groups')} g WHERE g.id=$1 AND g.is_public=true) ORDER BY u.username ASC`, [group]);
       return result.rows || [];
     }
   });
