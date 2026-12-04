@@ -15,6 +15,19 @@ test("native module entry resolves to its existing page", () => {
   assert.equal(route.targetPath, "/academy.html");
 });
 
+test("Code Studio is served by the ecosystem's built React application", () => {
+  const route = resolveStaticModulePath("/digital/code-studio/");
+  assert.equal(route.prefix, "/digital/code-studio");
+  assert.equal(route.kind, "entry");
+  assert.equal(route.targetPath, "/code-studio/index.html");
+  const asset = resolveStaticModulePath("/digital/code-studio/assets/index.js");
+  assert.equal(asset.kind, "file");
+  assert.equal(asset.targetPath, "/assets/index.js");
+  const api = resolveStaticModulePath("/digital/code-studio/api/code-studio/runtime/jobs");
+  assert.equal(api.kind, "api");
+  assert.equal(api.targetPath, "/api/code-studio/runtime/jobs");
+});
+
 test("native module assets map back to the built static asset directory", () => {
   const route = resolveStaticModulePath("/digital/academy/assets/app.js");
   assert.equal(route.kind, "file");
