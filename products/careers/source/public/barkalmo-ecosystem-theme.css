@@ -1,0 +1,30 @@
+/* Barkalmo Ecosystem shared visual tokens — Careers module */
+:root {
+  --bk-navy: #12345B;
+  --bk-teal: #087F9A;
+  --bk-aqua: #13A7AA;
+  --bk-surface: #F4F8FC;
+  --bk-ink: #17324F;
+  --bk-muted: #61758A;
+  --bk-line: #D8E4EF;
+  --navy: var(--bk-navy);
+  --navy2: #19466F;
+  --blue: var(--bk-teal);
+  --teal: var(--bk-aqua);
+  --gold: var(--bk-aqua);
+  --paper: var(--bk-surface);
+  --ink: var(--bk-ink);
+  --muted: var(--bk-muted);
+  --line: var(--bk-line);
+}
+html { scroll-behavior: smooth; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bk-surface); color: var(--bk-ink); }
+a { color: var(--bk-teal); }
+:focus-visible { outline: 3px solid var(--bk-aqua); outline-offset: 3px; }
+.top { background: linear-gradient(100deg, var(--bk-navy), var(--bk-teal)); }
+.brand .mark { background: linear-gradient(135deg, var(--bk-aqua), var(--bk-teal)); }
+.top nav a { color: #E2F3F7; }
+.top nav a:hover { color: #fff; }
+.btn { background: var(--bk-teal); }
+.btn.gold { background: var(--bk-aqua); color: #082B48; }
+.btn.ghost { color: var(--bk-teal); }
