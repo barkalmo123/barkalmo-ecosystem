@@ -85,7 +85,9 @@ create table if not exists money_market_private.withdrawal_requests (
   paid_at timestamptz,
   failure_code text,
   failure_note text,
-  source_legacy_id bigint unique
+  source_legacy_id bigint unique,
+  check (status <> 'paid' or (paid_at is not null and payout_reference is not null)),
+  check (status not in ('approved','processing') or (approved_by_account_id is not null and approved_at is not null))
 );
 create unique index if not exists money_market_withdrawal_payout_reference_unique
   on money_market_private.withdrawal_requests(payout_provider, payout_reference)
@@ -108,7 +110,9 @@ create table if not exists money_market_private.provider_events (
   verified_at timestamptz,
   processed_at timestamptz,
   failure_code text,
-  unique(provider, provider_event_id)
+  unique(provider, provider_event_id),
+  check (processing_status not in ('verified','processed') or (signature_verified and verified_at is not null)),
+  check (processing_status <> 'processed' or processed_at is not null)
 );
 create index if not exists money_market_provider_events_status_idx
   on money_market_private.provider_events(processing_status, received_at);
@@ -159,9 +163,11 @@ as $$
 declare
   v_journal_id uuid;
   v_total bigint;
+  v_currency char(3);
   v_count bigint;
   v_debits numeric;
   v_credits numeric;
+  v_invalid_currency_count bigint;
 begin
   if tg_table_name = 'journals' then
     v_journal_id := new.id;
@@ -170,21 +176,25 @@ begin
   end if;
 
   select j.total_minor,
+         j.currency,
          count(e.id),
          coalesce(sum(e.amount_minor) filter (where e.side = 'debit'), 0),
-         coalesce(sum(e.amount_minor) filter (where e.side = 'credit'), 0)
-    into v_total, v_count, v_debits, v_credits
+         coalesce(sum(e.amount_minor) filter (where e.side = 'credit'), 0),
+         count(e.id) filter (where e.currency <> j.currency or a.currency <> j.currency)
+    into v_total, v_currency, v_count, v_debits, v_credits, v_invalid_currency_count
     from money_market_private.journals j
     left join money_market_private.journal_entries e on e.journal_id = j.id
+    left join money_market_private.ledger_accounts a on a.account_code = e.account_code
    where j.id = v_journal_id
-   group by j.id, j.total_minor;
+   group by j.id, j.total_minor, j.currency;
 
   if not found then
     return null;
   end if;
 
   if v_count < 2 or v_debits = 0 or v_credits = 0
-     or v_debits <> v_credits or v_debits <> v_total then
+     or v_debits <> v_credits or v_debits <> v_total
+     or coalesce(v_invalid_currency_count, 0) <> 0 then
     raise exception 'Money Market journal % is not balanced', v_journal_id
       using errcode = '23514';
   end if;
