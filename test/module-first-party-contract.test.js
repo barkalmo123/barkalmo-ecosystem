@@ -45,12 +45,19 @@ test("LMS browser API and relative resources stay beneath the Ecosystem module d
   assert.match(page, /href="barkalmo-ecosystem-theme\.css"/);
 });
 
-test("Code Studio Android installer explicitly installs SDK command-line tools and accepts licences", () => {
+test("Code Studio desktop installer matrix excludes Android and macOS", () => {
   const workflow = read(".github/workflows/code-studio-installers.yml");
-  assert.match(workflow, /commandlinetools-linux-13114758_latest\.zip/);
-  assert.match(workflow, /cmdline-tools\/latest\/bin\/sdkmanager/);
-  assert.match(workflow, /--sdk_root="\$ANDROID_HOME" --licenses/);
-  assert.match(workflow, /--install "platform-tools" "platforms;android-35"/);
+  assert.match(workflow, /platform: windows/);
+  assert.match(workflow, /platform: linux/);
+  assert.doesNotMatch(workflow, /^  android:/m);
+  assert.doesNotMatch(workflow, /macos-latest/);
+});
+
+test("Community Hub desktop installer matrix excludes macOS", () => {
+  const workflow = read(".github/workflows/community-installers.yml");
+  assert.match(workflow, /platform: windows/);
+  assert.match(workflow, /platform: linux/);
+  assert.doesNotMatch(workflow, /macos-latest/);
 });
 test("Community browser uses the Ecosystem origin and module-prefixed API and socket paths", () => {
   const page = read("products/community/source/public/index.html");
