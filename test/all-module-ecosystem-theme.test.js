@@ -33,7 +33,7 @@ const modules = [
     name: "LMS School",
     entry: "products/lms-school/source/public/index.html",
     theme: "products/lms-school/source/public/barkalmo-ecosystem-theme.css",
-    reference: "/barkalmo-ecosystem-theme.css",
+    reference: "href=\"barkalmo-ecosystem-theme.css\"",
   },
 ];
 
