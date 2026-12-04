@@ -1,3 +1,4 @@
+// Contract includes module-relative LMS theme loading for the /digital/lms-school base path.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
