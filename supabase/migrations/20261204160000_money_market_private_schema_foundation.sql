@@ -163,7 +163,6 @@ as $$
 declare
   v_journal_id uuid;
   v_total bigint;
-  v_currency char(3);
   v_count bigint;
   v_debits numeric;
   v_credits numeric;
@@ -176,12 +175,11 @@ begin
   end if;
 
   select j.total_minor,
-         j.currency,
          count(e.id),
          coalesce(sum(e.amount_minor) filter (where e.side = 'debit'), 0),
          coalesce(sum(e.amount_minor) filter (where e.side = 'credit'), 0),
          count(e.id) filter (where e.currency <> j.currency or a.currency <> j.currency)
-    into v_total, v_currency, v_count, v_debits, v_credits, v_invalid_currency_count
+    into v_total, v_count, v_debits, v_credits, v_invalid_currency_count
     from money_market_private.journals j
     left join money_market_private.journal_entries e on e.journal_id = j.id
     left join money_market_private.ledger_accounts a on a.account_code = e.account_code
