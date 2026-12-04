@@ -399,3 +399,45 @@ The standalone server implements these route families and also owns a Paystack w
 
 No schema, balances, transactions, credentials, webhooks or Render configuration were changed by this audit. The legacy module remains isolated; its financial workflows must not be exposed as live Ecosystem services until the ledger and authorization model are reviewed and tested.
 
+## Careers frontend-to-central API parity audit — 2026-12-04
+
+A direct comparison of `products/careers/source/public/app.js`, the central gateway route registry, the central Careers dispatcher and `src/platform/module-path-proxy.js` confirms that the Careers UI is not yet switched to the central backend.
+
+### Existing frontend contract
+
+The copied browser application expects the legacy `/api` contract, including:
+
+- Public: `/api/config`, `/api/jobs`, `/api/jobs/:id`, `/api/updates`, `/api/subscribe`.
+- Candidate: `/api/me`, `/api/matches`, `/api/applications`, `/api/cv`, profile and CV operations, notifications and AI chat.
+- Recruiter/admin: `/api/admin/applications`, `/api/admin/jobs`, application stage/vote/delete, CV and certificate review, interviews, updates, inbox/replies, team management and AI chat.
+
+The browser's sign-in currently creates or restores a Supabase Auth session, then calls the legacy `/api/me` endpoint and passes the Supabase access token as a bearer token. It expects legacy response wrappers such as `{profile}`, `{jobs}`, `{applications}`, `{certs}` and `{updates}`.
+
+### Central contract currently present
+
+The central route registry exposes:
+- Public vacancies: `GET /api/public/careers/vacancies`.
+- Candidate routes under `/api/careers`: workspace, profile, matches, vacancy listing, applications, withdrawal and CV extraction/import/confirmation.
+- Recruiter routes under `/api/admin/careers`: applications, vacancy draft generation/edit/approval, stage transitions, interviews, assessments, offers and hire handoff.
+
+The central dispatcher uses the verified Ecosystem identity and a CSRF/origin check. The central adapter also contains a separate dispatcher with some additional direct SQL admin routes, but it does not implement the complete legacy UI contract.
+
+### Concrete blockers
+
+1. **Route mismatch:** the frontend calls `/api/jobs` and `/api/admin/jobs`; central routes use `/api/careers/vacancies`, `/api/public/careers/vacancies` and approved HR-backed vacancy drafts.
+2. **Payload/response mismatch:** central routes return `{data}`; the copied UI expects legacy wrappers and legacy field names.
+3. **Auth mismatch:** the frontend uses Supabase access tokens directly and expects `/api/me`; the central dispatcher expects the verified gateway principal and central account identity. The standalone legacy server also retains local JWT/password auth paths.
+4. **Workflow mismatch:** certificates, team management, inbox/replies, candidate notifications, old panel votes and arbitrary free-text vacancy CRUD do not have proven equivalent central handlers. These must be mapped to approved capabilities or explicitly redesigned; do not expose old local-role operations.
+5. **Route ownership:** `module-path-proxy.js` still has a `BARKALMO_MODULE_CAREERS_UPSTREAM` mapping. The old upstream must remain fail-closed until the first-party frontend and API pass end-to-end acceptance tests; removing it prematurely would break current routes.
+
+### Safe compatibility implementation plan
+
+- Build a typed first-party Careers client using the central gateway contract and central session lifecycle.
+- Add a deliberate translation layer for supported response fields, dates, status names and request bodies; never silently rewrite URL prefixes.
+- Replace legacy admin free-text vacancy creation with HR requisition/position-backed drafts and approval.
+- Rebuild missing recruiter operations as central services with capability checks, audit and notification outbox integration, or remove the unsupported UI affordances until implemented.
+- Add route-by-route contract tests for public vacancy browsing, candidate registration/session restore, profile/CV consent and extraction, application submission/withdrawal, recruiter stage changes, interviews, assessments, offers and HR hire handoff.
+- Only after browser-to-API tests pass on the preview branch should the Careers upstream proxy be removed.
+
+No authentication provider, route proxy, database, existing application data or live deployment was changed by this audit.
+
