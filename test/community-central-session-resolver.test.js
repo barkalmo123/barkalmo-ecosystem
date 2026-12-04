@@ -34,6 +34,8 @@ test('resolves only an active, email-verified central Supabase account', async (
   assert.match(calls[0].sql, /identity_private\.accounts/);
   assert.match(calls[0].sql, /identity_private\.external_identities/);
   assert.match(calls[0].sql, /a\.status = 'active'/);
+  assert.match(calls[0].sql, /ei\.provider_subject = \$1/);
+  assert.doesNotMatch(calls[0].sql, /a\.id::uuid/);
 });
 
 test('rejects absent, malformed and non-bearer authorization without calling auth', async () => {
