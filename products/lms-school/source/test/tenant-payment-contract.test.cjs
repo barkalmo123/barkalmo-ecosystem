@@ -75,3 +75,9 @@ test("pending school owner can save payment setup without gaining collection acc
   assert.match(onboarding,/Authorization:'Bearer '\+auth/);
   assert.match(onboarding,/Enter the school's Paystack secret key to save this account for the first time/);
 });
+
+test("school entitlement reads the central private billing subscription source",()=>{
+  assert.match(tenant,/db\.schema\("billing_private"\)\.from\("lms_school_account_subscriptions"\)/);
+  assert.match(tenant,/plan_id:data\.plan_code/);
+  assert.doesNotMatch(tenant,/from\("ecosystem_account_entitlements"\)/);
+});
