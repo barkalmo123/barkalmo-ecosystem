@@ -80,8 +80,8 @@ const RL={items:'Manage menu (add, edit, photos, availability)',assign:'Assign a
 const RIGHTS_LIST=Object.keys(RL),PS=['pending','completed','cancelled','refund_requested','refunded'];
 const can=r=>!!U&&(U.role==='super'||(U.rights||'').split(',').includes(r));
 let T=localStorage.t||'',U=null,tab='home',cart={},prices={},loc=null,dmode=0,other=null,chatOpen=null,focusItem=null,after=null,ofilter='all',fin='all',authMode='in',slides=[],si=0,seen={},first=true,fresh=sessionStorage.fresh==='1';
-const api=async(p,o={})=>{const h={};if(T)h.Authorization='Bearer '+T;let b=o.body;if(b&&!(b instanceof FormData)){h['Content-Type']='application/json';b=JSON.stringify(b)}
- const r=await fetch('/api'+p,{method:o.method||(b?'POST':'GET'),headers:h,body:b});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);return j};
+const API_ROOT=location.pathname.startsWith('/digital/ordering')?'/digital/ordering/api':'/api'; const api=async(p,o={})=>{const h={};if(T)h.Authorization='Bearer '+T;let b=o.body;if(b&&!(b instanceof FormData)){h['Content-Type']='application/json';b=JSON.stringify(b)}
+ const r=await fetch(API_ROOT+p,{method:o.method||(b?'POST':'GET'),headers:h,body:b});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Error '+r.status);return j};
 window.onunhandledrejection=e=>toast(e.reason&&e.reason.message||'Something went wrong','⚠️');
 function toast(t,ic='🔔'){const d=document.createElement('div');d.className='toast';d.textContent=ic+' '+t;document.body.append(d);setTimeout(()=>d.remove(),4200)}
 function beep(){if(!SET.sound)return;try{const c=new AudioContext(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();o.stop(c.currentTime+.3)}catch(e){}}
