@@ -234,3 +234,13 @@ Release consequence:
 - Keep LMS upstream and production routes unchanged until these tests and live preview checks pass.
 
 This is an additional confirmed blocker, not a schema migration or live configuration change.
+
+
+## LMS authentication finding refined after server/client cross-check — 2026-12-04
+
+The preceding note correctly identified a seeded demo object in the HTML shell, but the subsequent inspection of `products/lms-school/source/public/api.js` and `server.js` shows the production script overrides the inline demo login with authenticated API calls:
+- `api.js` restores a session from sessionStorage, loads `/api/state`, and defines login through `POST /api/login`.
+- `server.js` verifies passwords against bcrypt hashes and approved records; linked accounts are directed to central Barkalmo sign-in.
+- The inline seed and no-op `save` remain misleading fallback code in the page source, but they are not by themselves proof that the live login uses the seeded password.
+
+The confirmed LMS blockers therefore remain the more substantive ones: standalone Express listener, independent Supabase service-role data access, missing operational schema in the Ecosystem project, unresolved route/tenant integration and no verified end-to-end portal runtime. Remove the unused demo seed/fallback to prevent accidental fallback behavior, but do not replace the functioning legacy login until central SSO and tenant API cutover are proven. This clarification supersedes any implication that the live server accepts the hard-coded demo credentials.
