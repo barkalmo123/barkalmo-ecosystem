@@ -1,5 +1,5 @@
 const CACHE_NAME = 'barkalmo-community-shell-v10';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/icon.svg'];
+const APP_SHELL = ['/digital/community/', '/digital/community/manifest.webmanifest', '/digital/community/icon.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
