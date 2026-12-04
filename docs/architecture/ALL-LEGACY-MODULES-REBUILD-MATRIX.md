@@ -192,3 +192,13 @@ The new workflow run on `76972ce45d013afa32fa4696b887b2be2f2ec29b` is still in p
 - Community's central identity/authorization adapters remain read-only and unmounted pending verification of the deployed DB role, RLS policy model and explicit mapping workflow.
 
 No live Supabase schema, records, credentials, Render configuration, deployment, proxy cutover or PR merge was changed in this continuation.
+## Frontend-to-gateway parity findings — 2026-12-04
+
+- **Careers:** central gateway routes exist at `/api/public/careers/vacancies`, `/api/careers/*` and `/api/admin/careers/*`. The current copied Careers browser still calls its legacy contract (`/api/jobs`, `/api/me`, `/api/applications`, `/api/admin/jobs`, etc.). A simple prefix rewrite would send those requests to unmatched central routes and break the portal. The API alias experiment was reverted before merge; keep the existing bridge until a complete frontend adapter and payload/response compatibility tests are implemented.
+- **Ordering/Rides:** central Commerce and Ride dispatchers are available, but the legacy browser contracts and central API contracts have not yet been proven equivalent. Retain the existing proxy while route-by-route request, response, payment and authorization mapping is built.
+- **Community Hub:** no central Community route registry is mounted; the frontend's REST and Socket.IO contracts still require a side-effect-free backend extraction and central identity/RLS acceptance.
+- **LMS School:** the copied legacy migrations target a separate project and depend on `public.users`/`public.barkalmo_account_links`; they are not safe to apply to the Ecosystem project as-is. Rebuild a tenant-aware schema under the approved shared database boundary after mapping every legacy entity and FK.
+- **Money Market:** the legacy app's endpoint and data contracts remain standalone; no central module dispatcher/schema has been implemented. Keep it isolated until a central account-scoped domain model and tests are ready.
+- **Code Studio:** the central runtime route is present, but deployment readiness still depends on verified worker credentials/URL and end-to-end owner-scoped job lifecycle and project persistence checks.
+
+No proxy cutover is authorized by these findings. This checkpoint intentionally records why partial path rewrites are unsafe.
