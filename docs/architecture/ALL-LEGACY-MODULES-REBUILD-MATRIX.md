@@ -164,3 +164,31 @@ Read-only inspection of the configured Ecosystem Supabase project `vlmcfymcwzgzw
 - The same commit changes Android SDK licence acceptance so the expected SIGPIPE from the `yes` producer cannot fail the workflow under `pipefail`. The fresh Android run is still in progress; do not mark Android successful until its job and APK artifact are verified.
 - Code Studio Windows and Linux passed on the preceding head. Community Hub Linux passed on the new head; Windows is still running and macOS remains queued. Community macOS has not been excluded.
 - On the new head, platform tests, Ecosystem verify/build, unified gateway tests and shared-upload security checks passed.
+
+## Installer scope update — 2026-12-04
+
+The requested validation exclusions are now encoded in the workflow files:
+
+- Code Studio Android installer job removed from `.github/workflows/code-studio-installers.yml`.
+- Code Studio macOS remains excluded.
+- Code Studio desktop validation is Windows + Linux only.
+- Community Hub macOS matrix entry removed from `.github/workflows/community-installers.yml`.
+- Community Hub desktop validation is Windows + Linux only.
+
+The workflow edits were committed as:
+- `3fa1e056c3c79b5e2fa79136056528c76a94bf86` — Code Studio Android excluded.
+- `76972ce45d013afa32fa4696b887b2be2f2ec29b` — Community Hub macOS excluded.
+
+The new workflow run on `76972ce45d013afa32fa4696b887b2be2f2ec29b` is still in progress. It is not yet a verified artifact build for the final reduced matrices. The previous run's Community Hub Linux/Windows artifacts passed; final-head validation must still pass.
+
+## Shared runtime integration audit — 2026-12-04
+
+- Root adapter composition imports central Careers, Commerce, Rides, LMS billing/admin and Code Studio runtime dispatchers. Careers, Commerce/Rides and Code Studio have route registries in the central gateway. This is meaningful shared-backend source integration, but does not mean all legacy frontends are routed to these dispatchers or that legacy records are migrated.
+- Careers has a substantial central candidate/recruitment API adapter and CV service. The remaining acceptance work is frontend-to-gateway route verification, administrator capability tests, CV storage/scanning integration tests, notification delivery and a deliberate legacy data import plan.
+- Ordering still starts its standalone SQLite/JWT backend in `products/ordering/source/server.js`; do not run or mount this server in the shared API. The root Commerce/Ride APIs are the intended replacement, but parity mapping and data migration remain.
+- Money Market still starts a standalone Supabase service-role/JWT backend in `products/money-market/source/server.js`; no dedicated central Money Market dispatcher/schema was found. Keep the old server isolated and design a dedicated least-privilege module schema/API before migrating.
+- Code Studio's central runtime dispatcher forwards authenticated jobs to the isolated execution gateway using a server-held token and owner ID. Acceptance still requires verifying the configured worker URL/token, owner-bound GET/DELETE behavior, runtime health, job lifecycle and project persistence from the actual deployed preview.
+- LMS has central admin/billing dispatchers, but these are not a substitute for its missing school operational data model. Recover the source schema and tenant relationships before applying a migration or mounting portal routes.
+- Community's central identity/authorization adapters remain read-only and unmounted pending verification of the deployed DB role, RLS policy model and explicit mapping workflow.
+
+No live Supabase schema, records, credentials, Render configuration, deployment, proxy cutover or PR merge was changed in this continuation.
