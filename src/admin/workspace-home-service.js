@@ -29,7 +29,7 @@ export function createWorkspaceHomeService({resolveAccess}={}){
   const workspaces=WORKSPACES.filter(item=>item.roles.some(role=>roleKeys.has(role))&&granted.has(item.capability)).map(({id,label,group,href,status,description})=>({id,label,group,href,status,description}));
   // The directory is informational only. It never adds a capability or changes
   // the permission-filtered navigation and every product API still authorizes independently.
-  const administratorDirectory=ADMIN_MODULES.filter(({permission})=>granted.has(permission)).map(({id,label,group,permission,href,status,sensitive})=>({
+  const administratorDirectory=ADMIN_MODULES.filter(({id,permission})=>granted.has(permission)&&(id!=="overview"||roleKeys.has("super-admin")) ).map(({id,label,group,permission,href,status,sensitive})=>({
    id,label,group,href,status,sensitive:Boolean(sensitive),accessible:true
   }));
   const roleList=access.roles.filter(role=>role&&typeof role.key==="string").map(role=>({key:role.key,name:typeof role.name==="string"?role.name:role.key}));
