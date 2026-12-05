@@ -8,4 +8,9 @@ test("Careers smoke test validates its unified module base path, not a hard-code
   assert.match(workflow, /check_same_digital_path .*\/digital\/careers/);
   assert.match(workflow, /<base href="\/digital\/careers\/">/);
   assert.doesNotMatch(workflow, /grep -q 'https:\/\/barkalmo-ecosystem-api\.onrender\.com\/digital\/careers'/);
+  assert.match(workflow, /grep -q 'window\\.barkalmoAuth' \/tmp\/community-sso\\.js/);
+  assert.match(workflow, /grep -q '\/api\/community\/me' \/tmp\/community-sso\\.js/);
+  assert.match(workflow, /assets\/community-auth-bridge\\.js/);
+  assert.match(workflow, /api\/community\/messages/);
+  assert.match(workflow, /api\/community\/me/);
 });
