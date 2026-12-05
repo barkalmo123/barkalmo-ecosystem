@@ -30,6 +30,14 @@ test("Community UI reads and writes only the central groups, messages and self-p
   assert.match(html, /centralMethod = 'PATCH'/);
   assert.match(html, /\/api\/community\/messages/);
   assert.match(html, /\/api\/community\/me/);
+  assert.match(html, /\/api\/community\/dm\/conversations/);
+  assert.match(html, /\/api\/community\/dm\/messages\?userId=/);
+  assert.match(html, /centralBody = \{ userId: direct\[1\], body: body\?\.body \}/);
+  assert.match(html, /function renderDmConversations/);
+  assert.match(html, /Start a private conversation/);
+  assert.doesNotMatch(html, /api\(["']\/api\/members\?search=/);
+  assert.doesNotMatch(html, /loadHomepageContent\(\);/);
+  assert.doesNotMatch(html, /onclick: \(\) => previewSharedFile\(f,kind\)/);
   assert.match(html, /Text messages and your profile are enabled/);
   assert.match(html, /This action is not yet available through the central Barkalmo API/);
   assert.doesNotMatch(html, /localStorage\.getItem\(["']bk_token/);
