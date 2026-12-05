@@ -73,3 +73,24 @@
 - Certificate issuance is idempotent: repeat completion requests return the existing valid certificate rather than generating a replacement. A revoked certificate cannot be restored by a learner completion request or an administrator completion override; revocation requires a separate controlled administrative process.
 - Added regression tests for learner/admin certificate revocation protection and idempotent certificate retrieval. These tests have been committed but have not been executed in this environment.
 - Added an Academy staff completion-candidate view in the enrolment workspace. Authorized staff can review active/completed enrolments, see certificate status, and issue an audited completion override only when no certificate exists. The UI does not offer a path to restore revoked certificates.
+
+## Current main-branch delivery status (2026-12-05; supersedes older pending notes above)
+
+The following implementation is present on `main` and has automated regression coverage:
+
+- **Consolidated learner billing:** one Academy learner billing account combines the activation-fee line and course-fee lines across enrolments. Instalments are accepted only up to the outstanding balance and allocations are tracked against fee items.
+- **Paystack checkout and reconciliation:** server-side initialization, payment verification and the Academy webhook route are implemented. Settlement checks the reference, amount and currency, uses signed webhook verification and is idempotent. Checkout remains unavailable unless the shared provider is enabled and its server-side credentials and public callback origin are configured. This is not evidence that live Paystack credentials or live transactions have been acceptance-tested.
+- **Assessment formats:** the assessment API validates multiple-choice, multi-select, true/false, short-text, numeric and practical/rubric question types. Correct answers are kept server-side; learner attempts are timed and scored server-side. Practical/rubric work still requires human review where automatic marking is not appropriate.
+- **Private lesson materials and payment receipts:** the private Storage bucket and metadata migration are present; authenticated upload initialization, finalization and signed-download routes are implemented. Access is checked against tutor assignment or learner enrolment and publication state. The tutor workspace exposes lesson-material management, and finance receipt access remains separate from lesson-content access.
+- **Malware scanning:** finalization fails closed and quarantines/removes an upload when a malware scanner is unavailable or does not return a clean verdict. File-signature checks alone are not treated as malware scanning.
+- **Certificate controls:** certificate retrieval/issuance is idempotent; learner completion cannot restore a revoked certificate. Staff completion overrides are audited and do not bypass revocation.
+
+### Remaining production acceptance gates
+
+1. Confirm the existing API service has the server-only `SUPABASE_SERVICE_ROLE_KEY` and the configured malware-scanner integration. Never expose either credential to browser code.
+2. Confirm Academy Paystack is intentionally enabled in the central provider settings and the existing API service has the correct server-only `PAYSTACK_SECRET_KEY` and Academy public callback origin. Do not enable live collections until test-mode initialization, signed webhook, verification, duplicate-event and reconciliation checks pass.
+3. Run browser-level end-to-end acceptance on the actual Ecosystem domain for learner enrolment, consolidated billing, partial instalment, payment callback, tutor lesson upload, learner download, receipt review, assessment timing and certificate verification.
+4. Confirm the deployed database has the tracked Academy migrations and forced-RLS policies. The private storage migration was previously applied to the Ecosystem Supabase project; this note does not claim every later migration has been applied.
+5. Keep malware scanning, private-file access and payment collection fail-closed if required credentials or services are missing.
+
+Automated tests in the repository cover Academy billing, assessment and private-file authorization/handling. Passing repository tests do not replace the production configuration checks or browser acceptance above. No live learner balances, enrolments, payments, certificates or uploaded files were changed by this status update.
