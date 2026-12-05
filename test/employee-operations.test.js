@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmployeeOperations} from "../src/hr/employee-operations.js";
-function setup({permissions=["hr:employees:manage","hr:employees:read","hr:employees:department:transfer","hr:compensation:read","hr:payroll:draft:create","hr:payroll:submit-for-approval","hr:payroll:approve","hr:vacancies:manage","team:collaboration:use"],lifecycleEventPublisher=null,positionRepository=null,accountVerifier=async()=>true}={}) {
+function setup({permissions=["hr:employees:manage","hr:employees:read","hr:employees:department:transfer","hr:compensation:read","hr:payroll:draft:create","hr:payroll:submit-for-approval","hr:payroll:approve","hr:vacancies:manage","team:collaboration:use"],lifecycleEventPublisher=null,positionRepository=null,accountVerifier=async()=>true,departmentAccessRevocationAdapter=null}={}) {
  const calls=[];
  const employees=new Map();
  const departments=new Map([["ops",{id:"ops",status:"active"}],["tech",{id:"tech",status:"active"}],["closed",{id:"closed",status:"archived"}]]);
@@ -18,7 +18,7 @@ function setup({permissions=["hr:employees:manage","hr:employees:read","hr:emplo
   async get(){return null;},async submitForApproval(x){calls.push(["submit",x]);return {id:x.payrollId,status:"pending_approval"};},
   async recordApprovedPayment(x){calls.push(["approve",x]);return {id:x.payrollId,status:"paid"};}
  };
- const service=createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository:{async get({departmentId}){return departments.get(departmentId)||null;}},positionRepository,authorization:async({actor,permission})=>permissions.includes(permission),audit:async e=>calls.push(["audit",e]),careersAdapter:{publishOrUpdate:async x=>({vacancyId:"vac_1",mode:x.mode})},collaborationAdapter:{createWorkItem:async x=>({id:"task_1",title:x.workItem.title})},directoryScopeResolver:async()=>({allDepartments:true}),accountVerifier,lifecycleEventPublisher,lifecycleEventActor:{accountId:"hr-event-service"},clock:()=>new Date("2026-08-01T00:00:00Z")});
+ const service=createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository:{async get({departmentId}){return departments.get(departmentId)||null;}},positionRepository,authorization:async({actor,permission})=>permissions.includes(permission),audit:async e=>calls.push(["audit",e]),careersAdapter:{publishOrUpdate:async x=>({vacancyId:"vac_1",mode:x.mode})},collaborationAdapter:{createWorkItem:async x=>({id:"task_1",title:x.workItem.title})},directoryScopeResolver:async()=>({allDepartments:true}),accountVerifier,departmentAccessRevocationAdapter,lifecycleEventPublisher,lifecycleEventActor:{accountId:"hr-event-service"},clock:()=>new Date("2026-08-01T00:00:00Z")});
  return {service,calls,employees,departments};
 }
 const actor={accountId:"admin_1"};
@@ -42,3 +42,20 @@ test("employee create, transfer and activation publish versioned lifecycle event
 test("employee lifecycle event failure is surfaced for reconciliation without undoing HR commit",async()=>{const {service,employees}=setup({lifecycleEventPublisher:{async publish(){throw Object.assign(new Error("offline"),{code:"OUTBOX_DOWN"});}}});const e=await service.addEmployee({actor,employee:{displayName:"B",departmentId:"ops",jobTitle:"Analyst",employmentType:"full_time"},reason:"Hire"});assert.equal(e.lifecycleEventStatus,"pending_reconciliation");assert.equal(employees.size,1);});
 
 test("production employee creation requires an active approved position matching its department and title",async()=>{const catalogue=new Map([["pos_ops",{id:"pos_ops",status:"active",departmentId:"ops",title:"Operations Analyst"}],["pos_tech",{id:"pos_tech",status:"active",departmentId:"tech",title:"Software Engineer"}],["pos_archived",{id:"pos_archived",status:"archived",departmentId:"ops",title:"Old Analyst"}]]);const positionRepository={async getPosition({positionId}){return catalogue.get(positionId)||null;}};const {service}=setup({positionRepository});const base={displayName:"A",departmentId:"ops",jobTitle:"Operations Analyst",employmentType:"full_time"};await assert.rejects(()=>service.addEmployee({actor,employee:base,reason:"Hire"}),e=>e.code==="POSITION_REQUIRED");await assert.rejects(()=>service.addEmployee({actor,employee:{...base,positionId:"pos_tech"},reason:"Hire"}),e=>e.code==="POSITION_DEPARTMENT_MISMATCH");await assert.rejects(()=>service.addEmployee({actor,employee:{...base,jobTitle:"Finance Analyst",positionId:"pos_ops"},reason:"Hire"}),e=>e.code==="POSITION_TITLE_MISMATCH");await assert.rejects(()=>service.addEmployee({actor,employee:{...base,jobTitle:"Old Analyst",positionId:"pos_archived"},reason:"Hire"}),e=>e.code==="POSITION_NOT_FOUND");const saved=await service.addEmployee({actor,employee:{...base,positionId:"pos_ops"},reason:"Approved hire"});assert.equal(saved.positionId,"pos_ops");assert.equal(saved.jobTitle,"Operations Analyst");});
+
+test("linked employee transfer revokes former department-scoped access before HR record changes",async()=>{
+ const calls=[];
+ const adapter={async revokeForTransfer(input){calls.push(input);return {revokedCount:1};}};
+ const {service,employees}=setup({departmentAccessRevocationAdapter:adapter});
+ const created=await service.addEmployee({actor,employee:{displayName:"A",departmentId:"ops",jobTitle:"Analyst",employmentType:"full_time"},reason:"Hire"});
+ employees.set(created.id,{...employees.get(created.id),accountId:"account-123",version:1});
+ const moved=await service.transferDepartment({actor,employeeId:created.id,departmentId:"tech",positionId:"tech-position",managerEmployeeId:null,reason:"Approved transfer",expectedVersion:1});
+ assert.equal(calls.length,1);assert.equal(calls[0].accountId,"account-123");assert.equal(calls[0].fromDepartmentId,"ops");assert.equal(moved.departmentId,"tech");
+});
+test("linked employee transfer fails closed when former department access cannot be revoked",async()=>{
+ const {service,employees}=setup();
+ const created=await service.addEmployee({actor,employee:{displayName:"A",departmentId:"ops",jobTitle:"Analyst",employmentType:"full_time"},reason:"Hire"});
+ employees.set(created.id,{...employees.get(created.id),accountId:"account-123",version:1});
+ await assert.rejects(()=>service.transferDepartment({actor,employeeId:created.id,departmentId:"tech",positionId:"tech-position",managerEmployeeId:null,reason:"Approved transfer",expectedVersion:1}),e=>e.code==="DEPARTMENT_ACCESS_SYNC_UNAVAILABLE");
+ assert.equal(employees.get(created.id).departmentId,"ops");
+});
