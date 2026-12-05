@@ -14,6 +14,6 @@ test("employee administration table headers align with rendered row fields",()=>
  assert.match(js,/td\.colSpan=9/);
  assert.match(js,/\/v1\/admin\/accounts\?q=/);
  assert.match(js,/\/account-link/);
- assert.match(js,/a\.status==="active"&&a\.verifiedAt/);
+ assert.match(js,/a\.status==="active"&&a\.verifiedAt&&String\(a\.email\|\|""\)\.trim\(\)\.toLowerCase\(\)===requestedEmail/);
  assert.match(js,/e\.accountId\?"Login account linked":"No login account linked"/);
 });
