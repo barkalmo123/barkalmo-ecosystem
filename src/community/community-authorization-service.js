@@ -72,6 +72,32 @@ export function createCommunityAuthorizationService({ identity, repository }) {
         bio: textField(input.bio, 'About me', 300, principal.bio ?? '')
       };
       return repository.updateOwnProfile(principal.communityUserId, profile);
+    },
+    async listDmConversations(principal) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (typeof repository.listDmConversations !== 'function') throw unavailable();
+      return repository.listDmConversations(principal.communityUserId);
+    },
+    async listDmMessages(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (typeof repository.listDmMessages !== 'function') throw unavailable();
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('A direct conversation target is required.', 'COMMUNITY_DM_INVALID');
+      const recipientId = positiveId(input.userId ?? input.recipientId, 'member ID');
+      if (recipientId === String(principal.communityUserId)) throw invalid('Choose another member for a direct conversation.', 'COMMUNITY_DM_SELF');
+      const requested = Number(input.limit ?? 100);
+      const limit = Number.isInteger(requested) ? Math.min(100, Math.max(1, requested)) : 100;
+      return repository.listDmMessages(principal.communityUserId, recipientId, limit);
+    },
+    async sendDmMessage(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (typeof repository.createDmMessage !== 'function') throw unavailable();
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('A direct message object is required.', 'COMMUNITY_DM_INVALID');
+      const recipientId = positiveId(input.userId ?? input.recipientId, 'member ID');
+      if (recipientId === String(principal.communityUserId)) throw invalid('Choose another member for a direct conversation.', 'COMMUNITY_DM_SELF');
+      if (typeof input.body === 'string' && input.body.trim().length > 2000) throw invalid('Direct messages cannot exceed 2000 characters.', 'COMMUNITY_DM_MESSAGE_TOO_LONG');
+      const body = textField(input.body, 'Message', 2000);
+      if (!body) throw invalid('Write a direct message before sending.', 'COMMUNITY_DM_MESSAGE_EMPTY');
+      return repository.createDmMessage({ communityUserId: principal.communityUserId, recipientId, body });
     }
   });
 }
