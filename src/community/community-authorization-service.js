@@ -1,6 +1,22 @@
 const forbidden = (message, code = 'COMMUNITY_ACCESS_DENIED') => {
   const error = new Error(message); error.status = 403; error.code = code; return error;
 };
+const invalid = (message, code) => {
+  const error = new Error(message); error.status = 400; error.code = code; return error;
+};
+const unavailable = () => {
+  const error = new Error('This Community operation is not available yet.'); error.status = 503; error.code = 'COMMUNITY_OPERATION_UNAVAILABLE'; return error;
+};
+const positiveId = (value, field) => {
+  const id = String(value ?? '').trim();
+  if (!/^[1-9]\\d*$/.test(id)) throw invalid('A valid ' + field + ' is required.', 'COMMUNITY_INVALID_ID');
+  return id;
+};
+const textField = (value, field, max, fallback = '') => {
+  if (value == null) return fallback;
+  if (typeof value !== 'string') throw invalid(field + ' must be text.', 'COMMUNITY_PROFILE_FIELD_INVALID');
+  return value.trim().slice(0, max);
+};
 
 export function createCommunityAuthorizationService({ identity, repository }) {
   if (!identity || typeof identity.resolve !== 'function') throw new TypeError('A Community identity adapter is required.');
@@ -17,7 +33,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
       const linked = await identity.resolve(authorization);
       const user = await repository.findUserAuthorization(linked.communityUserId);
       if (!user) { const error = new Error('The linked Community profile is no longer available.'); error.status = 409; error.code = 'COMMUNITY_PROFILE_UNAVAILABLE'; throw error; }
-      return Object.freeze({ centralSubject: linked.centralSubject, communityUserId: user.communityUserId, username: user.username, role: user.role, permissions: Object.freeze([...user.permissions]), displayName: user.displayName, bio: user.bio, email: user.email, phone: user.phone, aiAutoReply: user.aiAutoReply });
+      return Object.freeze({ centralSubject: linked.centralSubject, communityUserId: user.communityUserId, id: user.communityUserId, username: user.username, role: user.role, permissions: Object.freeze([...user.permissions]), perms: Object.freeze([...user.permissions]), displayName: user.displayName, bio: user.bio, email: user.email, phone: user.phone, aiAutoReply: user.aiAutoReply });
     },
     can,
     requireGroupAccess,
@@ -33,6 +49,27 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     async listGroupMembers(principal, groupId) {
       await requireGroupAccess(principal, groupId);
       return repository.listGroupMembers(groupId);
+    },
+    async sendMessage(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (typeof repository.createMessage !== 'function') throw unavailable();
+      const groupId = positiveId(input.groupId, 'group ID');
+      const body = textField(input.body, 'Message', 2000);
+      if (!body) throw invalid('Write a message before sending.', 'COMMUNITY_MESSAGE_EMPTY');
+      const replyToId = input.replyToId == null || input.replyToId === '' ? null : positiveId(input.replyToId, 'reply message ID');
+      await requireGroupAccess(principal, groupId);
+      return repository.createMessage({ communityUserId: principal.communityUserId, groupId, body, replyToId });
+    },
+    async updateOwnProfile(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('A profile object is required.', 'COMMUNITY_PROFILE_INVALID');
+      if (typeof repository.updateOwnProfile !== 'function') throw unavailable();
+      const profile = {
+        displayName: textField(input.displayName ?? input.display_name, 'Display name', 40, principal.displayName ?? ''),
+        phone: textField(input.phone, 'Phone', 20, principal.phone ?? ''),
+        bio: textField(input.bio, 'About me', 300, principal.bio ?? '')
+      };
+      return repository.updateOwnProfile(principal.communityUserId, profile);
     }
   });
 }
