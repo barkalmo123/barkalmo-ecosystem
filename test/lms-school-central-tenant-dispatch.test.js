@@ -216,3 +216,41 @@ test("school academic structure denies teacher writes and pending-school reads",
   assert.equal(calls.length,1);
  }
 });
+
+
+test("school fee structures are tenant-scoped and require active membership",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[{id:"fee-1",name:"Term 1 Tuition",amount:"25000.00"}]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/fee-structures`));
+ assert.equal(response.status,200);assert.match(calls[1].sql,/where school_id=\$1/);assert.deepEqual(calls[1].args,[SCHOOL]);
+});
+
+test("school fee structures are created only by authorized tenant finance or school administrators and audited",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"bursar"}]};
+  if(sql.startsWith("select ("))return{rows:[{class_ok:true,year_ok:true,term_ok:true}]};
+  if(sql.startsWith("insert into lms_school_private.school_fee_structures"))return{rows:[{id:"fee-1",name:"Term 1 Tuition",amount:"25000.00",currency:"KES"}]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/fee-structures`,{name:"Term 1 Tuition",amount:25000,currency:"KES"}));
+ const body=await response.json();
+ assert.equal(response.status,201);assert.equal(body.fee_structure.id,"fee-1");
+ const insert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_fee_structures"));
+ assert.deepEqual(insert.args,[SCHOOL,"Term 1 Tuition",null,null,null,"KES",25000,null,true]);
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("'school.fee_structure.created'")));
+});
+
+test("school fee structures reject references outside the tenant",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"school_admin"}]};
+  if(sql.startsWith("select ("))return{rows:[{class_ok:false,year_ok:true,term_ok:true}]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/fee-structures`,{name:"Term 1 Tuition",amount:25000,class_id:"33333333-3333-4333-8333-333333333333"}));
+ assert.equal(response.status,400);assert.match(await response.text(),/FEE_REFERENCE_SCHOOL_MISMATCH/);
+ assert.equal(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_fee_structures")),false);
+});
