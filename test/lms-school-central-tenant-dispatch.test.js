@@ -153,7 +153,7 @@ test("school activation requires a Super Admin role and dashboard capability",as
  const calls=[];
  const pool={
   async query(){return{rows:[]};},
-  async connect(){return{async query(sql,args){calls.push({sql,args});if(sql.startsWith("select id,status"))return{rows:[{id:SCHOOL,status:"pending"}]};if(sql.startsWith("update lms_school_private.schools"))return{rows:[{id:SCHOOL,name:"Sample School",status:"active"}]};return{rows:[]};},release(){}};}
+  async connect(){return{async query(sql,args){calls.push({sql,args});if(sql.startsWith("select id,status"))return{rows:[{id:SCHOOL,status:"pending"}]};if(sql.startsWith("select s.id,s.status"))return{rows:[{id:SCHOOL,status:"pending",identity_ready:true,owner_ready:true,authorised_admin_count:1,academic_year_count:1,term_count:1,class_count:1,subject_count:1,agreement_ready:true,entitlement_ready:true}]};if(sql.startsWith("update lms_school_private.schools"))return{rows:[{id:SCHOOL,name:"Sample School",status:"active"}]};return{rows:[]};},release(){}};}
  };
  const denied=createLmsSchoolTenantDispatch({pool,resolveAccess:async()=>({roles:[{key:"hr-manager"}],capabilities:["admin:dashboard:read"]})});
  const deniedResponse=await denied(route,req("PATCH",`/api/lms/schools/${SCHOOL}/activation`,{status:"active",reason:"Approved after review"}));
