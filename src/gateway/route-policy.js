@@ -29,6 +29,10 @@ export function validateGatewayRoutes(routes) {
     if (typeof route.pathPrefix !== "string" || !PATH_PATTERN.test(route.pathPrefix) || route.pathPrefix.includes("//")) {
       errors.push(`${prefix}.pathPrefix is invalid.`);
     }
+    if (route.pathPattern !== undefined) {
+      if (typeof route.pathPattern !== "string" || !route.pathPattern.startsWith("^") || !route.pathPattern.endsWith("$")) errors.push(`${prefix}.pathPattern must be an anchored regular expression string.`);
+      else { try { new RegExp(route.pathPattern); } catch { errors.push(`${prefix}.pathPattern is invalid.`); } }
+    }
     if (!Array.isArray(route.methods) || route.methods.length === 0 ||
         route.methods.some(method => !METHODS.has(method))) {
       errors.push(`${prefix}.methods must contain allowed HTTP methods.`);
@@ -50,7 +54,7 @@ export function matchGatewayRoute(routes, pathname, method) {
   if (typeof pathname !== "string" || !pathname.startsWith("/") || pathname.startsWith("//")) return null;
   const normalizedMethod = String(method ?? "").toUpperCase();
   return routes.find(route =>
-    (pathname === route.pathPrefix || pathname.startsWith(`${route.pathPrefix}/`)) &&
+    (route.pathPattern ? new RegExp(route.pathPattern).test(pathname) : (pathname === route.pathPrefix || pathname.startsWith(`${route.pathPrefix}/`))) &&
     route.methods.includes(normalizedMethod)
   ) ?? null;
 }
