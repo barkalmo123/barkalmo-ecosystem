@@ -14,8 +14,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(isAdminDirectory){
@@ -74,6 +74,55 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const saved=inserted.rows?.[0];
     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.fee_structure.created','school_fee_structure',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({name,amount,currency,class_id:classId,academic_year_id:yearId,term_id:termId})]);
     return reply(201,{ok:true,fee_structure:saved});
+   }
+   if(assessmentMatch){
+    if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Assessments and results support GET and POST.");
+    const tenantId=assessmentMatch[1],resource=assessmentMatch[2].toLowerCase();
+    if(!UUID.test(tenantId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
+    const access=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
+    const membership=access.rows?.[0];
+    if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
+    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Assessment and results management becomes available after Barkalmo activates the school.");
+    const allowedRoles=["owner","school_admin","principal","teacher"];
+    if(!allowedRoles.includes(membership.role))return fail(403,"SCHOOL_ASSESSMENT_ACCESS_REQUIRED","Your school role cannot access assessment records.");
+    if(resource==="assessments"){
+     if(req.method==="GET"){
+      const result=await pool.query("select id,title,subject_id,class_id,assessment_type,max_score,due_on,created_by,created_at from lms_school_private.school_assessments where school_id=$1 order by created_at desc limit 1000",[tenantId]);
+      return reply(200,{assessments:result.rows});
+     }
+     if(!["owner","school_admin","principal","teacher"].includes(membership.role))return fail(403,"SCHOOL_ASSESSMENT_ADMIN_REQUIRED","Your school role cannot create assessments.");
+     const b=req.body||{},title=text(b.title),subjectId=b.subject_id||null,classId=b.class_id||null,type=text(b.assessment_type)||"assessment",maxScore=typeof b.max_score==="number"?b.max_score:Number(b.max_score??100),dueOn=b.due_on||null;
+     if(title.length<2||title.length>180||type.length>80||!Number.isFinite(maxScore)||maxScore<=0||maxScore>100000000||Math.round(maxScore*100)!==maxScore*100)return fail(400,"INVALID_ASSESSMENT","Provide a title, assessment type and positive maximum score with at most two decimals.");
+     if([subjectId,classId].some(id=>id!==null&&!UUID.test(id)))return fail(400,"INVALID_ASSESSMENT_REFERENCE","Subject and class identifiers must be valid UUIDs.");
+     if(dueOn!==null&&(typeof dueOn!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dueOn)))return fail(400,"INVALID_ASSESSMENT_DUE_DATE","The due date must use YYYY-MM-DD format.");
+     const refs=await pool.query("select ($2::uuid is null or exists(select 1 from lms_school_private.school_subjects where id=$2 and school_id=$1)) as subject_ok,($3::uuid is null or exists(select 1 from lms_school_private.school_classes where id=$3 and school_id=$1)) as class_ok",[tenantId,subjectId,classId]);
+     if(!refs.rows?.[0]?.subject_ok||!refs.rows?.[0]?.class_ok)return fail(400,"ASSESSMENT_REFERENCE_SCHOOL_MISMATCH","The selected subject and class must belong to this school.");
+     const inserted=await pool.query("insert into lms_school_private.school_assessments(school_id,title,subject_id,class_id,assessment_type,max_score,due_on,created_by) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,title,subject_id,class_id,assessment_type,max_score,due_on,created_by,created_at",[tenantId,title,subjectId,classId,type,maxScore,dueOn,accountId]);
+     const saved=inserted.rows?.[0];
+     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.assessment.created','school_assessment',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({title,subject_id:subjectId,class_id:classId,max_score:maxScore})]);
+     return reply(201,{ok:true,assessment:saved});
+    }
+    if(req.method==="GET"){
+     const assessmentId=text(req.query?.assessment_id||req.urlSearchParams?.get?.("assessment_id")),studentId=text(req.query?.student_id||req.urlSearchParams?.get?.("student_id"));
+     if([assessmentId,studentId].some(id=>id&&!UUID.test(id)))return fail(400,"INVALID_RESULT_FILTER","Assessment and student filters must be valid UUIDs.");
+     const result=await pool.query("select r.id,r.assessment_id,r.student_id,r.score,r.feedback,r.entered_by,r.created_at,a.title as assessment_title,a.max_score,s.admission_number,s.first_name,s.last_name from lms_school_private.school_results r join lms_school_private.school_assessments a on a.id=r.assessment_id and a.school_id=r.school_id join lms_school_private.school_students s on s.id=r.student_id and s.school_id=r.school_id where r.school_id=$1 and ($2::uuid is null or r.assessment_id=$2) and ($3::uuid is null or r.student_id=$3) order by r.created_at desc limit 2000",[tenantId,assessmentId||null,studentId||null]);
+     return reply(200,{results:result.rows});
+    }
+    const b=req.body||{},assessmentId=text(b.assessment_id),studentId=text(b.student_id),score=typeof b.score==="number"?b.score:Number(b.score),feedback=text(b.feedback);
+    if(!UUID.test(assessmentId)||!UUID.test(studentId)||!Number.isFinite(score)||score<0||score>100000000||Math.round(score*100)!==score*100||feedback.length>2000)return fail(400,"INVALID_RESULT","Provide valid assessment and student IDs, a non-negative score with at most two decimals, and feedback up to 2000 characters.");
+    const refs=await pool.query("select a.max_score from lms_school_private.school_assessments a join lms_school_private.school_students s on s.school_id=a.school_id where a.id=$2 and a.school_id=$1 and s.id=$3 and s.status='active' and (a.class_id is null or a.class_id=s.class_id) limit 1",[tenantId,assessmentId,studentId]);
+    const maxScore=refs.rows?.[0]?.max_score;
+    if(maxScore===undefined)return fail(400,"RESULT_REFERENCE_SCHOOL_MISMATCH","The assessment and active student must belong to this school and the assessment class.");
+    if(score>Number(maxScore))return fail(400,"RESULT_EXCEEDS_MAX_SCORE","The score cannot exceed the assessment maximum.");
+    const client=await pool.connect();let saved;
+    try{
+     await client.query("begin");
+     const upsert=await client.query("insert into lms_school_private.school_results(school_id,assessment_id,student_id,score,feedback,entered_by) values($1,$2,$3,$4,$5,$6) on conflict(school_id,assessment_id,student_id) do update set score=excluded.score,feedback=excluded.feedback,entered_by=excluded.entered_by,created_at=now() returning id,assessment_id,student_id,score,feedback,entered_by,created_at",[tenantId,assessmentId,studentId,score,feedback||null,accountId]);
+     saved=upsert.rows?.[0];
+     await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.result.recorded','school_result',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({assessment_id:assessmentId,student_id:studentId,score})]);
+     await client.query("commit");
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+    return reply(200,{ok:true,result:saved});
    }
    if(academicMatch){
     if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Academic structure supports GET and POST.");
