@@ -3,14 +3,13 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 const root=new URL("../products/lms-school/source/",import.meta.url);
 const read=path=>readFile(new URL(path,root),"utf8");
-test("LMS pending school owners can save only their own pre-approval payment settings",async()=>{
- const [tenant,onboarding]=await Promise.all([read("tenant-management.cjs"),read("public/school-onboarding.html")]);
- assert.match(tenant,/paymentConfigAccess/);
- assert.match(tenant,/school.status==="pending"/);
- assert.match(tenant,/school.owner_email/);
- assert.match(tenant,/payments\/initialize",signedIn,tenant/);
- assert.match(onboarding,/\/payment-methods/);
- assert.match(onboarding,/sessionStorage\.getItem\('tok'\)/);
+test("LMS school onboarding defers payment settings to the central tenant workspace",async()=>{
+ const onboarding=await read("public/school-onboarding.html");
+ assert.match(onboarding,/centralToken/);
+ assert.match(onboarding,/\/api\/lms\/schools/);
+ assert.doesNotMatch(onboarding,/\/payment-methods/);
+ assert.doesNotMatch(onboarding,/sessionStorage\.getItem\('tok'\)/);
+ assert.match(onboarding,/tenant workspace after administrator activation/);
 });
 test("Central Superadmin can issue expiring role-based preview credentials",async()=>{
  const [tenant,server,adminUi,preview,migration]=await Promise.all([read("tenant-management.cjs"),read("server.js"),read("public/api.js"),read("public/preview.html"),read("migrations/004_school_preview_access.sql")]);

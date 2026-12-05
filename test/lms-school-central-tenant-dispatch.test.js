@@ -71,3 +71,13 @@ test("central identity account IDs may use the platform's documented text identi
  assert.equal(response.status,200);
  assert.deepEqual(x.calls[0].args,[accountId]);
 });
+
+test("LMS school onboarding uses central identity and central tenant registration, not legacy payment storage",()=>{
+ const page=fs.readFileSync("products/lms-school/source/public/school-onboarding.html","utf8");
+ assert.match(page,/centralToken/);
+ assert.match(page,/barkalmo-auth-session/);
+ assert.match(page,/centralRequest\('\/api\/lms\/schools'/);
+ assert.doesNotMatch(page,/\/api\/schools\/register/);
+ assert.doesNotMatch(page,/\/api\/schools\/\+encodeURIComponent\(id\)\+\/payment-methods/);
+ assert.match(page,/tenant workspace after administrator activation/);
+});
