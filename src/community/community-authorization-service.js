@@ -9,7 +9,7 @@ const unavailable = () => {
 };
 const positiveId = (value, field) => {
   const id = String(value ?? '').trim();
-  if (!/^[1-9]\\d*$/.test(id)) throw invalid('A valid ' + field + ' is required.', 'COMMUNITY_INVALID_ID');
+  if (!/^[1-9][0-9]*$/.test(id)) throw invalid('A valid ' + field + ' is required.', 'COMMUNITY_INVALID_ID');
   return id;
 };
 const textField = (value, field, max, fallback = '') => {
