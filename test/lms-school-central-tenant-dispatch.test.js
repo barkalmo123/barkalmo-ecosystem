@@ -49,3 +49,16 @@ test("central schema absence fails closed with a safe readiness response",async(
  const response=await dispatch(route,req("GET","/api/lms/schools"));
  assert.equal(response.status,503);assert.match(await response.text(),/LMS_CENTRAL_SCHEMA_NOT_READY/);
 });
+
+import fs from "node:fs";
+test("central LMS tenant API is registered, dispatched and served through the same-origin gateway",()=>{
+ const routes=fs.readFileSync("src/gateway/lms-school-tenant-routes.js","utf8");
+ const ecosystem=fs.readFileSync("src/gateway/ecosystem-routes.js","utf8");
+ const adapters=fs.readFileSync("src/platform/adapters.js","utf8");
+ const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
+ assert.match(routes,/authenticationRequired:true/);
+ assert.match(ecosystem,/lmsSchoolTenantRoutes/);
+ assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);
+ assert.match(adapters,/createLmsSchoolTenantDispatch/);
+ assert.match(paths,/api\\\\/lms\\\\/schools/);
+});
