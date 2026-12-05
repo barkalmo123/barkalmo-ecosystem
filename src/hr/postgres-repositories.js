@@ -93,12 +93,13 @@ export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()
      Object.hasOwn(patch,"exitCaseId"),patch.exitCaseId??null]);
    return employeeRow(q.rows?.[0]);
   },
-  async transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt,updatedBy}){
+  async transferDepartment({employeeId,departmentId,positionId,jobTitle,managerEmployeeId,expectedVersion,reason,updatedAt,updatedBy}){
    const q=await pool.query(`update hr_private.employees set department_id=$3::uuid,
-    department_transfer_reason=$4,department_transferred_at=$5::timestamptz,
-    department_transferred_by=$6,updated_at=$5::timestamptz,updated_by=$6,version=version+1
+    position_id=$4::uuid,manager_employee_id=$5::uuid,
+    job_title=$6,department_transfer_reason=$7,department_transferred_at=$8::timestamptz,
+    department_transferred_by=$9,updated_at=$8::timestamptz,updated_by=$9,version=version+1
     where id=$1::uuid and version=$2 returning *`,
-    [employeeId,expectedVersion,departmentId,reason,updatedAt,updatedBy]);
+    [employeeId,expectedVersion,departmentId,positionId??null,managerEmployeeId??null,jobTitle,reason,updatedAt,updatedBy]);
    return employeeRow(q.rows?.[0]);
   }
  });
