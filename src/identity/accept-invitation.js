@@ -48,7 +48,7 @@ $("accept").addEventListener("click",async()=>{
  }catch(error){
   if(error.code==="INVITATION_INVALID_OR_EXPIRED")note("This invitation is invalid, expired, already used, or was sent to a different verified email address. Ask an administrator to issue a new invitation.","error");
   else if(error.code==="AUTHENTICATION_REQUIRED"||error.code==="VERIFIED_EMAIL_REQUIRED"){note("Your sign-in session or email verification is no longer valid. Sign in again and retry.","error");showSignIn();}
-  else note(error.message||"The invitation could not be accepted. Please retry or contact an administrator.","error");
+  else note((error.message||"The invitation could not be accepted. Please retry or contact an administrator.")+(error.requestId?" Reference: "+error.requestId:""),"error");
  }finally{button.disabled=false;}
 });
 start().catch(()=>note("The invitation could not be checked. Refresh the page and try again.","error"));
