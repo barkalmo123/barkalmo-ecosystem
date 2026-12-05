@@ -21,8 +21,7 @@ export function adminPageCapabilities(pathname){
 export function canAccessAdminPage(pathname,access){
  const required=adminPageCapabilities(pathname);
  if(required===null||required.length===0||!access||!Array.isArray(access.capabilities))return false;
- if(pathname==="/admin-dashboard.html"&&
-   !Array.isArray(access.roles)||pathname==="/admin-dashboard.html"&&!access.roles.some(role=>role?.key==="super-admin"))return false;
+ if(pathname==="/admin-dashboard.html"&&(!Array.isArray(access.roles)||!access.roles.some(role=>role?.key==="super-admin")))return false;
  const granted=new Set(access.capabilities);
  return required.some(capability=>granted.has(capability));
 }
