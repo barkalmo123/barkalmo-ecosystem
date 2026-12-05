@@ -28,3 +28,13 @@ test("unmigrated module APIs remain on their configured bridge", () => {
   assert.equal(isCentralModuleApiRoute(api("/api/lms/users"), "GET"), false);
   assert.equal(isCentralModuleApiRoute({ kind: "file", targetPath: "/api/careers/me/profile" }, "GET"), false);
 });
+
+test("LMS central routes accept only exact tenant payment and activation paths",()=>{
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools"),"GET"),true);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222"),"POST"),true);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222/payment-methods"),"GET"),true);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222/payment-methods/44444444-4444-4444-8444-444444444444"),"PATCH"),true);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222/activation"),"PATCH"),true);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222/payment-methods/extra"),"GET"),false);
+ assert.equal(isCentralModuleApiRoute(api("/api/lms/schools/22222222-2222-4222-8222-222222222222/activation"),"GET"),false);
+});
