@@ -15,7 +15,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
   const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  if(!match&&!isAdminDirectory&&!academicMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(isAdminDirectory){
