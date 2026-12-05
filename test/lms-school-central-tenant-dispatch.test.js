@@ -179,3 +179,14 @@ test("school payment credentials are encrypted at rest and never returned by the
  assert.equal(body.includes(secret),false);
  assert.equal(body.includes("credentials_ciphertext"),false);
 });
+
+test("Super Admin school directory lists tenants while delegated admins are denied",async()=>{
+ const calls=[];
+ const pool={async query(sql,args){calls.push({sql,args});return{rows:[{id:SCHOOL,status:"pending"}]};},async connect(){return{async query(){return{rows:[]};},release(){}};}};
+ const delegated=createLmsSchoolTenantDispatch({pool,resolveAccess:async()=>({roles:[{key:"hr-manager"}],capabilities:["admin:dashboard:read"]})});
+ const denied=await delegated(route,req("GET","/api/lms/schools/admin"));
+ assert.equal(denied.status,403);assert.equal(calls.length,0);
+ const superAdmin=createLmsSchoolTenantDispatch({pool,resolveAccess:async()=>({roles:[{key:"super-admin"}],capabilities:["admin:dashboard:read"]})});
+ const response=await superAdmin(route,req("GET","/api/lms/schools/admin"));
+ assert.equal(response.status,200);assert.match(calls[0].sql,/from lms_school_private\.schools order by/);
+});
