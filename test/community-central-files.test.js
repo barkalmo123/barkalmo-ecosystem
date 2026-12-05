@@ -76,4 +76,18 @@ test("storage cleanup failures are surfaced for later reconciliation",async()=>{
  const {service}=setup({deleteError:new Error("storage unavailable")});
  const result=await service.remove(member,"file-1");
  assert.equal(result.storageCleanupPending,true);
+ assert.ok(calls.some(x=>x.sql?.includes("'file.storage_cleanup_pending'")));
+});
+
+test("upload removes the stored object when the database connection cannot be acquired",async()=>{
+ const base=setup();
+ const pool={query:async(...args)=>base.calls.push({sql:args[0],params:args[1]}),connect:async()=>{throw new Error("database unavailable");}};
+ const service=createCommunityFileService({
+  pool,authorization:{requireGroupAccess:async()=>true,can:()=>false},
+  storage:{putPrivateObject:async input=>base.calls.push({storage:"put",...input}),createDownloadUrl:async()=>({url:"https://x"}),deletePrivateObject:async input=>base.calls.push({storage:"delete",...input})},
+  scanner:{scan:async()=>({clean:true})},idFactory:()=>"file-2"
+ });
+ await assert.rejects(service.upload(member,{groupId:"9",name:"report.pdf",bytes:new Uint8Array([1])}),/database unavailable/);
+ assert.ok(base.calls.some(x=>x.storage==="put"));
+ assert.ok(base.calls.some(x=>x.storage==="delete"));
 });
