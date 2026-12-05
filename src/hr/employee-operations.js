@@ -8,7 +8,7 @@ const nonempty=v=>typeof v==="string"&&v.trim().length>0;
 const EMPLOYMENT=new Set(["onboarding","active","on_leave","resigned","terminated","retired"]);
 const EMPLOYMENT_TYPES=new Set(["full_time","part_time","contract","intern","temporary"]);
 const EMPLOYEE_INPUT_FIELDS=new Set(["displayName","departmentId","jobTitle","employmentType","employeeNumber","positionId","managerEmployeeId","startDate"]);
-const TRANSITIONS={onboarding:["active"],active:["on_leave","resigned","terminated"],on_leave:["active","resigned","terminated"],resigned:[],terminated:[],retired:[]};
+const TRANSITIONS={onboarding:["active"],active:["on_leave"],on_leave:["active"],resigned:[],terminated:[],retired:[]};
 const PERMISSIONS=Object.freeze({
  directory:"hr:employees:read",manage:"hr:employees:manage",transferDepartment:"hr:employees:department:transfer",
  compensation:"hr:compensation:read",payrollDraft:"hr:payroll:draft:create",payrollSubmit:"hr:payroll:submit-for-approval",payrollApprove:"hr:payroll:approve",
@@ -85,6 +85,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    if(!EMPLOYMENT.has(status)||!nonempty(reason)||!nonempty(effectiveAt)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_CHANGE","Valid status, effective date, reason and expectedVersion are required.");
    const current=await employeeRepository.get({employeeId});
    if(!current) return null;
+   if(status==="resigned"||status==="terminated")fail("EXIT_WORKFLOW_REQUIRED","Resignation and termination must be completed through the approved employee exit workflow, including clearance and final payroll review.");
    if(!TRANSITIONS[current.status]?.includes(status))fail("INVALID_TRANSITION","Employment status transition is not permitted.");
    const date=new Date(effectiveAt);if(!Number.isFinite(date.getTime()))fail("INVALID_DATE","Effective date is invalid.");
    const updated=await employeeRepository.updateLifecycle({employeeId,expectedVersion,patch:{status,effectiveAt:date.toISOString(),statusReason:reason,updatedAt:clock().toISOString()}});
