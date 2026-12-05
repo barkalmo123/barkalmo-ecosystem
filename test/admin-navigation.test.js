@@ -23,8 +23,13 @@ test("no permissions produces no privileged navigation", () => {
 
 test("a super-admin view is driven by explicit granted rights, not a magic browser role", () => {
   const rights = ADMIN_MODULES.map(module => module.permission);
-  const nav = buildAdminNavigation(rights);
+  const nav = buildAdminNavigation(rights, ADMIN_MODULES, { includeControlCentre: true });
   assert.equal(nav.flatMap(group => group.items).length, ADMIN_MODULES.length);
+});
+
+test("Control Centre overview is excluded unless trusted caller explicitly enables it", () => {
+  const nav = buildAdminNavigation(ADMIN_MODULES.map(module => module.permission));
+  assert.equal(nav.flatMap(group => group.items).some(item => item.id === "overview"), false);
 });
 
 test("malformed permission input fails closed", () => {
