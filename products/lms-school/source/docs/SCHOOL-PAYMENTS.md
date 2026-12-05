@@ -1,13 +1,24 @@
-# School-owned payment collection
+# LMS School invoicing and tenant-owned payments
 
-School fee collection is configured by each institution in its own LMS workspace. It is separate from Barkalmo subscription billing, which remains attached to the central Barkalmo ecosystem account.
+All school financial records belong to the school tenant in the central Barkalmo Supabase project, under the private `lms_school_private` schema. A school can manage only its own invoices, payment methods, payment records and receipts. Barkalmo subscription billing is separate.
 
-## Configure an online Paystack method
+## Central API
 
-1. Sign in as the school's owner or school administrator.
-2. Open **Institution setup** and add a payment method.
-3. Select `online_provider`, give it a clear name such as `School Paystack`, and set the account reference.
-4. Enter the school's own Paystack secret key in the encrypted credentials JSON:
+- `GET /api/lms/schools/{schoolId}/invoices` — list school invoices
+- `POST /api/lms/schools/{schoolId}/invoices` — create an invoice for an active student
+- `GET /api/lms/schools/{schoolId}/payments` — list school payment records
+- `POST /api/lms/schools/{schoolId}/payments` — record a received manual payment
+- `POST /api/lms/schools/{schoolId}/payments/initialize` — initialize Paystack checkout
+- `POST /api/lms/schools/{schoolId}/payments/verify` — verify a Paystack payment server-side
+- `GET /api/lms/schools/{schoolId}/payments/{paymentId}/receipt` — retrieve a receipt only after verified settlement
+
+Invoice and payment operations require an active school and an active school membership. Invoice/payment writes are restricted to the owner, school administrator and bursar. Read access is restricted to school leadership, bursar and auditor roles.
+
+## Configure a school's Paystack account
+
+1. A Barkalmo administrator activates the school.
+2. The school owner or school administrator adds an `online_provider` payment method in the school's own payment settings.
+3. Store the school's Paystack secret in the encrypted credentials object:
 
 ```json
 {
@@ -16,37 +27,31 @@ School fee collection is configured by each institution in its own LMS workspace
 }
 ```
 
-5. Save and enable the method. The portal displays the school-specific webhook URL. Add that URL in the school's Paystack dashboard and subscribe to `charge.success`.
-6. Use the school's own Paystack test credentials for acceptance testing before switching to live credentials.
+4. Use the webhook URL returned when checkout is initialized:
+   `https://{API-origin}/api/webhooks/lms-schools/paystack/{schoolId}/{paymentMethodId}`
+5. Configure that exact URL in the school's Paystack dashboard for `charge.success`.
+6. Complete a test-mode transaction and verify the invoice balance and receipt before replacing the test secret with the school's own live secret.
 
-Provider credentials are encrypted by the LMS server with AES-256-GCM. They are never returned to the browser. A school cannot read or use another school's credentials.
+The server decrypts credentials using the existing Render secret `BARKALMO_LMS_SCHOOL_PAYMENT_VAULT_KEY`. Credentials are never returned to the browser. Each encryption envelope is bound to its school and payment-method IDs. The public app and API origins are read from `BARKALMO_PUBLIC_APP_URL` and `VITE_BARKALMO_API_URL`; both must use HTTPS.
 
-## Configure manual collection methods
+## Settlement and duplicate protection
 
-Schools can add their own:
-- M-Pesa Paybill or Till
-- Bank transfer
-- Cash
-- Cheque
-- Other locally accepted methods
+- Checkout initialization creates a pending record; it does not reduce the invoice balance.
+- Both the signed Paystack webhook and the authenticated verification endpoint re-verify the transaction with Paystack before settlement.
+- Settlement checks the exact school, payment, provider reference, amount and currency.
+- The database settlement function locks the payment and invoice, prevents overpayment and is idempotent for repeated callbacks.
+- Provider references and school references have unique indexes.
+- A receipt is available only after the database confirms the payment.
+- Manual M-Pesa Paybill/Till, bank, cash and cheque payments are recorded by an authorized bursar against an invoice and settled atomically with an audit event.
 
-For these methods, store the account name, Paybill/Till/bank reference and payment instructions. The school's bursar or authorized administrator records the receipt against the correct invoice, including the M-Pesa/bank/receipt reference. The invoice balance is then updated by the same atomic settlement routine.
+Direct Safaricom Daraja STK Push is not part of this implementation. M-Pesa Paybill/Till is supported as a manual collection and reconciliation method until a school-specific Daraja integration is added and tested.
 
-M-Pesa Paybill/Till is currently supported as a manual reconciliation method. Direct Safaricom Daraja STK Push is not included in this release.
+## Existing school records and migration safety
 
-## Payment controls and safety
+The central LMS schema was checked before this change. At that check, the central tenant tables contained zero schools, students, staff, invoices and payment records. This does **not** prove that the older standalone LMS database is empty.
 
-- Payment methods, invoices and payment records are always filtered by the authenticated school ID.
-- Paystack initialization requires the payer email to match the guardian email on the school's student record.
-- Verification checks the provider response, amount, currency, school ID and payment ID before settlement.
-- The webhook signature is checked against the secret key configured for that specific school.
-- Invoice settlement locks the invoice and payment rows, prevents duplicate settlement and rejects overpayments.
-- The legacy global `/api/pay/init`, `/api/pay/verify` and `/api/paystack/webhook` endpoints return HTTP 410. They must not be re-enabled.
+Do not delete, disable or overwrite the legacy LMS database or its school-payment service as part of this release. Before moving any existing schools, reconcile source and target school IDs, central account links, students, staff, fee structures, invoices, payment references, paid balances and receipt history. Import in an idempotent, auditable process, preserve source identifiers and take a backup first. Never recreate a paid invoice as unpaid or settle a legacy payment a second time.
 
-## Deployment prerequisites
+## Production activation gates
 
-Before deploying this branch, set `SCHOOL_PAYMENT_ENCRYPTION_KEY` directly in the LMS Render service environment to a cryptographically random 32-byte key (64 hexadecimal characters). Do not paste this key into chat or commit it to GitHub. Keep the key stable and backed up securely; changing it without re-encrypting stored credentials will make existing provider credentials unreadable.
-
-Also confirm `APP_URL` points to the deployed LMS origin so Paystack can return to the correct school payment verification page.
-
-This branch is not production-ready until CI, tenant-isolation tests, and an end-to-end Paystack test using a school's own test account have passed.
+Live collection is available only for an active school that has configured its own payment method and credentials. Each school must complete a successful test-mode payment and webhook/verification acceptance test before its live secret is enabled. No school's live credentials or transactions are configured by this code change itself.
