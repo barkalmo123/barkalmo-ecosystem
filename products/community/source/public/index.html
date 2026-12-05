@@ -713,7 +713,7 @@ playAuthEntrance();
 $('auth')?.addEventListener('pointerdown', () => { authUserInteracted = true; }, { once: true });
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k.flat().filter(x => x != null)); return e; };
 let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
-window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); } });
+window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); if (cur) loadGroupMessages(cur.id).catch(error => toast(error.message)); } });
 const isAdmin = () => ['admin', 'superadmin'].includes(me?.role);
 const sup = () => me?.role === 'superadmin';
 const can = p => sup() || (me?.role === 'admin' && (me.perms || []).includes(p));   // rights given by the super admin
@@ -944,6 +944,7 @@ if (q.has('reset')) location.replace(accountCentreUrl());
 const VIEWS = ['vAnn', 'vAnnouncement', 'vGroups', 'vSet', 'vDash'];
 function closeNav() { $('nav').classList.remove('open'); $('navTog').setAttribute('aria-expanded', 'false'); }
 function view(v) {
+  if (centralMode && !['vGroups','vSet'].includes(v)) v = 'vGroups';
   const e = $(v), was = !e.classList.contains('hidden');
   VIEWS.forEach(x => $(x).classList.toggle('hidden', x !== v));
   document.querySelectorAll('.links button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -960,8 +961,8 @@ function remixNavWave() {
 remixNavWave();
 setInterval(remixNavWave, 7200);
 document.querySelectorAll('.links button').forEach(b => b.onclick = () => view(b.dataset.v));
-$('brand').onclick = () => view('vAnn');
-$('announcementBack').onclick = () => view('vAnn');
+$('brand').onclick = () => view(centralMode ? 'vGroups' : 'vAnn');
+$('announcementBack').onclick = () => view(centralMode ? 'vGroups' : 'vAnn');
 $('navTog').onclick = () => { const o = $('nav').classList.toggle('open'); $('navTog').setAttribute('aria-expanded', String(o)); };
 $('stage').addEventListener('click', closeNav);
 $('back').onclick = () => $('gwrap').classList.remove('chat-open');
@@ -1075,7 +1076,7 @@ function renderGroupList() {
   const term = ($('groupSearch')?.value || '').trim().toLowerCase();
   const rows = groups.filter(g => !term || (g.name + ' ' + (g.description || '')).toLowerCase().includes(term));
   $('groups').replaceChildren(...(rows.length ? rows.map(g => el('div', { className: 'g' + (cur && String(cur.id) === String(g.id) ? ' on' : ''), onclick: () => openGroup(g) },
-    el('span', {}, el('strong', {}, g.name), g.description ? el('small', {}, g.description.slice(0, 90)) : null), el('small', {}, g.ai_assistant ? 'Private AI chat' : (g.is_public ? 'Public' : (!isOnline() ? 'Saved' : (g.joined ? 'Joined' : 'Private')))))) : [el('div', { className:'chat-empty-state' }, el('strong', {}, term ? 'No matching groups' : 'No groups to show yet'), el('p', {}, term ? 'Try another search term.' : 'When an administrator creates a group or grants you access, it will appear here.'), can('groups') ? el('button', { className:'primary', onclick: () => createGroup($('newG')).catch(() => {}) }, 'Create a group') : null)]));
+    el('span', {}, el('strong', {}, g.name), g.description ? el('small', {}, g.description.slice(0, 90)) : null), el('small', {}, g.ai_assistant ? 'Private AI chat' : (g.is_public ? 'Public' : (!isOnline() ? 'Saved' : (g.joined ? 'Joined' : 'Private')))))) : [el('div', { className:'chat-empty-state' }, el('strong', {}, term ? 'No matching groups' : 'No groups to show yet'), el('p', {}, term ? 'Try another search term.' : 'When an administrator creates a group or grants you access, it will appear here.'), can('groups') && !centralMode ? el('button', { className:'primary', onclick: () => createGroup($('newG')).catch(() => {}) }, 'Create a group') : null)]));
 }
 $('groupSearch')?.addEventListener('input', renderGroupList);
 async function loadGroups() {
@@ -1110,7 +1111,7 @@ async function openGroup(g) {
   if (isOnline()) {
     try {
       await loadGroupMessages(g.id);
-      $('cstate').textContent = 'Central API · live refresh pending';
+      $('cstate').textContent = 'Central API · refresh on reconnect or reopen';
       loadGroups();
     } catch (e) {
       console.error('[chat history]', e);
