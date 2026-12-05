@@ -730,20 +730,20 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   else if (method === 'GET' && url === '/api/dm') centralPath = '/api/community/dm/conversations';
   else if (method === 'GET' && url === '/api/announcements') centralPath = '/api/community/announcements';
   else if (method === 'GET') {
-    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
-    const members = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/members$/);
-    const groupFiles = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/files$/);
-    const direct = url.match(/^\\/api\\/dm\\/([1-9][0-9]*)\\/messages$/);
-    const sharedFile = url.match(/^\\/api\\/files\\/([A-Za-z0-9_-]{1,128})(\\?inline=1)?$/);
+    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
+    const groupFiles = url.match(/^\/api\/groups\/([1-9][0-9]*)\/files$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
+    const sharedFile = url.match(/^\/api\/files\/([A-Za-z0-9_-]{1,128})(\\?inline=1)?$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
     else if (groupFiles) centralPath = '/api/community/files?groupId=' + encodeURIComponent(groupFiles[1]);
     else if (direct) centralPath = '/api/community/dm/messages?userId=' + encodeURIComponent(direct[1]);
     else if (sharedFile) centralPath = '/api/community/files/' + encodeURIComponent(sharedFile[1]) + (sharedFile[2] || '');
   } else if (method === 'POST') {
-    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
-    const upload = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/files\\?name=([^&]+)$/);
-    const direct = url.match(/^\\/api\\/dm\\/([1-9][0-9]*)\\/messages$/);
+    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const upload = url.match(/^\/api\/groups\/([1-9][0-9]*)\/files\\?name=([^&]+)$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
     if (messages) {
       centralPath = '/api/community/messages';
       centralMethod = 'POST';
@@ -767,8 +767,8 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
       centralBody = { title: body?.title, body: body?.body };
     }
   } else if (method === 'DELETE') {
-    const announcement = url.match(/^\\/api\\/announcements\\/([1-9][0-9]*)$/);
-    const sharedFile = url.match(/^\\/api\\/files\\/([A-Za-z0-9_-]{1,128})$/);
+    const announcement = url.match(/^\/api\/announcements\/([1-9][0-9]*)$/);
+    const sharedFile = url.match(/^\/api\/files\/([A-Za-z0-9_-]{1,128})$/);
     if (announcement) { centralPath = '/api/community/announcements/' + announcement[1]; centralMethod = 'DELETE'; }
     else if (sharedFile) { centralPath = '/api/community/files/' + sharedFile[1]; centralMethod = 'DELETE'; }
   }
