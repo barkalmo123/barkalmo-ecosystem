@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmployeeExitService} from "../src/hr/employee-exit.js";
-function setup({failRevoke=false,productAccess=true,permissions=["hr:employee-exit:request","hr:employee-exit:approve","hr:employee-exit:clearance","hr:employee-exit:process"]}={}){
+function setup({failRevoke=false,productAccess=true,blockRootAdmin=false,permissions=["hr:employee-exit:request","hr:employee-exit:approve","hr:employee-exit:clearance","hr:employee-exit:process"]}={}){
  const cases=new Map(),employees=new Map([["e1",{id:"e1",status:"active",version:1,departmentId:"ops",jobTitle:"Analyst"}]]),audits=[],revocations=[];
  const exitRepository={
   async create({exitCase}){const c={...exitCase,id:"x1"};cases.set(c.id,c);return c;},
@@ -13,7 +13,7 @@ function setup({failRevoke=false,productAccess=true,permissions=["hr:employee-ex
   async get({employeeId}){return employees.get(employeeId)||null;},
   async updateLifecycle({employeeId,expectedVersion,patch}){const e=employees.get(employeeId);if(!e||e.version!==expectedVersion)return null;const n={...e,...patch,version:e.version+1};employees.set(employeeId,n);return n;}
  };
- const service=createEmployeeExitService({exitRepository,employeeRepository,authorization:async({permission})=>permissions.includes(permission),audit:async x=>audits.push(x),identityRevocationAdapter:{async revokeAllSessions(x){revocations.push(x);if(failRevoke)throw Object.assign(new Error("offline"),{code:"TEMPORARY"});}},productAccessAdapter:productAccess?{async revokeEmployeeMemberships(){}}:null,clock:()=>new Date("2026-12-01T00:00:00Z")});
+ const service=createEmployeeExitService({exitRepository,employeeRepository,authorization:async({permission})=>permissions.includes(permission),audit:async x=>audits.push(x),identityRevocationAdapter:{async assertExitEligible(){if(blockRootAdmin)throw Object.assign(new Error("root handoff required"),{code:"ROOT_ADMIN_HANDOFF_REQUIRED"});},async revokeAllSessions(x){revocations.push(x);if(failRevoke)throw Object.assign(new Error("offline"),{code:"TEMPORARY"});}},productAccessAdapter:productAccess?{async revokeEmployeeMemberships(){}}:null,clock:()=>new Date("2026-12-01T00:00:00Z")});
  return {service,cases,employees,audits,revocations};
 }
 const actor={accountId:"hr1"};
@@ -30,4 +30,13 @@ test("exit cannot report access revocation complete without product membership r
  c=await s.service.recordFinalPayrollReview({actor,exitCaseId:c.id,status:"not_due",reason:"No final payment due",expectedVersion:c.version});
  const done=await s.service.processEffectiveExit({actor,exitCaseId:c.id,expectedVersion:c.version});
  assert.equal(done.revocation.status,"retry_required");
+});
+
+test("Super Admin handoff blocks employee exit before employment status changes",async()=>{
+ const s=setup({blockRootAdmin:true});let c=await approvedCase(s);
+ for(const key of ["handover","outstanding_leave_review","final_payroll_review"])c=await s.service.updateClearance({actor,exitCaseId:c.id,itemKey:key,status:"complete",reason:"Checked",expectedVersion:c.version});
+ c=await s.service.recordFinalPayrollReview({actor,exitCaseId:c.id,status:"not_due",reason:"No final payment due",expectedVersion:c.version});
+ await assert.rejects(()=>s.service.processEffectiveExit({actor,exitCaseId:c.id,expectedVersion:c.version}),error=>error.code==="ROOT_ADMIN_HANDOFF_REQUIRED");
+ assert.equal(s.employees.get("e1").status,"active");
+ assert.equal(s.cases.get(c.id).status,"approved");
 });
