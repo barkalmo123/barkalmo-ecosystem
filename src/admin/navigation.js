@@ -45,10 +45,11 @@ export const ADMIN_MODULES=Object.freeze(MODULES.filter(module=>
  module.routeIds.every(id=>routeById.get(id).authenticationRequired)
 ).map(module=>Object.freeze({...module,routeIds:Object.freeze([...module.routeIds])})));
 
-export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES){
+export function buildAdminNavigation(permissions=[],modules=ADMIN_MODULES,{includeControlCentre=false}={}){
  const granted=new Set(Array.isArray(permissions)?permissions.filter(value=>typeof value==="string"):[]);
  const groups=[];
  for(const module of modules){
+  if(module.id==="overview"&&!includeControlCentre)continue;
   if(!granted.has(module.permission))continue;
   const routes=module.routeIds.map(id=>routeById.get(id)).filter(Boolean);
   if(routes.length!==module.routeIds.length)continue;
