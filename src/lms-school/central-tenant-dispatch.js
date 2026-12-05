@@ -40,7 +40,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
    (s.ecosystem_account_id is not null and exists(select 1 from identity_private.accounts a where a.id=s.ecosystem_account_id and a.status='active') and exists(select 1 from lms_school_private.school_memberships m where m.school_id=s.id and m.user_id=s.ecosystem_account_id and m.role='owner' and m.status='active')) as owner_ready,
    (select count(*)::int from lms_school_private.school_memberships m where m.school_id=s.id and m.status='active' and m.role in ('school_admin','principal','registrar')) as authorised_admin_count,
    (select count(*)::int from lms_school_private.school_academic_years y where y.school_id=s.id) as academic_year_count,
-   (select count(*)::int from lms_school_private.school_terms t where t.school_id=s.id) as term_count,
+   (select count(*)::int from lms_school_private.school_terms t join lms_school_private.school_academic_years y on y.id=t.academic_year_id and y.school_id=t.school_id where t.school_id=s.id) as term_count,
    (select count(*)::int from lms_school_private.school_classes c where c.school_id=s.id and c.active=true) as class_count,
    (select count(*)::int from lms_school_private.school_subjects u where u.school_id=s.id and u.active=true) as subject_count,
    (s.management_agreement_reference is not null and length(trim(s.management_agreement_reference))>=4 and s.management_agreement_reviewed_by is not null and s.management_agreement_reviewed_at is not null) as agreement_ready,
@@ -53,7 +53,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
    academic_setup:{ready:Number(row.academic_year_count)>0&&Number(row.term_count)>0&&Number(row.class_count)>0&&Number(row.subject_count)>0,label:"Academic year, term, class and subject setup"},
    management_agreement:{ready:row.agreement_ready===true,label:"Signed management agreement reference reviewed by Super Admin"},
    entitlement:{ready:row.entitlement_ready===true,label:"Active subscription or approved complimentary entitlement"},
-   superadmin_activation:{ready:row.status==="pending"&&[row.identity_ready===true,row.owner_ready===true,Number(row.authorised_admin_count)>0,Number(row.academic_year_count)>0,Number(row.term_count)>0,Number(row.class_count)>0,Number(row.subject_count)>0,row.agreement_ready===true,row.entitlement_ready===true].every(Boolean),label:"Separate final Super Admin activation"}
+   superadmin_activation:{ready:row.status==="active",label:"Separate final Super Admin activation decision"}
   };
   const readyToActivate=Object.entries(checks).filter(([key])=>key!=="superadmin_activation").every(([,value])=>value.ready);
   return {...row,authorised_admin_count:Number(row.authorised_admin_count),academic_year_count:Number(row.academic_year_count),term_count:Number(row.term_count),class_count:Number(row.class_count),subject_count:Number(row.subject_count),checks,ready_to_activate:readyToActivate&&row.status==="pending"};
