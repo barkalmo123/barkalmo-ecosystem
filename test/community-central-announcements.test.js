@@ -40,7 +40,7 @@ test("announcement service allows members to read but requires announce permissi
   await assert.rejects(service.deleteAnnouncement(p,{id:1}),e=>e.status===403&&e.code==="COMMUNITY_PERMISSION_REQUIRED");
   const elevated={...p,role:admin.role,permissions:admin.permissions};
   const created=await service.createAnnouncement(elevated,{title:"  News  ",body:"  Update  "});
-  assert.equal(created.title,"  News  ");
+  assert.equal(created.title,"News");
   await service.deleteAnnouncement(elevated,{id:"2"});
   assert.deepEqual(calls,[["read",100],["create",{communityUserId:"7",title:"News",body:"Update"}],["delete",{communityUserId:"7",announcementId:"2"}]]);
   await assert.rejects(service.createAnnouncement(elevated,{title:"",body:""}),e=>e.status===400);
