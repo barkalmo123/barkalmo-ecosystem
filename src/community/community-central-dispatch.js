@@ -3,8 +3,9 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const bodyOf=req=>{try{const value=JSON.parse(new TextDecoder().decode(req.body||new Uint8Array()));return value&&typeof value==="object"&&!Array.isArray(value)?value:null;}catch{return null;}};
 const safeError=(error)=>({status:Number.isInteger(error?.status)?error.status:503,code:typeof error?.code==="string"?error.code:"COMMUNITY_OPERATION_UNAVAILABLE"});
 const queryOf=req=>new URLSearchParams(req.search||"");
+const profilePayload=p=>({communityUserId:p.communityUserId,id:p.communityUserId,username:p.username,displayName:p.displayName,bio:p.bio,email:p.email,phone:p.phone,aiAutoReply:p.aiAutoReply,role:p.role,permissions:p.permissions,perms:p.permissions});
 
-/** Central Community session, explicit profile linking and read-only workspace APIs. */
+/** Central Community session, verified profile linking, reads and narrowly-scoped writes. */
 export function createCommunityCentralDispatcher({authorization}={}) {
   if(!authorization||typeof authorization.resolvePrincipal!=="function"||typeof authorization.linkProfile!=="function") {
     throw new TypeError("Community central authorization, read and linking services are required.");
@@ -12,15 +13,17 @@ export function createCommunityCentralDispatcher({authorization}={}) {
   return async function dispatch(route,req) {
     const contracts={
       "community-central-session":["GET","/api/community/me"],
+      "community-profile-update":["PATCH","/api/community/me"],
       "community-central-link":["POST","/api/community/link"],
       "community-groups-read":["GET","/api/community/groups"],
       "community-messages-read":["GET","/api/community/messages"],
+      "community-message-create":["POST","/api/community/messages"],
       "community-members-read":["GET","/api/community/members"]
     };
     const contract=contracts[route?.id];
     if(contract&&(req.method!==contract[0]||req.pathname!==contract[1])) return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
     if(route?.id==="community-central-session"&&req.method==="GET"&&req.pathname==="/api/community/me"){
-      try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:{communityUserId:p.communityUserId,id:p.communityUserId,username:p.username,displayName:p.displayName,bio:p.bio,email:p.email,phone:p.phone,aiAutoReply:p.aiAutoReply,role:p.role,permissions:p.permissions,perms:p.permissions}});}
+      try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:profilePayload(p)});}
       catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===409?"This Barkalmo account needs an explicit Community profile link.":e.status===401?"A verified Barkalmo account session is required.":e.status===403?"You do not have access to this Community profile.":"Community is temporarily unavailable."}});}
     }
     if(route?.id==="community-central-link"&&req.method==="POST"&&req.pathname==="/api/community/link"){
@@ -30,24 +33,40 @@ export function createCommunityCentralDispatcher({authorization}={}) {
     }
     try{
       const principal=await authorization.resolvePrincipal(req.identity);
+      if(route?.id==="community-profile-update"&&req.method==="PATCH"&&req.pathname==="/api/community/me"){
+        const body=bodyOf(req);if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid profile JSON object is required."}});
+        if(typeof authorization.updateOwnProfile!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Profile editing is not available yet."}});
+        const updated=await authorization.updateOwnProfile(principal,body);
+        return reply(200,{data:profilePayload(updated)});
+      }
       if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") {
         if(typeof authorization.listGroups!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listGroups(principal));
       }
       if(route?.id==="community-messages-read"&&req.method==="GET"&&req.pathname==="/api/community/messages"){
         const query=queryOf(req),groupId=query.get("groupId");
-        if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+        if(!groupId||! /^[1-9][0-9]*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
         const requested=Number(query.get("limit")||50),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):50;
         if(typeof authorization.listMessages!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listMessages(principal,groupId,limit));
       }
+      if(route?.id==="community-message-create"&&req.method==="POST"&&req.pathname==="/api/community/messages"){
+        const body=bodyOf(req);if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid message JSON object is required."}});
+        if(typeof authorization.sendMessage!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Message sending is not available yet."}});
+        const message=await authorization.sendMessage(principal,body);
+        return reply(201,{data:{ok:true,message}});
+      }
       if(route?.id==="community-members-read"&&req.method==="GET"&&req.pathname==="/api/community/members"){
         const groupId=queryOf(req).get("groupId");
-        if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+        if(!groupId||! /^[1-9][0-9]*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
         if(typeof authorization.listGroupMembers!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listGroupMembers(principal,groupId));
       }
-    }catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable."}});}
+    }catch(error){
+      const e=safeError(error);
+      const message=e.status===400||e.status===404?error.message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable.";
+      return reply(e.status,{error:{code:e.code,message}});
+    }
     return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
   };
 }

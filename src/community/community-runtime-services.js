@@ -98,6 +98,8 @@ export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
     listGroups: authorization.listGroups,
     listMessages: authorization.listMessages,
     listGroupMembers: authorization.listGroupMembers,
+    sendMessage: authorization.sendMessage,
+    updateOwnProfile: authorization.updateOwnProfile,
     linkProfile
   });
 }
