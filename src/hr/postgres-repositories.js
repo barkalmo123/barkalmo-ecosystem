@@ -96,7 +96,7 @@ export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()
   async transferDepartment({employeeId,departmentId,positionId,managerEmployeeId,expectedVersion,reason,updatedAt,updatedBy}){
    const q=await pool.query(`update hr_private.employees set department_id=$3::uuid,
     position_id=$4::uuid,manager_employee_id=$5::uuid,
-    job_title=coalesce((select title from hr_private.positions where id=$4::uuid),job_title),
+    job_title=coalesce((select payload->>'title' from hr_private.domain_records where domain_key='workforce_position' and record_id=$4::uuid),job_title),
     department_transfer_reason=$6,department_transferred_at=$7::timestamptz,
     department_transferred_by=$8,updated_at=$7::timestamptz,updated_by=$8,version=version+1
     where id=$1::uuid and version=$2 returning *`,
