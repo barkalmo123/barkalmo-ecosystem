@@ -569,6 +569,10 @@ app.get('/api/groups/:id/members', auth, h(async (req, res) => {
   const gid = +req.params.id; if (!(await isMember(gid, req.user.id))) return res.status(403).json({ error: 'Join the group first.' });
   res.json(await q(`SELECT u.id,u.username,u.display_name,u.role FROM users u WHERE EXISTS(SELECT 1 FROM members m WHERE m.group_id=$1 AND m.user_id=u.id) OR EXISTS(SELECT 1 FROM chat_groups g WHERE g.id=$1 AND g.is_public=true) ORDER BY u.username`,[gid]));
 }));
+// Legacy standalone file endpoints are retired: the unified Community UI must use the central Barkalmo session and private Ecosystem storage.
+app.all(['/api/groups/:id/files', '/api/files/:fid'], auth, (req, res) =>
+  res.status(410).json({ error: 'Community file sharing is now available through the central Barkalmo Ecosystem API.' })
+);
 app.get('/api/groups/:id/files', auth, h(async (req, res) => {
   const gid = +req.params.id; if (!(await isMember(gid, req.user.id))) return res.status(403).json({ error: 'Join the group first.' });
   res.json(await q('SELECT f.id AS fid, f.name, f.size, f.ts, u.username FROM files f LEFT JOIN users u ON u.id=f.uploaded_by WHERE f.group_id=$1 ORDER BY f.ts DESC NULLS LAST', [gid]));
