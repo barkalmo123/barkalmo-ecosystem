@@ -114,8 +114,14 @@ export default defineConfig({
         "admin-ride-drivers.html",
         "admin-ride-operations.html",
         "studio.html",
-        "services/hybrid-cyber/index.html"
-      ]
+        "services/hybrid-cyber/index.html",
+        "src/auth/supabase-browser.js"
+      ],
+      output: {
+        entryFileNames: chunk => chunk.name === "supabase-browser"
+          ? "community/barkalmo-auth-bridge.js"
+          : "assets/[name]-[hash].js"
+      }
     }
   }
 });
