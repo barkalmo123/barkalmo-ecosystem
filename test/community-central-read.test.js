@@ -63,14 +63,15 @@ test("authorization denial is returned without exposing group messages",async()=
 
 test("PostgreSQL repository uses only existing Community records and never returns password/token fields",async()=>{
   const calls=[];
-  const pool={query:async(sql,params)=>{calls.push({sql,params});return {rows:[{id:2,name:"Group",member_count:4}],rowCount:1};}};
+  const pool={query:async(sql,params)=>{calls.push({sql,params});return {rows:sql.includes("community.messages")?[{id:11,ts:"1700000000000"}]:[{id:2,name:"Group",member_count:4}],rowCount:1};}};
   const repository=createCommunityAuthorizationRepository({pool});
   const groups=await repository.listGroups("7");
   assert.equal(groups[0].name,"Group");
   assert.match(calls[0].sql,/community\.chat_groups/);
   assert.match(calls[0].sql,/community\.members/);
   assert.doesNotMatch(calls[0].sql,/pass|token|reset_hash/i);
-  await repository.listMessages("2",50);
+  const messages=await repository.listMessages("2",50);
+  assert.equal(messages[0].ts,1700000000000);
   assert.match(calls[1].sql,/community\.messages/);
   assert.match(calls[1].sql,/ORDER BY m\.ts DESC/);
   assert.equal(calls[1].params[1],50);
