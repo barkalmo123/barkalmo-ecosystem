@@ -31,10 +31,13 @@ function render(){
   date.type="date";date.required=true;reason.placeholder="Reason for change";reason.required=true;save.type="submit";
   statusForm.append(next,date,reason,save);
   statusForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!next.value)return;save.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/employment-status",{method:"PATCH",body:{status:next.value,effectiveAt:date.value,reason:reason.value,expectedVersion:e.version}});await refresh();message("Employment status updated and audit recorded.");}catch(err){message(err.message||"Could not update employment status.",true);}finally{save.disabled=false;}});
-  const transferForm=node("form",undefined,"inline-form"),target=node("select"),transferReason=node("input"),move=node("button","Transfer");
-  fillDepartmentSelect(target);target.value=e.departmentId;transferReason.placeholder="Transfer reason";transferReason.required=true;move.type="submit";
-  transferForm.append(target,transferReason,move);
-  transferForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!target.value||target.value===e.departmentId)return;move.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/department",{method:"PATCH",body:{departmentId:target.value,reason:transferReason.value,expectedVersion:e.version}});await refresh();message("Department transfer saved and audit recorded.");}catch(err){message(err.message||"Could not transfer employee.",true);}finally{move.disabled=false;}});
+  const transferForm=node("form",undefined,"inline-form"),target=node("select"),targetPosition=node("select"),targetManager=node("select"),transferReason=node("input"),move=node("button","Transfer employee");
+  fillDepartmentSelect(target);target.value=e.departmentId;fillPositionSelect(targetPosition,e.departmentId,e.positionId||"");
+  const fillManagers=()=>{targetManager.replaceChildren(option("","No reporting manager"));for(const candidate of employees.filter(x=>x.id!==e.id&&x.status==="active"&&x.departmentId===target.value))targetManager.append(option(candidate.id,candidate.displayName+" · "+candidate.jobTitle));if(e.managerEmployeeId&&employees.some(x=>x.id===e.managerEmployeeId&&x.departmentId===target.value))targetManager.value=e.managerEmployeeId;};
+  fillManagers();target.addEventListener("change",()=>{fillPositionSelect(targetPosition,target.value);fillManagers();});
+  transferReason.placeholder="Reason for transfer";transferReason.required=true;move.type="submit";
+  transferForm.append(target,targetPosition,targetManager,transferReason,move);
+  transferForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!target.value||!targetPosition.value)return;move.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/department",{method:"PATCH",body:{departmentId:target.value,positionId:targetPosition.value,managerEmployeeId:targetManager.value||null,reason:transferReason.value,expectedVersion:e.version}});await refresh();message("Department, approved position and reporting manager updated with an audit record.");}catch(err){message(err.message||"Could not transfer employee.",true);}finally{move.disabled=false;}});
   const accountStatus=node("p",e.accountId?"Login account linked":"No login account linked","muted");
   if(!e.accountId){
    const linkForm=node("form",undefined,"inline-form"),email=node("input"),find=node("button","Find account"),accountSelect=node("select"),linkReason=node("input"),linkButton=node("button","Link employee account");
