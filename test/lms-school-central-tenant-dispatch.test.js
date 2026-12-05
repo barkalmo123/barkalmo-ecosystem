@@ -128,8 +128,8 @@ test("tenant payment method management denies teacher membership and pending sch
 test("tenant payment API rejects provider secrets rather than storing plaintext",async()=>{
  const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
  const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"online_provider",display_name:"Online",account_reference:"",credentials:{secret:"do-not-store"}}));
- assert.equal(response.status,400);
- assert.match(await response.text(),/PAYMENT_CREDENTIALS_REQUIRE_VAULT/);
+ assert.equal(response.status,503);
+ assert.match(await response.text(),/PAYMENT_CREDENTIAL_VAULT_UNAVAILABLE/);
  assert.equal(x.calls.some(c=>c.sql?.startsWith("insert into lms_school_private.school_payment_methods")),false);
 });
 test("tenant payment method updates and disables always constrain both school and method identifiers",async()=>{
@@ -145,4 +145,21 @@ test("central gateway recognizes nested tenant payment-method routes",()=>{
  const routes=fs.readFileSync("src/gateway/lms-school-tenant-routes.js","utf8");
  assert.match(paths,/payment-methods/);
  assert.match(routes,/methods:\["GET","POST","PATCH","DELETE"\]/);
+});
+
+test("school activation requires a Super Admin role and dashboard capability",async()=>{
+ const calls=[];
+ const pool={
+  async query(){return{rows:[]};},
+  async connect(){return{async query(sql,args){calls.push({sql,args});if(sql.startsWith("select id,status"))return{rows:[{id:SCHOOL,status:"pending"}]};if(sql.startsWith("update lms_school_private.schools"))return{rows:[{id:SCHOOL,name:"Sample School",status:"active"}]};return{rows:[]};},release(){}};}
+ };
+ const denied=createLmsSchoolTenantDispatch({pool,resolveAccess:async()=>({roles:[{key:"hr-manager"}],capabilities:["admin:dashboard:read"]})});
+ const deniedResponse=await denied(route,req("PATCH",`/api/lms/schools/${SCHOOL}/activation`,{status:"active",reason:"Approved after review"}));
+ assert.equal(deniedResponse.status,403);
+ assert.equal(calls.length,0);
+ const allowed=createLmsSchoolTenantDispatch({pool,resolveAccess:async()=>({roles:[{key:"super-admin"}],capabilities:["admin:dashboard:read"]})});
+ const response=await allowed(route,req("PATCH",`/api/lms/schools/${SCHOOL}/activation`,{status:"active",reason:"Approved after review"}));
+ assert.equal(response.status,200);
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args[2]==="school.active"));
+ assert.ok(calls.some(c=>c.sql==="commit"));
 });
