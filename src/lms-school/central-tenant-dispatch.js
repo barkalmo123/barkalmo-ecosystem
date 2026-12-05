@@ -2,7 +2,7 @@ import {randomUUID} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;\nconst ACCOUNT_ID=/^[A-Za-z0-9._:-]{3,128}$/;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const text=value=>typeof value==="string"?value.trim():"";
 const slugify=value=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"school";
@@ -11,7 +11,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID}={}){
  return async function dispatch(route,req){
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
-  if(!UUID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
+  if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
   const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?$/.exec(path);
   if(!match)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match[1]||null;
