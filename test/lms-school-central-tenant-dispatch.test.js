@@ -52,6 +52,7 @@ test("central schema absence fails closed with a safe readiness response",async(
 });
 
 import fs from "node:fs";
+import {createHmac} from "node:crypto";
 test("central LMS tenant API is registered, dispatched and served through the same-origin gateway",()=>{
  const routes=fs.readFileSync("src/gateway/lms-school-tenant-routes.js","utf8");
  const ecosystem=fs.readFileSync("src/gateway/ecosystem-routes.js","utf8");
@@ -368,4 +369,86 @@ test("school attendance rejects invalid status and denies unauthorized school ro
 test("attendance endpoint is exposed only through the central same-origin API allowlist",()=>{
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
  assert.ok(paths.includes("attendance$/i.test(path)"));
+});
+
+const METHOD="66666666-6666-4666-8666-666666666666";
+const PAYMENT="77777777-7777-4777-8777-777777777777";
+const INVOICE="88888888-8888-4888-8888-888888888888";
+const SCHOOL_ORIGINS={VITE_BARKALMO_API_URL:"https://barkalmo-ecosystem-api.onrender.com",BARKALMO_PUBLIC_APP_URL:"https://ecosystem.barkalmo.co.ke"};
+const paystackVault={open:()=>JSON.stringify({provider:"paystack",secret_key:"sk_test_school_secret"})};
+const responseJson=(data,status=200)=>({ok:status>=200&&status<300,status,json:async()=>data});
+
+test("school invoice creation validates active same-school student and writes audit transactionally",async()=>{
+ const calls=[];
+ const pool={
+  async query(sql,args){calls.push({scope:"pool",sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",role:"bursar"}]};if(sql.includes("school_students"))return{rows:[{id:"33333333-3333-4333-8333-333333333333",status:"active"}]};return{rows:[]};},
+  async connect(){return{async query(sql,args){calls.push({scope:"tx",sql,args});if(sql.startsWith("insert into lms_school_private.school_invoices"))return{rows:[{id:INVOICE,invoice_number:"INV-2026-01",amount:"1250.00",balance:"1250.00"}]};return{rows:[]};},release(){calls.push({scope:"release"});}};}
+ };
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/invoices`,{student_id:"33333333-3333-4333-8333-333333333333",invoice_number:"INV-2026-01",amount:1250,currency:"KES"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.invoice.id,INVOICE);
+ assert.ok(calls.some(c=>c.sql.includes("'school.invoice.created'")));assert.ok(calls.some(c=>c.sql==="commit"));
+});
+
+test("school invoice API rejects cross-school or inactive students",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"active",role:"bursar"}]};if(sql.includes("school_students"))return{rows:[{id:"33333333-3333-4333-8333-333333333333",status:"inactive"}]};return{rows:[]};},async connect(){throw new Error("must not create invoice");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/invoices`,{student_id:"33333333-3333-4333-8333-333333333333",invoice_number:"INV-2026-02",amount:900}));
+ assert.equal(response.status,400);
+});
+
+test("manual school fee collection settles invoice atomically and audits the receipt",async()=>{
+ const calls=[];
+ const pool={
+  async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"active",role:"bursar"}]};return{rows:[]};},
+  async connect(){return{async query(sql,args){calls.push({sql,args});if(sql.startsWith("select * from lms_school_private.school_invoices"))return{rows:[{id:INVOICE,student_id:"33333333-3333-4333-8333-333333333333",amount:"1000.00",balance:"1000.00",currency:"KES",status:"unpaid"}]};if(sql.startsWith("select id,method_code,display_name,currency"))return{rows:[{id:METHOD,method_code:"mpesa_till",display_name:"School Till",currency:"KES"}]};if(sql.startsWith("insert into lms_school_private.school_payment_records"))return{rows:[{id:PAYMENT,amount:"500.00",reference:"MPESA-123",status:"pending"}]};if(sql.includes("confirm_school_payment"))return{rows:[{result:{ok:true,already_confirmed:false,balance:500}}]};return{rows:[]};},release(){calls.push({sql:"release"});}};}
+ };
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payments`,{invoice_id:INVOICE,payment_method_id:METHOD,amount:500,reference:"MPESA-123"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.payment.status,"paid");
+ assert.ok(calls.some(c=>c.sql==="begin"));assert.ok(calls.some(c=>c.sql.includes("confirm_school_payment")));assert.ok(calls.some(c=>c.sql.includes("'school.payment.recorded'")));assert.ok(calls.some(c=>c.sql==="commit"));
+});
+
+test("online school payment initialization uses the school's encrypted Paystack credentials",async()=>{
+ const calls=[],fetchCalls=[];
+ const pool={
+  async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",role:"bursar"}]};if(sql.includes("school_invoices"))return{rows:[{id:INVOICE,student_id:"33333333-3333-4333-8333-333333333333",guardian_email:"guardian@example.org",balance:"900.00",currency:"KES",status:"unpaid"}]};if(sql.includes("school_payment_methods"))return{rows:[{id:METHOD,school_id:SCHOOL,method_code:"online_provider",enabled:true,credentials_ciphertext:"cipher",credentials_iv:"iv",credentials_tag:"tag",credentials_key_version:1,display_name:"School Paystack"}]};return{rows:[]};},
+  async connect(){return{async query(sql,args){calls.push({sql,args});if(sql.startsWith("insert into lms_school_private.school_payment_records"))return{rows:[{id:PAYMENT,amount:500,currency:"KES",reference:"LMS-ref",status:"pending"}]};return{rows:[]};},release(){}};}
+ };
+ const fetchImpl=async(url,options)=>{fetchCalls.push({url,options});return responseJson({status:true,data:{authorization_url:"https://checkout.paystack.com/example",reference:"provider-ref",access_code:"access"}});};
+ const dispatch=createLmsSchoolTenantDispatch({pool,credentialVault:paystackVault,env:SCHOOL_ORIGINS,fetchImpl});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payments/initialize`,{invoice_id:INVOICE,payment_method_id:METHOD,payer_email:"guardian@example.org",amount:500}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.reference,"provider-ref");assert.equal(fetchCalls.length,1);
+ const requestBody=JSON.parse(fetchCalls[0].options.body);assert.equal(requestBody.amount,50000);assert.equal(requestBody.metadata.school_id,SCHOOL);assert.match(requestBody.metadata.webhook_url,/api\/webhooks\/lms-schools\/paystack/);
+ assert.ok(calls.some(c=>c.sql.includes("provider_reference=$3")));
+});
+
+test("online payment verification confirms provider amount, currency and school metadata before settlement",async()=>{
+ const calls=[];
+ const pool={
+  async query(sql){calls.push(sql);if(sql.includes("school_memberships"))return{rows:[{school_status:"active",role:"bursar"}]};if(sql.startsWith("select * from lms_school_private.school_payment_records"))return{rows:[{id:PAYMENT,school_id:SCHOOL,amount:"500.00",currency:"KES",status:"pending",provider_reference:"provider-ref",payment_method_id:METHOD}]};if(sql.startsWith("select * from lms_school_private.school_payment_methods"))return{rows:[{id:METHOD,school_id:SCHOOL,method_code:"online_provider",enabled:true,credentials_ciphertext:"cipher",credentials_iv:"iv",credentials_tag:"tag",credentials_key_version:1}]};return{rows:[]};},
+  async connect(){return{async query(sql,args){calls.push(sql);if(sql.includes("confirm_school_payment"))return{rows:[{result:{ok:true,already_confirmed:false}}]};return{rows:[]};},release(){}};}
+ };
+ const fetchImpl=async()=>responseJson({status:true,data:{status:"success",reference:"provider-ref",currency:"KES",amount:50000,metadata:{school_id:SCHOOL,payment_id:PAYMENT},channel:"card"}});
+ const dispatch=createLmsSchoolTenantDispatch({pool,credentialVault:paystackVault,fetchImpl});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payments/verify`,{payment_id:PAYMENT}));
+ assert.equal(response.status,200);assert.ok(calls.some(x=>String(x).includes("confirm_school_payment")));
+});
+
+test("public school Paystack webhook verifies signature and provider transaction before settlement",async()=>{
+ const raw=new TextEncoder().encode(JSON.stringify({event:"charge.success",data:{status:"success",reference:"provider-ref",currency:"KES",amount:50000,metadata:{school_id:SCHOOL,payment_id:PAYMENT}}}));
+ const signature=createHmac("sha512","sk_test_school_secret").update(raw).digest("hex"),calls=[];
+ const pool={
+  async query(sql){calls.push(sql);if(sql.includes("school_payment_methods"))return{rows:[{id:METHOD,school_id:SCHOOL,method_code:"online_provider",enabled:true,credentials_ciphertext:"cipher",credentials_iv:"iv",credentials_tag:"tag",credentials_key_version:1}]};if(sql.includes("school_payment_records"))return{rows:[{id:PAYMENT,amount:"500.00",currency:"KES",status:"pending"}]};return{rows:[]};},
+  async connect(){return{async query(sql){calls.push(sql);if(sql.includes("confirm_school_payment"))return{rows:[{result:{ok:true,already_confirmed:false}}]};return{rows:[]};},release(){}};}
+ };
+ const fetchImpl=async()=>responseJson({status:true,data:{status:"success",reference:"provider-ref",currency:"KES",amount:50000,metadata:{school_id:SCHOOL,payment_id:PAYMENT},channel:"card"}});
+ const dispatch=createLmsSchoolTenantDispatch({pool,credentialVault:paystackVault,fetchImpl});
+ const response=await dispatch({id:"lms-school-payment-webhook"},{method:"POST",pathname:`/api/webhooks/lms-schools/paystack/${SCHOOL}/${METHOD}`,body:raw,headers:new Headers({"x-paystack-signature":signature})});
+ assert.equal(response.status,200);assert.ok(calls.some(x=>String(x).includes("confirm_school_payment")));
+});
+
+test("central same-origin API allowlist exposes school invoices, payments and receipts",()=>{
+ const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
+ assert.ok(paths.includes("\\/(initialize|verify)"));assert.ok(paths.includes("\\/invoices"));assert.ok(paths.includes("\\/receipt"));
 });
