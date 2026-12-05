@@ -34,6 +34,10 @@ test("Community UI reads and writes only the central groups, messages and self-p
   assert.match(html, /\/api\/community\/dm\/conversations/);
   assert.match(html, /\/api\/community\/dm\/messages\?userId=/);
   assert.match(html, /\/api\/community\/announcements/);
+  assert.match(html, /\\/api\\/community\\/files\\?groupId=/);
+  assert.match(html, /centralRawBody = true/);
+  assert.match(html, /malware-scanned group file sharing/);
+  assert.match(html, /Files must be 8 MiB or smaller/);
   assert.match(html, /centralMethod = 'DELETE'/);
   assert.match(html, /vAnn/);
   assert.doesNotMatch(html, /announcements are still being migrated/);
