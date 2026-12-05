@@ -52,8 +52,10 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     },
     async sendMessage(principal, input = {}) {
       if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('A message object is required.', 'COMMUNITY_MESSAGE_INVALID');
       if (typeof repository.createMessage !== 'function') throw unavailable();
       const groupId = positiveId(input.groupId, 'group ID');
+      if (typeof input.body === 'string' && input.body.trim().length > 2000) throw invalid('Messages cannot exceed 2000 characters.', 'COMMUNITY_MESSAGE_TOO_LONG');
       const body = textField(input.body, 'Message', 2000);
       if (!body) throw invalid('Write a message before sending.', 'COMMUNITY_MESSAGE_EMPTY');
       const replyToId = input.replyToId == null || input.replyToId === '' ? null : positiveId(input.replyToId, 'reply message ID');
