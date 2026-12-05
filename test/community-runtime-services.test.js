@@ -57,7 +57,12 @@ test("resolves a Community principal through central verified identity and expli
     communityUserId: "12",
     username: "member12",
     role: "member",
-    permissions: []
+    permissions: [],
+    displayName: null,
+    bio: null,
+    email: null,
+    phone: null,
+    aiAutoReply: false
   });
   assert.equal(calls.length, 4);
   assert.ok(calls.every(call => !/^\s*(?:INSERT|UPDATE|DELETE|CREATE|ALTER)\b/i.test(call.sql)));
