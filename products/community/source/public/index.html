@@ -712,7 +712,7 @@ $('homeInstallApp')?.addEventListener('click', installCommunityApp);
 playAuthEntrance();
 $('auth')?.addEventListener('pointerdown', () => { authUserInteracted = true; }, { once: true });
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k.flat().filter(x => x != null)); return e; };
-let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
+let token = '', me = null, sock, groups = [], dmConversations = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
 window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); if (cur) loadGroupMessages(cur.id).catch(error => toast(error.message)); } });
 const isAdmin = () => ['admin', 'superadmin'].includes(me?.role);
 const sup = () => me?.role === 'superadmin';
@@ -727,13 +727,17 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   let centralPath = null, centralMethod = 'GET', centralBody;
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
+  else if (method === 'GET' && url === '/api/dm') centralPath = '/api/community/dm/conversations';
   else if (method === 'GET') {
     const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
     const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
+    else if (direct) centralPath = '/api/community/dm/messages?userId=' + encodeURIComponent(direct[1]);
   } else if (method === 'POST') {
     const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
     if (messages) {
       centralPath = '/api/community/messages';
       centralMethod = 'POST';
@@ -742,10 +746,14 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
       centralPath = '/api/community/me';
       centralMethod = 'PATCH';
       centralBody = { displayName: body?.display_name ?? body?.displayName ?? '', phone: body?.phone ?? '', bio: body?.bio ?? '' };
+    } else if (direct) {
+      centralPath = '/api/community/dm/messages';
+      centralMethod = 'POST';
+      centralBody = { userId: direct[1], body: body?.body };
     }
   }
   if (!centralPath) {
-    const error = new Error('This action is not yet available through the central Barkalmo API. Group, message and member reading, text posting and self-profile editing are available now.');
+    const error = new Error('This action is not yet available through the central Barkalmo API. Group and direct-message reading, text posting and self-profile editing are available now.');
     error.status = 501;
     throw error;
   }
