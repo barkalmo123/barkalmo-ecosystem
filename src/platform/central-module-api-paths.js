@@ -3,8 +3,10 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (moduleRoute?.kind !== "api" || typeof moduleRoute.targetPath !== "string") return false;
   const path = moduleRoute.targetPath, verb = String(method || "").toUpperCase();
   if (verb === "GET" && (path === "/api/public/careers/vacancies" || path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
+  if ([ "GET", "POST" ].includes(verb) && (path === "/api/lms/schools" || /^\/api\/lms\/schools\/[0-9a-f-]{36}$/i.test(path))) return true;
+  if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/payment-methods(?:\/[0-9a-f-]{36})?$/i.test(path)) return true;
+  if (verb === "PATCH" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/activation$/i.test(path)) return true;
   if ([ "GET", "POST" ].includes(verb) && (path === "/api/lms/schools" || /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}$/i.test(path))) return true;
-  if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && path.startsWith("/api/lms/schools/") && path.includes("/payment-methods")) return true;
   if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/payment-methods(?:\\/[0-9a-f-]{36})?$/i.test(path)) return true;
   if (verb === "PATCH" && path === "/api/community/me") return true;
   if (verb === "POST" && path === "/api/community/messages") return true;
