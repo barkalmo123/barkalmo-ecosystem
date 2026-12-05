@@ -58,9 +58,9 @@ test("central LMS tenant API is registered, dispatched and served through the sa
  const ecosystem=fs.readFileSync("src/gateway/ecosystem-routes.js","utf8");
  const adapters=fs.readFileSync("src/platform/adapters.js","utf8");
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
- assert.match(routes,/authenticationRequired:true/);
+ assert.match(routes,/authenticationRequired:true/);assert.match(routes,/lms-school-payment-webhook/);assert.match(routes,/authenticationRequired:false/);
  assert.match(ecosystem,/lmsSchoolTenantRoutes/);
- assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);
+ assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);assert.match(ecosystem,/"lms-school-payment-webhook":"lmsSchoolTenant"/);
  assert.match(adapters,/createLmsSchoolTenantDispatch/);
  assert.ok(paths.includes('path === "/api/lms/schools"'));
 });
