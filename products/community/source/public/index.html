@@ -724,25 +724,35 @@ const presetOf = p => Object.keys(PRESETS).find(k => PRESETS[k].length === (p ||
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hidden'), 4000); };
 const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   if (!isOnline()) throw new Error('You are offline. Community data needs an internet connection.');
-  let centralPath = null, centralMethod = 'GET', centralBody;
+  let centralPath = null, centralMethod = 'GET', centralBody, centralRawBody = false;
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
   else if (method === 'GET' && url === '/api/dm') centralPath = '/api/community/dm/conversations';
   else if (method === 'GET' && url === '/api/announcements') centralPath = '/api/community/announcements';
   else if (method === 'GET') {
-    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
-    const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
-    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
+    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
+    const members = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/members$/);
+    const groupFiles = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/files$/);
+    const direct = url.match(/^\\/api\\/dm\\/([1-9][0-9]*)\\/messages$/);
+    const sharedFile = url.match(/^\\/api\\/files\\/([A-Za-z0-9_-]{1,128})(\\?inline=1)?$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
+    else if (groupFiles) centralPath = '/api/community/files?groupId=' + encodeURIComponent(groupFiles[1]);
     else if (direct) centralPath = '/api/community/dm/messages?userId=' + encodeURIComponent(direct[1]);
+    else if (sharedFile) centralPath = '/api/community/files/' + encodeURIComponent(sharedFile[1]) + (sharedFile[2] || '');
   } else if (method === 'POST') {
-    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
-    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
+    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
+    const upload = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/files\\?name=([^&]+)$/);
+    const direct = url.match(/^\\/api\\/dm\\/([1-9][0-9]*)\\/messages$/);
     if (messages) {
       centralPath = '/api/community/messages';
       centralMethod = 'POST';
       centralBody = { groupId: messages[1], body: body?.body, replyToId: body?.replyToId ?? null };
+    } else if (upload) {
+      centralPath = '/api/community/files?groupId=' + encodeURIComponent(upload[1]) + '&name=' + encodeURIComponent(decodeURIComponent(upload[2]));
+      centralMethod = 'POST';
+      centralBody = body;
+      centralRawBody = true;
     } else if (url === '/api/profile') {
       centralPath = '/api/community/me';
       centralMethod = 'PATCH';
@@ -757,11 +767,13 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
       centralBody = { title: body?.title, body: body?.body };
     }
   } else if (method === 'DELETE') {
-    const announcement = url.match(/^\/api\/announcements\/([1-9][0-9]*)$/);
+    const announcement = url.match(/^\\/api\\/announcements\\/([1-9][0-9]*)$/);
+    const sharedFile = url.match(/^\\/api\\/files\\/([A-Za-z0-9_-]{1,128})$/);
     if (announcement) { centralPath = '/api/community/announcements/' + announcement[1]; centralMethod = 'DELETE'; }
+    else if (sharedFile) { centralPath = '/api/community/files/' + sharedFile[1]; centralMethod = 'DELETE'; }
   }
   if (!centralPath) {
-    const error = new Error('This action is not yet available through the central Barkalmo API. Group, direct-message and announcement reading, text posting and self-profile editing are available now.');
+    const error = new Error('This action is not yet available through the central Barkalmo API. Group messaging, file sharing, direct messages, announcements and profile editing are available here.');
     error.status = 501;
     throw error;
   }
@@ -776,8 +788,13 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   const headers = { Authorization: 'Bearer ' + accessToken, Accept: 'application/json', ...extraHeaders };
   const options = { method: centralMethod, headers, cache: 'no-store' };
   if (centralMethod !== 'GET') {
-    headers['Content-Type'] = 'application/json';
-    options.body = JSON.stringify(centralBody);
+    if (centralRawBody) {
+      if (!headers['Content-Type']) headers['Content-Type'] = 'application/octet-stream';
+      options.body = centralBody;
+    } else {
+      headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify(centralBody);
+    }
   }
   try {
     response = await fetch(new URL(centralPath, window.barkalmoApiBase || location.origin).href, options);
