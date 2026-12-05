@@ -13,10 +13,59 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID}={}){
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?$/.exec(path);
+  const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/payment-methods(?:\/([0-9a-f-]{36}))?)?$/.exec(path);
   if(!match)return fail(404,"NOT_FOUND","The LMS school route was not found.");
-  const schoolId=match[1]||null;
+  const schoolId=match[1]||null, paymentMethodId=match[2]||null, isPaymentMethods=path.includes("/payment-methods");
   try{
+   if(isPaymentMethods){
+    if(!schoolId||!UUID.test(schoolId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
+    if(paymentMethodId&&!UUID.test(paymentMethodId))return fail(400,"INVALID_PAYMENT_METHOD_ID","The payment method identifier is invalid.");
+    const access=await pool.query("select s.status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[schoolId,accountId]);
+    const membership=access.rows?.[0];
+    if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
+    if(membership.status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","School payment settings become available after Barkalmo activates the school.");
+    if(!["owner","school_admin","bursar"].includes(membership.role))return fail(403,"SCHOOL_PAYMENT_ADMIN_REQUIRED","Only the school owner, school administrator or bursar can manage payment methods.");
+    if(req.method==="GET"&&!paymentMethodId){
+     const result=await pool.query("select id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at from lms_school_private.school_payment_methods where school_id=$1 order by created_at desc",[schoolId]);
+     return reply(200,{payment_methods:result.rows});
+    }
+    if(req.method==="POST"&&!paymentMethodId){
+     const b=req.body||{},methodCode=text(b.method_code),displayName=text(b.display_name),accountName=text(b.account_name),accountReference=text(b.account_reference),currency=text(b.currency||"KES").toUpperCase(),instructions=text(b.instructions);
+     const allowed=["mpesa_paybill","mpesa_till","bank_transfer","cash","cheque","online_provider","other"];
+     if(!allowed.includes(methodCode)||displayName.length<2||displayName.length>100||accountName.length>160||accountReference.length>120||instructions.length>1000||!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_PAYMENT_METHOD","Provide a supported method, display name and valid account details.");
+     if(["credentials","secret","api_key","consumer_key","consumer_secret","passkey","password","token"].some(key=>Object.hasOwn(b,key)))return fail(400,"PAYMENT_CREDENTIALS_REQUIRE_VAULT","Provider credentials cannot be saved through this endpoint. A school-specific encrypted credential vault is required.");
+     const config=b.public_config&&typeof b.public_config==="object"&&!Array.isArray(b.public_config)?b.public_config:{};
+     if(JSON.stringify(config).length>4000||Object.keys(config).some(k=>/secret|credential|password|token|key/i.test(k)))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is too large or contains a restricted field.");
+     const client=await pool.connect();let saved;
+     try{
+      await client.query("begin");
+      const inserted=await client.query("insert into lms_school_private.school_payment_methods(school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_by,updated_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$10) returning id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at",[schoolId,methodCode,displayName,accountName||null,accountReference,currency,instructions||null,b.enabled!==false,JSON.stringify(config),accountId]);
+      saved=inserted.rows[0];
+      await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.payment_method.created','school_payment_method',$3,$4::jsonb)",[schoolId,accountId,saved.id,JSON.stringify({method_code:methodCode,enabled:saved.enabled})]);
+      await client.query("commit");
+     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+     return reply(201,{ok:true,payment_method:saved});
+    }
+    if(req.method==="PATCH"&&paymentMethodId){
+     const b=req.body||{},sets=[],values=[schoolId,paymentMethodId,accountId];
+     const fields={display_name:["display_name",v=>typeof v==="string"&&v.trim().length>=2&&v.trim().length<=100?v.trim():null],account_name:["account_name",v=>typeof v==="string"&&v.trim().length<=160?v.trim()||null:null],account_reference:["account_reference",v=>typeof v==="string"&&v.trim().length<=120?v.trim():null],instructions:["instructions",v=>typeof v==="string"&&v.trim().length<=1000?v.trim()||null:null],enabled:["enabled",v=>typeof v==="boolean"?v:null]};
+     for(const [key,[column,normalize]] of Object.entries(fields))if(Object.hasOwn(b,key)){const value=normalize(b[key]);if(value===null)return fail(400,"INVALID_PAYMENT_METHOD_FIELD","One or more payment method fields are invalid.");values.push(value);sets.push(column+"=$"+values.length);}
+     if(Object.hasOwn(b,"public_config")){const config=b.public_config;if(!config||typeof config!=="object"||Array.isArray(config)||JSON.stringify(config).length>4000||Object.keys(config).some(k=>/secret|credential|password|token|key/i.test(k)))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is invalid or contains a restricted field.");values.push(JSON.stringify(config));sets.push("public_config=$"+values.length+"::jsonb");}
+     if(!sets.length)return fail(400,"NO_PAYMENT_METHOD_CHANGES","Provide at least one supported payment method field.");
+     sets.push("updated_by=$3","updated_at=now()");
+     const result=await pool.query("update lms_school_private.school_payment_methods set "+sets.join(",")+" where school_id=$1 and id=$2 returning id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at",values);
+     if(!result.rows?.[0])return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found in this school.");
+     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.payment_method.updated','school_payment_method',$3,$4::jsonb)",[schoolId,accountId,paymentMethodId,JSON.stringify({fields:Object.keys(b).filter(k=>Object.hasOwn(fields,k)||k==="public_config")})]);
+     return reply(200,{ok:true,payment_method:result.rows[0]});
+    }
+    if(req.method==="DELETE"&&paymentMethodId){
+     const result=await pool.query("update lms_school_private.school_payment_methods set enabled=false,updated_by=$3,updated_at=now() where school_id=$1 and id=$2 returning id",[schoolId,paymentMethodId,accountId]);
+     if(!result.rows?.[0])return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found in this school.");
+     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.payment_method.disabled','school_payment_method',$3,'{}'::jsonb)",[schoolId,accountId,paymentMethodId]);
+     return reply(200,{ok:true,disabled:true});
+    }
+    return fail(405,"METHOD_NOT_ALLOWED","This school payment method operation is not supported.");
+   }
    if(req.method==="GET"&&!schoolId){
     const result=await pool.query("select s.id,s.slug,s.name,s.legal_name,s.school_type,s.curriculum,s.county,s.town,s.email,s.status,s.management_agreement_reference,s.created_at,m.role as membership_role from lms_school_private.school_memberships m join lms_school_private.schools s on s.id=m.school_id where m.user_id=$1 and m.status='active' order by s.name",[accountId]);
     return reply(200,{schools:result.rows});
