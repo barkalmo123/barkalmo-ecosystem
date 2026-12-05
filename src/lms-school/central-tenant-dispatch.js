@@ -14,10 +14,19 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match)return fail(404,"NOT_FOUND","The LMS school route was not found.");
-  const schoolId=match[1]||null, isPaymentMethods=Boolean(match[2]), paymentMethodId=match[3]||null, isActivation=Boolean(match[4]);
+  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
+   if(isAdminDirectory){
+    if(req.method!=="GET")return fail(405,"METHOD_NOT_ALLOWED","The Super Admin school directory is read-only.");
+    if(typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can view all school registrations.");
+    const result=await pool.query("select id,slug,name,legal_name,registration_number,school_type,curriculum,county,town,email,owner_email,status,management_agreement_reference,activated_by,activated_at,created_at,updated_at from lms_school_private.schools order by case status when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end,created_at desc limit 500");
+    return reply(200,{schools:result.rows});
+   }
    if(isActivation){
     if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School activation uses PATCH.");
     if(!UUID.test(schoolId||"")||typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
