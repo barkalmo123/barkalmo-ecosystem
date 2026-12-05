@@ -18,7 +18,9 @@ export function createAdminWorkspaceService({resolveAccess}={}){
    const access=await resolveAccess({accountId:actor.accountId});
    if(!isObject(access)||!Array.isArray(access.capabilities))fail("ACCESS_UNAVAILABLE","Authoritative access grants are unavailable.");
    const capabilities=[...new Set(access.capabilities.filter(value=>typeof value==="string"&&CAPABILITY_PATTERN.test(value)&&KNOWN_CAPABILITIES.includes(value)))];
-   const navigation=buildAdminNavigation(capabilities,ADMIN_MODULES);
+   const roles=Array.isArray(access.roles)?access.roles:[];
+   const isSuperAdmin=roles.some(role=>role?.key==="super-admin")&&capabilities.includes("admin:dashboard:read");
+   const navigation=buildAdminNavigation(capabilities,ADMIN_MODULES,{includeControlCentre:isSuperAdmin});
    return Object.freeze({
     navigation:Object.freeze(navigation),
     accessVersion:typeof access.version==="string"?access.version:null,
