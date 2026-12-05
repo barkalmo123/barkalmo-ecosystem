@@ -138,7 +138,9 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
    return repository.transaction(async tx=>{
     if(typeof tx.getAccountRoles!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Role assignment lookup is unavailable.");
     const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
-    const access=await resolveAccess({accountId:actor.accountId});\n    const canRevoke=Array.isArray(access?.capabilities)&&access.capabilities.includes("admin:permissions:manage");\n    return (await tx.getAccountRoles({accountId})).map(role=>({...role,canRevoke}));
+    const access=await resolveAccess({accountId:actor.accountId});
+    const canRevoke=Array.isArray(access?.capabilities)&&access.capabilities.includes("admin:permissions:manage");
+    return (await tx.getAccountRoles({accountId})).map(role=>({...role,canRevoke}));
    });
   },
   async revokeAccountRole({actor,accountId,assignmentId,reason:why}={}){
