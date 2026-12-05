@@ -69,15 +69,33 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    const items=await employeeRepository.list({limit,departmentId:scope.allDepartments?departmentId:null,departmentIds});
    return Object.freeze(items.map(safeEmployee));
   },
-  async transferDepartment({actor,employeeId,departmentId,reason,expectedVersion}) {
+  async transferDepartment({actor,employeeId,departmentId,positionId,managerEmployeeId,reason,expectedVersion}) {
    await permit(actor,PERMISSIONS.transferDepartment);
    if(!nonempty(employeeId)||!nonempty(departmentId)||!nonempty(reason)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_DEPARTMENT_TRANSFER","Employee, target department, reason and expectedVersion are required.");
    const current=await employeeRepository.get({employeeId});if(!current)return null;
    const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
-   if(current.departmentId===departmentId)fail("SAME_DEPARTMENT","Employee is already assigned to this department.");
-   const updated=await employeeRepository.transferDepartment({employeeId,departmentId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
+   if(current.departmentId===departmentId&&positionId===current.positionId&&managerEmployeeId===current.managerEmployeeId)fail("NO_TRANSFER_CHANGES","Choose a different department, position or reporting manager.");
+   if(positionRepository){
+    if(!nonempty(positionId))fail("POSITION_REQUIRED","Choose an approved position in the target department.");
+    const position=await positionRepository.getPosition({positionId});
+    if(!position||position.status!=="active")fail("POSITION_NOT_FOUND","The selected position is unavailable or archived.");
+    if(position.departmentId!==departmentId)fail("POSITION_DEPARTMENT_MISMATCH","The selected position must belong to the target department.");
+   }
+   if(managerEmployeeId===undefined)fail("MANAGER_SELECTION_REQUIRED","Confirm a reporting manager or explicitly choose no manager.");
+   if(managerEmployeeId!==null){
+    if(!nonempty(managerEmployeeId)||managerEmployeeId===employeeId)fail("INVALID_MANAGER","Choose another active employee as reporting manager.");
+    let manager=await employeeRepository.get({employeeId:managerEmployeeId});
+    if(!manager||manager.status!=="active"||manager.departmentId!==departmentId)fail("INVALID_MANAGER","Reporting manager must be active and assigned to the target department.");
+    const seen=new Set([employeeId]);let cursor=manager;
+    while(cursor?.managerEmployeeId){
+     const nextId=cursor.managerEmployeeId;
+     if(seen.has(nextId))fail("INVALID_MANAGER","This reporting change would create a management cycle.");
+     seen.add(nextId);cursor=await employeeRepository.get({employeeId:nextId});
+    }
+   }
+   const updated=await employeeRepository.transferDepartment({employeeId,departmentId,positionId:positionId??current.positionId,managerEmployeeId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
    if(!updated)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
-   await audited(actor,"employee.department_transferred",employeeId,reason);await emitLifecycle(updated,"employee.department_transferred",employeeId);
+   await audited(actor,"employee.transferred",employeeId,reason);await emitLifecycle(updated,"employee.transferred",employeeId);
    return safeEmployee(updated);
   },
   async changeEmploymentStatus({actor,employeeId,status,effectiveAt,reason,expectedVersion}) {
