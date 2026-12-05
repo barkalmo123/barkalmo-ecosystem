@@ -16,7 +16,7 @@ const profileFromRow = row => Object.freeze({
 
 /** Access to Community's existing profile, role, membership, message and grant records. */
 export function createCommunityAuthorizationRepository({ pool, schema = 'community' }) {
-  if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') throw new TypeError('A transaction-capable PostgreSQL pool is required.');
+  if (!pool || typeof pool.query !== 'function') throw new TypeError('A PostgreSQL-compatible pool is required.');
   if (!['community', 'public'].includes(schema)) throw new TypeError('Unsupported Community schema.');
   const table = name => schema + '.' + name;
   return Object.freeze({
@@ -64,6 +64,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
       const messageBody = typeof body === 'string' ? body.trim() : '';
       if (!messageBody || messageBody.length > 2000) throw operationError(400, 'COMMUNITY_MESSAGE_INVALID', 'Write a message of 1 to 2000 characters.');
       const replyId = replyToId == null || replyToId === '' ? null : asId(replyToId);
+      if (typeof pool.connect !== 'function') throw operationError(503, 'COMMUNITY_TRANSACTION_UNAVAILABLE', 'Community writes require a transaction-capable database connection.');
       const client = await pool.connect();
       let inTransaction = false;
       try {
