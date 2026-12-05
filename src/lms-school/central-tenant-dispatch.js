@@ -64,7 +64,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      return reply(200,{attendance:result.rows});
     }
     const b=req.body||{},studentId=text(b.student_id),attendanceDate=text(b.attendance_date),status=text(b.status).toLowerCase(),notes=text(b.notes);
-    if(!UUID.test(studentId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(attendanceDate)||new Date(attendanceDate+"T00:00:00Z").toISOString().slice(0,10)!==attendanceDate||!["present","absent","late","excused"].includes(status)||notes.length>500)return fail(400,"INVALID_ATTENDANCE_RECORD","Provide a valid student, date, status and notes (maximum 500 characters).");
+    if(!UUID.test(studentId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(attendanceDate)||!Number.isFinite(Date.parse(attendanceDate+"T00:00:00Z"))||new Date(attendanceDate+"T00:00:00Z").toISOString().slice(0,10)!==attendanceDate||!["present","absent","late","excused"].includes(status)||notes.length>500)return fail(400,"INVALID_ATTENDANCE_RECORD","Provide a valid student, date, status and notes (maximum 500 characters).");
     const student=await pool.query("select id,class_id,status from lms_school_private.school_students where id=$1 and school_id=$2",[studentId,tenantId]);
     if(!student.rows?.[0]||student.rows[0].status!=="active")return fail(400,"STUDENT_NOT_ACTIVE_IN_SCHOOL","The student must be active and belong to this school.");
     const classId=student.rows[0].class_id;
