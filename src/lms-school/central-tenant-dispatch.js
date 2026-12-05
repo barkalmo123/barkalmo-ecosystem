@@ -72,7 +72,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const nameIndex=resource==="subjects"?1:0;
     if(!values[nameIndex]||values[nameIndex].length>180)return fail(400,"INVALID_ACADEMIC_RECORD","A valid name is required.");
     if(resource==="classes"&&values[3]!==null&&(!Number.isInteger(values[3])||values[3]<0||values[3]>5000))return fail(400,"INVALID_CLASS_CAPACITY","Class capacity must be a whole number from 0 to 5000.");
-    if(["academic-years","terms"].includes(resource)&&[values[resource==="terms"?2:1],values[resource==="terms"?3:2]].some(v=>v!==null&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(v)))return fail(400,"INVALID_ACADEMIC_DATE","Dates must use YYYY-MM-DD format.");
+    if(["academic-years","terms"].includes(resource)&&[values[resource==="terms"?2:1],values[resource==="terms"?3:2]].some(v=>v!==null&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(v)))return fail(400,"INVALID_ACADEMIC_DATE","Dates must use YYYY-MM-DD format.");
     const columns=definition.columns,placeholders=columns.map((_,i)=>"$"+(i+2));
     const result=await pool.query("insert into lms_school_private."+definition.table+"(school_id,"+columns.join(",")+") values($1,"+placeholders.join(",")+") returning "+definition.select,[tenantId,...values]);
     const saved=result.rows?.[0];
