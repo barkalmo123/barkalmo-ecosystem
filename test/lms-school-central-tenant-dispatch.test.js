@@ -62,3 +62,12 @@ test("central LMS tenant API is registered, dispatched and served through the sa
  assert.match(adapters,/createLmsSchoolTenantDispatch/);
  assert.ok(paths.includes('path === "/api/lms/schools"'));
 });
+
+test("central identity account IDs may use the platform's documented text identifier format",async()=>{
+ const accountId="barkalmo-account:owner_2026";
+ const x=poolFor({queryRows:[{id:SCHOOL,name:"Sample School",membership_role:"owner"}]});
+ const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,{method:"GET",pathname:"/api/lms/schools",body:{},identity:{subject:accountId}});
+ assert.equal(response.status,200);
+ assert.deepEqual(x.calls[0].args,[accountId]);
+});
