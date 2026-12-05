@@ -50,6 +50,7 @@ test("central dispatcher serves announcements and rejects invalid write bodies",
   const calls=[];
   const authorization={
     resolvePrincipal:async()=>member,
+    linkProfile:async()=>({ok:true}),
     listAnnouncements:async (_p,input)=>(calls.push(["read",input]),[{id:1}]),
     createAnnouncement:async (_p,input)=>(calls.push(["create",input]),{id:2,title:input.title}),
     deleteAnnouncement:async (_p,input)=>(calls.push(["delete",input]),{ok:true,id:input.id})
