@@ -14,8 +14,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory&&!academicMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(isAdminDirectory){
@@ -46,6 +46,34 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      await client.query("commit");
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
     return reply(200,{ok:true,school:updated});
+   }
+   if(feeMatch){
+    if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Fee structures support GET and POST.");
+    const tenantId=feeMatch[1];
+    if(!UUID.test(tenantId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
+    const access=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
+    const membership=access.rows?.[0];
+    if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
+    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Fee management becomes available after Barkalmo activates the school.");
+    if(req.method==="POST"&&!["owner","school_admin","principal","bursar"].includes(membership.role))return fail(403,"SCHOOL_FEE_ADMIN_REQUIRED","Your school role cannot change fee structures.");
+    if(req.method==="GET"){
+     const result=await pool.query("select id,name,class_id,academic_year_id,term_id,currency,amount,due_on,active,created_at from lms_school_private.school_fee_structures where school_id=$1 order by created_at desc limit 500",[tenantId]);
+     return reply(200,{fee_structures:result.rows});
+    }
+    const b=req.body||{},name=text(b.name),classId=b.class_id||null,yearId=b.academic_year_id||null,termId=b.term_id||null,currency=text(b.currency||"KES").toUpperCase(),amount=typeof b.amount==="number"?b.amount:Number(b.amount),dueOn=b.due_on||null;
+    if(name.length<2||name.length>180||!Number.isFinite(amount)||amount<0||amount>999999999999||Math.round(amount*100)!==amount*100||!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_FEE_STRUCTURE","Provide a valid fee name, non-negative amount with at most two decimals, and ISO currency code.");
+    if([classId,yearId,termId].some(id=>id!==null&&!UUID.test(id)))return fail(400,"INVALID_FEE_REFERENCE","Class, academic year and term identifiers must be valid.");
+    if(dueOn!==null&&(typeof dueOn!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dueOn)))return fail(400,"INVALID_FEE_DUE_DATE","The due date must use YYYY-MM-DD format.");
+    const refs=await pool.query("select ($2::uuid is null or exists(select 1 from lms_school_private.school_classes where id=$2 and school_id=$1)) as class_ok,($3::uuid is null or exists(select 1 from lms_school_private.school_academic_years where id=$3 and school_id=$1)) as year_ok,($4::uuid is null or exists(select 1 from lms_school_private.school_terms where id=$4 and school_id=$1)) as term_ok",[tenantId,classId,yearId,termId]);
+    if(!refs.rows?.[0]?.class_ok||!refs.rows?.[0]?.year_ok||!refs.rows?.[0]?.term_ok)return fail(400,"FEE_REFERENCE_SCHOOL_MISMATCH","Every selected class, academic year and term must belong to this school.");
+    if(yearId&&termId){
+     const term=await pool.query("select academic_year_id from lms_school_private.school_terms where id=$1 and school_id=$2",[termId,tenantId]);
+     if(term.rows?.[0]?.academic_year_id&&term.rows[0].academic_year_id!==yearId)return fail(400,"FEE_TERM_YEAR_MISMATCH","The selected term belongs to a different academic year.");
+    }
+    const inserted=await pool.query("insert into lms_school_private.school_fee_structures(school_id,name,class_id,academic_year_id,term_id,currency,amount,due_on,active) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id,name,class_id,academic_year_id,term_id,currency,amount,due_on,active,created_at",[tenantId,name,classId,yearId,termId,currency,amount,dueOn,b.active!==false]);
+    const saved=inserted.rows?.[0];
+    await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.fee_structure.created','school_fee_structure',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({name,amount,currency,class_id:classId,academic_year_id:yearId,term_id:termId})]);
+    return reply(201,{ok:true,fee_structure:saved});
    }
    if(academicMatch){
     if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Academic structure supports GET and POST.");
