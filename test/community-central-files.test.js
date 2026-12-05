@@ -11,7 +11,7 @@ function setup({scanResult={clean:true},scanError=null,groupAccess=true,deleteEr
     if(sql.includes("INSERT INTO community.messages"))return {rows:[{id:42}]};
     return {rows:[]};
   },release(){calls.push({sql:"RELEASE",params:[]});}};
-  const pool={async query(sql,params=[]){calls.push({sql,params});if(sql.includes("FROM community.files f"))return {rows:[{fid:"file-1",group_id:9,name:"report.pdf",size:12,uploaded_by:7,ts:"1700000000000",username:"member"}]};if(sql.includes("FROM community.files WHERE id"))return {rows:[{id:"file-1",group_id:9,name:"report.pdf",uploaded_by:7}]};return {rows:[]};},connect:async()=>client};
+  const pool={async query(sql,params=[]){calls.push({sql,params});if(sql.includes("FROM community.files f"))return {rows:[{fid:"file-1",group_id:9,name:"photo.png",size:12,uploaded_by:7,ts:"1700000000000",username:"member"}]};if(sql.includes("FROM community.files WHERE id"))return {rows:[{id:"file-1",group_id:9,name:"photo.png",uploaded_by:7}]};return {rows:[]};},connect:async()=>client};
   const storage={
     async putPrivateObject(input){calls.push({storage:"put",...input});},
     async createDownloadUrl(input){calls.push({storage:"download",...input});return {url:"https://private.example/file?sig=x",expiresAt:1700000120};},
@@ -73,7 +73,7 @@ test("deletion requires ownership or moderator rights, records audit and cleans 
 });
 
 test("storage cleanup failures are surfaced for later reconciliation",async()=>{
- const {service}=setup({deleteError:new Error("storage unavailable")});
+ const {service,calls}=setup({deleteError:new Error("storage unavailable")});
  const result=await service.remove(member,"file-1");
  assert.equal(result.storageCleanupPending,true);
  assert.ok(calls.some(x=>x.sql?.includes("'file.storage_cleanup_pending'")));
