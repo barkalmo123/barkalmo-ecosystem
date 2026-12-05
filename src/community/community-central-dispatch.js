@@ -18,7 +18,10 @@ export function createCommunityCentralDispatcher({authorization}={}) {
       "community-groups-read":["GET","/api/community/groups"],
       "community-messages-read":["GET","/api/community/messages"],
       "community-message-create":["POST","/api/community/messages"],
-      "community-members-read":["GET","/api/community/members"]
+      "community-members-read":["GET","/api/community/members"],
+      "community-dm-conversations":["GET","/api/community/dm/conversations"],
+      "community-dm-messages-read":["GET","/api/community/dm/messages"],
+      "community-dm-message-create":["POST","/api/community/dm/messages"]
     };
     const contract=contracts[route?.id];
     if(contract&&(req.method!==contract[0]||req.pathname!==contract[1])) return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
@@ -61,6 +64,23 @@ export function createCommunityCentralDispatcher({authorization}={}) {
         if(!groupId||! /^[1-9][0-9]*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
         if(typeof authorization.listGroupMembers!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listGroupMembers(principal,groupId));
+      }
+      if(route?.id==="community-dm-conversations"&&req.method==="GET"&&req.pathname==="/api/community/dm/conversations"){
+        if(typeof authorization.listDmConversations!=="function")return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
+        return reply(200,await authorization.listDmConversations(principal));
+      }
+      if(route?.id==="community-dm-messages-read"&&req.method==="GET"&&req.pathname==="/api/community/dm/messages"){
+        const query=queryOf(req),userId=query.get("userId");
+        if(!userId||! /^[1-9][0-9]*$/.test(userId))return reply(400,{error:{code:"COMMUNITY_DM_MEMBER_REQUIRED",message:"A valid userId query parameter is required."}});
+        if(typeof authorization.listDmMessages!=="function")return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
+        const requested=Number(query.get("limit")||100),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):100;
+        return reply(200,await authorization.listDmMessages(principal,{userId,limit}));
+      }
+      if(route?.id==="community-dm-message-create"&&req.method==="POST"&&req.pathname==="/api/community/dm/messages"){
+        const body=bodyOf(req);if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid direct message JSON object is required."}});
+        if(typeof authorization.sendDmMessage!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Direct messages are not available yet."}});
+        const message=await authorization.sendDmMessage(principal,body);
+        return reply(201,{data:{ok:true,message}});
       }
     }catch(error){
       const e=safeError(error);
