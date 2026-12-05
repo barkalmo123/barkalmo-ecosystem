@@ -50,10 +50,10 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
    if(isPaymentMethods){
     if(!schoolId||!UUID.test(schoolId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
     if(paymentMethodId&&!UUID.test(paymentMethodId))return fail(400,"INVALID_PAYMENT_METHOD_ID","The payment method identifier is invalid.");
-    const access=await pool.query("select s.status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[schoolId,accountId]);
+    const access=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[schoolId,accountId]);
     const membership=access.rows?.[0];
     if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
-    if(membership.status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","School payment settings become available after Barkalmo activates the school.");
+    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","School payment settings become available after Barkalmo activates the school.");
     if(!["owner","school_admin","bursar"].includes(membership.role))return fail(403,"SCHOOL_PAYMENT_ADMIN_REQUIRED","Only the school owner, school administrator or bursar can manage payment methods.");
     if(req.method==="GET"&&!paymentMethodId){
      const result=await pool.query("select id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at from lms_school_private.school_payment_methods where school_id=$1 order by created_at desc",[schoolId]);
