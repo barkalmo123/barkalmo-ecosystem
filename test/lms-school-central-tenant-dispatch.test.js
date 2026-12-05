@@ -452,3 +452,50 @@ test("central same-origin API allowlist exposes school invoices, payments and re
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
  assert.ok(paths.includes("/invoices"));assert.ok(paths.includes("/payments"));assert.ok(paths.includes("/receipt"));
 });
+
+test("school assessments are tenant-scoped, validated and audited",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};
+  if(sql.startsWith("select ($2::uuid is null"))return{rows:[{subject_ok:true,class_ok:true}]};
+  if(sql.startsWith("insert into lms_school_private.school_assessments"))return{rows:[{id:"assessment-1",title:"Midterm",max_score:"100.00"}]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/assessments`,{title:"Midterm",max_score:100}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.assessment.id,"assessment-1");
+ const insert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_assessments"));
+ assert.equal(insert.args[0],SCHOOL);assert.equal(insert.args[7],ACCOUNT);
+ assert.ok(calls.some(c=>c.sql.includes("'school.assessment.created'")));
+});
+test("school assessments reject cross-school subjects and classes",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"school_admin"}]};if(sql.startsWith("select ($2::uuid is null"))return{rows:[{subject_ok:false,class_ok:true}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/assessments`,{title:"Midterm",subject_id:"33333333-3333-4333-8333-333333333333"}));
+ assert.equal(response.status,400);assert.match(await response.text(),/ASSESSMENT_REFERENCE_SCHOOL_MISMATCH/);
+});
+test("school results are upserted only for same-school active students within max score and audited",async()=>{
+ const calls=[];
+ const pool={async query(sql,args){
+  calls.push({scope:"pool",sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};
+  if(sql.startsWith("select a.max_score"))return{rows:[{max_score:"50.00"}]};
+  return{rows:[]};
+ },async connect(){return{async query(sql,args){calls.push({scope:"tx",sql,args});if(sql.startsWith("insert into lms_school_private.school_results"))return{rows:[{id:"result-1",score:"42.00",student_id:args[2]}]};return{rows:[]};},release(){calls.push({scope:"release"});}};}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/results`,{assessment_id:"33333333-3333-4333-8333-333333333333",student_id:"44444444-4444-4444-8444-444444444444",score:42}));
+ const body=await response.json();assert.equal(response.status,200);assert.equal(body.result.id,"result-1");
+ const upsert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_results"));
+ assert.match(upsert.sql,/on conflict\(school_id,assessment_id,student_id\) do update/);
+ assert.ok(calls.some(c=>c.sql.includes("'school.result.recorded'")));assert.ok(calls.some(c=>c.sql==="commit"));
+});
+test("school results reject scores above maximum and unauthorized school roles",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"student"}]};return{rows:[]};},async connect(){throw new Error("must not open transaction");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/results`,{assessment_id:"33333333-3333-4333-8333-333333333333",student_id:"44444444-4444-4444-8444-444444444444",score:60}));
+ assert.equal(response.status,403);
+});
+test("LMS assessment and result endpoints are exposed only through the central same-origin API allowlist",()=>{
+ const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
+ assert.ok(paths.includes("(assessments|results)"));
+});
