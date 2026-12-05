@@ -120,7 +120,14 @@ export function createCommunityFileService({pool,authorization,storage,scanner,i
       throw error;
     } finally {client.release();}
     let storageCleanupPending=false;
-    try {await storage.deletePrivateObject({objectKey:keyFor(file.group_id,id)});} catch {storageCleanupPending=true;}
+    const objectKey=keyFor(file.group_id,id);
+    try {await storage.deletePrivateObject({objectKey});}
+    catch {
+      storageCleanupPending=true;
+      await pool.query(`INSERT INTO community.audit_logs(actor_id,actor_username,action,target_type,target_id,details,ts)
+        VALUES($1,$2,'file.storage_cleanup_pending','community_file',$3,$4::jsonb,$5)`,
+        [String(principal.communityUserId),principal.username,id,JSON.stringify({groupId:String(file.group_id),objectKey}),Date.now()]).catch(()=>{});
+    }
     return {ok:true,id,storageCleanupPending};
   }
   return Object.freeze({list,upload,download,remove});
