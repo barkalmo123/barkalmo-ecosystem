@@ -51,14 +51,15 @@ test("Community uses the shared Account Centre session while LMS retains its pro
  assert.match(lmsServer,/BARKALMO_SSO_REDIRECTS__LMS_SCHOOL\|\|process\.env\.BARKALMO_SSO_REDIRECT_URI/);
 });
 
-test("Code Studio is registered in the Account Centre product sign-in flow",()=>{
+test("Code Studio and Careers are registered in the Account Centre product sign-in flow",()=>{
  const portal=readFileSync(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
  const sso=readFileSync(new URL("../src/auth/product-sso.js",import.meta.url),"utf8");
- assert.match(portal,/\["community-hub","lms-school","code-studio"\]/);
+ assert.match(portal,/\["community-hub","lms-school","code-studio","careers"\]/);
  assert.match(portal,/VITE_BARKALMO_API_URL\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
  assert.match(portal,/new URL\("\/api\/sso\/authorize",configuredApiBase\)/);
  assert.doesNotMatch(portal,/new URL\("\/api\/sso\/authorize",location\.origin\)/);
  assert.match(sso,/"code-studio":"CODE_STUDIO"/);
+ assert.match(sso,/"careers":"CAREERS"/);
 });
 
 test("central SSO regression tests are included in the platform test command",()=>{

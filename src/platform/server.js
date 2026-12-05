@@ -30,6 +30,7 @@ import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
+import { createCareersSsoSessionService } from "../careers/careers-sso-session-service.js";
 import { createModulePathProxy } from "./module-path-proxy.js";
 import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
@@ -85,6 +86,7 @@ try {
  const adapters=await imported.createPlatformAdapters({pool,env:process.env});
  validatePlatformAdapters(adapters);
  const productSso=createProductSsoService({pool,authenticate:adapters.authenticate,env:process.env});
+ const careersSsoSession=createCareersSsoSessionService({authenticate:adapters.authenticate,productSso,clientSecret:process.env.BARKALMO_SSO_CLIENT_SECRET__CAREERS});
  let careersNotificationLoop=null;
  let commerceNotificationLoop=null;
  let commerceChannelDeliveryLoop=null;
@@ -145,6 +147,14 @@ try {
   const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
   if(req.method==="OPTIONS"){const preflight=cors.preflight(requestOrigin);if(preflight){res.writeHead(preflight.status,Object.fromEntries(preflight.headers));res.end();}else{res.writeHead(403,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"ORIGIN_NOT_ALLOWED"}}));}return;}
   try {
+   if(req.method==="POST"&&url.pathname==="/api/careers/sso/exchange"){
+    if(requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}},requestOrigin,cors);return;}
+    try{
+     const body=await readJsonBody(req);
+     const result=await careersSsoSession.exchange({authorization:String(req.headers.authorization||""),code:body.code,redirectUri:body.redirectUri,codeVerifier:body.codeVerifier});
+     sendJson(res,200,{data:result},requestOrigin,cors);return;
+    }catch(error){const status=Number.isInteger(error?.status)?error.status:500;sendJson(res,status,{error:{code:error?.code||"CAREERS_SSO_REQUEST_FAILED",message:status>=500?"The Careers sign-in could not be completed.":error.message}},requestOrigin,cors);return;}
+   }
    if(req.method==="POST"&&(url.pathname==="/api/sso/authorize"||url.pathname==="/api/sso/exchange")){
     if(url.pathname==="/api/sso/authorize"&&requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}});return;}
     if(url.pathname==="/api/sso/exchange"&&requestOrigin){sendJson(res,403,{error:{code:"SERVER_TO_SERVER_ONLY"}});return;}

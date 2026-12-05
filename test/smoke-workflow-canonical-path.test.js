@@ -20,6 +20,12 @@ test("smoke workflow validates Community's central session and bundled auth asse
   assert.ok(workflow.includes('src/community/**'));
   assert.ok(workflow.includes('src/gateway/**'));
   assert.ok(workflow.includes('src/auth/supabase-browser.js'));
+  assert.ok(workflow.includes('src/auth/account-portal.js'));
+  assert.ok(workflow.includes('src/careers/**'));
+  assert.ok(workflow.includes('src/platform/server.js'));
+  assert.ok(workflow.includes('/api/careers/sso/exchange'));
+  assert.ok(workflow.includes('Access-Control-Request-Method: POST'));
+  assert.ok(workflow.includes('careers_preflight_code'));
   assert.ok(workflow.includes('Origin: https://barkalmo-ecosystem-preview.onrender.com'));
   assert.ok(workflow.includes('access-control-allow-origin: https://barkalmo-ecosystem-preview.onrender.com'));
   assert.ok(workflow.includes("/api/community/me"));
