@@ -107,6 +107,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   employeeRepository:repositories.employeeRepository,payrollRepository,
   departmentRepository:repositories.departmentRepository,positionRepository:domainRepositories.workforceRepository,authorization,audit,
   directoryScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+  departmentAccessRevocationAdapter:{revokeForTransfer:({accountId,fromDepartmentId,actorId,reason})=>platform.access.revokeDepartmentAssignments({accountId,departmentId:fromDepartmentId,revokedBy:actorId,reason})},
   accountVerifier:async({actor,accountId})=>{if(!await platform.access.verifyTargetAccount(accountId)||!await platform.access.isIdentityActive({accountId}))return false;const access=await platform.access.resolveAccess({accountId});return (access.roles||[]).some(role=>(typeof role==="string"?role:role.key)==="employee");}
  });
  const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
