@@ -1171,7 +1171,7 @@ $('detailsBtn').onclick = async () => {
       } else if (k === 'm') {
         const members = await api('/api/groups/' + g.id + '/members');
         const eligible = members.filter(user => Number(user.id) !== Number(me.id) && user.role !== 'bot');
-        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members · select a member to start a private chat'), ...(members.length ? members.map(u => el('button', { className: 'row', style:'width:100%;justify-content:space-between', onclick: () => { md.close(); if (Number(u.id) !== Number(me.id) && u.role !== 'bot') openDirectChat(u); } }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, Number(u.id) === Number(me.id) ? 'You' : u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
+        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members · select a member to start a private chat'), ...(eligible.length ? eligible.map(u => el('button', { className: 'row', style:'width:100%;justify-content:space-between', onclick: () => { md.close(); openDirectChat(u); } }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No other members are available for private chat.') ]));
       } else {
         const files = await api('/api/groups/' + g.id + '/files');
         body.replaceChildren(...(files.length ? files.map(x => {
