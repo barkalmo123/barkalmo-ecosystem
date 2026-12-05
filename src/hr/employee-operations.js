@@ -16,7 +16,7 @@ const PERMISSIONS=Object.freeze({
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,positionRepository=null,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,accountVerifier=null,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
+export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,positionRepository=null,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,departmentAccessRevocationAdapter=null,accountVerifier=null,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||!departmentRepository||typeof departmentRepository.get!=="function"||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
  for(const m of ["create","get","list","updateLifecycle","transferDepartment","linkAccount"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
@@ -96,6 +96,11 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
      if(seen.has(nextId))fail("INVALID_MANAGER","This reporting change would create a management cycle.");
      seen.add(nextId);cursor=await employeeRepository.get({employeeId:nextId});
     }
+   }
+   if(current.departmentId!==departmentId&&current.accountId){
+    if(typeof departmentAccessRevocationAdapter?.revokeForTransfer!=="function")fail("DEPARTMENT_ACCESS_SYNC_UNAVAILABLE","Department access could not be safely synchronized; transfer was not applied.");
+    try{await departmentAccessRevocationAdapter.revokeForTransfer({accountId:current.accountId,fromDepartmentId:current.departmentId,actorId:actor.accountId,reason:"Employee transfer: "+reason.trim()});}
+    catch{fail("DEPARTMENT_ACCESS_SYNC_FAILED","Former department access could not be revoked; transfer was not applied. Retry after access services recover.");}
    }
    const updated=await employeeRepository.transferDepartment({employeeId,departmentId,positionId:positionId??current.positionId,jobTitle:targetJobTitle,managerEmployeeId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
    if(!updated)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
