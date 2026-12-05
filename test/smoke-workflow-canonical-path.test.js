@@ -19,6 +19,9 @@ test("smoke workflow validates Community's central session and bundled auth asse
   assert.ok(workflow.includes("/api/community/dm/messages"));
   assert.ok(workflow.includes('src/community/**'));
   assert.ok(workflow.includes('src/gateway/**'));
+  assert.ok(workflow.includes('src/auth/supabase-browser.js'));
+  assert.ok(workflow.includes('Origin: https://barkalmo-ecosystem-preview.onrender.com'));
+  assert.ok(workflow.includes('access-control-allow-origin: https://barkalmo-ecosystem-preview.onrender.com'));
   assert.ok(workflow.includes("/api/community/me"));
   assert.ok(workflow.includes("grep -q 'document.baseURI' /tmp/lms-sso.js"));
 });

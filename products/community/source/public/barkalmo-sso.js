@@ -8,7 +8,7 @@
     message.classList.toggle("ok", ok);
   };
   async function request(path, token, options = {}) {
-    const response = await fetch(path, {
+    const response = await fetch(new URL(path, window.barkalmoApiBase || location.origin).href, {
       ...options,
       headers: {
         authorization: "Bearer " + token,
