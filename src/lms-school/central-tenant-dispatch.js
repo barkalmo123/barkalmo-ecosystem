@@ -40,7 +40,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
    if(req.method!=="POST"||!match||!rawBody)return fail(400,"INVALID_PAYMENT_WEBHOOK","A signed school payment webhook is required.");
    try{
     const [,schoolId,methodId]=match;
-    const methodResult=await pool.query("select * from lms_school_private.school_payment_methods where school_id=$1 and id=$2 and enabled=true",[schoolId,methodId]);
+    const methodResult=await pool.query("select * from lms_school_private.school_payment_methods where school_id=$1 and id=$2",[schoolId,methodId]);
     const method=methodResult.rows?.[0];if(!method||method.method_code!=="online_provider")return fail(404,"PAYMENT_METHOD_NOT_FOUND","The enabled school payment method was not found.");
     const secret=getPaystackSecret(method);
     const signature=req.headers?.get?.("x-paystack-signature")||req.headers?.["x-paystack-signature"]||"";
@@ -323,8 +323,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
       const row=payment.rows?.[0];if(!row)return fail(404,"PAYMENT_NOT_FOUND","The payment was not found in this school.");
       if(row.status==="paid")return reply(200,{ok:true,already_confirmed:true,payment_id:row.id});
       if(row.status!=="pending"||!row.provider_reference)return fail(409,"PAYMENT_NOT_PENDING","This payment has no pending provider transaction.");
-      const methodResult=await pool.query("select * from lms_school_private.school_payment_methods where school_id=$1 and id=$2 and enabled=true",[tenantId,row.payment_method_id]);
-      const method=methodResult.rows?.[0];if(!method)return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found or is disabled.");
+      const methodResult=await pool.query("select * from lms_school_private.school_payment_methods where school_id=$1 and id=$2",[tenantId,row.payment_method_id]);
+      const method=methodResult.rows?.[0];if(!method)return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found.");
       const secret=getPaystackSecret(method),verified=await verifyPaystack({secret,reference:row.provider_reference});
       if(verified.currency!==row.currency||verified.amount!==Math.round(Number(row.amount)*100)||String(verified.metadata?.school_id)!==tenantId||String(verified.metadata?.payment_id)!==row.id||verified.reference!==row.provider_reference)return fail(400,"PAYMENT_VERIFICATION_MISMATCH","The provider's verified amount, currency or school payment identity does not match.");
       const settlement=await settleSchoolPayment({schoolId:tenantId,paymentId:row.id,providerReference:verified.reference,providerMetadata:{provider:"paystack",channel:verified.channel||null},actorId:accountId});
