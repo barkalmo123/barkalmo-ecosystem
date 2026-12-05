@@ -712,7 +712,7 @@ $('homeInstallApp')?.addEventListener('click', installCommunityApp);
 playAuthEntrance();
 $('auth')?.addEventListener('pointerdown', () => { authUserInteracted = true; }, { once: true });
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k.flat().filter(x => x != null)); return e; };
-let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralReadOnly = false;
+let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
 window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); } });
 const isAdmin = () => ['admin', 'superadmin'].includes(me?.role);
 const sup = () => me?.role === 'superadmin';
@@ -724,17 +724,28 @@ const presetOf = p => Object.keys(PRESETS).find(k => PRESETS[k].length === (p ||
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hidden'), 4000); };
 const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   if (!isOnline()) throw new Error('You are offline. Community data needs an internet connection.');
-  let centralPath = null;
+  let centralPath = null, centralMethod = 'GET', centralBody;
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
   else if (method === 'GET') {
-    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
-    const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
+    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
+    const members = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/members$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
+  } else if (method === 'POST') {
+    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
+    if (messages) {
+      centralPath = '/api/community/messages';
+      centralMethod = 'POST';
+      centralBody = { groupId: messages[1], body: body?.body, replyToId: body?.replyToId ?? null };
+    } else if (url === '/api/profile') {
+      centralPath = '/api/community/me';
+      centralMethod = 'PATCH';
+      centralBody = { displayName: body?.display_name ?? body?.displayName ?? '', phone: body?.phone ?? '', bio: body?.bio ?? '' };
+    }
   }
   if (!centralPath) {
-    const error = new Error('This action is temporarily disabled while Community is being moved to the central Barkalmo API. Group, message and member reading are available now.');
+    const error = new Error('This action is not yet available through the central Barkalmo API. Group, message and member reading, text posting and self-profile editing are available now.');
     error.status = 501;
     throw error;
   }
@@ -746,8 +757,14 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
     throw error;
   }
   let response;
+  const headers = { Authorization: 'Bearer ' + accessToken, Accept: 'application/json', ...extraHeaders };
+  const options = { method: centralMethod, headers, cache: 'no-store' };
+  if (centralMethod !== 'GET') {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(centralBody);
+  }
   try {
-    response = await fetch(centralPath, { method: 'GET', headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json', ...extraHeaders }, cache: 'no-store' });
+    response = await fetch(centralPath, options);
   } catch (cause) {
     console.error('[central Community API network error]', centralPath, cause?.message || cause);
     throw new Error('The Barkalmo Ecosystem API could not be reached. Check your connection and retry.');
@@ -816,16 +833,34 @@ const intl = p => { const d = String(p || '').trim(); if (d.startsWith('+')) ret
 
 const signout = async () => { try { await window.barkalmoAuth?.signOut?.(); } catch (e) { console.warn('[central sign out]', e?.message || e); } localStorage.removeItem('bk_token'); localStorage.removeItem(RECENT_KEY); localStorage.removeItem(GROUPS_KEY); localStorage.removeItem('bk_me_profile'); location.reload(); };
 function renderSettings() {
-  if (centralReadOnly) {
-    $('sbody').replaceChildren(el('div', { className: 'card' }, el('h3', {}, 'Barkalmo account'), el('p', { className: 'muted' }, 'You are signed in through the central Barkalmo Account Centre. Community is currently in a read-only migration stage: profile editing, AI controls and account administration will return when their central APIs are ready.'), el('button', { className: 'danger', onclick: signout }, 'Sign out')));
-    return;
-  }
   const offlineNote = !isOnline() ? el('div', { className: 'offline-setting-note' }, 'Offline: appearance settings below work and save on this device. Profile, account, and administrator changes need an internet connection.') : null;
   const sel = (key, opts, val, cast = x => x) => { const x = el('select', { onchange: () => { cfg[key] = cast(x.value); applyCfg(); } }, opts.map(([v, l]) => el('option', { value: v, selected: String(v) === String(val) }, l))); return x; };
   const colour = el('input', { type: 'color', value: cfg.brand, oninput: e => { cfg.brand = e.target.value; applyCfg(); } });
   const calm = el('input', { type: 'checkbox', checked: !!cfg.calm, onchange: e => { cfg.calm = e.target.checked; applyCfg(); } });
   const navMotion = sel('navMotion', [['left','Slide from left'],['right','Slide from right'],['up','Slide upwards'],['down','Slide downwards']], cfg.navMotion || 'left');
   const dn = el('input', { value: me.display_name || '', maxLength: 40 }), ph = el('input', { value: me.phone || '', placeholder: '+254 7XX XXX XXX', maxLength: 20 }), bio = el('textarea', { value: me.bio || '', maxLength: 300, rows: 3 });
+  if (centralMode) {
+    const appearance = el('div', { className: 'card' }, el('h3', {}, 'Appearance'),
+      el('label', {}, 'Theme', sel('theme', [['system','Match my device'],['light','Light'],['dark','Dark']], cfg.theme)),
+      el('label', {}, 'Font', sel('font', Object.keys(FONTS).map(k => [k,k]), cfg.font)),
+      el('label', {}, 'Text size', sel('size', [[13,'Small'],[15,'Normal'],[17,'Large'],[19,'Extra large']], cfg.size, Number)),
+      el('label', {}, 'Accent colour', colour), el('label', {}, 'Navigation transition', navMotion),
+      el('label', { className: 'chk' }, calm, 'Calm mode: stop blinking colours and animations'));
+    const profileCard = el('div', { className: 'card' }, el('h3', {}, 'My profile'),
+      el('p', { className: 'muted' }, 'These details update only your own linked Community profile. Account email, username, role and permissions are controlled separately.'),
+      el('label', {}, 'Display name', dn), el('label', {}, 'Phone', ph), el('label', {}, 'About me', bio),
+      el('button', { className: 'primary', disabled: !isOnline(), onclick: async () => {
+        try {
+          const updated = await api('/api/profile', 'POST', { display_name: dn.value, phone: ph.value, bio: bio.value });
+          me = { ...me, ...updated, display_name: updated.displayName ?? dn.value, ai_auto_reply: updated.aiAutoReply ?? me.ai_auto_reply };
+          try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
+          toast('Profile saved.');
+        } catch (error) { toast(error.message || 'Profile could not be saved.'); }
+      } }, 'Save profile'));
+    const accountCard = el('div', { className: 'card' }, el('h3', {}, 'Barkalmo account'), el('p', { className: 'muted' }, me.email || 'Signed in through the central Barkalmo Account Centre.'), el('button', { className: 'danger', onclick: signout }, 'Sign out'));
+    $('sbody').replaceChildren(appearance, profileCard, accountCard);
+    return;
+  }
   const aiAuto = el('input',{type:'checkbox',checked:!!me.ai_auto_reply,disabled:!isOnline(),onchange:async()=>{try{const r=await api('/api/ai/settings','PUT',{autoReply:aiAuto.checked});me.ai_auto_reply=r.autoReply;toast(r.autoReply?'Barkalmo AI auto-reply is on.':'Barkalmo AI auto-reply is off.');}catch(e){aiAuto.checked=!aiAuto.checked;toast(e.message);}}});
   const aiStatus=el('p',{className:'muted','aria-live':'polite'},isOnline()?'Checking the Barkalmo AI connection…':'AI connection status is unavailable offline.');
   const refreshAIStatus=async()=>{if(!isOnline()){aiStatus.textContent='Connect to the internet to check Barkalmo AI.';return;}try{const s=await api('/api/ai/status');aiStatus.textContent=s.configured?'AI connection settings are present. Private chat, group mentions and private auto-replies are enabled.':'AI connection is incomplete. Missing Render settings: '+s.missing.join(', ')+'.';aiStatus.style.color=s.configured?'':'var(--danger)';}catch(e){aiStatus.textContent='Could not check the AI connection: '+(e.message||'try again');}};
@@ -883,7 +918,7 @@ async function start(t, suppliedProfile) {
     ai_auto_reply: raw.ai_auto_reply ?? raw.aiAutoReply ?? false,
     perms: Array.isArray(raw.perms) ? raw.perms : (Array.isArray(raw.permissions) ? raw.permissions : [])
   };
-  centralReadOnly = true;
+  centralMode = true;
   try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
   stopAuthEntrance();
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
@@ -891,11 +926,14 @@ async function start(t, suppliedProfile) {
   $('vAnn').classList.add('hidden'); $('vDash').classList.add('hidden');
   document.querySelector('[data-v="vAnn"]')?.classList.add('hidden');
   document.querySelector('[data-v="vDash"]')?.classList.add('hidden');
-  ['vcall','vidcall','attach','record','share','sendMessage','emojiBtn'].forEach(id => $(id)?.classList.add('hidden'));
-  $('form')?.classList.add('hidden');
-  $('text').disabled = true;
+  ['vcall','vidcall','attach','record','share'].forEach(id => $(id)?.classList.add('hidden'));
+  $('form')?.classList.remove('hidden');
+  $('sendMessage')?.classList.remove('hidden');
+  $('emojiBtn')?.classList.remove('hidden');
+  $('text').disabled = false;
   view('vGroups');
   if (!isOnline()) toast('Offline mode: showing only groups and messages saved on this device.');
+  else toast('Community is connected to Account Centre. Text messages and your profile are enabled; DMs, files, AI, announcements and live calls are still being migrated.');
 }
 window.startBarkalmoCommunity = start;
 const q = new URLSearchParams(location.search);
@@ -1058,7 +1096,7 @@ async function loadGroupMessages(groupId) {
   if (cur && String(cur.id) === String(groupId)) {
     $('feed').replaceChildren();
     if (Array.isArray(rows)) {
-      const displayRows = cur.ai_assistant ? rows.map(x=>({id:x.id,kind:'text',body:x.body,ts:x.ts,username:x.role==='assistant'?'Barkalmo AI':(me.display_name||me.username),user_id:x.role==='assistant'?-1:me.id,ai:x.role==='assistant'})) : rows;
+      const displayRows = rows;
       displayRows.forEach(add);
       if (!rows.length) $('feed').append(el('div', { className:'chat-empty-state message-empty' }, el('strong', {}, 'This conversation is ready'), el('p', {}, 'No messages yet. Send the first message to get the conversation started.')));
       saveRecentMessages(groupId, displayRows);
@@ -1068,12 +1106,11 @@ async function loadGroupMessages(groupId) {
 }
 async function openGroup(g) {
   if (!g.joined) return toast('This group is not available to your central Community account.');
-  view('vGroups'); cur = g; replyTarget = null; $('text').placeholder = g.ai_assistant ? 'Message Barkalmo AI privately…' : 'Message'; ['vcall','vidcall','attach','record','share'].forEach(id=>$(id).classList.toggle('hidden',!!g.ai_assistant)); $('replyBanner').classList.add('hidden'); $('gempty').classList.add('hidden'); $('gpane').classList.remove('hidden'); $('gwrap').classList.add('chat-open'); say($('gmsg'), ''); $('gname').textContent = g.name; $('groupAvatar').textContent = (g.name || 'B').trim().slice(0,1).toUpperCase(); $('people').textContent = g.description || 'Group conversation'; $('feed').replaceChildren();
+  view('vGroups'); cur = g; replyTarget = null; $('text').placeholder = g.ai_assistant ? 'AI conversations are not yet connected to the central service' : 'Message'; ['vcall','vidcall','attach','record','share'].forEach(id=>$(id).classList.add('hidden')); $('replyBanner').classList.add('hidden'); $('gempty').classList.add('hidden'); $('gpane').classList.remove('hidden'); $('gwrap').classList.add('chat-open'); say($('gmsg'), ''); $('gname').textContent = g.name; $('groupAvatar').textContent = (g.name || 'B').trim().slice(0,1).toUpperCase(); $('people').textContent = g.description || 'Group conversation'; $('feed').replaceChildren();
   if (isOnline()) {
     try {
       await loadGroupMessages(g.id);
-      $('cstate').textContent = 'Messages loaded';
-      $('cstate').textContent = 'Central API · read-only';
+      $('cstate').textContent = 'Central API · live refresh pending';
       loadGroups();
     } catch (e) {
       console.error('[chat history]', e);
@@ -1411,7 +1448,13 @@ async function delMsg(m) {
   try { await api('/api/messages/' + m.id, 'DELETE'); } catch (e) { toast(e.message); }
 }
 function appendMessageForGroup(message, groupId) {
-  if (message && cur && Number(cur.id) === Number(groupId)) add(message);
+  if (!message) return;
+  const saved = recentMessages()[String(groupId)] || [];
+  if (!saved.some(item => String(item.id) === String(message.id))) saveRecentMessages(groupId, [...saved, message]);
+  if (cur && Number(cur.id) === Number(groupId)) {
+    const exists = [...$('feed').querySelectorAll('.b')].some(node => String(node.dataset.mid) === String(message.id));
+    if (!exists) add(message);
+  }
 }
 async function sendCurrentMessage(e) {
   window.__bkChatDiagUpdate?.('HANDLER STARTED — checking group, session and message text.');
@@ -1420,19 +1463,12 @@ async function sendCurrentMessage(e) {
   const groupId = Number(cur.id);
   const body = $('text').value.trim();
   if (!body) { $('text').focus(); return; }
+  if (cur.ai_assistant) { toast('Barkalmo AI conversations are not yet connected to the central Community API.'); return; }
   const submit = $('sendMessage'); if (submit) submit.disabled = true;
   try {
-    window.__bkChatDiagUpdate?.('REQUEST STARTED — POST /api/groups/' + groupId + '/messages');
-    if (cur.ai_assistant) {
-      const result = await api('/api/ai/chat','POST',{body});
-      appendMessageForGroup({ ...result.user, groupId, username:me.display_name||me.username, user_id:me.id, kind:'text' },groupId);
-      appendMessageForGroup({ ...result.assistant, groupId, username:'Barkalmo AI', user_id:-1, kind:'text', ai:true },groupId);
-    } else {
-      const result = await api('/api/groups/' + groupId + '/messages', 'POST', { kind:'text', body, replyToId: replyTarget ? replyTarget.id : null });
-      if (result.message) appendMessageForGroup(result.message, groupId);
-      if (result.aiResponse) appendMessageForGroup(result.aiResponse, groupId);
-      if (result.aiError) { toast(result.aiError); say($('gmsg'),result.aiError); }
-    }
+    window.__bkChatDiagUpdate?.('REQUEST STARTED — POST /api/community/messages');
+    const result = await api('/api/groups/' + groupId + '/messages', 'POST', { kind:'text', body, replyToId: replyTarget ? replyTarget.id : null });
+    if (result.message) appendMessageForGroup(result.message, groupId);
     window.__bkChatDiagUpdate?.('SERVER ACCEPTED MESSAGE — rendering it in this conversation.');
     window.__bkChatDiagUpdate?.('MESSAGE SENT — server accepted the message.');
     $('text').value = ''; replyTarget = null; $('replyBanner').classList.add('hidden'); $('text').placeholder = cur?.ai_assistant ? 'Message Barkalmo AI privately…' : 'Message'; say($('gmsg'), '');
