@@ -73,7 +73,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const companyPayoutProviders=await createCompanyPayoutProviderRegistry({env,fetchImpl});
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
- const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth});
+ const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
+ const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
  let companyBeneficiaryTokenSealer=null;
  if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{companyBeneficiaryTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch{console.warn("Company disbursement beneficiary encryption unavailable; payout requests remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
@@ -97,7 +98,6 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const builtInHrAdapter=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
  const builtInHrDispatchers=builtInHrAdapter.dispatchers;
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
- const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
  console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
  const aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder()});
