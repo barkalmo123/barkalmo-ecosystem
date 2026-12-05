@@ -14,10 +14,30 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/payment-methods(?:\/([0-9a-f-]{36}))?)?$/.exec(path);
+  const path=req.pathname||"",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
   if(!match)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match[1]||null, isPaymentMethods=Boolean(match[2]), paymentMethodId=match[3]||null, isActivation=Boolean(match[4]);
   try{
+   if(isActivation){
+    if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School activation uses PATCH.");
+    if(!UUID.test(schoolId||"")||typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can approve, suspend or reject a school.");
+    const body=req.body||{},status=text(body.status),reason=text(body.reason);
+    if(!["active","suspended","rejected"].includes(status)||reason.length<8||reason.length>500)return fail(400,"INVALID_SCHOOL_DECISION","Choose active, suspended or rejected and provide an audit reason of 8 to 500 characters.");
+    const client=await pool.connect();let updated;
+    try{
+     await client.query("begin");
+     const current=await client.query("select id,status from lms_school_private.schools where id=$1 for update",[schoolId]);
+     if(!current.rows?.[0]){await client.query("rollback");return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");}
+     const result=await client.query("update lms_school_private.schools set status=$2,activated_by=$3,activated_at=case when $2='active' then coalesce(activated_at,now()) else activated_at end,updated_at=now() where id=$1 returning id,name,status,activated_by,activated_at,updated_at",[schoolId,status,accountId]);
+     updated=result.rows?.[0];
+     await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,$3,'school',$1,$4::jsonb)",[schoolId,accountId,"school."+status,JSON.stringify({from_status:current.rows[0].status,to_status:status,reason})]);
+     await client.query("commit");
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+    return reply(200,{ok:true,school:updated});
+   }
    if(isPaymentMethods){
     if(!schoolId||!UUID.test(schoolId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
     if(paymentMethodId&&!UUID.test(paymentMethodId))return fail(400,"INVALID_PAYMENT_METHOD_ID","The payment method identifier is invalid.");
@@ -34,7 +54,10 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      const b=req.body||{},methodCode=text(b.method_code),displayName=text(b.display_name),accountName=text(b.account_name),accountReference=text(b.account_reference),currency=text(b.currency||"KES").toUpperCase(),instructions=text(b.instructions);
      const allowed=["mpesa_paybill","mpesa_till","bank_transfer","cash","cheque","online_provider","other"];
      if(!allowed.includes(methodCode)||displayName.length<2||displayName.length>100||accountName.length>160||accountReference.length>120||instructions.length>1000||!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_PAYMENT_METHOD","Provide a supported method, display name and valid account details.");
-     const {credentials,...publicBody}=b;\n     if(hasSensitiveField(publicBody))return fail(400,"INVALID_PAYMENT_METHOD","Sensitive values must be supplied only through the encrypted credentials field.");\n     let sealed=null;const paymentMethodId=idFactory();\n     if(credentials!==undefined){if(!credentialVault)return fail(503,"PAYMENT_CREDENTIAL_VAULT_UNAVAILABLE","School payment credentials are disabled until the server encryption key is configured.");if(!credentials||typeof credentials!=="object"||Array.isArray(credentials)||Object.keys(credentials).length>30||Object.values(credentials).some(v=>!(typeof v==="string"||typeof v==="number"||typeof v==="boolean")||String(v).length>2048)||JSON.stringify(credentials).length>8192)return fail(400,"INVALID_PROVIDER_CREDENTIALS","Provider credentials must be a small flat object of text or numeric values.");sealed=credentialVault.seal({schoolId,paymentMethodId,value:JSON.stringify(credentials)});}
+     const {credentials,...publicBody}=b;
+     if(hasSensitiveField(publicBody))return fail(400,"INVALID_PAYMENT_METHOD","Sensitive values must be supplied only through the encrypted credentials field.");
+     let sealed=null;const paymentMethodId=idFactory();
+     if(credentials!==undefined){if(!credentialVault)return fail(503,"PAYMENT_CREDENTIAL_VAULT_UNAVAILABLE","School payment credentials are disabled until the server encryption key is configured.");if(!credentials||typeof credentials!=="object"||Array.isArray(credentials)||Object.keys(credentials).length>30||Object.values(credentials).some(v=>!(typeof v==="string"||typeof v==="number"||typeof v==="boolean")||String(v).length>2048)||JSON.stringify(credentials).length>8192)return fail(400,"INVALID_PROVIDER_CREDENTIALS","Provider credentials must be a small flat object of text or numeric values.");sealed=credentialVault.seal({schoolId,paymentMethodId,value:JSON.stringify(credentials)});}
      const config=b.public_config&&typeof b.public_config==="object"&&!Array.isArray(b.public_config)?b.public_config:{};
      if(JSON.stringify(config).length>4000||hasSensitiveField(config))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is too large or contains a restricted field.");
      const client=await pool.connect();let saved;
@@ -52,7 +75,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      const fields={display_name:["display_name",v=>typeof v==="string"&&v.trim().length>=2&&v.trim().length<=100?v.trim():null],account_name:["account_name",v=>typeof v==="string"&&v.trim().length<=160?v.trim()||null:null],account_reference:["account_reference",v=>typeof v==="string"&&v.trim().length<=120?v.trim():null],instructions:["instructions",v=>typeof v==="string"&&v.trim().length<=1000?v.trim()||null:null],enabled:["enabled",v=>typeof v==="boolean"?v:null]};
      for(const [key,[column,normalize]] of Object.entries(fields))if(Object.hasOwn(b,key)){const value=normalize(b[key]);if(value===null)return fail(400,"INVALID_PAYMENT_METHOD_FIELD","One or more payment method fields are invalid.");values.push(value);sets.push(column+"=$"+values.length);}
      if(Object.hasOwn(b,"public_config")){const config=b.public_config;if(!config||typeof config!=="object"||Array.isArray(config)||JSON.stringify(config).length>4000||Object.keys(config).some(k=>/secret|credential|password|token|key/i.test(k)))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is invalid or contains a restricted field.");values.push(JSON.stringify(config));sets.push("public_config=$"+values.length+"::jsonb");}
-     if(Object.hasOwn(b,"credentials")){const credentials=b.credentials;if(!credentialVault)return fail(503,"PAYMENT_CREDENTIAL_VAULT_UNAVAILABLE","School payment credentials are disabled until the server encryption key is configured.");if(!credentials||typeof credentials!=="object"||Array.isArray(credentials)||Object.keys(credentials).length>30||Object.values(credentials).some(v=>!(typeof v==="string"||typeof v==="number"||typeof v==="boolean")||String(v).length>2048)||JSON.stringify(credentials).length>8192)return fail(400,"INVALID_PROVIDER_CREDENTIALS","Provider credentials must be a small flat object of text or numeric values.");const sealed=credentialVault.seal({schoolId,paymentMethodId,value:JSON.stringify(credentials)});for(const [column,value] of [["credentials_ciphertext",sealed.ciphertext],["credentials_iv",sealed.iv],["credentials_tag",sealed.tag],["credentials_key_version",sealed.keyVersion]]){values.push(value);sets.push(column+"=$"+values.length);}}\n     if(!sets.length)return fail(400,"NO_PAYMENT_METHOD_CHANGES","Provide at least one supported payment method field.");
+     if(Object.hasOwn(b,"credentials")){const credentials=b.credentials;if(!credentialVault)return fail(503,"PAYMENT_CREDENTIAL_VAULT_UNAVAILABLE","School payment credentials are disabled until the server encryption key is configured.");if(!credentials||typeof credentials!=="object"||Array.isArray(credentials)||Object.keys(credentials).length>30||Object.values(credentials).some(v=>!(typeof v==="string"||typeof v==="number"||typeof v==="boolean")||String(v).length>2048)||JSON.stringify(credentials).length>8192)return fail(400,"INVALID_PROVIDER_CREDENTIALS","Provider credentials must be a small flat object of text or numeric values.");const sealed=credentialVault.seal({schoolId,paymentMethodId,value:JSON.stringify(credentials)});for(const [column,value] of [["credentials_ciphertext",sealed.ciphertext],["credentials_iv",sealed.iv],["credentials_tag",sealed.tag],["credentials_key_version",sealed.keyVersion]]){values.push(value);sets.push(column+"=$"+values.length);}}
+     if(!sets.length)return fail(400,"NO_PAYMENT_METHOD_CHANGES","Provide at least one supported payment method field.");
      sets.push("updated_by=$3","updated_at=now()");
      const result=await pool.query("update lms_school_private.school_payment_methods set "+sets.join(",")+" where school_id=$1 and id=$2 returning id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at",values);
      if(!result.rows?.[0])return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found in this school.");
