@@ -605,7 +605,7 @@ html[data-calm=on] #vGroups .b{animation:none}
 
     <section id="vGroups" class="view hidden"><div class="gwrap" id="gwrap">
       <aside class="glist"><div class="glist-head"><div><small class="eyebrow">BARKALMO COMMUNITY</small><strong>Chats</strong></div><button id="newDM" type="button" title="Start a private conversation">✉</button><button id="newG" class="primary hidden" title="Create group">＋</button></div>
-        <label class="gsearch"><span>⌕</span><input id="groupSearch" type="search" placeholder="Search groups"></label><div id="groups" class="list"></div></aside>
+        <label class="gsearch"><span>⌕</span><input id="groupSearch" type="search" placeholder="Search groups and chats"></label><div id="groups" class="list"></div><div class="eyebrow" style="margin:14px 10px 6px">PRIVATE CONVERSATIONS</div><div id="dmConversations" class="list"></div></aside>
       <div class="gchat">
         <div id="gempty" class="empty"><div class="chat-welcome-icon">✦</div><h2>Your community, together.</h2><p>Choose a group to start chatting, share media and connect with members.</p></div>
         <div id="gpane" class="pane hidden">
@@ -930,7 +930,7 @@ async function start(t, suppliedProfile) {
   try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
   stopAuthEntrance();
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('newG').classList.add('hidden'); $('newDM').classList.add('hidden'); $('nDash').classList.add('hidden');
+  $('newG').classList.add('hidden'); $('newDM').classList.remove('hidden'); $('nDash').classList.add('hidden');
   $('vAnn').classList.add('hidden'); $('vDash').classList.add('hidden');
   document.querySelector('[data-v="vAnn"]')?.classList.add('hidden');
   document.querySelector('[data-v="vDash"]')?.classList.add('hidden');
@@ -1086,19 +1086,32 @@ function renderGroupList() {
   $('groups').replaceChildren(...(rows.length ? rows.map(g => el('div', { className: 'g' + (cur && String(cur.id) === String(g.id) ? ' on' : ''), onclick: () => openGroup(g) },
     el('span', {}, el('strong', {}, g.name), g.description ? el('small', {}, g.description.slice(0, 90)) : null), el('small', {}, g.ai_assistant ? 'Private AI chat' : (g.is_public ? 'Public' : (!isOnline() ? 'Saved' : (g.joined ? 'Joined' : 'Private')))))) : [el('div', { className:'chat-empty-state' }, el('strong', {}, term ? 'No matching groups' : 'No groups to show yet'), el('p', {}, term ? 'Try another search term.' : 'When an administrator creates a group or grants you access, it will appear here.'), can('groups') && !centralMode ? el('button', { className:'primary', onclick: () => createGroup($('newG')).catch(() => {}) }, 'Create a group') : null)]));
 }
-$('groupSearch')?.addEventListener('input', renderGroupList);
+$('groupSearch')?.addEventListener('input', () => { renderGroupList(); renderDmConversations(); });
 async function loadGroups() {
-  if (!isOnline()) { groups = recentGroups(); renderGroupList(); return; }
+  if (!isOnline()) { groups = recentGroups(); dmConversations = []; renderGroupList(); renderDmConversations(); return; }
   try { groups = await api('/api/groups'); saveRecentGroups(groups); }
   catch (e) {
-    if (!isOnline()) { groups = recentGroups(); renderGroupList(); return; }
-    // Do not silently erase the user's saved session or reload the entire app
-    // because one background group-list request failed. Keep the error visible.
+    if (!isOnline()) { groups = recentGroups(); dmConversations = []; renderGroupList(); renderDmConversations(); return; }
     console.error('[groups load]', { status: e.status || 0, message: e.message });
     toast(e.status === 401 ? 'The server rejected this session. Your saved sign-in was kept; sign in again only if the error persists.' : (e.message || 'Groups could not be refreshed.'));
     groups = recentGroups();
   }
   renderGroupList();
+  await loadDmConversations();
+}
+async function loadDmConversations() {
+  if (!isOnline()) { dmConversations = []; renderDmConversations(); return; }
+  try { dmConversations = await api('/api/dm'); }
+  catch (error) { dmConversations = []; console.warn('[direct conversations]', error?.message || error); }
+  renderDmConversations();
+}
+function renderDmConversations() {
+  const box = $('dmConversations'); if (!box) return;
+  const term = ($('groupSearch')?.value || '').trim().toLowerCase();
+  const rows = dmConversations.filter(user => !term || ((user.display_name || '') + ' ' + (user.username || '') + ' ' + (user.last_message || '')).toLowerCase().includes(term));
+  box.replaceChildren(...(rows.length ? rows.map(user => el('div', { className:'g', onclick: () => openDirectChat(user) },
+    el('span', {}, el('strong', {}, user.display_name || user.username), el('small', {}, String(user.last_message || 'Private conversation').slice(0, 90))),
+    el('small', {}, user.last_ts ? when(user.last_ts) : '')) : [el('div', { className:'chat-empty-state' }, 'No private conversations yet. Use the envelope to start one with a group member.')]));
 }
 async function loadGroupMessages(groupId) {
   const rows = await api('/api/groups/' + groupId + '/messages');
@@ -1158,7 +1171,7 @@ async function openDirectChat(user) {
   const composer=el('div',{className:'row',style:'margin-top:12px;align-items:center'});composer.append(input,send);wrap.append(feed,composer);
   const draw=rows=>{feed.replaceChildren(...rows.map(m=>el('div',{className:'card',style:'margin:0;max-width:90%;align-self:'+(Number(m.sender_id)===Number(me.id)?'flex-end':'flex-start')},el('small',{className:'muted'},(m.ai_generated?'Barkalmo AI':(Number(m.sender_id)===Number(me.id)?'You':(user.display_name||user.username)))+' · '+when(m.ts)),el('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},m.body))));feed.scrollTop=feed.scrollHeight;};
   const refresh=async()=>draw(await api('/api/dm/'+user.id+'/messages'));
-  const submit=async()=>{const body=input.value.trim();if(!body)return;send.disabled=true;try{await api('/api/dm/'+user.id+'/messages','POST',{body});input.value='';await refresh();}catch(e){toast(e.message);}finally{send.disabled=false;input.focus();}};
+  const submit=async()=>{const body=input.value.trim();if(!body)return;send.disabled=true;try{await api('/api/dm/'+user.id+'/messages','POST',{body});input.value='';await refresh();await loadDmConversations();}catch(e){toast(e.message);}finally{send.disabled=false;input.focus();}};
   send.onclick=submit;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit();}};
   modal('Private chat · '+(user.display_name||user.username),wrap);
   try{await refresh();}catch(e){toast(e.message);}
