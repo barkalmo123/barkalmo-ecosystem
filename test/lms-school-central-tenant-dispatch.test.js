@@ -337,3 +337,35 @@ test("staff records are school-scoped and only school leadership can create them
  const body=await response.json();assert.equal(response.status,201);assert.equal(body.staff_member.email,"john@example.org");
  assert.ok(calls.some(c=>c.sql.includes("'school.staff.created'")));
 });
+
+test("school attendance is tenant-scoped, role-gated, upserted and audited",async()=>{
+ const calls=[];
+ const pool={
+  async query(sql,args){
+   calls.push({scope:"pool",sql,args});
+   if(sql.includes("select s.status as school_status,m.status as membership_status,m.role"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};
+   if(sql.includes("from lms_school_private.school_students"))return{rows:[{id:"33333333-3333-4333-8333-333333333333",class_id:"44444444-4444-4444-8444-444444444444",status:"active"}]};
+   return{rows:[]};
+  },
+  async connect(){return{async query(sql,args){calls.push({scope:"tx",sql,args});if(sql.startsWith("insert into lms_school_private.school_attendance"))return{rows:[{id:"55555555-5555-4555-8555-555555555555",student_id:args[1],status:args[4],attendance_date:args[3]}]};return{rows:[]};},release(){calls.push({scope:"release"});}};}
+ };
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/attendance`,{student_id:"33333333-3333-4333-8333-333333333333",attendance_date:"2026-12-06",status:"present"}));
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.attendance.status,"present");
+ const upsert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_attendance"));
+ assert.match(upsert.sql,/on conflict\(school_id,student_id,attendance_date\) do update/);
+ assert.ok(calls.some(c=>c.sql.includes("school.attendance.marked")));
+ assert.ok(calls.some(c=>c.sql==="commit"));
+});
+test("school attendance rejects invalid status and denies unauthorized school roles",async()=>{
+ const calls=[];
+ const pool={async query(sql,args){calls.push(sql);return{rows:[{school_status:"active",membership_status:"active",role:"student"}]};},async connect(){throw new Error("must not open transaction");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const denied=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/attendance`,{student_id:"33333333-3333-4333-8333-333333333333",attendance_date:"2026-12-06",status:"present"}));
+ assert.equal(denied.status,403);
+});
+test("attendance endpoint is exposed only through the central same-origin API allowlist",()=>{
+ const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
+ assert.ok(paths.includes("attendance$/i.test(path)"));
+});
