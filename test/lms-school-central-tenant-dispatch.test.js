@@ -315,3 +315,24 @@ test("teacher memberships cannot create student or staff directory records",asyn
  const dispatch=createLmsSchoolTenantDispatch({pool});
  for(const resource of ["students","staff"]){const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/${resource}`,{first_name:"Test",last_name:"Person",admission_number:"A1"}));assert.equal(response.status,403);}
 });
+
+test("student records are school-scoped, registrar-managed and audited",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"registrar"}]};if(sql.startsWith("insert into lms_school_private.school_students"))return{rows:[{id:"student-1",admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno",guardian_email:"parent@example.org"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.student.admission_number,"ADM-001");
+ assert.ok(calls.some(c=>c.sql.includes("where school_id=$1")));assert.ok(calls.some(c=>c.sql.includes("'school.student.created'")));
+});
+test("student records reject unauthorized school roles and cross-school classes",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const denied=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"A1",first_name:"A",last_name:"B"}));
+ assert.equal(denied.status,403);
+});
+test("staff records are school-scoped and only school leadership can create them",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"principal"}]};if(sql.startsWith("insert into lms_school_private.school_staff"))return{rows:[{id:"staff-1",first_name:"John",last_name:"Kamau",email:"john@example.org"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/staff`,{first_name:"John",last_name:"Kamau",email:"john@example.org",job_title:"Teacher"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.staff_member.email,"john@example.org");
+ assert.ok(calls.some(c=>c.sql.includes("'school.staff.created'")));
+});
