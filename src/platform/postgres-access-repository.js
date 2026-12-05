@@ -118,5 +118,26 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  }
  async function bootstrapFirstAdmin(accountId){return bootstrapFirstAdministrator({pool,accountId,clock});}
 
- return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,isIdentityActive,authorize,rateLimit,listRoles,listAssignments,getCapabilities,readAdminOverview,transaction,bootstrapFirstAdmin});
+ async function revokeDepartmentAssignments({accountId,departmentId,revokedBy,reason}={}) {
+  if(typeof accountId!=="string"||!accountId||typeof departmentId!=="string"||!departmentId||typeof revokedBy!=="string"||!revokedBy||typeof reason!=="string"||!reason.trim()) throw Object.assign(new Error("Verified account, department, actor and reason are required."),{code:"INVALID_DEPARTMENT_ACCESS_REVOCATION"});
+  const client=await pool.connect();
+  const reasonHash=createHash("sha256").update(reason.trim()).digest("hex");
+  try {
+   await client.query("begin");
+   const changed=await client.query(`update access_private.role_assignments a
+    set revoked_at=$4,revoked_by=$3,revoke_reason_hash=$5
+    from access_private.roles r
+    where a.role_id=r.id and a.account_id=$1::uuid and a.department_id=$2
+      and r.scope='department' and a.revoked_at is null
+    returning a.id,a.role_id`,[accountId,departmentId,revokedBy,clock(),reasonHash]);
+   if(changed.rowCount) await client.query(`insert into audit_private.audit_events
+    (producer_id,product_id,idempotency_key,event_type,category,severity,actor_ref,target_ref,department_id,summary,metadata,occurred_at)
+    values('admin-control-plane','admin',$1,'access.department_assignments_revoked','access','warning',$2,$3,$4,$5,$6::jsonb,$7)`,
+    [randomUUID(),ref(revokedBy),ref(accountId),departmentId,"Department-scoped access revoked after employee transfer",JSON.stringify({revokedCount:changed.rowCount,reasonHash}),clock()]);
+   await client.query("commit");
+   return {revokedCount:changed.rowCount||0,departmentId};
+  } catch(error) { await client.query("rollback"); throw error; }
+  finally { client.release?.(); }
+ }
+ return Object.freeze({resolveAccess,resolveDepartmentScope,verifyTargetAccount,isIdentityActive,authorize,rateLimit,listRoles,listAssignments,getCapabilities,readAdminOverview,transaction,revokeDepartmentAssignments,bootstrapFirstAdmin});
 }
