@@ -263,9 +263,11 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const membershipResult=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
     const membership=membershipResult.rows?.[0];
     if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
-    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Academic management becomes available after Barkalmo activates the school.");
-    const writeRoles=["owner","school_admin","principal","registrar"];
-    if(req.method==="POST"&&!writeRoles.includes(membership.role))return fail(403,"SCHOOL_ACADEMIC_ADMIN_REQUIRED","Your school role cannot change academic structure.");
+    const pendingOwnerSetup=membership.school_status==="pending"&&membership.role==="owner";
+    if(membership.school_status!=="active"&&!pendingOwnerSetup)return fail(409,"SCHOOL_NOT_ACTIVE","Academic management is available to the school owner during pending setup; normal school operations require activation.");
+    const writeRoles=pendingOwnerSetup?["owner"]:["owner","school_admin","principal","registrar"];
+    if(!pendingOwnerSetup&&req.method==="POST"&&!writeRoles.includes(membership.role))return fail(403,"SCHOOL_ACADEMIC_ADMIN_REQUIRED","Your school role cannot change academic structure.");
+    if(pendingOwnerSetup&&membership.role!=="owner")return fail(403,"SCHOOL_ACADEMIC_ADMIN_REQUIRED","Only the registered school owner can prepare academic structure before activation.");
     const definitions={
      "academic-years":{table:"school_academic_years",columns:["name","starts_on","ends_on","is_current"],select:"id,name,starts_on,ends_on,is_current,created_at",normalize:b=>[text(b.name),b.starts_on||null,b.ends_on||null,b.is_current===true]},
      "terms":{table:"school_terms",columns:["name","academic_year_id","starts_on","ends_on"],select:"id,name,academic_year_id,starts_on,ends_on,created_at",normalize:b=>[text(b.name),b.academic_year_id||null,b.starts_on||null,b.ends_on||null]},

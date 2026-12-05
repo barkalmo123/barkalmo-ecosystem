@@ -207,14 +207,13 @@ test("school academic structure writes are limited to school administrators and 
  assert.equal(response.status,201);
  assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args?.[2]==="school.academic.academic-years.created"));
 });
-test("school academic structure denies teacher writes and pending-school reads",async()=>{
- for(const membership of [{school_status:"active",membership_status:"active",role:"teacher"},{school_status:"pending",membership_status:"active",role:"owner"}]){
+test("school academic structure denies teacher writes and permits only pending owner setup reads",async()=>{
+ for(const membership of [{school_status:"active",membership_status:"active",role:"teacher",method:"POST",expected:403},{school_status:"pending",membership_status:"active",role:"owner",method:"GET",expected:200},{school_status:"pending",membership_status:"active",role:"school_admin",method:"GET",expected:409}]){
   const calls=[],pool={async query(sql){calls.push(sql);return{rows:[membership]};},async connect(){throw new Error("not used");}};
   const dispatch=createLmsSchoolTenantDispatch({pool});
-  const method=membership.school_status==="pending"?"GET":"POST";
-  const response=await dispatch(route,req(method,`/api/lms/schools/${SCHOOL}/subjects`,{name:"Mathematics"}));
-  assert.equal(response.status,membership.school_status==="pending"?409:403);
-  assert.equal(calls.length,1);
+  const response=await dispatch(route,req(membership.method,`/api/lms/schools/${SCHOOL}/subjects`,{name:"Mathematics"}));
+  assert.equal(response.status,membership.expected);
+  assert.equal(calls.length,membership.expected===200?2:1);
  }
 });
 
@@ -498,4 +497,28 @@ test("school results reject scores above maximum and unauthorized school roles",
 test("LMS assessment and result endpoints are exposed only through the central same-origin API allowlist",()=>{
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
  assert.ok(paths.includes("(assessments|results)"));
+});
+
+test("pending school owner can prepare academic structure before activation without opening school operations",async()=>{
+ const calls=[];
+ const pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"pending",membership_status:"active",role:"owner"}]};
+  if(sql.startsWith("insert into lms_school_private.school_classes"))return{rows:[{id:"class-draft",name:"Grade 1",level:"Primary",stream:"A",capacity:40,active:true}]};
+  if(sql.startsWith("select id,name,level,stream,capacity,active,created_at"))return{rows:[{id:"class-draft",name:"Grade 1",level:"Primary",stream:"A",capacity:40,active:true}]};
+  return{rows:[]};
+ },async connect(){throw new Error("academic setup does not need transaction");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const created=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1",level:"Primary",stream:"A",capacity:40}));
+ assert.equal(created.status,201);
+ assert.ok(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_classes")));
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args[2]==="school.academic.classes.created"));
+ const read=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/classes`));
+ assert.equal(read.status,200);
+});
+test("pending school non-owner cannot prepare academic structure",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"pending",membership_status:"active",role:"school_admin"}]};return{rows:[]};},async connect(){throw new Error("must not write");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1"}));
+ assert.equal(response.status,409);
 });
