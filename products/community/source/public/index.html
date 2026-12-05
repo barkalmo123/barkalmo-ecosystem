@@ -1467,7 +1467,16 @@ async function previewSharedFile(f,kind) {
 }
 async function delMsg(m) {
   if (!confirm(m.kind === 'file' ? 'Delete this file for everyone?' : m.kind === 'contact' ? 'Delete this shared contact?' : 'Delete this message for everyone?')) return;
-  try { await api('/api/messages/' + m.id, 'DELETE'); } catch (e) { toast(e.message); }
+  try {
+    if (m.kind === 'file') {
+      const file = typeof m.body === 'string' ? JSON.parse(m.body) : m.body;
+      await api('/api/files/' + encodeURIComponent(file.fid), 'DELETE');
+      document.querySelector('[data-mid="' + CSS.escape(String(m.id)) + '"]')?.remove();
+      toast('Shared file deleted.');
+    } else {
+      await api('/api/messages/' + m.id, 'DELETE');
+    }
+  } catch (e) { toast(e.message); }
 }
 function appendMessageForGroup(message, groupId) {
   if (!message) return;
