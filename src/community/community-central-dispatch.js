@@ -108,7 +108,7 @@ export function createCommunityCentralDispatcher({authorization}={}) {
           if(typeof authorization.listGroupFiles!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
           return reply(200,await authorization.listGroupFiles(principal,groupId));
         }
-        const match=/^\\/api\\/community\\/files\\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
+        const match=/^\/api\/community\/files\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
         if(match){
           if(typeof authorization.downloadGroupFile!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
           return reply(200,{data:await authorization.downloadGroupFile(principal,match[1],{inline:queryOf(req).get("inline")==="1"})});
@@ -121,7 +121,7 @@ export function createCommunityCentralDispatcher({authorization}={}) {
         return reply(201,{data:{ok:true,...await authorization.uploadGroupFile(principal,{groupId,name,bytes:req.body})}});
       }
       if(route?.id==="community-file-delete"&&req.method==="DELETE"){
-        const match=/^\\/api\\/community\\/files\\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
+        const match=/^\/api\/community\/files\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
         if(!match)return reply(404,{error:{code:"COMMUNITY_FILE_NOT_FOUND",message:"The shared file was not found."}});
         if(typeof authorization.deleteGroupFile!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
         return reply(200,{data:await authorization.deleteGroupFile(principal,match[1])});
