@@ -108,6 +108,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
     async updateOwnProfile(communityUserId, { displayName = '', phone = '', bio = '' } = {}) {
       const userId = asId(communityUserId);
       const values = [String(displayName ?? '').trim().slice(0, 40), String(phone ?? '').trim().slice(0, 20), String(bio ?? '').trim().slice(0, 300)];
+      if (typeof pool.connect !== 'function') throw operationError(503, 'COMMUNITY_TRANSACTION_UNAVAILABLE', 'Community writes require a transaction-capable database connection.');
       const client = await pool.connect();
       let inTransaction = false;
       try {
