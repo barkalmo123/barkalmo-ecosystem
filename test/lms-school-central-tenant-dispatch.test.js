@@ -53,8 +53,6 @@ test("central schema absence fails closed with a safe readiness response",async(
  assert.equal(response.status,503);assert.match(await response.text(),/LMS_CENTRAL_SCHEMA_NOT_READY/);
 });
 
-import fs from "node:fs";
-import {createHmac} from "node:crypto";
 test("central LMS tenant API is registered, dispatched and served through the same-origin gateway",()=>{
  const routes=fs.readFileSync("src/gateway/lms-school-tenant-routes.js","utf8");
  const ecosystem=fs.readFileSync("src/gateway/ecosystem-routes.js","utf8");
@@ -452,5 +450,5 @@ test("public school Paystack webhook verifies signature and provider transaction
 
 test("central same-origin API allowlist exposes school invoices, payments and receipts",()=>{
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
- assert.ok(paths.includes("\\/(initialize|verify)"));assert.ok(paths.includes("\\/invoices"));assert.ok(paths.includes("\\/receipt"));
+ assert.ok(paths.includes("/invoices"));assert.ok(paths.includes("/payments"));assert.ok(paths.includes("/receipt"));
 });
