@@ -1176,7 +1176,23 @@ async function openDirectChat(user) {
   modal('Private chat · '+(user.display_name||user.username),wrap);
   try{await refresh();}catch(e){toast(e.message);}
 }
-$('newDM').onclick=async()=>{const v=await ask('Start a private chat',[{label:'Member username, display name or email'}],'Search');if(!v||!String(v[0]||'').trim())return;try{const rows=await api('/api/members?search='+encodeURIComponent(v[0]));if(!rows.length)return toast('No matching member was found.');if(rows.length===1)return openDirectChat(rows[0]);const list=el('div',{className:'list'});rows.forEach(u=>list.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:()=>{md.close();openDirectChat(u);}},u.display_name||u.username,' · @'+u.username)));modal('Choose a member',list);}catch(e){toast(e.message);}};
+$('newDM').onclick=async()=>{
+  const available=groups.filter(group=>group.joined);
+  if(!available.length)return toast('Open a group you can access before starting a private conversation.');
+  const groupList=el('div',{className:'list'});
+  available.forEach(group=>groupList.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:async()=>{
+    md.close();
+    try{
+      const members=await api('/api/groups/'+group.id+'/members');
+      const candidates=members.filter(user=>Number(user.id)!==Number(me.id)&&user.role!=='bot');
+      if(!candidates.length)return toast('There are no other members in this group.');
+      const memberList=el('div',{className:'list'});
+      candidates.forEach(user=>memberList.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:()=>{md.close();openDirectChat(user);}},user.display_name||user.username,' · @'+user.username)));
+      modal('Choose a member',memberList);
+    }catch(error){toast(error.message||'Could not load this group’s members.');}
+  }},group.name)));
+  modal('Start a private conversation · choose a group',groupList);
+};
 
 $('detailsBtn').onclick = async () => {
   const g = cur; if (!g) return toast('Open a group first.');
@@ -1194,7 +1210,8 @@ $('detailsBtn').onclick = async () => {
         body.replaceChildren(...items);
       } else if (k === 'm') {
         const members = await api('/api/groups/' + g.id + '/members');
-        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members'), ...(members.length ? members.map(u => el('div', { className: 'row' }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
+        const eligible = members.filter(user => Number(user.id) !== Number(me.id) && user.role !== 'bot');
+        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members · select a member to start a private chat'), ...(members.length ? members.map(u => el('button', { className: 'row', style:'width:100%;justify-content:space-between', onclick: () => { md.close(); if (Number(u.id) !== Number(me.id) && u.role !== 'bot') openDirectChat(u); } }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, Number(u.id) === Number(me.id) ? 'You' : u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
       } else {
         const files = await api('/api/groups/' + g.id + '/files');
         body.replaceChildren(...(files.length ? files.map(x => {
