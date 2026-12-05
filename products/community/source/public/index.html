@@ -728,12 +728,12 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
   else if (method === 'GET') {
-    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
-    const members = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/members$/);
+    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
   } else if (method === 'POST') {
-    const messages = url.match(/^\\/api\\/groups\\/([1-9][0-9]*)\\/messages$/);
+    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
     if (messages) {
       centralPath = '/api/community/messages';
       centralMethod = 'POST';
