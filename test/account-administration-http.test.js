@@ -25,3 +25,18 @@ test("unknown invitation acceptance failures keep a request reference and log sa
   assert.equal(diagnostic.details.constraint,"external_identities_account_id_fkey");
  }finally{console.error=original;}
 });
+
+test("role listing and revocation endpoints pass exact account and assignment IDs",async()=>{
+ let listed,revoked;
+ const dispatch=createAccountAdministrationDispatch({service:{
+  listAccountRoles:async x=>(listed=x,[{assignmentId:"11111111-1111-4111-8111-111111111111",roleKey:"employee",active:true}]),
+  revokeAccountRole:async x=>(revoked=x,{revoked:true,roleKey:"employee"})
+ }});
+ const base={identity:{subject:"verified-admin"},requestId:"request-123456"};
+ const roles=await dispatch({id:"admin-account-directory",productId:"admin"},{...base,method:"GET",pathname:"/v1/admin/accounts/user-001/roles"});
+ assert.equal(roles.status,200);assert.equal(listed.accountId,"user-001");
+ const response=await dispatch({id:"admin-account-administration",productId:"admin"},{...base,method:"POST",pathname:"/v1/admin/accounts/user-001/roles/11111111-1111-4111-8111-111111111111/revoke",body:new TextEncoder().encode(JSON.stringify({reason:"Employment ended"}))});
+ assert.equal(response.status,200);assert.equal(revoked.assignmentId,"11111111-1111-4111-8111-111111111111");assert.equal(revoked.reason,"Employment ended");
+ const bad=await dispatch({id:"admin-account-administration",productId:"admin"},{...base,method:"POST",pathname:"/v1/admin/accounts/user-001/roles/11111111-1111-4111-8111-111111111111/revoke",body:new TextEncoder().encode(JSON.stringify({reason:"x",roleKey:"super-admin"}))});
+ assert.equal(bad.status,400);
+});
