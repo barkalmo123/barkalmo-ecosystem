@@ -11,6 +11,9 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (verb === "GET" && path === "/api/community/announcements") return true;
   if (verb === "POST" && path === "/api/community/announcements") return true;
   if (verb === "DELETE" && /^\/api\/community\/announcements\/[1-9][0-9]*$/.test(path)) return true;
+  if (verb === "GET" && (path === "/api/community/files" || /^\/api\/community\/files\/[A-Za-z0-9_-]{1,128}$/.test(path))) return true;
+  if (verb === "POST" && path === "/api/community/files") return true;
+  if (verb === "DELETE" && /^\/api\/community\/files\/[A-Za-z0-9_-]{1,128}$/.test(path)) return true;
   if (verb === "POST" && path === "/api/community/link") return true;
   if (["GET","PATCH","POST"].includes(verb) && (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
   if (["GET","POST","PATCH"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;

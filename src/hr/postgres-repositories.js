@@ -64,6 +64,15 @@ export function createPostgresHrRepositories({pool,idFactory=randomUUID,clock=()
    const q=await pool.query("select * from hr_private.employees where id=$1::uuid",[employeeId]);
    return employeeRow(q.rows?.[0]);
   },
+  async linkAccount({employeeId,accountId,actorId,reason,expectedVersion}){
+   const client=await pool.connect();
+   try{await client.query("begin");
+    const q=await client.query(`update hr_private.employees set account_id=$2::uuid,updated_at=now(),updated_by=$3,version=version+1 where id=$1::uuid and account_id is null and version=$4 returning *`,[employeeId,accountId,actorId,expectedVersion]);
+    if(!q.rows?.[0]){const current=await client.query("select account_id,version from hr_private.employees where id=$1::uuid",[employeeId]);if(!current.rows?.length){const e=new Error("Employee record was not found.");e.code="EMPLOYEE_NOT_FOUND";throw e;}if(current.rows[0].account_id){const e=new Error("This employee is already linked to an account.");e.code="EMPLOYEE_ALREADY_LINKED";throw e;}const e=new Error("Employee changed since it was loaded. Refresh and retry.");e.code="EMPLOYEE_VERSION_CONFLICT";throw e;}
+    await client.query(`insert into hr_private.audit_events(actor_id,action,target_id,reason,occurred_at) values($1::uuid,'employee.account_linked',$2,$3,now())`,[actorId,employeeId,reason]);
+    await client.query("commit");return employeeRow(q.rows[0]);
+   }catch(error){await client.query("rollback").catch(()=>{});if(error?.code==="23505"){const e=new Error("That Ecosystem account is already linked to another employee.");e.code="ACCOUNT_ALREADY_LINKED";throw e;}throw error;}finally{client.release?.();}
+  },
   async getByAccountId({accountId}){
    const q=await pool.query("select * from hr_private.employees where account_id=$1::uuid",[accountId]);
    return employeeRow(q.rows?.[0]);

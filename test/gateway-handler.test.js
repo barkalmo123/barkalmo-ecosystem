@@ -94,3 +94,14 @@ test("bearer parser accepts normal JWT characters including the letter s and rej
   }));
   assert.equal(bad.status, 401);
 });
+
+test("route-specific upload body limits override the smaller gateway default", async () => {
+  const uploadRoutes = [...routes, { id: "community-file-upload", productId: "community-hub", pathPrefix: "/api/community/files", methods: ["POST"], authenticationRequired: true, requiredCapabilities: [], maxBodyBytes: 8 }];
+  const { handler, calls } = setup({ routes: uploadRoutes, maxBodyBytes: 3 });
+  const response = await handler(new Request("https://api.example/api/community/files?groupId=9", {
+    method: "POST", headers: { authorization: "Bearer valid", "content-type": "application/octet-stream" }, body: "12345678"
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(calls.dispatch, 1);
+  assert.equal(calls.context.body.byteLength, 8);
+});

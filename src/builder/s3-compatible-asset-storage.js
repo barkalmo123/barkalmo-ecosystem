@@ -58,6 +58,39 @@ export function createS3CompatibleWebsiteAssetStorage({
     return { url, expiresAt: Math.floor(Date.now() / 1000) + requestedExpiry };
   }
 
+  async function putPrivateObject({ objectKey, bytes, contentType }) {
+    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength < 1) throw new TypeError("Community file bytes are required.");
+    if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
+    await client.send(new commands.PutObjectCommand({
+      Bucket: bucket, Key: objectKey, Body: bytes, ContentType: contentType,
+      ContentLength: bytes.byteLength, Metadata: { "barkalmo-file-policy": "community-private-v1" }
+    }));
+    return { objectKey, sizeBytes: bytes.byteLength };
+  }
+
+  async function createDownloadUrl({ objectKey, fileName, contentType, inline = false, expiresInSeconds: requestedExpiry = 120 }) {
+    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    if (typeof fileName !== "string" || !/^[A-Za-z0-9._ -]{1,120}$/.test(fileName)) throw new TypeError("A safe Community file name is required.");
+    if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
+    if (typeof inline !== "boolean" || (inline && !/^(image|video|audio)\//.test(contentType))) throw new TypeError("Only safe media may be previewed inline.");
+    if (!Number.isInteger(requestedExpiry) || requestedExpiry < 30 || requestedExpiry > 300) throw new TypeError("Download URL expiry must be between 30 and 300 seconds.");
+    const disposition = (inline ? "inline" : "attachment") + `; filename="${fileName.replace(/[\r\n"]/g, "_")}"`;
+    const command = new commands.GetObjectCommand({
+      Bucket: bucket, Key: objectKey, ResponseContentType: contentType,
+      ResponseContentDisposition: disposition, ResponseCacheControl: "private, no-store"
+    });
+    const url = await getSignedUrl(client, command, { expiresIn: requestedExpiry });
+    if (new URL(url).protocol !== "https:") throw new Error("Storage signer must return an HTTPS URL.");
+    return { url, expiresAt: Math.floor(Date.now() / 1000) + requestedExpiry };
+  }
+
+  async function deletePrivateObject({ objectKey }) {
+    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    await client.send(new commands.DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
+    return true;
+  }
+
   async function headObject({ objectKey }) {
     const result = await client.send(new commands.HeadObjectCommand({ Bucket: bucket, Key: objectKey }));
     return {
@@ -72,5 +105,5 @@ export function createS3CompatibleWebsiteAssetStorage({
     return true;
   }
 
-  return Object.freeze({ createUploadUrl, createReadUrl, headObject, deleteObject });
+  return Object.freeze({ createUploadUrl, createReadUrl, headObject, deleteObject, putPrivateObject, createDownloadUrl, deletePrivateObject });
 }

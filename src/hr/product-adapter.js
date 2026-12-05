@@ -106,7 +106,8 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
  const employeeOperations=createEmployeeOperations({
   employeeRepository:repositories.employeeRepository,payrollRepository,
   departmentRepository:repositories.departmentRepository,positionRepository:domainRepositories.workforceRepository,authorization,audit,
-  directoryScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId})
+  directoryScopeResolver:({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId}),
+  accountVerifier:async({actor,accountId})=>{if(!await platform.access.verifyTargetAccount(accountId)||!await platform.access.isIdentityActive({accountId}))return false;const access=await platform.access.resolveAccess({accountId});return (access.roles||[]).some(role=>(typeof role==="string"?role:role.key)==="employee");}
  });
  const scopeResolver=({actor})=>platform.access.resolveDepartmentScope({accountId:actor.accountId});
  const accessResolver=({actor})=>platform.access.resolveAccess({accountId:actor.accountId});

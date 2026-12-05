@@ -10,7 +10,7 @@ function setup(){
 }
 test("HR PostgreSQL repositories expose the employee and department contract",async()=>{
  const {repos}=setup();
- for(const [object,methods] of Object.entries({employeeRepository:["create","get","list","updateLifecycle","transferDepartment","getByAccountId"],departmentRepository:["create","get","list","update","archive"],auditRepository:["append"]}))for(const method of methods)assert.equal(typeof repos[object]?.[method],"function");
+ for(const [object,methods] of Object.entries({employeeRepository:["create","get","list","updateLifecycle","transferDepartment","getByAccountId","linkAccount"],departmentRepository:["create","get","list","update","archive"],auditRepository:["append"]}))for(const method of methods)assert.equal(typeof repos[object]?.[method],"function");
  assert.equal(Object.isFrozen(repos),true);
 });
 test("employee list applies department scope in SQL before limit",async()=>{
