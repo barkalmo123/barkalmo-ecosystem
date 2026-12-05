@@ -8,5 +8,8 @@ export const communityGatewayRoutes=Object.freeze([
  Object.freeze({id:"community-members-read",productId:"community-hub",pathPrefix:"/api/community/members",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"community-dm-conversations",productId:"community-hub",pathPrefix:"/api/community/dm/conversations",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"community-dm-messages-read",productId:"community-hub",pathPrefix:"/api/community/dm/messages",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
- Object.freeze({id:"community-dm-message-create",productId:"community-hub",pathPrefix:"/api/community/dm/messages",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]})
+ Object.freeze({id:"community-dm-message-create",productId:"community-hub",pathPrefix:"/api/community/dm/messages",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"community-announcements-read",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"community-announcement-create",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"community-announcement-delete",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["DELETE"],authenticationRequired:true,requiredCapabilities:[]})
 ]);
