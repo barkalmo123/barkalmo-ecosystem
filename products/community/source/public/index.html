@@ -949,7 +949,7 @@ async function start(t, suppliedProfile) {
   $('text').disabled = false;
   view('vGroups');
   if (!isOnline()) toast('Offline mode: showing only groups and messages saved on this device.');
-  else toast('Community is connected to Account Centre. Text messages and your profile are enabled; DMs, files, AI, announcements and live calls are still being migrated.');
+  else toast('Community is connected to Account Centre. Text messages, profile, direct messages and announcements are available; files, AI and live calls are still being migrated.');
 }
 window.startBarkalmoCommunity = start;
 const q = new URLSearchParams(location.search);
