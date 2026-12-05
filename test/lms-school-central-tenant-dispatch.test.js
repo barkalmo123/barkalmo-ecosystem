@@ -194,7 +194,7 @@ test("Super Admin school directory lists tenants while delegated admins are deni
 test("school academic structure lists are tenant-scoped and require active school membership",async()=>{
  const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[{id:"academic-year-1",name:"2026"}]};},async connect(){throw new Error("not used");}};
  const dispatch=createLmsSchoolTenantDispatch({pool});
- const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/academic-years"));
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/academic-years`));
  assert.equal(response.status,200);
  assert.match(calls[1].sql,/where school_id=\$1/);
  assert.deepEqual(calls[1].args,[SCHOOL]);
