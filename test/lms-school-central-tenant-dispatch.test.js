@@ -239,7 +239,7 @@ test("school fee structures are created only by authorized tenant finance or sch
  assert.equal(response.status,201);assert.equal(body.fee_structure.id,"fee-1");
  const insert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_fee_structures"));
  assert.deepEqual(insert.args,[SCHOOL,"Term 1 Tuition",null,null,null,"KES",25000,null,true]);
- assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args[2]==="school.fee_structure.created"));
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("'school.fee_structure.created'")));
 });
 
 test("school fee structures reject references outside the tenant",async()=>{
