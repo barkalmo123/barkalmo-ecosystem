@@ -8,6 +8,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/(academic-years|terms|classes|subjects)$/i.test(path)) return true;
   if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/fee-structures$/i.test(path)) return true;
   if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/(students|staff)$/i.test(path)) return true;
+  if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/(students|staff)$/i.test(path)) return true;
   if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/payment-methods(?:\/[0-9a-f-]{36})?$/i.test(path)) return true;
   if (verb === "PATCH" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/activation$/i.test(path)) return true;
   if (verb === "PATCH" && path === "/api/community/me") return true;
