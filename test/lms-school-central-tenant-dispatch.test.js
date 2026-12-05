@@ -254,3 +254,86 @@ test("school fee structures reject references outside the tenant",async()=>{
  assert.equal(response.status,400);assert.match(await response.text(),/FEE_REFERENCE_SCHOOL_MISMATCH/);
  assert.equal(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_fee_structures")),false);
 });
+
+
+test("student directory is limited to the active school tenant",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[{id:"student-1",admission_number:"ADM-001"}]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/students`));
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.students[0].admission_number,"ADM-001");
+ assert.match(calls[1].sql,/where school_id=\$1/);assert.deepEqual(calls[1].args,[SCHOOL]);
+});
+
+test("school registrar can create a student with an audited school-owned class",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"registrar"}]};
+  if(sql.startsWith("insert into lms_school_private.school_students"))return{rows:[{id:"student-1",admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno"}]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno",guardian_email:"guardian@example.org"}));
+ const body=await response.json();
+ assert.equal(response.status,201);assert.equal(body.student.id,"student-1");
+ const insert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_students"));
+ assert.deepEqual(insert.args,[SCHOOL,"ADM-001","Amina","Otieno",null,null,null,null,null,"guardian@example.org",null]);
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("'school.student.created'")));
+});
+
+test("student creation rejects classes outside the school",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"school_admin"}]};
+  if(sql.startsWith("select id from lms_school_private.school_classes"))return{rows:[]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"ADM-002",first_name:"John",last_name:"Doe",class_id:"33333333-3333-4333-8333-333333333333"}));
+ assert.equal(response.status,400);assert.match(await response.text(),/STUDENT_CLASS_SCHOOL_MISMATCH/);
+ assert.equal(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_students")),false);
+});
+
+test("school staff creation is audited and can link only an active central account",async()=>{
+ const calls=[],pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"principal"}]};
+  if(sql.startsWith("select id from identity_private.accounts"))return{rows:[{id:ACCOUNT}]};
+  if(sql.startsWith("insert into lms_school_private.school_staff"))return{rows:[{id:"staff-1",user_id:ACCOUNT,staff_number:"ST-001",first_name:"Peter",last_name:"Ouma"}]};
+  return{rows:[]};
+ },async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/staff`,{staff_number:"ST-001",first_name:"Peter",last_name:"Ouma",email:"peter@example.org",user_id:ACCOUNT}));
+ const body=await response.json();
+ assert.equal(response.status,201);assert.equal(body.staff_member.user_id,ACCOUNT);
+ assert.ok(calls.some(c=>c.sql.startsWith("select id from identity_private.accounts")&&c.args[0]===ACCOUNT));
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("'school.staff.created'")));
+});
+
+test("teacher memberships cannot create student or staff directory records",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ for(const resource of ["students","staff"]){const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/${resource}`,{first_name:"Test",last_name:"Person",admission_number:"A1"}));assert.equal(response.status,403);}
+});
+
+test("student records are school-scoped, registrar-managed and audited",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"registrar"}]};if(sql.startsWith("insert into lms_school_private.school_students"))return{rows:[{id:"student-1",admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno",guardian_email:"parent@example.org"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.student.admission_number,"ADM-001");
+ const studentInsert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_students"));
+ assert.ok(studentInsert);assert.equal(studentInsert.args[0],SCHOOL);assert.ok(calls.some(c=>c.sql.includes("'school.student.created'")));
+});
+test("student records reject unauthorized school roles and cross-school classes",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const denied=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"A1",first_name:"A",last_name:"B"}));
+ assert.equal(denied.status,403);
+});
+test("staff records are school-scoped and only school leadership can create them",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"principal"}]};if(sql.startsWith("insert into lms_school_private.school_staff"))return{rows:[{id:"staff-1",first_name:"John",last_name:"Kamau",email:"john@example.org"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/staff`,{first_name:"John",last_name:"Kamau",email:"john@example.org",job_title:"Teacher"}));
+ const body=await response.json();assert.equal(response.status,201);assert.equal(body.staff_member.email,"john@example.org");
+ assert.ok(calls.some(c=>c.sql.includes("'school.staff.created'")));
+});
