@@ -100,6 +100,32 @@ export function createCommunityCentralDispatcher({authorization}={}) {
         const announcementId=req.pathname.split("/").pop();
         return reply(200,{data:await authorization.deleteAnnouncement(principal,{id:announcementId})});
       }
+
+      if(route?.id==="community-files-read"&&req.method==="GET"){
+        if(req.pathname==="/api/community/files"){
+          const groupId=queryOf(req).get("groupId");
+          if(!groupId||! /^[1-9][0-9]*$/.test(groupId))return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+          if(typeof authorization.listGroupFiles!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
+          return reply(200,await authorization.listGroupFiles(principal,groupId));
+        }
+        const match=/^\\/api\\/community\\/files\\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
+        if(match){
+          if(typeof authorization.downloadGroupFile!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
+          return reply(200,{data:await authorization.downloadGroupFile(principal,match[1],{inline:queryOf(req).get("inline")==="1"})});
+        }
+      }
+      if(route?.id==="community-file-upload"&&req.method==="POST"&&req.pathname==="/api/community/files"){
+        const query=queryOf(req),groupId=query.get("groupId"),name=query.get("name");
+        if(!groupId||!name||!(req.body instanceof Uint8Array)||req.body.byteLength<1)return reply(400,{error:{code:"COMMUNITY_FILE_UPLOAD_INVALID",message:"A group, file name and non-empty file body are required."}});
+        if(typeof authorization.uploadGroupFile!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
+        return reply(201,{data:{ok:true,...await authorization.uploadGroupFile(principal,{groupId,name,bytes:req.body})}});
+      }
+      if(route?.id==="community-file-delete"&&req.method==="DELETE"){
+        const match=/^\\/api\\/community\\/files\\/([A-Za-z0-9_-]{1,128})$/.exec(req.pathname);
+        if(!match)return reply(404,{error:{code:"COMMUNITY_FILE_NOT_FOUND",message:"The shared file was not found."}});
+        if(typeof authorization.deleteGroupFile!=="function")return reply(503,{error:{code:"COMMUNITY_FILE_STORAGE_UNAVAILABLE",message:"Community file storage is not configured."}});
+        return reply(200,{data:await authorization.deleteGroupFile(principal,match[1])});
+      }
     }catch(error){
       const e=safeError(error);
       const message=e.status===400||e.status===404?error.message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable.";
