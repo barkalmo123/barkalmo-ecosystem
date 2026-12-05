@@ -1,7 +1,9 @@
 # Code Studio Ecosystem integration
 
-Code Studio is built as a same-origin Vite page at `/code-studio/`. It uses the shared Barkalmo Supabase Auth session and stores projects in the central Ecosystem Supabase project using the `studio_projects` table and owner-only RLS policies.
+Code Studio is served inside the Barkalmo Ecosystem at `/code-studio/` and uses the central Barkalmo Supabase Auth session. The browser entry point imports the shared `src/auth/supabase-browser.js` client; the workspace observes `window.barkalmoAuth` for session state and sends unauthenticated users to the central `/account.html` sign-in flow with a return path to Code Studio.
 
-The legacy Code Studio email/password account API and its independent cloud project token are no longer used by the integrated browser workspace. The legacy API server remains archived under `source/server` for audit/reference only and must not be deployed as a separate public login service.
+Cloud projects use the central Ecosystem Supabase project and the `studio_projects` table. Project reads and writes require the current central user, set `owner_id` from the verified user on creation, and rely on owner-only RLS policies. No independent Code Studio email/password account or separate cloud-project token is used by the integrated browser workspace.
 
-Cloud code execution is intentionally disabled in this integrated browser build until a separately isolated, authenticated runtime worker is configured and verified. Browser JavaScript execution and installed desktop runtimes remain available.
+Managed cloud execution is routed through the same-origin `/api/code-studio/runtime/jobs` API. The API verifies the central account identity and forwards jobs to the separately isolated execution worker using server-side credentials. The browser never receives the worker credential. Only languages explicitly accepted by the runtime API are available for managed cloud execution; other supported editor languages use their configured browser or native execution paths.
+
+The legacy API server remains archived under `source/server` for audit/reference only and must not be deployed as a separate public login service.
