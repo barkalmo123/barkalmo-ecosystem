@@ -640,6 +640,7 @@ html[data-calm=on] #vGroups .b{animation:none}
 <script>
 const COMMUNITY_BACKEND = location.origin;
 </script>
+<script type="module" src="/digital/community/barkalmo-auth-bridge.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const API_BASE_URL = COMMUNITY_BACKEND + '/digital/community';
@@ -711,8 +712,8 @@ $('homeInstallApp')?.addEventListener('click', installCommunityApp);
 playAuthEntrance();
 $('auth')?.addEventListener('pointerdown', () => { authUserInteracted = true; }, { once: true });
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k.flat().filter(x => x != null)); return e; };
-let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null;
-window.addEventListener('online', () => { if (token && me) { networkAvailable = true; connect(); loadGroups(); loadAnn(); } });
+let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralReadOnly = false;
+window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); } });
 const isAdmin = () => ['admin', 'superadmin'].includes(me?.role);
 const sup = () => me?.role === 'superadmin';
 const can = p => sup() || (me?.role === 'admin' && (me.perms || []).includes(p));   // rights given by the super admin
@@ -722,18 +723,43 @@ const PRESETS = { 'Full admin': Object.keys(PERM_LABELS), Moderator: ['delete', 
 const presetOf = p => Object.keys(PRESETS).find(k => PRESETS[k].length === (p || []).length && PRESETS[k].every(x => (p || []).includes(x))) || 'Custom';
 const toast = m => { const t = $('toast'); t.textContent = m; t.classList.remove('hidden'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hidden'), 4000); };
 const api = async (url, method = 'GET', body, extraHeaders = {}) => {
-  if (!isOnline()) throw new Error(method === 'GET' ? 'You are offline. This information needs an internet connection.' : 'You are offline. Changes are disabled until you reconnect.');
-  const binary = body instanceof Blob || body instanceof ArrayBuffer;
-  const headers = { Authorization: 'Bearer ' + token, ...extraHeaders };
-  if (!binary) headers['Content-Type'] = 'application/json';
-  let r; try { r = await fetch(API_BASE_URL + url, { method, headers, body: body && (binary ? body : JSON.stringify(body)) }); }
-  catch (cause) {
-    // A single failed request (including a sleeping backend or temporary network
-    // error) must not disable unrelated controls across the entire chat interface.
-    console.error('[community API network error]', url, cause?.message || cause);
-    throw new Error('The server could not be reached. Check your connection and retry.');
+  if (!isOnline()) throw new Error('You are offline. Community data needs an internet connection.');
+  let centralPath = null;
+  if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
+  else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
+  else if (method === 'GET') {
+    const messages = url.match(/^\/api\/groups\/([1-9]\\d*)\/messages$/);
+    const members = url.match(/^\/api\/groups\/([1-9]\\d*)\/members$/);
+    if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
+    else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
   }
-  const j = await r.json().catch(() => ({})); if (!r.ok) { const error = new Error(j.error || `Request failed (${r.status}).`); error.status = r.status; throw error; } return j;
+  if (!centralPath) {
+    const error = new Error('This action is temporarily disabled while Community is being moved to the central Barkalmo API. Group, message and member reading are available now.');
+    error.status = 501;
+    throw error;
+  }
+  const auth = window.barkalmoAuth;
+  const accessToken = await auth?.getAccessToken?.();
+  if (!accessToken) {
+    const error = new Error('Your central Barkalmo session has expired. Sign in again through Account Centre.');
+    error.status = 401;
+    throw error;
+  }
+  let response;
+  try {
+    response = await fetch(centralPath, { method: 'GET', headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json', ...extraHeaders }, cache: 'no-store' });
+  } catch (cause) {
+    console.error('[central Community API network error]', centralPath, cause?.message || cause);
+    throw new Error('The Barkalmo Ecosystem API could not be reached. Check your connection and retry.');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(payload?.error?.message || payload?.error?.code || 'Community request failed (' + response.status + ').');
+    error.status = response.status;
+    error.code = payload?.error?.code;
+    throw error;
+  }
+  return payload?.data ?? payload;
 };
 const say = (e, t, ok) => { e.textContent = t; e.classList.toggle('ok', !!ok); };
 const when = ts => new Date(ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
@@ -788,8 +814,12 @@ function ask(title, fields, ok = 'Save') {
 }
 const intl = p => { const d = String(p || '').trim(); if (d.startsWith('+')) return d.replace(/\D/g, ''); const n = d.replace(/\D/g, ''); return n.startsWith('00') ? n.slice(2) : n.startsWith('0') ? '254' + n.slice(1) : n; };
 
-const signout = () => { localStorage.removeItem('bk_token'); localStorage.removeItem(RECENT_KEY); localStorage.removeItem(GROUPS_KEY); localStorage.removeItem('bk_me_profile'); location.reload(); };
+const signout = async () => { try { await window.barkalmoAuth?.signOut?.(); } catch (e) { console.warn('[central sign out]', e?.message || e); } localStorage.removeItem('bk_token'); localStorage.removeItem(RECENT_KEY); localStorage.removeItem(GROUPS_KEY); localStorage.removeItem('bk_me_profile'); location.reload(); };
 function renderSettings() {
+  if (centralReadOnly) {
+    $('sbody').replaceChildren(el('div', { className: 'card' }, el('h3', {}, 'Barkalmo account'), el('p', { className: 'muted' }, 'You are signed in through the central Barkalmo Account Centre. Community is currently in a read-only migration stage: profile editing, AI controls and account administration will return when their central APIs are ready.'), el('button', { className: 'danger', onclick: signout }, 'Sign out')));
+    return;
+  }
   const offlineNote = !isOnline() ? el('div', { className: 'offline-setting-note' }, 'Offline: appearance settings below work and save on this device. Profile, account, and administrator changes need an internet connection.') : null;
   const sel = (key, opts, val, cast = x => x) => { const x = el('select', { onchange: () => { cfg[key] = cast(x.value); applyCfg(); } }, opts.map(([v, l]) => el('option', { value: v, selected: String(v) === String(val) }, l))); return x; };
   const colour = el('input', { type: 'color', value: cfg.brand, oninput: e => { cfg.brand = e.target.value; applyCfg(); } });
@@ -819,15 +849,7 @@ function renderSettings() {
 
 /* ----- profiles: tap a number to call, SMS or WhatsApp ----- */
 async function profile(id) {
-  try {
-    const u = await api('/api/users/' + id), n = intl(u.phone), nm = u.display_name || u.username;
-    modal(nm, el('div', {}, el('span', { className: 'badge' }, u.role), ' ', el('span', { className: 'muted' }, '@' + u.username)),
-      u.bio ? el('p', { style: 'margin:0;white-space:pre-wrap' }, u.bio) : el('p', { className: 'muted', style: 'margin:0' }, 'No bio yet.'),
-      el('div', {}, el('small', { className: 'muted' }, 'Email'), el('div', {}, el('a', { className: 'u', href: 'mailto:' + u.email }, u.email))),
-      el('div', {}, el('small', { className: 'muted' }, 'Phone'), u.phone ? el('div', { className: 'row' }, el('strong', {}, u.phone),
-        el('a', { className: 'btn', href: 'tel:+' + n }, 'Call'), el('a', { className: 'btn', href: 'sms:+' + n }, 'SMS'),
-        el('a', { className: 'btn', href: 'https://wa.me/' + n, target: '_blank', rel: 'noopener' }, 'WhatsApp')) : el('div', { className: 'muted' }, 'Not shared.')));
-  } catch (e) { toast(e.message); }
+  toast('Individual profile details are not yet available through the central Community API.');
 }
 
 /* ----- sign in, sign up, SSO ----- */
@@ -839,47 +861,48 @@ function setMode(m) {
   if (r) { $('go').textContent = 'Set new password'; $('pass').placeholder = 'Choose a new password (8+ characters)'; $('pass').autocomplete = 'new-password'; } else $('pass').placeholder = 'Password';
 }
 $('tLogin').onclick = () => setMode('login'); $('tReg').onclick = () => setMode('reg');
-$('auth').addEventListener('submit', async event => {
+const accountCentreUrl = () => {
+  const target = document.querySelector('meta[name="barkalmo-account-centre"]')?.content || '/digital/account.html';
+  const url = new URL(target, location.origin);
+  url.searchParams.set('returnTo', location.pathname + location.search + location.hash);
+  return url.href;
+};
+$('auth').addEventListener('submit', event => {
   event.preventDefault();
-  const submit = $('go');
-  if (submit.disabled) return;
-  submit.disabled = true; submit.setAttribute('aria-busy', 'true');
-  try {
-    if (mode === 'reset') {
-      await api('/api/reset', 'POST', { token: resetToken, password: $('pass').value });
-      history.replaceState(null, '', '/'); $('pass').value = ''; setMode('login');
-      say($('amsg'), 'Password changed. You can sign in now.', true);
-    } else if (mode === 'reg') {
-      const result = await api('/api/register', 'POST', { username: $('user').value, email: $('email').value, password: $('pass').value });
-      say($('amsg'), result.message, true);
-    } else {
-      const result = await api('/api/login', 'POST', { username: $('user').value, password: $('pass').value });
-      await start(result.token);
-    }
-  } catch (e) { say($('amsg'), e.message || 'The request could not be completed. Please try again.'); }
-  finally { submit.disabled = false; submit.removeAttribute('aria-busy'); }
+  location.assign(accountCentreUrl());
 });
-async function start(t) {
-  if (!t) throw new Error('The server did not return a sign-in token. Please try again.');
+async function start(t, suppliedProfile) {
+  if (!t) throw new Error('A central Barkalmo sign-in session is required.');
   token = t;
-  try { localStorage.setItem('bk_token', t); } catch (storageError) { console.warn('[session storage unavailable]', storageError?.message || storageError); }
-  try { me = await api('/api/me'); try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
-    const pendingBarkalmoLink=sessionStorage.getItem('bk_sso_link_ticket');
-    if(pendingBarkalmoLink){try{await api('/api/sso/link-confirm','POST',{ticket:pendingBarkalmoLink});sessionStorage.removeItem('bk_sso_link_ticket');toast('Your Community account is now linked to your Barkalmo account. Next time, use central sign-in.');}catch(linkError){sessionStorage.removeItem('bk_sso_link_ticket');toast(linkError.message||'The Barkalmo account could not be linked.');}}
-  }
-  catch (e) {
-    if (isOnline() && e.status === 401) { localStorage.removeItem('bk_token'); token = ''; me = null; return say($('amsg'), 'Your session has expired. Please sign in again.'); }
-    if (isOnline()) { console.error('[session restore]', e); return say($('amsg'), 'Could not verify your session because the server is unavailable. Your saved sign-in was kept; retry shortly.'); }
-    try { const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); const saved = readLocal('bk_me_profile', {}); me = { ...saved, id: payload.id || saved.id, username: payload.username || saved.username, role: payload.role || saved.role, perms: saved.perms || [] }; }
-    catch { return say($('amsg'), 'You are offline. Connect once to sign in and open your community.'); }
-  }
+  const raw = suppliedProfile || await api('/api/me');
+  me = {
+    ...raw,
+    id: raw.id || raw.communityUserId,
+    communityUserId: raw.communityUserId || raw.id,
+    display_name: raw.display_name ?? raw.displayName ?? '',
+    ai_auto_reply: raw.ai_auto_reply ?? raw.aiAutoReply ?? false,
+    perms: Array.isArray(raw.perms) ? raw.perms : (Array.isArray(raw.permissions) ? raw.permissions : [])
+  };
+  centralReadOnly = true;
+  try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
   stopAuthEntrance();
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('newG').classList.toggle('hidden', !can('groups')); $('nDash').classList.toggle('hidden', !isAdmin());
-  if (isOnline()) { connect(); loadGroups(); } else { groups = recentGroups(); renderGroupList(); toast('Offline mode: read-only. Recent messages and groups saved on this device may be viewed.'); }
-  view('vAnn');
+  $('newG').classList.add('hidden'); $('newDM').classList.add('hidden'); $('nDash').classList.add('hidden');
+  $('vAnn').classList.add('hidden'); $('vDash').classList.add('hidden');
+  document.querySelector('[data-v="vAnn"]')?.classList.add('hidden');
+  document.querySelector('[data-v="vDash"]')?.classList.add('hidden');
+  ['vcall','vidcall','attach','record','share','sendMessage','emojiBtn'].forEach(id => $(id)?.classList.add('hidden'));
+  $('form')?.classList.add('hidden');
+  $('text').disabled = true;
+  view('vGroups');
+  if (isOnline()) await loadGroups();
+  else { groups = recentGroups(); renderGroupList(); toast('Offline mode: showing only groups and messages saved on this device.'); }
 }
-const q = new URLSearchParams(location.search), resetToken = q.get('reset');
+window.startBarkalmoCommunity = start;
+const q = new URLSearchParams(location.search);
+$('forgot').onclick = event => { event.preventDefault(); const url = new URL(document.querySelector('meta[name="barkalmo-account-centre"]')?.content || '/digital/account.html', location.origin); url.searchParams.set('mode', 'reset'); url.searchParams.set('returnTo', location.pathname); location.assign(url.href); };
+if (q.has('reset')) location.replace(accountCentreUrl());
+
 $('forgot').onclick = async e => { e.preventDefault(); const v = await ask('Reset your password', [{ label: 'Your account email', type: 'email' }], 'Send request'); if (!v) return;
   try { say($('amsg'), (await api('/api/forgot', 'POST', { email: v[0] })).message, true); } catch (err) { say($('amsg'), err.message); } };
 if (resetToken) setMode('reset');
@@ -1047,7 +1070,7 @@ async function loadGroups() {
   renderGroupList();
 }
 async function loadGroupMessages(groupId) {
-  const rows = cur?.ai_assistant ? await api('/api/ai/chat') : await api('/api/groups/' + groupId + '/messages');
+  const rows = await api('/api/groups/' + groupId + '/messages');
   if (cur && String(cur.id) === String(groupId)) {
     $('feed').replaceChildren();
     if (Array.isArray(rows)) {
@@ -1060,18 +1083,13 @@ async function loadGroupMessages(groupId) {
   }
 }
 async function openGroup(g) {
-  if (!isOnline() && !g.joined) return toast('Connect to the internet to join this group for the first time.');
-  if (isOnline() && !g.joined) {
-    const values = await ask('Join “' + g.name + '”', [{ label: 'Group password', type: 'password' }], 'Join'); if (!values) return;
-    try { await api('/api/groups/' + g.id + '/join', 'POST', { password: values[0] }); g.joined = true; } catch (e) { return toast(e.message); }
-  }
+  if (!g.joined) return toast('This group is not available to your central Community account.');
   view('vGroups'); cur = g; replyTarget = null; $('text').placeholder = g.ai_assistant ? 'Message Barkalmo AI privately…' : 'Message'; ['vcall','vidcall','attach','record','share'].forEach(id=>$(id).classList.toggle('hidden',!!g.ai_assistant)); $('replyBanner').classList.add('hidden'); $('gempty').classList.add('hidden'); $('gpane').classList.remove('hidden'); $('gwrap').classList.add('chat-open'); say($('gmsg'), ''); $('gname').textContent = g.name; $('groupAvatar').textContent = (g.name || 'B').trim().slice(0,1).toUpperCase(); $('people').textContent = g.description || 'Group conversation'; $('feed').replaceChildren();
   if (isOnline()) {
     try {
       await loadGroupMessages(g.id);
       $('cstate').textContent = 'Messages loaded';
-      if (g.ai_assistant) $('cstate').textContent='Private AI conversation';
-      else joinSocketGroup(g.id).then(() => { if (cur && String(cur.id) === String(g.id)) $('cstate').textContent = 'Live'; }).catch(err => { console.warn('[chat realtime]', err); if (cur && String(cur.id) === String(g.id)) $('cstate').textContent = 'Live updates reconnecting'; });
+      $('cstate').textContent = 'Central API · read-only';
       loadGroups();
     } catch (e) {
       console.error('[chat history]', e);
@@ -1124,7 +1142,7 @@ $('detailsBtn').onclick = async () => {
     [...tabs.children].forEach((b, i) => b.classList.toggle('on', ['about','m','f'][i] === k)); body.replaceChildren(el('div', { className:'chat-empty-state' }, 'Loading ' + (k === 'm' ? 'members' : k === 'f' ? 'shared media and files' : 'group information') + '…'));
     try {
       if (k === 'about') {
-        const info = await api('/api/groups/' + g.id);
+        const info = g;
         const items = [el('div', { className: 'card' }, el('h3', {}, info.name), el('p', { className: 'muted' }, info.description || 'No group description has been added yet.'))];
         if (info.can_edit) items.push(el('button', { className: 'primary', onclick: async () => {
           const values = await ask('Edit group description', [{ label: 'Description', area: true, max: 500, value: info.description || '' }], 'Save description'); if (!values) return;
@@ -1133,7 +1151,7 @@ $('detailsBtn').onclick = async () => {
         body.replaceChildren(...items);
       } else if (k === 'm') {
         const members = await api('/api/groups/' + g.id + '/members');
-        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members'), ...(members.length ? members.map(u => el('div', { className: 'row' }, el('a', { className: 'u', onclick: () => profile(u.id) }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
+        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members'), ...(members.length ? members.map(u => el('div', { className: 'row' }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
       } else {
         const files = await api('/api/groups/' + g.id + '/files');
         body.replaceChildren(...(files.length ? files.map(x => {
