@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createLmsSchoolTenantDispatch} from "../src/lms-school/central-tenant-dispatch.js";
+import {createLmsSchoolPaymentCredentialVault} from "../src/lms-school/school-payment-credential-vault.js";
 const ACCOUNT="11111111-1111-4111-8111-111111111111";
 const SCHOOL="22222222-2222-4222-8222-222222222222";
 const route={id:"lms-school-tenant-api"};
@@ -114,7 +115,7 @@ test("tenant payment method creation is school-scoped and writes an audit event 
  assert.equal(response.status,201);
  assert.ok(x.calls.some(c=>c.scope==="tx"&&c.sql==="begin"));
  const insert=x.calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_payment_methods"));
- assert.deepEqual(insert.args.slice(0,2),[SCHOOL,"mpesa_till"]);
+ assert.deepEqual(insert.args.slice(1,3),[SCHOOL,"mpesa_till"]);
  assert.ok(x.calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("school.payment_method.created")));
  assert.ok(x.calls.some(c=>c.sql==="commit"));
 });
@@ -162,4 +163,19 @@ test("school activation requires a Super Admin role and dashboard capability",as
  assert.equal(response.status,200);
  assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args[2]==="school.active"));
  assert.ok(calls.some(c=>c.sql==="commit"));
+});
+
+test("school payment credentials are encrypted at rest and never returned by the API",async()=>{
+ const key=Buffer.alloc(32,9).toString("base64"),vault=createLmsSchoolPaymentCredentialVault({key});
+ const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool,credentialVault:vault,idFactory:()=>"55555555-5555-4555-8555-555555555555"});
+ const secret="provider-secret-value";
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"online_provider",display_name:"Online",account_reference:"",credentials:{consumer_secret:secret,consumer_key:"public-id"}}));
+ assert.equal(response.status,201);
+ const insert=x.calls.find(c=>c.sql?.startsWith("insert into lms_school_private.school_payment_methods"));
+ assert.equal(insert.args[0],"55555555-5555-4555-8555-555555555555");
+ assert.notEqual(insert.args[10],JSON.stringify({consumer_secret:secret,consumer_key:"public-id"}));
+ assert.equal(insert.args[10].includes(secret),false);
+ const body=await response.text();
+ assert.equal(body.includes(secret),false);
+ assert.equal(body.includes("credentials_ciphertext"),false);
 });
