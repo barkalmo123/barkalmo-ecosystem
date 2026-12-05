@@ -7,7 +7,40 @@ const $=id=>document.getElementById(id);let token=null,client=null;
 const node=(tag,cls,value)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(value!==undefined)e.textContent=String(value);return e;};
 function notice(value,error=false){$("notice").textContent=value;$("notice").className="notice"+(error?" error":"");}
 async function api(path,{method="GET",body}={}){if(!client)throw new Error("The Barkalmo API base URL is not configured for this environment.");const d=await client.request(path,{method,body});return d.data;}
-async function load(){const q=new URLSearchParams();if($("search").value.trim())q.set("q",$("search").value.trim());if($("filter-status").value)q.set("status",$("filter-status").value);const d=await api("/v1/admin/accounts?"+q.toString());const root=$("accounts");root.replaceChildren();if(!(d.accounts||[]).length){root.append(node("div","empty","No matching accounts."));return;}for(const a of d.accounts){const item=node("article","account"),row=node("div","row"),left=node("div"),name=node("strong","",a.displayName||"Unnamed account"),email=node("div","small",a.email||"No email"),meta=node("div","small","ID: "+a.id+" · Created: "+(a.createdAt||"Unknown")),right=node("div"),status=node("span","pill",a.status);left.append(name,email,meta);const select=node("button","","Select");select.type="button";select.addEventListener("click",()=>{$("account-id").value=a.id;});const history=node("button","","Security history");history.type="button";history.addEventListener("click",async()=>{try{const h=await api("/v1/admin/accounts/"+encodeURIComponent(a.id)+"/security-history");const events=h.events||[];notice(events.length?events.map(e=>e.occurredAt+" · "+e.action+" · "+(e.actorId||"system")).join(" | "):"No security events returned.");}catch(e){notice(e.message,true);}});right.append(status,select,history);row.append(left,right);item.append(row);root.append(item);}}
+async function loadRoles(accountId,container,button){
+ button.disabled=true;container.hidden=false;container.replaceChildren(node("div","empty","Loading role assignments…"));
+ try{
+  const result=await api("/v1/admin/accounts/"+encodeURIComponent(accountId)+"/roles");
+  const roles=result.roles||[];container.replaceChildren();
+  if(!roles.length){container.append(node("div","empty","No role assignments found."));return;}
+  for(const role of roles){
+   const item=node("div","role-assignment"),summary=node("div","small",role.roleKey+(role.departmentId?" · department "+role.departmentId:"")+" · "+(role.active?"Active":"Revoked"));
+   item.append(summary);
+   if(role.active){
+    const form=node("form","role-revoke-form"),reasonInput=node("input"),revoke=node("button","warn","Revoke role");
+    reasonInput.required=true;reasonInput.maxLength=500;reasonInput.placeholder="Reason for revoking "+role.roleKey;revoke.type="submit";form.append(reasonInput,revoke);
+    form.addEventListener("submit",async event=>{event.preventDefault();const reason=reasonInput.value.trim();if(!reason||!window.confirm("Revoke the "+role.roleKey+" role from this account?"))return;revoke.disabled=true;try{await api("/v1/admin/accounts/"+encodeURIComponent(accountId)+"/roles/"+encodeURIComponent(role.assignmentId)+"/revoke",{method:"POST",body:{reason}});notice("Role revoked and security audit recorded. The account and other roles remain unchanged.");await loadRoles(accountId,container,button);}catch(error){notice(error.message||"Role revocation failed.",true);revoke.disabled=false;}});
+    item.append(form);
+   }
+   container.append(item);
+  }
+ }catch(error){container.replaceChildren(node("div","empty",error.message||"Role assignments could not be loaded."));}
+ finally{button.disabled=false;}
+}
+async function load(){
+ const q=new URLSearchParams();if($("search").value.trim())q.set("q",$("search").value.trim());if($("filter-status").value)q.set("status",$("filter-status").value);
+ const d=await api("/v1/admin/accounts?"+q.toString());const root=$("accounts");root.replaceChildren();
+ if(!(d.accounts||[]).length){root.append(node("div","empty","No matching accounts."));return;}
+ for(const a of d.accounts){
+  const item=node("article","account"),row=node("div","row"),left=node("div"),name=node("strong","",a.displayName||"Unnamed account"),email=node("div","small",a.email||"No email"),meta=node("div","small","ID: "+a.id+" · Created: "+(a.createdAt||"Unknown")),right=node("div"),status=node("span","pill",a.status);
+  left.append(name,email,meta);
+  const select=node("button","","Select");select.type="button";select.addEventListener("click",()=>{$("account-id").value=a.id;});
+  const history=node("button","","Security history");history.type="button";history.addEventListener("click",async()=>{try{const h=await api("/v1/admin/accounts/"+encodeURIComponent(a.id)+"/security-history");const events=h.events||[];notice(events.length?events.map(e=>e.occurredAt+" · "+e.action+" · "+(e.actorId||"system")).join(" | "):"No security events returned.");}catch(e){notice(e.message,true);}});
+  const rolesButton=node("button","","Roles & access");rolesButton.type="button";const rolesPanel=node("div","role-assignments");rolesPanel.hidden=true;
+  rolesButton.addEventListener("click",()=>{if(rolesPanel.hidden)loadRoles(a.id,rolesPanel,rolesButton);else rolesPanel.hidden=true;});
+  right.append(status,select,history,rolesButton);row.append(left,right);item.append(row,rolesPanel);root.append(item);
+ }
+}
 $("search-button").addEventListener("click",async()=>{try{await load();notice("Account directory refreshed.");}catch(e){notice(e.message,true);}});
 $("search").addEventListener("keydown",e=>{if(e.key==="Enter")$("search-button").click();});
 $("invite-form").addEventListener("submit",async e=>{e.preventDefault();try{const departmentId=$("invite-department").value.trim();const result=await api("/v1/admin/accounts/role-invitations",{method:"POST",body:{email:$("email").value.trim(),roleKey:$("role-key").value.trim(),...(departmentId?{departmentId}:{}),reason:$("invite-reason").value.trim()}});notice("Role invitation queued for existing account "+result.account.email+" ("+result.invitation.roleKey+"). Delivery is pending the invitation worker.");e.target.reset();await load();}catch(error){notice(error.message,true);}});
