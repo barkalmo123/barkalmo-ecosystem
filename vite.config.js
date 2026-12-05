@@ -119,7 +119,7 @@ export default defineConfig({
       ],
       output: {
         entryFileNames: chunk => chunk.name === "supabase-browser"
-          ? "community/barkalmo-auth-bridge.js"
+          ? "assets/community-auth-bridge.js"
           : "assets/[name]-[hash].js"
       }
     }
