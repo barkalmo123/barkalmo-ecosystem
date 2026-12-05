@@ -29,10 +29,9 @@ export function createWorkspaceHomeService({resolveAccess}={}){
   const workspaces=WORKSPACES.filter(item=>item.roles.some(role=>roleKeys.has(role))&&granted.has(item.capability)).map(({id,label,group,href,status,description})=>({id,label,group,href,status,description}));
   // The directory is informational only. It never adds a capability or changes
   // the permission-filtered navigation and every product API still authorizes independently.
-  const administratorDirectory=roleKeys.has("super-admin")?ADMIN_MODULES.map(({id,label,group,permission,additionalPermissions=[],href,status,sensitive})=>({
-   id,label,group,href,status,sensitive:Boolean(sensitive),
-   accessible:granted.has(permission)
-  })): [];
+  const administratorDirectory=ADMIN_MODULES.filter(({id,permission})=>granted.has(permission)&&(id!=="overview"||roleKeys.has("super-admin")) ).map(({id,label,group,permission,href,status,sensitive})=>({
+   id,label,group,href,status,sensitive:Boolean(sensitive),accessible:true
+  }));
   const roleList=access.roles.filter(role=>role&&typeof role.key==="string").map(role=>({key:role.key,name:typeof role.name==="string"?role.name:role.key}));
   const landing=roleKeys.has("super-admin")?"/admin-dashboard.html":workspaces.length===1&&workspaces[0].href?workspaces[0].href:null;
   return Object.freeze({state:workspaces.length?"ready":"no_workspace_assigned",roles:Object.freeze(roleList),workspaces:Object.freeze(workspaces),administratorDirectory:Object.freeze(administratorDirectory),landingHref:landing,generatedAt:new Date().toISOString()});

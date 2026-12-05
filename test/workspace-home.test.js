@@ -13,8 +13,8 @@ test("returns only workspaces backed by trusted capability grants",async()=>{
  assert.equal(result.landingHref,"/admin-dashboard.html","Superadmin must enter the Control Centre even when additional roles are assigned.");
  assert.ok(result.workspaces.every(x=>!Object.hasOwn(x,"capability")));
  assert.equal(result.workspaces[0].status,"preview");
- assert.equal(result.administratorDirectory.length,ADMIN_MODULES.length);
- assert.ok(result.administratorDirectory.some(item=>item.id==="payroll"&&!item.accessible));
+ assert.deepEqual(result.administratorDirectory.map(item=>item.id),ADMIN_MODULES.filter(item=>["admin:dashboard:read","hr:employees:read","hr:employees:manage","admin:billing:manage"].includes(item.permission)).map(item=>item.id));
+ assert.ok(result.administratorDirectory.every(item=>item.accessible===true));
  assert.ok(result.workspaces[1].description.includes("still require verification"));
 });
 test("routes a public customer account to the customer workspace",async()=>{
@@ -76,16 +76,14 @@ test("routes a finance manager to the authenticated finance dashboard",async()=>
 test("superadmin sees the full administrator directory without receiving missing capabilities",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"super-admin",name:"Super Administrator"}],capabilities:["admin:dashboard:read","admin:accounts:read"]})});
  const result=await service.getHome({actor:{accountId}});
- assert.equal(result.administratorDirectory.length,ADMIN_MODULES.length);
+ assert.deepEqual(result.administratorDirectory.map(item=>item.id),["overview","accounts"]);
  const accounts=result.administratorDirectory.find(item=>item.id==="accounts");
- const payroll=result.administratorDirectory.find(item=>item.id==="payroll");
  assert.equal(accounts.accessible,true); // read-only access opens the workspace; mutation remains separately permission-gated
- assert.equal(payroll.accessible,false);
  assert.ok(result.workspaces.every(item=>item.id!=="payroll"));
 });
 
-test("delegated administrators do not receive the superadmin directory",async()=>{
+test("delegated administrators receive only their own capability-authorized admin modules",async()=>{
  const service=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"support-admin"}],capabilities:["support:cases:manage"]})});
  const result=await service.getHome({actor:{accountId}});
- assert.deepEqual(result.administratorDirectory,[]);
+ assert.deepEqual(result.administratorDirectory.map(item=>item.id),["customer-care"]);
 });

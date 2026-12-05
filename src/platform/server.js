@@ -34,6 +34,7 @@ import { createCareersSsoSessionService } from "../careers/careers-sso-session-s
 import { createModulePathProxy } from "./module-path-proxy.js";
 import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
+import { isProtectedAdminDocument, canAccessAdminPage } from "../admin/admin-page-access.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
 async function readJsonBody(req,maxBytes=16*1024){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maxBytes)throw Object.assign(new Error("Request body too large."),{status:413,code:"PAYLOAD_TOO_LARGE"});chunks.push(chunk);}try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid JSON object.");return value;}catch{throw Object.assign(new Error("A valid JSON object is required."),{status:400,code:"INVALID_JSON"});}}
@@ -45,7 +46,7 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
-async function serveStaticFrontend(req,res,staticModuleRoute=null){
+async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
@@ -54,6 +55,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null){
  const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
  if(moduleRoute?.kind==="api")return false;
  if(moduleRoute)pathname=moduleRoute.targetPath;
+ if(isProtectedAdminDocument(pathname)&&!(await authorizeAdminDocument(req,pathname))){res.writeHead(404,{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end("Not found");return true;}
  let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
  if(filePath!==staticRoot&&!filePath.startsWith(staticRoot+sep))return false;
  let info;
@@ -142,11 +144,38 @@ try {
  const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
  const publishedWebsite=createPublishedWebsiteHandler({pool,domain:process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke"});
  const modulePathProxy=createModulePathProxy({env:process.env});
+ const authorizeAdminDocument=async(req,pathname)=>{
+  try{
+   const raw=String(req.headers.cookie||"");
+   const match=raw.split(";").map(part=>part.trim()).find(part=>part.startsWith("barkalmo_admin_session="));
+   const token=match?decodeURIComponent(match.slice("barkalmo_admin_session=".length)):"";
+   if(!token)return false;
+   const identity=await adapters.authenticate(token,{audience:"barkalmo-api"});
+   if(!identity||typeof identity.subject!=="string"||!identity.subject)return false;
+   const access=await adapters.resolveAccess({accountId:identity.subject});
+   return canAccessAdminPage(pathname,access);
+  }catch{return false;}
+ };
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
   const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
   if(req.method==="OPTIONS"){const preflight=cors.preflight(requestOrigin);if(preflight){res.writeHead(preflight.status,Object.fromEntries(preflight.headers));res.end();}else{res.writeHead(403,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});res.end(JSON.stringify({error:{code:"ORIGIN_NOT_ALLOWED"}}));}return;}
   try {
+  if(req.method==="POST"&&url.pathname==="/auth/admin-page-session"){
+   try{
+    const match=/^Bearer (\S+)$/i.exec(String(req.headers.authorization||""));
+    if(!match){sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
+    const body=await readJsonBody(req);
+    const pathname=typeof body.path==="string"?body.path:"";
+    if(!isProtectedAdminDocument(pathname)){sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
+    const identity=await adapters.authenticate(match[1],{audience:"barkalmo-api"});
+    if(!identity||typeof identity.subject!=="string"||!identity.subject){sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
+    const access=await adapters.resolveAccess({accountId:identity.subject});
+    if(!canAccessAdminPage(pathname,access)){sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
+    res.writeHead(204,{"cache-control":"no-store","set-cookie":"barkalmo_admin_session="+encodeURIComponent(match[1])+"; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=300","vary":"Authorization"});
+    res.end();return;
+   }catch{sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
+  }
    if(req.method==="POST"&&url.pathname==="/api/careers/sso/exchange"){
     if(requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}},requestOrigin,cors);return;}
     try{
@@ -172,7 +201,7 @@ try {
    }
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
    // Serve first-party module documents and packaged assets before the migration proxy.
-   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute))return;
+   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute,authorizeAdminDocument))return;
    // Only explicitly registered first-party Careers API operations bypass the legacy bridge.
    // Unmigrated module endpoints continue to use their configured upstream until cutover is tested.
    const centralModuleApiRoute=isCentralModuleApiRoute(staticModuleRoute,req.method);
@@ -181,7 +210,7 @@ try {
     url.pathname=staticModuleRoute.targetPath;
     req.url=url.pathname+url.search;
    }
-   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute))return;
+   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute,authorizeAdminDocument))return;
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}

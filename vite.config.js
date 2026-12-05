@@ -32,6 +32,10 @@ export default defineConfig({
             tag: "link",
             attrs: { rel: "stylesheet", href: "/src/ui/accessibility.css" },
             injectTo: "head"
+          }, {
+            tag: "script",
+            attrs: { type: "module", src: "/src/auth/admin-page-access.js" },
+            injectTo: "head"
           }];
         }
       }
