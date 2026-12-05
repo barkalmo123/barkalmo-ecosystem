@@ -14,8 +14,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch&&!peopleMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(isAdminDirectory){
@@ -46,6 +46,45 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      await client.query("commit");
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
     return reply(200,{ok:true,school:updated});
+   }
+   if(peopleMatch){
+    if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Student and staff records support GET and POST.");
+    const tenantId=peopleMatch[1],resource=peopleMatch[2].toLowerCase();
+    if(!UUID.test(tenantId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
+    const access=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
+    const membership=access.rows?.[0];
+    if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
+    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Student and staff administration becomes available after Barkalmo activates the school.");
+    const writeRoles=["owner","school_admin","principal","registrar"];
+    if(req.method==="POST"&&!writeRoles.includes(membership.role))return fail(403,"SCHOOL_PEOPLE_ADMIN_REQUIRED","Your school role cannot create student or staff records.");
+    if(req.method==="GET"){
+     const table=resource==="students"?"school_students":"school_staff";
+     const columns=resource==="students"?"id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone,status,created_at,updated_at":"id,user_id,staff_number,first_name,last_name,email,phone,job_title,department,status,created_at";
+     const result=await pool.query("select "+columns+" from lms_school_private."+table+" where school_id=$1 order by created_at desc limit 1000",[tenantId]);
+     return reply(200,{[resource]:result.rows});
+    }
+    const b=req.body||{},firstName=text(b.first_name),lastName=text(b.last_name);
+    if(firstName.length<1||firstName.length>100||lastName.length<1||lastName.length>100)return fail(400,"INVALID_PERSON_NAME","First and last names are required and must be 100 characters or fewer.");
+    if(resource==="students"){
+     const admissionNumber=text(b.admission_number),otherNames=text(b.other_names),classId=b.class_id||null,dob=b.date_of_birth||null,gender=text(b.gender)||null,guardianName=text(b.guardian_name),guardianEmail=text(b.guardian_email).toLowerCase(),guardianPhone=text(b.guardian_phone);
+     if(admissionNumber.length<1||admissionNumber.length>80||otherNames.length>160||guardianName.length>180||guardianPhone.length>40||(guardianEmail&&!EMAIL.test(guardianEmail))||guardianEmail.length>254)return fail(400,"INVALID_STUDENT_RECORD","Provide a valid admission number and valid optional guardian details.");
+     if(classId!==null&&!UUID.test(classId))return fail(400,"INVALID_STUDENT_CLASS","The class identifier is invalid.");
+     if(dob!==null&&(typeof dob!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dob)))return fail(400,"INVALID_STUDENT_DATE","Date of birth must use YYYY-MM-DD format.");
+     if(gender&&!["female","male","other","prefer_not_to_say"].includes(gender.toLowerCase()))return fail(400,"INVALID_STUDENT_GENDER","Choose a supported gender value.");
+     if(classId){const cls=await pool.query("select id from lms_school_private.school_classes where id=$1 and school_id=$2 and active=true",[classId,tenantId]);if(!cls.rows?.[0])return fail(400,"STUDENT_CLASS_SCHOOL_MISMATCH","The selected class is not active in this school.");}
+     const inserted=await pool.query("insert into lms_school_private.school_students(school_id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone,status,created_at,updated_at",[tenantId,admissionNumber,firstName,lastName,otherNames||null,dob,gender?.toLowerCase()||null,classId,guardianName||null,guardianEmail||null,guardianPhone||null]);
+     const saved=inserted.rows?.[0];
+     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.student.created','school_student',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({admission_number:admissionNumber,class_id:classId})]);
+     return reply(201,{ok:true,student:saved});
+    }
+    const staffNumber=text(b.staff_number),email=text(b.email).toLowerCase(),phone=text(b.phone),jobTitle=text(b.job_title),department=text(b.department),userId=text(b.user_id);
+    if(staffNumber.length>80||email.length>254||(email&&!EMAIL.test(email))||phone.length>40||jobTitle.length>160||department.length>120)return fail(400,"INVALID_STAFF_RECORD","One or more staff details are invalid.");
+    if(userId&&!ACCOUNT_ID.test(userId))return fail(400,"INVALID_STAFF_ACCOUNT","The linked Barkalmo account identifier is invalid.");
+    if(userId){const linked=await pool.query("select id from identity_private.accounts where id=$1 and status='active' limit 1",[userId]);if(!linked.rows?.[0])return fail(400,"STAFF_ACCOUNT_NOT_ACTIVE","A linked staff member must have an active central Barkalmo account.");}
+    const inserted=await pool.query("insert into lms_school_private.school_staff(school_id,user_id,staff_number,first_name,last_name,email,phone,job_title,department) values($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id,user_id,staff_number,first_name,last_name,email,phone,job_title,department,status,created_at",[tenantId,userId||null,staffNumber||null,firstName,lastName,email||null,phone||null,jobTitle||null,department||null]);
+    const saved=inserted.rows?.[0];
+    await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.staff.created','school_staff',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({staff_number:staffNumber||null,user_linked:Boolean(userId)})]);
+    return reply(201,{ok:true,staff_member:saved});
    }
    if(feeMatch){
     if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Fee structures support GET and POST.");
