@@ -605,7 +605,7 @@ html[data-calm=on] #vGroups .b{animation:none}
 
     <section id="vGroups" class="view hidden"><div class="gwrap" id="gwrap">
       <aside class="glist"><div class="glist-head"><div><small class="eyebrow">BARKALMO COMMUNITY</small><strong>Chats</strong></div><button id="newDM" type="button" title="Start a private conversation">✉</button><button id="newG" class="primary hidden" title="Create group">＋</button></div>
-        <label class="gsearch"><span>⌕</span><input id="groupSearch" type="search" placeholder="Search groups"></label><div id="groups" class="list"></div></aside>
+        <label class="gsearch"><span>⌕</span><input id="groupSearch" type="search" placeholder="Search groups and chats"></label><div id="groups" class="list"></div><div class="eyebrow" style="margin:14px 10px 6px">PRIVATE CONVERSATIONS</div><div id="dmConversations" class="list"></div></aside>
       <div class="gchat">
         <div id="gempty" class="empty"><div class="chat-welcome-icon">✦</div><h2>Your community, together.</h2><p>Choose a group to start chatting, share media and connect with members.</p></div>
         <div id="gpane" class="pane hidden">
@@ -712,7 +712,7 @@ $('homeInstallApp')?.addEventListener('click', installCommunityApp);
 playAuthEntrance();
 $('auth')?.addEventListener('pointerdown', () => { authUserInteracted = true; }, { once: true });
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); Object.assign(e, p); e.append(...k.flat().filter(x => x != null)); return e; };
-let token = '', me = null, sock, groups = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
+let token = '', me = null, sock, groups = [], dmConversations = [], cur = null, online = [], mode = 'login', tt, replyTarget = null, centralMode = false;
 window.addEventListener('online', () => { if (token && me) { networkAvailable = true; loadGroups(); if (cur) loadGroupMessages(cur.id).catch(error => toast(error.message)); } });
 const isAdmin = () => ['admin', 'superadmin'].includes(me?.role);
 const sup = () => me?.role === 'superadmin';
@@ -727,13 +727,17 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   let centralPath = null, centralMethod = 'GET', centralBody;
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
+  else if (method === 'GET' && url === '/api/dm') centralPath = '/api/community/dm/conversations';
   else if (method === 'GET') {
     const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
     const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
+    else if (direct) centralPath = '/api/community/dm/messages?userId=' + encodeURIComponent(direct[1]);
   } else if (method === 'POST') {
     const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const direct = url.match(/^\/api\/dm\/([1-9][0-9]*)\/messages$/);
     if (messages) {
       centralPath = '/api/community/messages';
       centralMethod = 'POST';
@@ -742,10 +746,14 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
       centralPath = '/api/community/me';
       centralMethod = 'PATCH';
       centralBody = { displayName: body?.display_name ?? body?.displayName ?? '', phone: body?.phone ?? '', bio: body?.bio ?? '' };
+    } else if (direct) {
+      centralPath = '/api/community/dm/messages';
+      centralMethod = 'POST';
+      centralBody = { userId: direct[1], body: body?.body };
     }
   }
   if (!centralPath) {
-    const error = new Error('This action is not yet available through the central Barkalmo API. Group, message and member reading, text posting and self-profile editing are available now.');
+    const error = new Error('This action is not yet available through the central Barkalmo API. Group and direct-message reading, text posting and self-profile editing are available now.');
     error.status = 501;
     throw error;
   }
@@ -922,7 +930,7 @@ async function start(t, suppliedProfile) {
   try { localStorage.setItem('bk_me_profile', JSON.stringify(me)); } catch {}
   stopAuthEntrance();
   $('auth').classList.add('hidden'); $('app').classList.remove('hidden');
-  $('newG').classList.add('hidden'); $('newDM').classList.add('hidden'); $('nDash').classList.add('hidden');
+  $('newG').classList.add('hidden'); $('newDM').classList.remove('hidden'); $('nDash').classList.add('hidden');
   $('vAnn').classList.add('hidden'); $('vDash').classList.add('hidden');
   document.querySelector('[data-v="vAnn"]')?.classList.add('hidden');
   document.querySelector('[data-v="vDash"]')?.classList.add('hidden');
@@ -968,46 +976,6 @@ $('stage').addEventListener('click', closeNav);
 $('back').onclick = () => $('gwrap').classList.remove('chat-open');
 if ($('leds')) for (let i = 0; i < 14; i++) $('leds').append(el('i', { style: `animation-delay:${i * 0.12}s` }));
 // Load editable promotional content from the community database. The built-in robotics demo remains intact.
-async function loadHomepageContent(){
-  const root=document.querySelector('#serviceShowcase .service-slides'); if(!root) return;
-  try {
-    const response=await fetch(API_BASE_URL + '/api/homepage-content',{headers:{Accept:'application/json'}});
-    if(!response.ok) return;
-    const items=await response.json(); if(!Array.isArray(items)||!items.length) return;
-    // Keep the built-in Barkalmo demo scenes. Admin-uploaded scenes are additions,
-    // not replacements, so one uploaded image can never erase the classroom/code/service demos.
-    const builtIns=Array.from(root.querySelectorAll('.service-slide'));
-    const slides=items.filter(x=>x&&x.enabled!==false).sort((a,b)=>(+a.order||0)-(+b.order||0)).map((x,i)=>{
-      const article=document.createElement('article'); article.className='service-slide'+(i===0?' active':'');
-      article.setAttribute('aria-hidden',String(i!==0));
-      const image=String(x.image||'');
-      if(x.mediaType==='video' && /^https:\/\//i.test(x.media||'')){const video=document.createElement('video');video.src=x.media;video.autoplay=true;video.muted=true;video.loop=true;video.playsInline=true;video.setAttribute('aria-hidden','true');video.className='homepage-scene-video';article.append(video);}
-      if(/^https:\/\//i.test(image)) article.style.setProperty('--slide-image',`url("${image.replace(/["\\\\]/g,'') }")`);
-    const copy=document.createElement('div');copy.className='service-copy';
-      const kicker=document.createElement('span');kicker.className='service-kicker';kicker.textContent=x.kicker||'BARKALMO';
-      const title=document.createElement('h2');title.textContent=x.title||'Barkalmo';
-      const desc=document.createElement('p');desc.textContent=x.description||'Learn, innovate and connect.';
-      const link=document.createElement('a');
-      link.textContent=(x.cta||'Learn more')+' ↗';
-      const copyText=[x.kicker,x.title,x.description,x.cta].filter(Boolean).join(' ');
-      link.href=/code\s*studio/i.test(copyText) ? '/digital/code-studio/' : (/^https:\/\//i.test(x.url||'') ? x.url : '/');
-      link.target='_blank';link.rel='noopener noreferrer';
-      copy.append(kicker,title,desc,link);article.append(copy);return article;
-    });
-    const combined=[...slides,...builtIns];
-    combined.forEach((slide,index)=>{slide.classList.toggle('active',index===0);slide.setAttribute('aria-hidden',String(index!==0));});
-    if(combined.length>=2) root.replaceChildren(...combined);
-    root.dataset.motionReady='true';
-    const all=[...root.querySelectorAll('.service-slide')]; let current=0;
-    if(root.dataset.motionTimer) clearInterval(Number(root.dataset.motionTimer));
-    root.dataset.motionTimer=String(window.setInterval(()=>{
-      all[current].classList.remove('active');all[current].setAttribute('aria-hidden','true');
-      current=(current+1)%all.length;
-      all[current].classList.add('active');all[current].setAttribute('aria-hidden','false');
-    },5200));
-  } catch(e){ console.warn('Homepage content could not be refreshed',e); }
-}
-loadHomepageContent();
 // Reliable continuous Barkalmo home animation. Runs whenever the page is open.
 (function initServiceShowcase(){
   function startShowcase(){
@@ -1078,19 +1046,32 @@ function renderGroupList() {
   $('groups').replaceChildren(...(rows.length ? rows.map(g => el('div', { className: 'g' + (cur && String(cur.id) === String(g.id) ? ' on' : ''), onclick: () => openGroup(g) },
     el('span', {}, el('strong', {}, g.name), g.description ? el('small', {}, g.description.slice(0, 90)) : null), el('small', {}, g.ai_assistant ? 'Private AI chat' : (g.is_public ? 'Public' : (!isOnline() ? 'Saved' : (g.joined ? 'Joined' : 'Private')))))) : [el('div', { className:'chat-empty-state' }, el('strong', {}, term ? 'No matching groups' : 'No groups to show yet'), el('p', {}, term ? 'Try another search term.' : 'When an administrator creates a group or grants you access, it will appear here.'), can('groups') && !centralMode ? el('button', { className:'primary', onclick: () => createGroup($('newG')).catch(() => {}) }, 'Create a group') : null)]));
 }
-$('groupSearch')?.addEventListener('input', renderGroupList);
+$('groupSearch')?.addEventListener('input', () => { renderGroupList(); renderDmConversations(); });
 async function loadGroups() {
-  if (!isOnline()) { groups = recentGroups(); renderGroupList(); return; }
+  if (!isOnline()) { groups = recentGroups(); dmConversations = []; renderGroupList(); renderDmConversations(); return; }
   try { groups = await api('/api/groups'); saveRecentGroups(groups); }
   catch (e) {
-    if (!isOnline()) { groups = recentGroups(); renderGroupList(); return; }
-    // Do not silently erase the user's saved session or reload the entire app
-    // because one background group-list request failed. Keep the error visible.
+    if (!isOnline()) { groups = recentGroups(); dmConversations = []; renderGroupList(); renderDmConversations(); return; }
     console.error('[groups load]', { status: e.status || 0, message: e.message });
     toast(e.status === 401 ? 'The server rejected this session. Your saved sign-in was kept; sign in again only if the error persists.' : (e.message || 'Groups could not be refreshed.'));
     groups = recentGroups();
   }
   renderGroupList();
+  await loadDmConversations();
+}
+async function loadDmConversations() {
+  if (!isOnline()) { dmConversations = []; renderDmConversations(); return; }
+  try { dmConversations = await api('/api/dm'); }
+  catch (error) { dmConversations = []; console.warn('[direct conversations]', error?.message || error); }
+  renderDmConversations();
+}
+function renderDmConversations() {
+  const box = $('dmConversations'); if (!box) return;
+  const term = ($('groupSearch')?.value || '').trim().toLowerCase();
+  const rows = dmConversations.filter(user => !term || ((user.display_name || '') + ' ' + (user.username || '') + ' ' + (user.last_message || '')).toLowerCase().includes(term));
+  box.replaceChildren(...(rows.length ? rows.map(user => el('div', { className:'g', onclick: () => openDirectChat(user) },
+    el('span', {}, el('strong', {}, user.display_name || user.username), el('small', {}, String(user.last_message || 'Private conversation').slice(0, 90))),
+    el('small', {}, user.last_ts ? when(user.last_ts) : '')) : [el('div', { className:'chat-empty-state' }, 'No private conversations yet. Use the envelope to start one with a group member.')]));
 }
 async function loadGroupMessages(groupId) {
   const rows = await api('/api/groups/' + groupId + '/messages');
@@ -1150,12 +1131,28 @@ async function openDirectChat(user) {
   const composer=el('div',{className:'row',style:'margin-top:12px;align-items:center'});composer.append(input,send);wrap.append(feed,composer);
   const draw=rows=>{feed.replaceChildren(...rows.map(m=>el('div',{className:'card',style:'margin:0;max-width:90%;align-self:'+(Number(m.sender_id)===Number(me.id)?'flex-end':'flex-start')},el('small',{className:'muted'},(m.ai_generated?'Barkalmo AI':(Number(m.sender_id)===Number(me.id)?'You':(user.display_name||user.username)))+' · '+when(m.ts)),el('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},m.body))));feed.scrollTop=feed.scrollHeight;};
   const refresh=async()=>draw(await api('/api/dm/'+user.id+'/messages'));
-  const submit=async()=>{const body=input.value.trim();if(!body)return;send.disabled=true;try{await api('/api/dm/'+user.id+'/messages','POST',{body});input.value='';await refresh();}catch(e){toast(e.message);}finally{send.disabled=false;input.focus();}};
+  const submit=async()=>{const body=input.value.trim();if(!body)return;send.disabled=true;try{await api('/api/dm/'+user.id+'/messages','POST',{body});input.value='';await refresh();await loadDmConversations();}catch(e){toast(e.message);}finally{send.disabled=false;input.focus();}};
   send.onclick=submit;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit();}};
   modal('Private chat · '+(user.display_name||user.username),wrap);
   try{await refresh();}catch(e){toast(e.message);}
 }
-$('newDM').onclick=async()=>{const v=await ask('Start a private chat',[{label:'Member username, display name or email'}],'Search');if(!v||!String(v[0]||'').trim())return;try{const rows=await api('/api/members?search='+encodeURIComponent(v[0]));if(!rows.length)return toast('No matching member was found.');if(rows.length===1)return openDirectChat(rows[0]);const list=el('div',{className:'list'});rows.forEach(u=>list.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:()=>{md.close();openDirectChat(u);}},u.display_name||u.username,' · @'+u.username)));modal('Choose a member',list);}catch(e){toast(e.message);}};
+$('newDM').onclick=async()=>{
+  const available=groups.filter(group=>group.joined);
+  if(!available.length)return toast('Open a group you can access before starting a private conversation.');
+  const groupList=el('div',{className:'list'});
+  available.forEach(group=>groupList.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:async()=>{
+    md.close();
+    try{
+      const members=await api('/api/groups/'+group.id+'/members');
+      const candidates=members.filter(user=>Number(user.id)!==Number(me.id)&&user.role!=='bot');
+      if(!candidates.length)return toast('There are no other members in this group.');
+      const memberList=el('div',{className:'list'});
+      candidates.forEach(user=>memberList.append(el('button',{className:'row',style:'width:100%;justify-content:flex-start',onclick:()=>{md.close();openDirectChat(user);}},user.display_name||user.username,' · @'+user.username)));
+      modal('Choose a member',memberList);
+    }catch(error){toast(error.message||'Could not load this group’s members.');}
+  }},group.name)));
+  modal('Start a private conversation · choose a group',groupList);
+};
 
 $('detailsBtn').onclick = async () => {
   const g = cur; if (!g) return toast('Open a group first.');
@@ -1173,7 +1170,8 @@ $('detailsBtn').onclick = async () => {
         body.replaceChildren(...items);
       } else if (k === 'm') {
         const members = await api('/api/groups/' + g.id + '/members');
-        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members'), ...(members.length ? members.map(u => el('div', { className: 'row' }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No member records were returned for this group.') ]));
+        const eligible = members.filter(user => Number(user.id) !== Number(me.id) && user.role !== 'bot');
+        body.replaceChildren(el('small', { className: 'muted' }, members.length + ' members · select a member to start a private chat'), ...(eligible.length ? eligible.map(u => el('button', { className: 'row', style:'width:100%;justify-content:space-between', onclick: () => { md.close(); openDirectChat(u); } }, el('span', { className: 'u' }, u.display_name || u.username), el('span', { className: 'badge' }, u.role))) : [el('div', { className:'chat-empty-state' }, 'No other members are available for private chat.') ]));
       } else {
         const files = await api('/api/groups/' + g.id + '/files');
         body.replaceChildren(...(files.length ? files.map(x => {
@@ -1417,13 +1415,13 @@ function add(m) {
   b.dataset.initials = String(m.username || 'Member').trim().split(/\\s+/).slice(0,2).map(part => part.charAt(0).toUpperCase()).join('') || 'U';
   const author = m.ai || m.user_id < 0 ? el('strong',{},m.username||'Barkalmo AI') : el('a', { className: 'u', onclick: () => profile(m.user_id) }, m.username);
   const hd = el('small', {}, author, ' · ' + new Date(Number(m.ts)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-  if (can('delete') && !cur?.ai_assistant) hd.append(' · ', el('a', { className: 'u', style: 'color:var(--danger)', tabIndex: 0, onclick: () => delMsg(m) }, 'Delete'));
+  if (can('delete') && !cur?.ai_assistant && !centralMode) hd.append(' · ', el('a', { className: 'u', style: 'color:var(--danger)', tabIndex: 0, onclick: () => delMsg(m) }, 'Delete'));
   b.append(hd);
   if (m.reply_to_id) b.append(el('div', { className: 'reply-quote' }, '↪ ' + (m.reply_username || 'Member') + ': ' + String(m.reply_body || 'Original message').slice(0, 180)));
   if (m.kind === 'file') {
     let f = {}; try { f = JSON.parse(m.body); } catch {}
     const ext = String(f.name || '').split('.').pop().toLowerCase(), kind = /^(png|jpe?g|gif|webp|avif)$/.test(ext) ? 'image' : (/^voice-note\.webm$/i.test(f.name || '') || /^(mp3|m4a|ogg|wav)$/.test(ext)) ? 'audio' : /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? 'video' : 'file';
-    b.append(el('button', { type:'button', className:'file-card', onclick: () => previewSharedFile(f,kind) }, el('span',{className:'file-symbol'}, kind==='image'?'▧':kind==='video'?'▶':kind==='audio'?'♫':'▤'), el('span',{},el('strong',{},f.name || 'Shared file'),el('small',{},kb(f.size || 0)+' · Tap to open or download'))));
+    b.append(el('div', { className:'file-card' }, el('span',{className:'file-symbol'}, kind==='image'?'▧':kind==='video'?'▶':kind==='audio'?'♫':'▤'), el('span',{},el('strong',{},f.name || 'Shared file'),el('small',{},'File access is not yet available through the central Community API.'))));
   } else if (m.kind === 'contact') {
     b.append(el('div',{className:'file-card'},el('span',{className:'file-symbol'},'♙'),el('span',{},el('strong',{},m.username+' shared a contact'),el('small',{},String(m.body||'Contact details')))));
   } else b.append(el('span', {}, m.body));

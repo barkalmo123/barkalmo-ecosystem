@@ -15,6 +15,10 @@ test("smoke workflow validates Community's central session and bundled auth asse
   assert.ok(workflow.includes("grep -q '/api/community/me' /tmp/community-sso.js"));
   assert.ok(workflow.includes("assets/community-auth-bridge.js"));
   assert.ok(workflow.includes("/api/community/messages"));
+  assert.ok(workflow.includes("/api/community/dm/conversations"));
+  assert.ok(workflow.includes("/api/community/dm/messages"));
+  assert.ok(workflow.includes('src/community/**'));
+  assert.ok(workflow.includes('src/gateway/**'));
   assert.ok(workflow.includes("/api/community/me"));
   assert.ok(workflow.includes("grep -q 'document.baseURI' /tmp/lms-sso.js"));
 });
