@@ -95,7 +95,7 @@ export function createCommunityCentralDispatcher({authorization}={}) {
         const announcement=await authorization.createAnnouncement(principal,body);
         return reply(201,{data:{ok:true,announcement}});
       }
-      if(route?.id==="community-announcement-delete"&&req.method==="DELETE"&&/^\\/api\\/community\\/announcements\\/[1-9][0-9]*$/.test(req.pathname)){
+      if(route?.id==="community-announcement-delete"&&req.method==="DELETE"&&/^\/api\/community\/announcements\/[1-9][0-9]*$/.test(req.pathname)){
         if(typeof authorization.deleteAnnouncement!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Announcement deletion is not available yet."}});
         const announcementId=req.pathname.split("/").pop();
         return reply(200,{data:await authorization.deleteAnnouncement(principal,{id:announcementId})});
