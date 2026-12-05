@@ -16,12 +16,12 @@ async function loadRoles(accountId,container,button){
   for(const role of roles){
    const item=node("div","role-assignment"),summary=node("div","small",role.roleKey+(role.departmentId?" · department "+role.departmentId:"")+" · "+(role.active?"Active":"Revoked"));
    item.append(summary);
-   if(role.active){
+   if(role.active&&role.canRevoke){
     const form=node("form","role-revoke-form"),reasonInput=node("input"),revoke=node("button","warn","Revoke role");
     reasonInput.required=true;reasonInput.maxLength=500;reasonInput.placeholder="Reason for revoking "+role.roleKey;revoke.type="submit";form.append(reasonInput,revoke);
     form.addEventListener("submit",async event=>{event.preventDefault();const reason=reasonInput.value.trim();if(!reason||!window.confirm("Revoke the "+role.roleKey+" role from this account?"))return;revoke.disabled=true;try{await api("/v1/admin/accounts/"+encodeURIComponent(accountId)+"/roles/"+encodeURIComponent(role.assignmentId)+"/revoke",{method:"POST",body:{reason}});notice("Role revoked and security audit recorded. The account and other roles remain unchanged.");await loadRoles(accountId,container,button);}catch(error){notice(error.message||"Role revocation failed.",true);revoke.disabled=false;}});
     item.append(form);
-   }
+   }else if(role.active){item.append(node("div","small","Active · role changes require permissions-management authority."));}
    container.append(item);
   }
  }catch(error){container.replaceChildren(node("div","empty",error.message||"Role assignments could not be loaded."));}
