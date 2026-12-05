@@ -16,9 +16,9 @@ const PERMISSIONS=Object.freeze({
 });
 const safeEmployee=e=>{const {nationalId,bankAccount,taxPin,personalEmail,salary,salaryMinor,baseSalary,compensation,...safe}=e;return Object.freeze(safe);};
 
-export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,positionRepository=null,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
+export function createEmployeeOperations({employeeRepository,payrollRepository,departmentRepository,positionRepository=null,authorization,audit,careersAdapter,collaborationAdapter,directoryScopeResolver,accountVerifier=null,lifecycleEventPublisher=null,lifecycleEventActor=null,clock=()=>new Date()}={}) {
  if(!employeeRepository||!payrollRepository||!departmentRepository||typeof departmentRepository.get!=="function"||typeof authorization!=="function"||typeof audit!=="function") throw new TypeError("Employee/payroll repositories, authorization and audit adapters are required.");
- for(const m of ["create","get","list","updateLifecycle","transferDepartment"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
+ for(const m of ["create","get","list","updateLifecycle","transferDepartment","linkAccount"]) if(typeof employeeRepository[m]!=="function") throw new TypeError("employeeRepository."+m+" is required.");
  for(const m of ["createDraft","get","submitForApproval","recordApprovedPayment"]) if(typeof payrollRepository[m]!=="function") throw new TypeError("payrollRepository."+m+" is required.");
  async function permit(actor,permission){if(!actor||!nonempty(actor.accountId))fail("AUTH_REQUIRED","Verified employee identity required.");let ok=false;try{ok=await authorization({actor,permission});}catch{}if(ok!==true)fail("FORBIDDEN","Permission denied.");}
  async function audited(actor,action,targetId,reason){await audit({actorId:actor.accountId,action,targetId,reason,occurredAt:clock().toISOString()});}
@@ -46,6 +46,17 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    await audited(actor,"employee.created",saved.id,reason);
    const lifecycleEventStatus=await emitLifecycle(saved,"employee.created",saved.id);
    return Object.freeze({...safeEmployee(saved),lifecycleEventStatus});
+  },
+  async linkAccount({actor,employeeId,accountId,reason,expectedVersion}) {
+   await permit(actor,PERMISSIONS.manage);
+   if(!nonempty(employeeId)||!nonempty(accountId)||!nonempty(reason)||reason.trim().length>500||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_ACCOUNT_LINK","Employee, verified account, reason and expectedVersion are required.");
+   if(typeof accountVerifier!=="function")fail("ACCOUNT_VERIFICATION_UNAVAILABLE","Central account verification is not configured.");
+   const employee=await employeeRepository.get({employeeId});if(!employee)return null;
+   if(employee.accountId)fail("EMPLOYEE_ALREADY_LINKED","This employee is already linked to an account.");
+   const verified=await accountVerifier({actor,accountId});
+   if(verified!==true)fail("ACCOUNT_NOT_ELIGIBLE","Choose an active, verified Ecosystem account that already has the Employee role.");
+   const linked=await employeeRepository.linkAccount({employeeId,accountId,actorId:actor.accountId,reason:reason.trim(),expectedVersion});
+   return safeEmployee(linked);
   },
   async directory({actor,limit=50,departmentId=null}) {
    await permit(actor,PERMISSIONS.directory);
