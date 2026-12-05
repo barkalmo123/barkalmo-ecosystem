@@ -10,10 +10,12 @@ const aliases=Object.freeze({
  "/digital/admin-departments":"/admin-hr-departments.html",
  "/digital/admin-employee-lifecycle":"/admin-employee-lifecycle.html",
  "/digital/admin-workforce":"/admin-workforce.html",
- "/digital/team-operations":"/admin-team-operations.html"
+ "/digital/team-operations":"/admin-team-operations.html",
+ "/digital/company-finance":"/finance-dashboard.html",
+ "/digital/payroll":"/hr-workspace.html"
 });
 const canonicalPath=path=>aliases[path]||path;
-const protectedPath=path=>/^\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|hybrid-cyber-(?:admin|operations|care)(?:-admin)?|customer-care-admin)\.html$/.test(canonicalPath(path));
+const protectedPath=path=>/^\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|[a-z0-9-]+-admin|finance-dashboard)\.html$/.test(canonicalPath(path));
 const allowedPaths=new Set();
 const hiddenLinks=new WeakSet();
 const pathOf=anchor=>{try{return new URL(anchor.href,location.href).pathname;}catch{return "";}};
