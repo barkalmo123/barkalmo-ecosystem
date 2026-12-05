@@ -63,7 +63,7 @@ test("stale lifecycle update returns a conflict instead of a misleading not-foun
 });
 test("stale department transfer returns a version conflict",async()=>{
  const {service}=setup({updated:null});
- await assert.rejects(()=>service.transferDepartment({actor,employeeId:"emp-1",departmentId:"dep-2",reason:"Reorganisation",expectedVersion:1}),{code:"EMPLOYEE_VERSION_CONFLICT"});
+ await assert.rejects(()=>service.transferDepartment({actor,employeeId:"emp-1",departmentId:"dep-2",managerEmployeeId:null,reason:"Reorganisation",expectedVersion:1}),{code:"EMPLOYEE_VERSION_CONFLICT"});
 });
 test("directory output never exposes sensitive compensation or identity fields",async()=>{
  const secretEmployee={id:"emp-1",departmentId:"dep-1",displayName:"Alex",salaryMinor:500000,nationalId:"123",bankAccount:"secret",taxPin:"secret",personalEmail:"private@example.com"};
