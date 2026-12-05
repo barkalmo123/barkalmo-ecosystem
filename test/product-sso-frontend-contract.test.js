@@ -31,14 +31,18 @@ test("Community and LMS SSO preserve product-local account and role ownership",(
  assert.doesNotMatch(community,/lower\(email\).*barkalmo_account_id/);
 });
 
-test("both products launch PKCE SSO only through the central Account Centre",()=>{
- for(const file of ["products/community/source/public/barkalmo-sso.js","products/lms-school/source/public/barkalmo-sso.js"]){
-  const source=readFileSync(new URL("../"+file,import.meta.url),"utf8");
-  assert.match(source,/code_challenge/);
-  assert.match(source,/state/);
-  assert.match(source,/auth\/barkalmo\/callback/);
-  assert.match(source,/ACCOUNT_LINK_REQUIRED/);
- }
+test("Community uses the shared Account Centre session while LMS retains its product PKCE flow",()=>{
+ const community=readFileSync(new URL("../products/community/source/public/barkalmo-sso.js",import.meta.url),"utf8");
+ const lms=readFileSync(new URL("../products/lms-school/source/public/barkalmo-sso.js",import.meta.url),"utf8");
+ assert.match(community,/window\.barkalmoAuth/);
+ assert.match(community,/\/api\/community\/me/);
+ assert.match(community,/\/api\/community\/link/);
+ assert.match(community,/returnTo/);
+ assert.doesNotMatch(community,/code_challenge|auth\/barkalmo\/callback|ACCOUNT_LINK_REQUIRED/);
+ assert.match(lms,/code_challenge/);
+ assert.match(lms,/state/);
+ assert.match(lms,/auth\/barkalmo\/callback/);
+ assert.match(lms,/ACCOUNT_LINK_REQUIRED/);
  const communityServer=readFileSync(new URL("../products/community/source/server.js",import.meta.url),"utf8");
  const lmsServer=readFileSync(new URL("../products/lms-school/source/server.js",import.meta.url),"utf8");
  assert.match(communityServer,/BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB\|\|E\.BARKALMO_SSO_CLIENT_SECRET/);
