@@ -75,11 +75,14 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    const current=await employeeRepository.get({employeeId});if(!current)return null;
    const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
    if(current.departmentId===departmentId&&positionId===current.positionId&&managerEmployeeId===current.managerEmployeeId)fail("NO_TRANSFER_CHANGES","Choose a different department, position or reporting manager.");
+   let targetJobTitle=current.jobTitle;
    if(positionRepository){
     if(!nonempty(positionId))fail("POSITION_REQUIRED","Choose an approved position in the target department.");
     const position=await positionRepository.getPosition({positionId});
     if(!position||position.status!=="active")fail("POSITION_NOT_FOUND","The selected position is unavailable or archived.");
     if(position.departmentId!==departmentId)fail("POSITION_DEPARTMENT_MISMATCH","The selected position must belong to the target department.");
+    if(!nonempty(position.title))fail("POSITION_NOT_FOUND","The selected position has no approved title.");
+    targetJobTitle=position.title;
    }
    if(managerEmployeeId===undefined)fail("MANAGER_SELECTION_REQUIRED","Confirm a reporting manager or explicitly choose no manager.");
    if(managerEmployeeId!==null){
@@ -93,7 +96,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
      seen.add(nextId);cursor=await employeeRepository.get({employeeId:nextId});
     }
    }
-   const updated=await employeeRepository.transferDepartment({employeeId,departmentId,positionId:positionId??current.positionId,managerEmployeeId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
+   const updated=await employeeRepository.transferDepartment({employeeId,departmentId,positionId:positionId??current.positionId,jobTitle:targetJobTitle,managerEmployeeId,expectedVersion,reason,updatedAt:clock().toISOString(),updatedBy:actor.accountId});
    if(!updated)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
    await audited(actor,"employee.transferred",employeeId,reason);await emitLifecycle(updated,"employee.transferred",employeeId);
    return safeEmployee(updated);
