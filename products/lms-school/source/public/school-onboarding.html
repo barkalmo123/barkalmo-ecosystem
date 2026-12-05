@@ -8,7 +8,7 @@
 <section class="panel"><h2>Institution registration</h2><p class="muted">Registration is reviewed by Barkalmo administration. Activation requires a management agreement. An administrator may grant an agreed complimentary entitlement or the school may subscribe once the plan and payment options are enabled.</p>
 <form id="school-form" class="grid">
 <label>School / institution name<input name="name" required minlength="3" maxlength="180"></label>
-<label>Management email<input name="owner_email" type="email" required></label>
+<label>School contact email<input name="owner_email" type="email" required></label>
 <label>Legal name<input name="legal_name"></label>
 <label>Registration number<input name="registration_number"></label>
 <label>Institution type<select name="school_type"><option value="primary">Primary</option><option value="junior_secondary">Junior secondary</option><option value="secondary">Secondary</option><option value="mixed">Mixed</option><option value="college">College / TVET</option><option value="other">Other</option></select></label>
@@ -31,7 +31,7 @@
 <p class="muted">Payment methods will be configured inside each school's secure tenant workspace after administrator activation. This onboarding page does not collect payment credentials or write to the legacy LMS payment store.</p>
 <p class="muted">Each school will manage its own M-Pesa Till, Paybill, bank and supported online payment settings. No school's payment details will be shared with another school.</p>
 </section>
-<section class="panel"><h3>What happens next?</h3><ol><li>Barkalmo reviews the institution details and management agreement.</li><li>The nominated school owner signs in with the Barkalmo account matching the management email and can save the school's own payment method against its School ID while registration is pending.</li><li>Before approval, Central Superadmin may enable a time-limited preview and issue separate temporary credentials for the school administrator, principal, teacher, bursar, registrar, learner, parent and auditor views. Preview uses synthetic read-only data and expires automatically.</li><li>After the institution is approved, the preview is revoked. Once its entitlement is active, the school administrator claims the School ID and manages the institution's real records.</li></ol><p class="muted">Do not send passwords, student records or payment credentials in this form. The School ID is not a password.</p></section>
+<section class="panel"><h3>What happens next?</h3><ol><li>Barkalmo reviews the institution details and management agreement.</li><li>The signed-in central Barkalmo account becomes the school owner; the school contact email is stored separately for institution communication.</li><li>Before approval, Central Superadmin may enable a time-limited preview and issue separate temporary credentials for the school administrator, principal, teacher, bursar, registrar, learner, parent and auditor views. Preview uses synthetic read-only data and expires automatically.</li><li>After the institution is approved, the preview is revoked. Once its entitlement is active, the school administrator claims the School ID and manages the institution's real records.</li></ol><p class="muted">Do not send passwords, student records or payment credentials in this form. The School ID is not a password.</p></section>
 </main><script>
 const form=document.getElementById('school-form'),error=document.getElementById('error'),success=document.getElementById('success');
 const schoolList=document.getElementById('school-list');
