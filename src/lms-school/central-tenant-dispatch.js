@@ -86,42 +86,6 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.staff.created','school_staff',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({staff_number:staffNumber||null,user_linked:Boolean(userId)})]);
     return reply(201,{ok:true,staff_member:saved});
    }
-   const peopleMatch=/^\\/api\\/lms\\/schools\\/([0-9a-f-]{36})\\/(students|staff)$/i.exec(path);
-  if(peopleMatch){
-   if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Student and staff directories support GET and POST.");
-   const tenantId=peopleMatch[1],resource=peopleMatch[2].toLowerCase();
-   if(!UUID.test(tenantId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
-   const membershipResult=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
-   const membership=membershipResult.rows?.[0];
-   if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
-   if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Student and staff management becomes available after Barkalmo activates the school.");
-   const studentRoles=["owner","school_admin","principal","registrar"],staffRoles=["owner","school_admin","principal"];
-   const allowed=resource==="students"?studentRoles:staffRoles;
-   if(req.method==="POST"&&!allowed.includes(membership.role))return fail(403,"SCHOOL_PEOPLE_ADMIN_REQUIRED","Your school role cannot create these records.");
-   if(req.method==="GET"){
-    const result=resource==="students"
-     ?await pool.query("select id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone,status,created_at,updated_at from lms_school_private.school_students where school_id=$1 order by last_name,first_name limit 1000",[tenantId])
-     :await pool.query("select id,staff_number,first_name,last_name,email,phone,job_title,department,status,created_at from lms_school_private.school_staff where school_id=$1 order by last_name,first_name limit 1000",[tenantId]);
-    return reply(200,{[resource]:result.rows});
-   }
-   const b=req.body||{},firstName=text(b.first_name),lastName=text(b.last_name);
-   if(firstName.length<1||firstName.length>100||lastName.length<1||lastName.length>100)return fail(400,"INVALID_PERSON_NAME","Provide valid first and last names.");
-   if(resource==="students"){
-    const admission=text(b.admission_number),classId=b.class_id||null,dob=b.date_of_birth||null,gender=text(b.gender)||null;
-    if(admission.length<1||admission.length>80||classId!==null&&!UUID.test(classId)||dob!==null&&(typeof dob!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob))||gender!==null&&!["female","male","other","prefer_not_to_say"].includes(gender))return fail(400,"INVALID_STUDENT_RECORD","Provide a valid admission number, class, date of birth and gender.");
-    if(classId){const classResult=await pool.query("select id from lms_school_private.school_classes where id=$1 and school_id=$2 and active=true",[classId,tenantId]);if(!classResult.rows?.[0])return fail(400,"STUDENT_CLASS_MISMATCH","The selected class is not active in this school.");}
-    const values=[tenantId,admission,firstName,lastName,text(b.other_names)||null,dob,gender,classId,text(b.guardian_name)||null,text(b.guardian_email).toLowerCase()||null,text(b.guardian_phone)||null];
-    if(values[9]&&!EMAIL.test(values[9]))return fail(400,"INVALID_GUARDIAN_EMAIL","Provide a valid guardian email address.");
-    const result=await pool.query("insert into lms_school_private.school_students(school_id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id,admission_number,first_name,last_name,other_names,date_of_birth,gender,class_id,guardian_name,guardian_email,guardian_phone,status,created_at,updated_at",values);
-    const saved=result.rows?.[0];await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.student.created','school_student',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({admission_number:admission,class_id:classId})]);
-    return reply(201,{ok:true,student:saved});
-   }
-   const staffNumber=text(b.staff_number)||null,email=text(b.email).toLowerCase()||null;
-   if(staffNumber&&staffNumber.length>80||email&&!EMAIL.test(email))return fail(400,"INVALID_STAFF_RECORD","Provide a valid staff number and email address.");
-   const result=await pool.query("insert into lms_school_private.school_staff(school_id,staff_number,first_name,last_name,email,phone,job_title,department) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,staff_number,first_name,last_name,email,phone,job_title,department,status,created_at",[tenantId,staffNumber,firstName,lastName,email,text(b.phone)||null,text(b.job_title)||null,text(b.department)||null]);
-   const saved=result.rows?.[0];await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.staff.created','school_staff',$3,$4::jsonb)",[tenantId,accountId,saved?.id,JSON.stringify({staff_number:staffNumber,job_title:text(b.job_title)||null})]);
-   return reply(201,{ok:true,staff_member:saved});
-  }
   if(feeMatch){
     if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Fee structures support GET and POST.");
     const tenantId=feeMatch[1];
