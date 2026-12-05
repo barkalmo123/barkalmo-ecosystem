@@ -52,6 +52,7 @@ import {createRideDriverDispatch} from "../ride/ride-driver-http.js";
 import {createOsrmRouteProvider} from "../ride/osrm-route-provider.js";
 import {loadBuiltInHrDispatchers} from "./hr-adapter-loader.js";
 import {createLmsSchoolAdminDispatch} from "../lms-school/admin-bridge-dispatch.js";
+import {createLmsSchoolTenantDispatch} from "../lms-school/central-tenant-dispatch.js";
 import {createLmsSchoolAccountBillingDispatch} from "../lms-school/account-billing-dispatch.js";
 import {createIntegrationReadinessDispatch} from "../admin/integration-readiness.js";
 import {createPublicCompanyTeamDispatch} from "../company/public-team-http.js";
@@ -117,6 +118,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
+ const lmsSchoolTenant=createLmsSchoolTenantDispatch({pool});
  const lmsSchoolBilling=createLmsSchoolAccountBillingDispatch({pool,env,fetchImpl});
  const integrationReadiness=createIntegrationReadinessDispatch({env,resolveAccess:access.resolveAccess,getPaymentReadiness:async()=>{
   const key=typeof env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY==="string"?Buffer.from(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY,"base64"):Buffer.alloc(0);
@@ -179,5 +181,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,communityAuthorization,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }
