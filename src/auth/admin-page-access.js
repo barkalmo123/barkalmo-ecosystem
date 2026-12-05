@@ -15,7 +15,7 @@ const aliases=Object.freeze({
  "/digital/payroll":"/hr-workspace.html"
 });
 const canonicalPath=path=>aliases[path]||path;
-const protectedPath=path=>/^\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|[a-z0-9-]+-admin|finance-dashboard)\.html$/.test(canonicalPath(path));
+const protectedPath=path=>/^\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|[a-z0-9-]+-admin|finance-dashboard|hybrid-cyber-operations)\.html$/.test(canonicalPath(path));
 const allowedPaths=new Set();
 const hiddenLinks=new WeakSet();
 const pathOf=anchor=>{try{return new URL(anchor.href,location.href).pathname;}catch{return "";}};
