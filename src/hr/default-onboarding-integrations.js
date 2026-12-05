@@ -102,6 +102,14 @@ export function createHrOnboardingIntegrations({pool,centralPool,platform,env=pr
    const result=await platform.identityService.inviteEmployeeRoleFromHr({actor,email,reason:"Employee onboarding activation "+String(idempotencyKey||employeeId||"")});
    return {invitationId:result.invitation?.id||null,deliveryStatus:result.invitation?.deliveryStatus||"queued"};
   },
+  async assertExitEligible({employeeId}={}){
+   if(!pool||typeof pool.query!=="function"||typeof employeeId!=="string")throw Object.assign(new Error("The dedicated HR pool and employee are required."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
+   const employee=await pool.query("select account_id from hr_private.employees where id=$1::uuid and account_id is not null limit 1",[employeeId]);
+   const accountId=employee.rows?.[0]?.account_id;if(!accountId)return {eligible:true,accountLinked:false};
+   const root=await centralPool.query("select 1 from access_private.role_assignments a join access_private.roles r on r.id=a.role_id where a.account_id=$1::text and a.revoked_at is null and r.role_key='super-admin' limit 1",[accountId]);
+   if(root.rowCount)throw Object.assign(new Error("Transfer Super Admin authority to another administrator and revoke this account's Super Admin role before processing employee exit."),{code:"ROOT_ADMIN_HANDOFF_REQUIRED"});
+   return {eligible:true,accountLinked:true};
+  },
   async revokeAllSessions({employeeId,actorId}={}){
    if(!pool||typeof pool.query!=="function"||typeof employeeId!=="string"||typeof actorId!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorId))throw Object.assign(new Error("The dedicated HR pool, employee and verified HR actor are required."),{code:"IDENTITY_REVOCATION_UNAVAILABLE"});
    const employee=await pool.query("select account_id from hr_private.employees where id=$1::uuid and account_id is not null limit 1",[employeeId]);
@@ -117,7 +125,7 @@ export function createHrOnboardingIntegrations({pool,centralPool,platform,env=pr
    const employee=await pool.query("select account_id from hr_private.employees where id=$1::uuid and account_id is not null limit 1",[employeeId]);
    const accountId=employee.rows?.[0]?.account_id;if(!accountId)return {revokedMemberships:0,accountLinked:false};
    const reasonHash=createHash("sha256").update("employment_exit:"+employeeId).digest("hex");
-   const result=await centralPool.query("update access_private.role_assignments a set revoked_at=coalesce(a.revoked_at,now()),revoked_by=$2,revoke_reason_hash=$3 from access_private.roles r where r.id=a.role_id and a.account_id=$1::text and a.revoked_at is null and r.role_key='employee' returning a.id",[accountId,actorId,reasonHash]);
+   const result=await centralPool.query("update access_private.role_assignments a set revoked_at=coalesce(a.revoked_at,now()),revoked_by=$2,revoke_reason_hash=$3 from access_private.roles r where r.id=a.role_id and a.account_id=$1::text and a.revoked_at is null and r.role_key=any($4::text[]) returning a.id",[accountId,actorId,reasonHash,["employee","hr-manager","finance-manager","recruiter","cyber-operator"]]);
    return {revokedMemberships:result.rowCount||0,accountLinked:true};
   }
  });
