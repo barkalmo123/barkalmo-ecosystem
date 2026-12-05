@@ -190,3 +190,29 @@ test("Super Admin school directory lists tenants while delegated admins are deni
  const response=await superAdmin(route,req("GET","/api/lms/schools/admin"));
  assert.equal(response.status,200);assert.match(calls[0].sql,/from lms_school_private\.schools order by/);
 });
+
+test("school academic structure lists are tenant-scoped and require active school membership",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[{id:"academic-year-1",name:"2026"}]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/academic-years"));
+ assert.equal(response.status,200);
+ assert.match(calls[1].sql,/where school_id=\$1/);
+ assert.deepEqual(calls[1].args,[SCHOOL]);
+});
+test("school academic structure writes are limited to school administrators and audited",async()=>{
+ const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"registrar"}]};if(sql.startsWith("insert into lms_school_private.school_academic_years"))return{rows:[{id:"academic-year-1",name:"2026"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/academic-years`,{name:"2026",starts_on:"2026-01-01",ends_on:"2026-12-31",is_current:true}));
+ assert.equal(response.status,201);
+ assert.ok(calls.some(c=>c.sql.includes("school.academic.academic-years.created")));
+});
+test("school academic structure denies teacher writes and pending-school reads",async()=>{
+ for(const membership of [{school_status:"active",membership_status:"active",role:"teacher"},{school_status:"pending",membership_status:"active",role:"owner"}]){
+  const calls=[],pool={async query(sql){calls.push(sql);return{rows:[membership]};},async connect(){throw new Error("not used");}};
+  const dispatch=createLmsSchoolTenantDispatch({pool});
+  const method=membership.school_status==="pending"?"GET":"POST";
+  const response=await dispatch(route,req(method,`/api/lms/schools/${SCHOOL}/subjects`,{name:"Mathematics"}));
+  assert.equal(response.status,membership.school_status==="pending"?409:403);
+  assert.equal(calls.length,1);
+ }
+});
