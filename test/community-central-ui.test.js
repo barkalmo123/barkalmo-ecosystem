@@ -15,7 +15,7 @@ test("Community loads the bundled central Supabase browser session bridge", () =
 test("Community sign-in uses Account Centre and the same-origin central API", () => {
   assert.match(html, /meta name="barkalmo-account-centre"/);
   assert.match(sso, /window\.barkalmoAuth/);
-  assert.match(sso, /fetch\(path/);
+  assert.match(sso, /fetch\(new URL\(path, window\.barkalmoApiBase \|\| location\.origin\)/);
   assert.match(sso, /\/api\/community\/me/);
   assert.match(sso, /\/api\/community\/link/);
   assert.doesNotMatch(sso, /barkalmo-ecosystem-api\.onrender\.com/);
