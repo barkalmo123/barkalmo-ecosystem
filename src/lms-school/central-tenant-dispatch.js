@@ -1,3 +1,4 @@
+import {dispatchLessonAttendance} from "./lesson-attendance-dispatch.js";
 import {randomUUID,createHmac,timingSafeEqual} from "node:crypto";
 const HEADERS={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:HEADERS});
@@ -70,7 +71,10 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(req.search)req.query=Object.fromEntries(new URLSearchParams(req.search));
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  const path=req.pathname||"";
+  const lessonAttendanceResponse=await dispatchLessonAttendance({pool,req,accountId,path});
+  if(lessonAttendanceResponse)return lessonAttendanceResponse;
+  const isAdminDirectory=path==="/api/lms/schools/admin",invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
   if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch&&!peopleMatch&&!attendanceMatch&&!invoiceMatch&&!paymentMatch&&!paymentActionMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
