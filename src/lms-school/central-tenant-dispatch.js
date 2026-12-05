@@ -14,7 +14,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  const path=req.pathname||"",isAdminDirectory=path==="/api/lms/schools/admin",academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
   if(!match&&!isAdminDirectory)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
@@ -46,6 +46,38 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      await client.query("commit");
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
     return reply(200,{ok:true,school:updated});
+   }
+   if(academicMatch){
+    if(!["GET","POST"].includes(req.method))return fail(405,"METHOD_NOT_ALLOWED","Academic structure supports GET and POST.");
+    const tenantId=academicMatch[1],resource=academicMatch[2].toLowerCase();
+    if(!UUID.test(tenantId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
+    const membershipResult=await pool.query("select s.status as school_status,m.status as membership_status,m.role from lms_school_private.schools s join lms_school_private.school_memberships m on m.school_id=s.id where s.id=$1 and m.user_id=$2 and m.status='active' limit 1",[tenantId,accountId]);
+    const membership=membershipResult.rows?.[0];
+    if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
+    if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","Academic management becomes available after Barkalmo activates the school.");
+    const writeRoles=["owner","school_admin","principal","registrar"];
+    if(req.method==="POST"&&!writeRoles.includes(membership.role))return fail(403,"SCHOOL_ACADEMIC_ADMIN_REQUIRED","Your school role cannot change academic structure.");
+    const definitions={
+     "academic-years":{table:"school_academic_years",columns:["name","starts_on","ends_on","is_current"],select:"id,name,starts_on,ends_on,is_current,created_at",normalize:b=>[text(b.name),b.starts_on||null,b.ends_on||null,b.is_current===true]},
+     "terms":{table:"school_terms",columns:["name","academic_year_id","starts_on","ends_on"],select:"id,name,academic_year_id,starts_on,ends_on,created_at",normalize:b=>[text(b.name),b.academic_year_id||null,b.starts_on||null,b.ends_on||null]},
+     "classes":{table:"school_classes",columns:["name","level","stream","capacity","active"],select:"id,name,level,stream,capacity,active,created_at",normalize:b=>[text(b.name),text(b.level)||null,text(b.stream)||null,b.capacity==null?null:Number(b.capacity),b.active!==false]},
+     "subjects":{table:"school_subjects",columns:["code","name","level","category","active"],select:"id,code,name,level,category,active,created_at",normalize:b=>[text(b.code)||null,text(b.name),text(b.level)||null,text(b.category)||null,b.active!==false]}
+    };
+    const definition=definitions[resource];
+    if(req.method==="GET"){
+     const result=await pool.query("select "+definition.select+" from lms_school_private."+definition.table+" where school_id=$1 order by created_at desc limit 500",[tenantId]);
+     return reply(200,{[resource.replace(/-/g,"_")]:result.rows});
+    }
+    const values=definition.normalize(req.body||{});
+    const nameIndex=resource==="subjects"?1:0;
+    if(!values[nameIndex]||values[nameIndex].length>180)return fail(400,"INVALID_ACADEMIC_RECORD","A valid name is required.");
+    if(resource==="classes"&&values[3]!==null&&(!Number.isInteger(values[3])||values[3]<0||values[3]>5000))return fail(400,"INVALID_CLASS_CAPACITY","Class capacity must be a whole number from 0 to 5000.");
+    if(["academic-years","terms"].includes(resource)&&[values[resource==="terms"?2:1],values[resource==="terms"?3:2]].some(v=>v!==null&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(v)))return fail(400,"INVALID_ACADEMIC_DATE","Dates must use YYYY-MM-DD format.");
+    const columns=definition.columns,placeholders=columns.map((_,i)=>"$"+(i+2));
+    const result=await pool.query("insert into lms_school_private."+definition.table+"(school_id,"+columns.join(",")+") values($1,"+placeholders.join(",")+") returning "+definition.select,[tenantId,...values]);
+    const saved=result.rows?.[0];
+    await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,$3,$4,$5,$6::jsonb)",[tenantId,accountId,"school.academic."+resource+".created",definition.table,saved?.id,JSON.stringify({name:values[nameIndex]})]);
+    return reply(201,{ok:true,[resource.replace(/-/g,"_").replace(/s$/,"")]:saved});
    }
    if(isPaymentMethods){
     if(!schoolId||!UUID.test(schoolId))return fail(400,"INVALID_SCHOOL_ID","A valid school identifier is required.");
