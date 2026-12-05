@@ -6,9 +6,6 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if ([ "GET", "POST" ].includes(verb) && (path === "/api/lms/schools" || /^\/api\/lms\/schools\/[0-9a-f-]{36}$/i.test(path))) return true;
   if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/payment-methods(?:\/[0-9a-f-]{36})?$/i.test(path)) return true;
   if (verb === "PATCH" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/activation$/i.test(path)) return true;
-  if ([ "GET", "POST" ].includes(verb) && (path === "/api/lms/schools" || /^\/api\/lms\/schools\/[0-9a-f-]{36}$/i.test(path))) return true;
-  if ([ "GET", "POST", "PATCH", "DELETE" ].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/payment-methods(?:\/[0-9a-f-]{36})?$/i.test(path)) return true;
-  if (verb === "PATCH" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/activation$/i.test(path)) return true;
   if (verb === "PATCH" && path === "/api/community/me") return true;
   if (verb === "POST" && path === "/api/community/messages") return true;
   if (verb === "GET" && ["/api/community/dm/conversations", "/api/community/dm/messages"].includes(path)) return true;
