@@ -20,6 +20,7 @@ on:
       - "src/community/**"
       - "src/gateway/**"
       - "src/platform/central-module-api-paths.js"
+      - "src/auth/supabase-browser.js"
 
 permissions:
   contents: read
@@ -131,6 +132,10 @@ jobs:
           community_dm_code="$(curl -sS --max-time 30 -o /tmp/community-dm.json -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "https://barkalmo-ecosystem-api.onrender.com/api/community/dm/messages" || true)"
           if [ "$community_dm_code" != "401" ]; then echo "FAIL unauthenticated central Community DM send route expected HTTP 401, got $community_dm_code"; cat /tmp/community-dm.json || true; exit 1; fi
           echo "PASS central Community private conversation routes enforce authentication"
+          preview_api_code="$(curl -sS --max-time 30 -D /tmp/preview-api.headers -o /tmp/preview-api.json -w '%{http_code}' -H 'Origin: https://barkalmo-ecosystem-preview.onrender.com' "https://barkalmo-ecosystem-api.onrender.com/api/community/me" || true)"
+          if [ "$preview_api_code" != "401" ]; then echo "FAIL preview-origin central API probe expected HTTP 401, got $preview_api_code"; cat /tmp/preview-api.json || true; exit 1; fi
+          grep -qi '^access-control-allow-origin: https://barkalmo-ecosystem-preview.onrender.com' /tmp/preview-api.headers
+          echo "PASS static preview origin can call the central API through the shared API base"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" -o /tmp/careers.html
