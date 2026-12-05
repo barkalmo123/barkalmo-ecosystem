@@ -10,9 +10,7 @@ for(const item of ADMIN_MODULES){
 capabilitiesByPath.set("/admin-dashboard.html",["admin:dashboard:read"]);
 
 export function isProtectedAdminDocument(pathname){
- return typeof pathname==="string"&&(
-  /^\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|hybrid-cyber-(?:admin|operations|care)(?:-admin)?|customer-care-admin)\.html$/.test(pathname)
- );
+ return typeof pathname==="string"&&(capabilitiesByPath.has(pathname)||/^\\/(?:admin-[a-z0-9-]+|hr-[a-z0-9-]+|[a-z0-9-]+-admin)\\.html$/.test(pathname));
 }
 export function adminPageCapabilities(pathname){
  if(!isProtectedAdminDocument(pathname))return null;
