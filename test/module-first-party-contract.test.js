@@ -71,7 +71,7 @@ test("Community browser uses the Ecosystem origin and module-prefixed API and so
   const page = read("products/community/source/public/index.html");
   assert.match(page, /const COMMUNITY_BACKEND\s*=\s*location\.origin/);
   assert.match(page, /API_BASE_URL\s*=\s*COMMUNITY_BACKEND\s*\+\s*[\'"]\/digital\/community[\'"]/);
-  assert.match(page, /fetch\(API_BASE_URL\s*\+\s*[\'"]\/api\//);
+  assert.match(page, /fetch\(new URL\(centralPath, window\.barkalmoApiBase \|\| location\.origin\)\.href, options\)/);
   assert.match(page, /\/digital\/community\/socket\.io/);
   assert.doesNotMatch(page, /https:\/\/barkalmo-community[^"'\s]*/i);
 });
