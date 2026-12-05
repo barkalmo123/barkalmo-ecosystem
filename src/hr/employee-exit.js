@@ -81,6 +81,7 @@ export function createEmployeeExitService({exitRepository,employeeRepository,aut
    if(date(current.requestedEffectiveAt)?.getTime()>clock().getTime())fail("EXIT_NOT_DUE","The approved effective date has not arrived.");
    if(current.clearanceItems.some(x=>x.status==="pending"&&["handover","final_payroll_review","outstanding_leave_review"].includes(x.key)))fail("CLEARANCE_INCOMPLETE","Handover, final-payroll and outstanding-leave reviews must be completed or waived with reasons.");
    if(!["reviewed","not_due"].includes(current.finalPayrollReview?.status))fail("FINAL_PAYROLL_REVIEW_REQUIRED","Finance must review final payroll; this does not mean payment has been executed.");
+   if(typeof identityRevocationAdapter?.assertExitEligible==="function")await identityRevocationAdapter.assertExitEligible({employeeId:current.employeeId});
    const employee=await employeeRepository.get({employeeId:current.employeeId});if(!employee)return null;
    // Mark the employment exit effective first with optimistic concurrency. Integrations are idempotent/retryable.
    let updatedEmployee=employee;

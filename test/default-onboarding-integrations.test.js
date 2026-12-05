@@ -55,3 +55,22 @@ test("HR activation creates an Employee role invitation for an existing verified
  assert.equal(received.email,"candidate@example.com");
  assert.match(received.reason,/employee-onboarding:handoff-1/);
 });
+
+test("employee exit refuses to proceed while the linked account still has Super Admin authority",async()=>{
+ const pool={async query(){return {rows:[{account_id:"acct-1"}],rowCount:1};}};
+ const centralPool={async query(sql,values){assert.match(sql,/role_key='super-admin'/);assert.equal(values[0],"acct-1");return {rows:[{id:"assignment"}],rowCount:1};}};
+ const integrations=createHrOnboardingIntegrations({pool,centralPool,platform:{access:{resolveAccess:async()=>({})}}});
+ await assert.rejects(()=>integrations.identityAdapter.assertExitEligible({employeeId:"123e4567-e89b-42d3-a456-426614174000"}),error=>error.code==="ROOT_ADMIN_HANDOFF_REQUIRED");
+});
+
+test("employee exit revokes employment roles but preserves customer and tenant roles",async()=>{
+ const pool={async query(){return {rows:[{account_id:"acct-1"}],rowCount:1};}};
+ let statement,values;
+ const centralPool={async query(sql,args){statement=sql;values=args;return {rows:[{id:"r1"},{id:"r2"}],rowCount:2};}};
+ const integrations=createHrOnboardingIntegrations({pool,centralPool,platform:{access:{resolveAccess:async()=>({})}}});
+ const result=await integrations.productAccessAdapter.revokeEmployeeMemberships({employeeId:"123e4567-e89b-42d3-a456-426614174000",actorId:"123e4567-e89b-42d3-a456-426614174001"});
+ assert.equal(result.revokedMemberships,2);
+ assert.match(statement,/role_key=any\(\$4::text\[\]\)/);
+ assert.deepEqual(values[3],["employee","hr-manager","finance-manager","recruiter","cyber-operator"]);
+ assert.doesNotMatch(statement,/role_key='customer'/);
+});
