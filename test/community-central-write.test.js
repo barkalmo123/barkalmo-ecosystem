@@ -103,7 +103,7 @@ test("repository inserts text, reply linkage and audit record in one transaction
       if(sql.includes("SELECT u.id,u.username FROM community.users"))return {rows:[{id:7,username:"member"}]};
       if(sql.includes("SELECT m.id,m.body,u.username FROM community.messages"))return {rows:[{id:3,body:"Earlier",username:"other"}]};
       if(sql.includes("INSERT INTO community.messages"))return {rows:[{id:90}]};
-      if(sql.includes("SELECT m.id,m.group_id,m.user_id,m.kind"))return {rows:[{id:90,group_id:2,user_id:7,kind:"text",body:"Hello",ts:123,reply_to_id:3,username:"member",display_name:"Member",reply_body:"Earlier",reply_username:"other"}]};
+      if(sql.includes("SELECT m.id,m.group_id,m.user_id,m.kind"))return {rows:[{id:90,group_id:2,user_id:7,kind:"text",body:"Hello",ts:"123",reply_to_id:3,username:"member",display_name:"Member",reply_body:"Earlier",reply_username:"other"}]};
       if(sql.includes("INSERT INTO community.audit_logs"))return {rows:[]};
       throw new Error("Unexpected query: "+sql);
     },
@@ -114,6 +114,7 @@ test("repository inserts text, reply linkage and audit record in one transaction
   const message=await repository.createMessage({communityUserId:"7",groupId:"2",body:"Hello",replyToId:"3"});
   assert.equal(message.id,90);
   assert.equal(message.reply_to_id,3);
+  assert.equal(message.ts,123);
   assert.deepEqual(calls[0],{sql:"BEGIN",params:[]});
   const insert=calls.find(c=>c.sql.includes("INSERT INTO community.messages"));
   assert.deepEqual(insert.params,["2","7","Hello",insert.params[3],3]);
