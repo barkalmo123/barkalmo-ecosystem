@@ -304,7 +304,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
        if(!apiOrigin||!appOrigin)throw new Error("Public API and app origins must be configured before online school payments can start.");
        const apiUrl=new URL(apiOrigin),appUrl=new URL(appOrigin);
        if(apiUrl.protocol!=="https:"||appUrl.protocol!=="https:")throw new Error("School payment callback origins must use HTTPS.");
-       const callback=new URL("/lms-school/payment-result",appUrl);callback.searchParams.set("school_id",tenantId);callback.searchParams.set("payment_id",pending.id);
+       const callback=new URL(appUrl);callback.searchParams.set("school_payment","1");callback.searchParams.set("school_id",tenantId);callback.searchParams.set("payment_id",pending.id);
        const webhook=new URL("/api/webhooks/lms-schools/paystack/"+tenantId+"/"+method.id,apiUrl);
        const response=await fetchImpl("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({email:payerEmail,amount:Math.round(amount*100),currency:inv.currency,callback_url:callback.toString(),metadata:{school_id:tenantId,payment_id:pending.id,invoice_id:invoiceId,internal_reference:paymentRef,webhook_url:webhook.toString()}}),signal:AbortSignal.timeout(15000)});
        const payload=await response.json().catch(()=>({}));
@@ -328,7 +328,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
       const secret=getPaystackSecret(method),verified=await verifyPaystack({secret,reference:row.provider_reference});
       if(verified.currency!==row.currency||verified.amount!==Math.round(Number(row.amount)*100)||String(verified.metadata?.school_id)!==tenantId||String(verified.metadata?.payment_id)!==row.id||verified.reference!==row.provider_reference)return fail(400,"PAYMENT_VERIFICATION_MISMATCH","The provider's verified amount, currency or school payment identity does not match.");
       const settlement=await settleSchoolPayment({schoolId:tenantId,paymentId:row.id,providerReference:verified.reference,providerMetadata:{provider:"paystack",channel:verified.channel||null},actorId:accountId});
-      return reply(200,{ok:true,settlement,payment_id:row.id});
+      return reply(200,{ok:true,settlement,payment_id:row.id,amount:Number(row.amount),currency:row.currency});
      }
     }
     if(isPayment){
@@ -364,9 +364,9 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const membership=access.rows?.[0];
     if(!membership)return fail(404,"SCHOOL_NOT_FOUND","The school was not found or your account is not an active member.");
     if(membership.school_status!=="active")return fail(409,"SCHOOL_NOT_ACTIVE","School payment settings become available after Barkalmo activates the school.");
-    if(!["owner","school_admin","bursar"].includes(membership.role))return fail(403,"SCHOOL_PAYMENT_ADMIN_REQUIRED","Only the school owner, school administrator or bursar can manage payment methods.");
+    if(req.method==="GET"? !["owner","school_admin","bursar","auditor"].includes(membership.role):!["owner","school_admin","bursar"].includes(membership.role))return fail(403,"SCHOOL_PAYMENT_ADMIN_REQUIRED","Your school role cannot perform this payment-method operation.");
     if(req.method==="GET"&&!paymentMethodId){
-     const result=await pool.query("select id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at from lms_school_private.school_payment_methods where school_id=$1 order by created_at desc",[schoolId]);
+     const result=await pool.query("select id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,(credentials_ciphertext is not null) as has_credentials,created_at,updated_at from lms_school_private.school_payment_methods where school_id=$1 order by created_at desc",[schoolId]);
      return reply(200,{payment_methods:result.rows});
     }
     if(req.method==="POST"&&!paymentMethodId){
@@ -387,7 +387,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
       await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.payment_method.created','school_payment_method',$3,$4::jsonb)",[schoolId,accountId,saved.id,JSON.stringify({method_code:methodCode,enabled:saved.enabled})]);
       await client.query("commit");
      }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
-     return reply(201,{ok:true,payment_method:saved});
+     return reply(201,{ok:true,payment_method:{...saved,has_credentials:Boolean(sealed)}});
     }
     if(req.method==="PATCH"&&paymentMethodId){
      const b=req.body||{},sets=[],values=[schoolId,paymentMethodId,accountId];
@@ -400,7 +400,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      const result=await pool.query("update lms_school_private.school_payment_methods set "+sets.join(",")+" where school_id=$1 and id=$2 returning id,school_id,method_code,display_name,account_name,account_reference,currency,instructions,enabled,public_config,created_at,updated_at",values);
      if(!result.rows?.[0])return fail(404,"PAYMENT_METHOD_NOT_FOUND","The payment method was not found in this school.");
      await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.payment_method.updated','school_payment_method',$3,$4::jsonb)",[schoolId,accountId,paymentMethodId,JSON.stringify({fields:Object.keys(b).filter(k=>Object.hasOwn(fields,k)||k==="public_config")})]);
-     return reply(200,{ok:true,payment_method:result.rows[0]});
+     return reply(200,{ok:true,payment_method:{...result.rows[0],has_credentials:Object.hasOwn(b,"credentials")?true:undefined}});
     }
     if(req.method==="DELETE"&&paymentMethodId){
      const result=await pool.query("update lms_school_private.school_payment_methods set enabled=false,updated_by=$3,updated_at=now() where school_id=$1 and id=$2 returning id",[schoolId,paymentMethodId,accountId]);
