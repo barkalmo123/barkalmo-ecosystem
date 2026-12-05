@@ -959,14 +959,14 @@ async function start(t, suppliedProfile) {
   $('vAnn').classList.add('hidden'); $('vDash').classList.add('hidden');
   document.querySelector('[data-v="vAnn"]')?.classList.add('hidden');
   document.querySelector('[data-v="vDash"]')?.classList.add('hidden');
-  ['vcall','vidcall','attach','record','share'].forEach(id => $(id)?.classList.add('hidden'));
+  ['vcall','vidcall','record','share'].forEach(id => $(id)?.classList.add('hidden'));
   $('form')?.classList.remove('hidden');
   $('sendMessage')?.classList.remove('hidden');
   $('emojiBtn')?.classList.remove('hidden');
   $('text').disabled = false;
   view('vGroups');
   if (!isOnline()) toast('Offline mode: showing only groups and messages saved on this device.');
-  else toast('Community is connected to Account Centre. Text messages and your profile are enabled. Direct messages and announcements are available; files, AI and live calls are still being migrated.');
+  else toast('Community is connected to Account Centre. Text messages and your profile are enabled. Direct messages, announcements and malware-scanned group file sharing are available; AI and live calls remain in migration.');
 }
 window.startBarkalmoCommunity = start;
 const q = new URLSearchParams(location.search);
@@ -1113,7 +1113,7 @@ async function loadGroupMessages(groupId) {
 }
 async function openGroup(g) {
   if (!g.joined) return toast('This group is not available to your central Community account.');
-  view('vGroups'); cur = g; replyTarget = null; $('text').placeholder = g.ai_assistant ? 'AI conversations are not yet connected to the central service' : 'Message'; ['vcall','vidcall','attach','record','share'].forEach(id=>$(id).classList.add('hidden')); $('replyBanner').classList.add('hidden'); $('gempty').classList.add('hidden'); $('gpane').classList.remove('hidden'); $('gwrap').classList.add('chat-open'); say($('gmsg'), ''); $('gname').textContent = g.name; $('groupAvatar').textContent = (g.name || 'B').trim().slice(0,1).toUpperCase(); $('people').textContent = g.description || 'Group conversation'; $('feed').replaceChildren();
+  view('vGroups'); cur = g; replyTarget = null; $('text').placeholder = g.ai_assistant ? 'AI conversations are not yet connected to the central service' : 'Message'; ['vcall','vidcall','record','share'].forEach(id=>$(id).classList.add('hidden')); $('replyBanner').classList.add('hidden'); $('gempty').classList.add('hidden'); $('gpane').classList.remove('hidden'); $('gwrap').classList.add('chat-open'); say($('gmsg'), ''); $('gname').textContent = g.name; $('groupAvatar').textContent = (g.name || 'B').trim().slice(0,1).toUpperCase(); $('people').textContent = g.description || 'Group conversation'; $('feed').replaceChildren();
   if (isOnline()) {
     try {
       await loadGroupMessages(g.id);
@@ -1457,11 +1457,9 @@ function add(m) {
 }
 async function previewSharedFile(f,kind) {
   try {
-    const r = await fetch(API_BASE_URL + '/api/files/' + encodeURIComponent(f.fid || f.id) + '?inline=1', { headers: { Authorization: 'Bearer ' + token } });
-    if (!r.ok) throw new Error('The file could not be opened. Check that you are still a group member.');
-    let url;
-    if ((r.headers.get('content-type') || '').includes('json')) url = (await r.json()).url;
-    else url = URL.createObjectURL(await r.blob());
+    const result = await api('/api/files/' + encodeURIComponent(f.fid || f.id) + '?inline=1');
+    const url = result.url;
+    if (!url) throw new Error('The protected file link could not be created.');
     if (kind === 'file') { const a=el('a',{href:url,download:f.name||'shared-file',rel:'noopener'});a.click();return; }
     const content = kind==='image' ? el('img',{src:url,className:'media-preview',alt:f.name||'Shared image'}) : kind==='video' ? el('video',{src:url,className:'media-preview',controls:true,playsInline:true}) : el('audio',{src:url,controls:true});
     modal(f.name || 'Shared media',content,el('button',{onclick:()=>download(f)},'Download'));
@@ -1519,7 +1517,7 @@ $('file').onchange = async () => {
   const f = $('file').files[0]; $('file').value = ''; if (!f || !cur) return;
   const groupId = Number(cur.id);
   if (!isOnline()) return toast('Reconnect to upload files.');
-  if (f.size > 15 * 1048576) return toast('Files must be 15 MB or smaller.');
+  if (f.size > 8 * 1048576) return toast('Files must be 8 MiB or smaller.');
   $('uploadState').textContent = 'Uploading ' + f.name + '…';
   try { const result = await api('/api/groups/' + groupId + '/files?name=' + encodeURIComponent(f.name), 'POST', f, { 'Content-Type': 'application/octet-stream' }); appendMessageForGroup(result.message, groupId); $('uploadState').textContent = 'Shared'; toast('File shared with the group.'); }
   catch (e) { $('uploadState').textContent = ''; toast(e.message); }
@@ -1549,10 +1547,10 @@ $('record').onclick = async () => {
 };
 async function download(f) {
   try {
-    const r = await fetch(API_BASE_URL + '/api/files/' + (f.fid || f.id), { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) throw 0;
-    if ((r.headers.get('content-type') || '').includes('json')) el('a', { href: (await r.json()).url, rel: 'noopener' }).click();   // R2 link
-    else { const u = URL.createObjectURL(await r.blob()); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 60000); } // file from database
-  } catch { toast('Could not download that file.'); }
+    const result = await api('/api/files/' + encodeURIComponent(f.fid || f.id));
+    if (!result?.url) throw new Error('The protected file link could not be created.');
+    el('a', { href: result.url, download: f.name || 'shared-file', rel: 'noopener' }).click();
+  } catch(e) { toast(e.message || 'Could not download that file.'); }
 }
 
 /* ----- group voice and video calls with screen sharing (WebRTC mesh, up to 8 people) ----- */
