@@ -21,6 +21,9 @@ on:
       - "src/gateway/**"
       - "src/platform/central-module-api-paths.js"
       - "src/auth/supabase-browser.js"
+      - "src/auth/account-portal.js"
+      - "src/careers/**"
+      - "src/platform/server.js"
 
 permissions:
   contents: read
@@ -132,6 +135,8 @@ jobs:
           community_dm_code="$(curl -sS --max-time 30 -o /tmp/community-dm.json -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "https://barkalmo-ecosystem-api.onrender.com/api/community/dm/messages" || true)"
           if [ "$community_dm_code" != "401" ]; then echo "FAIL unauthenticated central Community DM send route expected HTTP 401, got $community_dm_code"; cat /tmp/community-dm.json || true; exit 1; fi
           echo "PASS central Community private conversation routes enforce authentication"
+          check_status "https://barkalmo-ecosystem-api.onrender.com/api/careers/sso/exchange" "401"
+          echo "PASS Careers central SSO callback requires a signed-in Barkalmo account"
           preview_api_code="$(curl -sS --max-time 30 -D /tmp/preview-api.headers -o /tmp/preview-api.json -w '%{http_code}' -H 'Origin: https://barkalmo-ecosystem-preview.onrender.com' "https://barkalmo-ecosystem-api.onrender.com/api/community/me" || true)"
           if [ "$preview_api_code" != "401" ]; then echo "FAIL preview-origin central API probe expected HTTP 401, got $preview_api_code"; cat /tmp/preview-api.json || true; exit 1; fi
           grep -qi '^access-control-allow-origin: https://barkalmo-ecosystem-preview.onrender.com' /tmp/preview-api.headers
