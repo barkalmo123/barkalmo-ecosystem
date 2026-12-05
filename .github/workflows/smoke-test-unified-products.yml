@@ -17,6 +17,9 @@ on:
       - "admin-workforce.html"
       - "docs/90-PERCENT-ECOSYSTEM-READINESS.md"
       - "products/community/source/**"
+      - "src/community/**"
+      - "src/gateway/**"
+      - "src/platform/central-module-api-paths.js"
 
 permissions:
   contents: read
@@ -123,6 +126,11 @@ jobs:
           community_profile_code="$(curl -sS --max-time 30 -o /tmp/community-profile.json -w '%{http_code}' -X PATCH -H 'content-type: application/json' -d '{}' "https://barkalmo-ecosystem-api.onrender.com/api/community/me" || true)"
           if [ "$community_profile_code" != "401" ]; then echo "FAIL unauthenticated central Community profile route expected HTTP 401, got $community_profile_code"; cat /tmp/community-profile.json || true; exit 1; fi
           echo "PASS central Community session, message and profile routes enforce authentication"
+          check_status "https://barkalmo-ecosystem-api.onrender.com/api/community/dm/conversations" "401"
+          check_status "https://barkalmo-ecosystem-api.onrender.com/api/community/dm/messages?userId=1" "401"
+          community_dm_code="$(curl -sS --max-time 30 -o /tmp/community-dm.json -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' "https://barkalmo-ecosystem-api.onrender.com/api/community/dm/messages" || true)"
+          if [ "$community_dm_code" != "401" ]; then echo "FAIL unauthenticated central Community DM send route expected HTTP 401, got $community_dm_code"; cat /tmp/community-dm.json || true; exit 1; fi
+          echo "PASS central Community private conversation routes enforce authentication"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" -o /tmp/careers.html
