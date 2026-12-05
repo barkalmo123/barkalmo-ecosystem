@@ -52,7 +52,7 @@ import {createRideDriverDispatch} from "../ride/ride-driver-http.js";
 import {createOsrmRouteProvider} from "../ride/osrm-route-provider.js";
 import {loadBuiltInHrDispatchers} from "./hr-adapter-loader.js";
 import {createLmsSchoolAdminDispatch} from "../lms-school/admin-bridge-dispatch.js";
-import {createLmsSchoolTenantDispatch} from "../lms-school/central-tenant-dispatch.js";
+import {createLmsSchoolTenantDispatch} from "../lms-school/central-tenant-dispatch.js";\nimport {createLmsSchoolPaymentCredentialVault} from "../lms-school/school-payment-credential-vault.js";
 import {createLmsSchoolAccountBillingDispatch} from "../lms-school/account-billing-dispatch.js";
 import {createIntegrationReadinessDispatch} from "../admin/integration-readiness.js";
 import {createPublicCompanyTeamDispatch} from "../company/public-team-http.js";
@@ -118,7 +118,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
- const lmsSchoolTenant=createLmsSchoolTenantDispatch({pool});
+ let lmsSchoolPaymentCredentialVault=null;\n if(env.BARKALMO_LMS_SCHOOL_PAYMENT_VAULT_KEY){try{lmsSchoolPaymentCredentialVault=createLmsSchoolPaymentCredentialVault({key:env.BARKALMO_LMS_SCHOOL_PAYMENT_VAULT_KEY});}catch{console.warn("LMS school payment credential vault unavailable; credential writes remain disabled.",{code:"LMS_SCHOOL_VAULT_KEY_INVALID"});}}\n const lmsSchoolTenant=createLmsSchoolTenantDispatch({pool,resolveAccess:access.resolveAccess,credentialVault:lmsSchoolPaymentCredentialVault});
  const lmsSchoolBilling=createLmsSchoolAccountBillingDispatch({pool,env,fetchImpl});
  const integrationReadiness=createIntegrationReadinessDispatch({env,resolveAccess:access.resolveAccess,getPaymentReadiness:async()=>{
   const key=typeof env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY==="string"?Buffer.from(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY,"base64"):Buffer.alloc(0);
