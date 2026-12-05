@@ -75,7 +75,7 @@ export function buildLegacyLmsApprovalPlan({
   attendance:{
    total:attendance.length,
    byKind:countBy(attendance,"kind"),
-   proposedDestinations:{student:attendanceRows.filter(x=>x.destination==="school_attendance").length,teacher:attendanceRows.filter(x=>x.destination==="school_staff_attendance"),manualReview:attendanceRows.filter(x=>x.destination==="manual_attendance_review").length},
+   proposedDestinations:{student:attendanceRows.filter(x=>x.destination==="school_attendance").length,teacher:attendanceRows.filter(x=>x.destination==="school_staff_attendance").length,manualReview:attendanceRows.filter(x=>x.destination==="manual_attendance_review").length},
    records:attendanceRows
   },
   lessons:{total:lessons.length,records:lessonRows},
