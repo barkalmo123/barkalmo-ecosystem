@@ -121,7 +121,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
  let lmsSchoolPaymentCredentialVault=null;
  if(env.BARKALMO_LMS_SCHOOL_PAYMENT_VAULT_KEY){try{lmsSchoolPaymentCredentialVault=createLmsSchoolPaymentCredentialVault({key:env.BARKALMO_LMS_SCHOOL_PAYMENT_VAULT_KEY});}catch{console.warn("LMS school payment credential vault unavailable; credential writes remain disabled.",{code:"LMS_SCHOOL_VAULT_KEY_INVALID"});}}
- const lmsSchoolTenant=createLmsSchoolTenantDispatch({pool,resolveAccess:access.resolveAccess,credentialVault:lmsSchoolPaymentCredentialVault});
+ const lmsSchoolTenant=createLmsSchoolTenantDispatch({pool,resolveAccess:access.resolveAccess,credentialVault:lmsSchoolPaymentCredentialVault,env,fetchImpl});
  const lmsSchoolBilling=createLmsSchoolAccountBillingDispatch({pool,env,fetchImpl});
  const integrationReadiness=createIntegrationReadinessDispatch({env,resolveAccess:access.resolveAccess,getPaymentReadiness:async()=>{
   const key=typeof env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY==="string"?Buffer.from(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY,"base64"):Buffer.alloc(0);
