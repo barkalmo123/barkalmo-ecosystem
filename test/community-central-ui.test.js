@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const html = await readFile(new URL("../products/community/source/public/index.html", import.meta.url), "utf8");
 const sso = await readFile(new URL("../products/community/source/public/barkalmo-sso.js", import.meta.url), "utf8");
 const vite = await readFile(new URL("../vite.config.js", import.meta.url), "utf8");
+const communityServer = await readFile(new URL("../products/community/source/server.js", import.meta.url), "utf8");
 
 test("Community loads the bundled central Supabase browser session bridge", () => {
   assert.match(html, /\/digital\/community\/assets\/community-auth-bridge\.js/);
@@ -38,6 +39,10 @@ test("Community UI reads and writes only the central groups, messages and self-p
   assert.match(html, /centralRawBody = true/);
   assert.match(html, /malware-scanned group file sharing/);
   assert.match(html, /Files must be 8 MiB or smaller/);
+  assert.doesNotMatch(html, /fetch\(API_BASE_URL \+ ['"]\/api\/files/);
+  assert.match(communityServer, /Legacy standalone file endpoints are retired/);
+  assert.match(communityServer, /app\.all\(\[['"]\/api\/groups\/:id\/files['"], ['"]\/api\/files\/:fid['"]\]/);
+
   assert.match(html, /centralMethod = 'DELETE'/);
   assert.match(html, /vAnn/);
   assert.doesNotMatch(html, /announcements are still being migrated/);
