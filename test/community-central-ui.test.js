@@ -22,11 +22,16 @@ test("Community sign-in uses Account Centre and the same-origin central API", ()
   assert.doesNotMatch(sso, /localStorage\.setItem\(["']bk_token/);
 });
 
-test("Community UI reads only the central groups, messages and member endpoints", () => {
+test("Community UI reads and writes only the central groups, messages and self-profile endpoints", () => {
   assert.match(html, /\/api\/community\/groups/);
   assert.match(html, /\/api\/community\/messages\?groupId=/);
   assert.match(html, /\/api\/community\/members\?groupId=/);
-  assert.match(html, /This action is temporarily disabled while Community is being moved to the central Barkalmo API/);
+  assert.match(html, /centralMethod = 'POST'/);
+  assert.match(html, /centralMethod = 'PATCH'/);
+  assert.match(html, /\/api\/community\/messages/);
+  assert.match(html, /\/api\/community\/me/);
+  assert.match(html, /Text messages and your profile are enabled/);
+  assert.match(html, /This action is not yet available through the central Barkalmo API/);
   assert.doesNotMatch(html, /localStorage\.getItem\(["']bk_token/);
   assert.doesNotMatch(html, /api\(["']\/api\/login["']/);
   assert.doesNotMatch(html, /api\(["']\/api\/register["']/);
