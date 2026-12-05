@@ -499,3 +499,27 @@ test("LMS assessment and result endpoints are exposed only through the central s
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
  assert.ok(paths.includes("(assessments|results)"));
 });
+
+test("pending school owner can prepare academic structure before activation without opening school operations",async()=>{
+ const calls=[];
+ const pool={async query(sql,args){
+  calls.push({sql,args});
+  if(sql.includes("school_memberships"))return{rows:[{school_status:"pending",membership_status:"active",role:"owner"}]};
+  if(sql.startsWith("insert into lms_school_private.school_classes"))return{rows:[{id:"class-draft",name:"Grade 1",level:"Primary",stream:"A",capacity:40,active:true}]};
+  if(sql.startsWith("select id,name,level,stream,capacity,active,created_at"))return{rows:[{id:"class-draft",name:"Grade 1",level:"Primary",stream:"A",capacity:40,active:true}]};
+  return{rows:[]};
+ },async connect(){throw new Error("academic setup does not need transaction");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const created=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1",level:"Primary",stream:"A",capacity:40}));
+ assert.equal(created.status,201);
+ assert.ok(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_classes")));
+ assert.ok(calls.some(c=>c.sql.includes("school.academic.classes.created")));
+ const read=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/classes`));
+ assert.equal(read.status,200);
+});
+test("pending school non-owner cannot prepare academic structure",async()=>{
+ const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"pending",membership_status:"active",role:"school_admin"}]};return{rows:[]};},async connect(){throw new Error("must not write");}};
+ const dispatch=createLmsSchoolTenantDispatch({pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1"}));
+ assert.equal(response.status,409);
+});
