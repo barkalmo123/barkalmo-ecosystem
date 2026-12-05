@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createHmac} from "node:crypto";
 import {createLmsSchoolTenantDispatch} from "../src/lms-school/central-tenant-dispatch.js";
 import {createLmsSchoolPaymentCredentialVault} from "../src/lms-school/school-payment-credential-vault.js";
 const ACCOUNT="11111111-1111-4111-8111-111111111111";
