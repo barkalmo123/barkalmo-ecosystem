@@ -95,6 +95,9 @@ export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
     can: authorization.can,
     requireGroupAccess: authorization.requireGroupAccess,
     requirePermission: authorization.requirePermission,
+    listGroups: authorization.listGroups,
+    listMessages: authorization.listMessages,
+    listGroupMembers: authorization.listGroupMembers,
     linkProfile
   });
 }
