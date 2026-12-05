@@ -145,6 +145,28 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const schools=await Promise.all(result.rows.map(async school=>({...school,readiness:await getApprovalReadiness(pool,school.id)})));
     return reply(200,{schools});
    }
+   if(approvalMatch){
+    if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School agreement review uses PATCH.");
+    const approvalSchoolId=approvalMatch[1];
+    if(!UUID.test(approvalSchoolId)||typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can review school agreements.");
+    const body=req.body||{},reference=text(body.agreement_reference),reason=text(body.reason);
+    if(reference.length<4||reference.length>180||body.confirm_agreement_review!==true||reason.length<8||reason.length>500)return fail(400,"INVALID_AGREEMENT_REVIEW","Provide the signed agreement reference, explicitly confirm review, and record an audit reason.");
+    const client=await pool.connect();let school;
+    try{
+     await client.query("begin");
+     const current=await client.query("select id,status from lms_school_private.schools where id=$1 for update",[approvalSchoolId]);
+     if(!current.rows?.[0]){await client.query("rollback");return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");}
+     if(current.rows[0].status!=="pending"){await client.query("rollback");return fail(409,"SCHOOL_NOT_PENDING","Only a pending school can have its initial approval agreement reviewed.");}
+     const saved=await client.query("update lms_school_private.schools set management_agreement_reference=$2,management_agreement_reviewed_by=$3,management_agreement_reviewed_at=now(),updated_at=now() where id=$1 returning id,name,management_agreement_reference,management_agreement_reviewed_by,management_agreement_reviewed_at",[approvalSchoolId,reference,accountId]);
+     school=saved.rows?.[0];
+     await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.management_agreement.reviewed','school',$1,$3::jsonb)",[approvalSchoolId,accountId,JSON.stringify({agreement_reference:reference,reason})]);
+     await client.query("commit");
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+    return reply(200,{ok:true,school,readiness:await getApprovalReadiness(pool,approvalSchoolId)});
+   }
    if(isActivation){
     if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School activation uses PATCH.");
     if(!UUID.test(schoolId||"")||typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
@@ -158,7 +180,12 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      await client.query("begin");
      const current=await client.query("select id,status from lms_school_private.schools where id=$1 for update",[schoolId]);
      if(!current.rows?.[0]){await client.query("rollback");return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");}
-     const result=await client.query("update lms_school_private.schools set status=$2,activated_by=$3,activated_at=case when $2='active' then coalesce(activated_at,now()) else activated_at end,updated_at=now() where id=$1 returning id,name,status,activated_by,activated_at,updated_at",[schoolId,status,accountId]);
+     if(status==="active"){
+      if(current.rows[0].status!=="pending"){await client.query("rollback");return fail(409,"SCHOOL_NOT_PENDING","Only a pending school can be activated through initial approval.");}
+      const readiness=await getApprovalReadiness(client,schoolId);
+      if(!readiness?.ready_to_activate){await client.query("rollback");return reply(409,{error:{code:"SCHOOL_APPROVAL_NOT_READY",message:"The school cannot be activated until all six approval areas are complete."},readiness});}
+     }
+     const result=await client.query("update lms_school_private.schools set status=$2,activated_by=$3,activated_at=case when $2='active' then now() else activated_at end,updated_at=now() where id=$1 returning id,name,status,activated_by,activated_at,updated_at",[schoolId,status,accountId]);
      updated=result.rows?.[0];
      await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,$3,'school',$1,$4::jsonb)",[schoolId,accountId,"school."+status,JSON.stringify({from_status:current.rows[0].status,to_status:status,reason})]);
      await client.query("commit");
