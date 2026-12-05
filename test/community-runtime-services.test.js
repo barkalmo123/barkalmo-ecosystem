@@ -47,6 +47,8 @@ test("constructs without database queries, listeners, or profile-link writes", (
   assert.equal(typeof services.resolvePrincipal, "function");
   assert.equal(typeof services.requireGroupAccess, "function");
   assert.equal(typeof services.linkProfile, "function");
+  assert.equal(typeof services.sendMessage, "function");
+  assert.equal(typeof services.updateOwnProfile, "function");
 });
 
 test("resolves a Community principal through central verified identity and explicit mapping", async () => {
