@@ -70,7 +70,9 @@ export function createCommunityAuthorizationService({ identity, repository }) {
         displayName: textField(input.displayName ?? input.display_name, 'Display name', 40, principal.displayName ?? ''),
         phone: textField(input.phone, 'Phone', 20, principal.phone ?? ''),
         bio: textField(input.bio, 'About me', 300, principal.bio ?? '')
-      },
+      };
+      return repository.updateOwnProfile(principal.communityUserId, profile);
+    },
     async listDmConversations(principal) {
       if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
       if (typeof repository.listDmConversations !== 'function') throw unavailable();
@@ -96,8 +98,6 @@ export function createCommunityAuthorizationService({ identity, repository }) {
       const body = textField(input.body, 'Message', 2000);
       if (!body) throw invalid('Write a direct message before sending.', 'COMMUNITY_DM_MESSAGE_EMPTY');
       return repository.createDmMessage({ communityUserId: principal.communityUserId, recipientId, body });
-    };
-      return repository.updateOwnProfile(principal.communityUserId, profile);
     }
   });
 }
