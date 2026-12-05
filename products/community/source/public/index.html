@@ -976,46 +976,6 @@ $('stage').addEventListener('click', closeNav);
 $('back').onclick = () => $('gwrap').classList.remove('chat-open');
 if ($('leds')) for (let i = 0; i < 14; i++) $('leds').append(el('i', { style: `animation-delay:${i * 0.12}s` }));
 // Load editable promotional content from the community database. The built-in robotics demo remains intact.
-async function loadHomepageContent(){
-  const root=document.querySelector('#serviceShowcase .service-slides'); if(!root) return;
-  try {
-    const response=await fetch(API_BASE_URL + '/api/homepage-content',{headers:{Accept:'application/json'}});
-    if(!response.ok) return;
-    const items=await response.json(); if(!Array.isArray(items)||!items.length) return;
-    // Keep the built-in Barkalmo demo scenes. Admin-uploaded scenes are additions,
-    // not replacements, so one uploaded image can never erase the classroom/code/service demos.
-    const builtIns=Array.from(root.querySelectorAll('.service-slide'));
-    const slides=items.filter(x=>x&&x.enabled!==false).sort((a,b)=>(+a.order||0)-(+b.order||0)).map((x,i)=>{
-      const article=document.createElement('article'); article.className='service-slide'+(i===0?' active':'');
-      article.setAttribute('aria-hidden',String(i!==0));
-      const image=String(x.image||'');
-      if(x.mediaType==='video' && /^https:\/\//i.test(x.media||'')){const video=document.createElement('video');video.src=x.media;video.autoplay=true;video.muted=true;video.loop=true;video.playsInline=true;video.setAttribute('aria-hidden','true');video.className='homepage-scene-video';article.append(video);}
-      if(/^https:\/\//i.test(image)) article.style.setProperty('--slide-image',`url("${image.replace(/["\\\\]/g,'') }")`);
-    const copy=document.createElement('div');copy.className='service-copy';
-      const kicker=document.createElement('span');kicker.className='service-kicker';kicker.textContent=x.kicker||'BARKALMO';
-      const title=document.createElement('h2');title.textContent=x.title||'Barkalmo';
-      const desc=document.createElement('p');desc.textContent=x.description||'Learn, innovate and connect.';
-      const link=document.createElement('a');
-      link.textContent=(x.cta||'Learn more')+' ↗';
-      const copyText=[x.kicker,x.title,x.description,x.cta].filter(Boolean).join(' ');
-      link.href=/code\s*studio/i.test(copyText) ? '/digital/code-studio/' : (/^https:\/\//i.test(x.url||'') ? x.url : '/');
-      link.target='_blank';link.rel='noopener noreferrer';
-      copy.append(kicker,title,desc,link);article.append(copy);return article;
-    });
-    const combined=[...slides,...builtIns];
-    combined.forEach((slide,index)=>{slide.classList.toggle('active',index===0);slide.setAttribute('aria-hidden',String(index!==0));});
-    if(combined.length>=2) root.replaceChildren(...combined);
-    root.dataset.motionReady='true';
-    const all=[...root.querySelectorAll('.service-slide')]; let current=0;
-    if(root.dataset.motionTimer) clearInterval(Number(root.dataset.motionTimer));
-    root.dataset.motionTimer=String(window.setInterval(()=>{
-      all[current].classList.remove('active');all[current].setAttribute('aria-hidden','true');
-      current=(current+1)%all.length;
-      all[current].classList.add('active');all[current].setAttribute('aria-hidden','false');
-    },5200));
-  } catch(e){ console.warn('Homepage content could not be refreshed',e); }
-}
-loadHomepageContent();
 // Reliable continuous Barkalmo home animation. Runs whenever the page is open.
 (function initServiceShowcase(){
   function startShowcase(){
@@ -1455,13 +1415,13 @@ function add(m) {
   b.dataset.initials = String(m.username || 'Member').trim().split(/\\s+/).slice(0,2).map(part => part.charAt(0).toUpperCase()).join('') || 'U';
   const author = m.ai || m.user_id < 0 ? el('strong',{},m.username||'Barkalmo AI') : el('a', { className: 'u', onclick: () => profile(m.user_id) }, m.username);
   const hd = el('small', {}, author, ' · ' + new Date(Number(m.ts)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-  if (can('delete') && !cur?.ai_assistant) hd.append(' · ', el('a', { className: 'u', style: 'color:var(--danger)', tabIndex: 0, onclick: () => delMsg(m) }, 'Delete'));
+  if (can('delete') && !cur?.ai_assistant && !centralMode) hd.append(' · ', el('a', { className: 'u', style: 'color:var(--danger)', tabIndex: 0, onclick: () => delMsg(m) }, 'Delete'));
   b.append(hd);
   if (m.reply_to_id) b.append(el('div', { className: 'reply-quote' }, '↪ ' + (m.reply_username || 'Member') + ': ' + String(m.reply_body || 'Original message').slice(0, 180)));
   if (m.kind === 'file') {
     let f = {}; try { f = JSON.parse(m.body); } catch {}
     const ext = String(f.name || '').split('.').pop().toLowerCase(), kind = /^(png|jpe?g|gif|webp|avif)$/.test(ext) ? 'image' : (/^voice-note\.webm$/i.test(f.name || '') || /^(mp3|m4a|ogg|wav)$/.test(ext)) ? 'audio' : /^(mp4|webm|mov|m4v|ogv)$/.test(ext) ? 'video' : 'file';
-    b.append(el('button', { type:'button', className:'file-card', onclick: () => previewSharedFile(f,kind) }, el('span',{className:'file-symbol'}, kind==='image'?'▧':kind==='video'?'▶':kind==='audio'?'♫':'▤'), el('span',{},el('strong',{},f.name || 'Shared file'),el('small',{},kb(f.size || 0)+' · Tap to open or download'))));
+    b.append(el('div', { className:'file-card' }, el('span',{className:'file-symbol'}, kind==='image'?'▧':kind==='video'?'▶':kind==='audio'?'♫':'▤'), el('span',{},el('strong',{},f.name || 'Shared file'),el('small',{},'File access is not yet available through the central Community API.'))));
   } else if (m.kind === 'contact') {
     b.append(el('div',{className:'file-card'},el('span',{className:'file-symbol'},'♙'),el('span',{},el('strong',{},m.username+' shared a contact'),el('small',{},String(m.body||'Contact details')))));
   } else b.append(el('span', {}, m.body));
