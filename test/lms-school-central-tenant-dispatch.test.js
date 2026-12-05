@@ -81,3 +81,68 @@ test("LMS school onboarding uses central identity and central tenant registratio
  assert.doesNotMatch(page,/\/api\/schools\/\+encodeURIComponent\(id\)\+\/payment-methods/);
  assert.match(page,/tenant workspace after administrator activation/);
 });
+
+function paymentPoolFor({membership={status:"active",role:"owner"},methodRows=[{id:"44444444-4444-4444-8444-444444444444",school_id:SCHOOL,method_code:"mpesa_till",display_name:"School Till",account_reference:"123456",enabled:true}],methodInsert=true}={}){
+ const calls=[];
+ const pool={
+  async query(sql,args){
+   calls.push({scope:"pool",sql,args});
+   if(sql.includes("select s.status,m.role"))return{rows:membership?[membership]:[]};
+   if(sql.includes("from lms_school_private.school_payment_methods"))return{rows:methodRows};
+   if(sql.startsWith("update lms_school_private.school_payment_methods"))return{rows:methodRows};
+   return{rows:[]};
+  },
+  async connect(){return{
+   async query(sql,args){calls.push({scope:"tx",sql,args});if(sql.startsWith("insert into lms_school_private.school_payment_methods"))return{rows:methodInsert?methodRows:[]};return{rows:[]};},
+   release(){calls.push({scope:"release"});}
+  };}
+ };
+ return{pool,calls};
+}
+test("tenant payment methods are listed only after school membership and owner-role authorization",async()=>{
+ const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/payment-methods`));
+ assert.equal(response.status,200);
+ assert.match(x.calls[0].sql,/s\.id=\$1 and m\.user_id=\$2/);
+ assert.match(x.calls[1].sql,/where school_id=\$1/);
+ assert.deepEqual(x.calls[0].args,[SCHOOL,ACCOUNT]);
+ assert.deepEqual(x.calls[1].args,[SCHOOL]);
+});
+test("tenant payment method creation is school-scoped and writes an audit event transactionally",async()=>{
+ const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"mpesa_till",display_name:"School Till",account_name:"Sample School",account_reference:"123456",currency:"KES",instructions:"Use admission number"}));
+ assert.equal(response.status,201);
+ assert.ok(x.calls.some(c=>c.scope==="tx"&&c.sql==="begin"));
+ const insert=x.calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_payment_methods"));
+ assert.deepEqual(insert.args.slice(0,2),[SCHOOL,"mpesa_till"]);
+ assert.ok(x.calls.some(c=>c.sql.includes("school_audit_events")&&c.sql.includes("school.payment_method.created")));
+ assert.ok(x.calls.some(c=>c.sql==="commit"));
+});
+test("tenant payment method management denies teacher membership and pending school access",async()=>{
+ for(const membership of [{status:"active",role:"teacher"},{status:"pending",role:"owner"}]){
+  const x=paymentPoolFor({membership}),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+  const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/payment-methods`));
+  assert.equal(response.status,membership.status==="pending"?409:403);
+ }
+});
+test("tenant payment API rejects provider secrets rather than storing plaintext",async()=>{
+ const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"online_provider",display_name:"Online",account_reference:"",credentials:{secret:"do-not-store"}}));
+ assert.equal(response.status,400);
+ assert.match(await response.text(),/PAYMENT_CREDENTIALS_REQUIRE_VAULT/);
+ assert.equal(x.calls.some(c=>c.sql?.startsWith("insert into lms_school_private.school_payment_methods")),false);
+});
+test("tenant payment method updates and disables always constrain both school and method identifiers",async()=>{
+ const method="44444444-4444-4444-8444-444444444444",x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const update=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/payment-methods/${method}`,{enabled:false}));
+ assert.equal(update.status,200);
+ const updateCall=x.calls.find(c=>c.sql?.startsWith("update lms_school_private.school_payment_methods"));
+ assert.match(updateCall.sql,/where school_id=\$1 and id=\$2/);
+ assert.deepEqual(updateCall.args.slice(0,2),[SCHOOL,method]);
+});
+test("central gateway recognizes nested tenant payment-method routes",()=>{
+ const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
+ const routes=fs.readFileSync("src/gateway/lms-school-tenant-routes.js","utf8");
+ assert.match(paths,/payment-methods/);
+ assert.match(routes,/methods:\["GET","POST","PATCH","DELETE"\]/);
+});
