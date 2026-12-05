@@ -1,6 +1,6 @@
 const asId = value => {
   const id = String(value ?? '').trim();
-  if (!/^[1-9]\\d*$/.test(id)) throw new TypeError('Community ID must be a positive integer.');
+  if (!/^[1-9][0-9]*$/.test(id)) throw new TypeError('Community ID must be a positive integer.');
   return id;
 };
 const operationError = (status, code, message) => {
