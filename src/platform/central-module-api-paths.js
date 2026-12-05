@@ -1,16 +1,11 @@
 const JOB_ID = "[0-9a-f-]{36}";
-
 export function isCentralModuleApiRoute(moduleRoute, method) {
   if (moduleRoute?.kind !== "api" || typeof moduleRoute.targetPath !== "string") return false;
-  const path = moduleRoute.targetPath;
-  const verb = String(method || "").toUpperCase();
-  if (verb === "GET" && (path === "/api/public/careers/vacancies" ||
-      path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
-  if (verb === "GET" && path === "/api/community/me") return true;
+  const path = moduleRoute.targetPath, verb = String(method || "").toUpperCase();
+  if (verb === "GET" && (path === "/api/public/careers/vacancies" || path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
+  if (verb === "GET" && ["/api/community/me","/api/community/groups","/api/community/messages","/api/community/members"].includes(path)) return true;
   if (verb === "POST" && path === "/api/community/link") return true;
-  if (["GET", "PATCH", "POST"].includes(verb) &&
-      (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
-  if (["GET", "POST", "PATCH"].includes(verb) &&
-      (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
+  if (["GET","PATCH","POST"].includes(verb) && (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
+  if (["GET","POST","PATCH"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
   return false;
 }

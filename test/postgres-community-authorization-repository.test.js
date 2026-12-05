@@ -12,10 +12,10 @@ test('reads Community profile authorization fields with a parameterized query', 
   });
   const result = await repository.findUserAuthorization('17');
   assert.deepEqual(result, {
-    communityUserId: '17', username: 'member17', role: 'admin', permissions: ['groups']
+    communityUserId: '17', username: 'member17', role: 'admin', permissions: ['groups'], displayName: null, bio: null, email: null, phone: null, aiAutoReply: false
   });
   assert.deepEqual(calls[0].params, ['17']);
-  assert.match(calls[0].sql, /SELECT id, username, role, perms FROM community\.users/);
+  assert.match(calls[0].sql, /SELECT id, username, role, perms, display_name, bio, email, phone, ai_auto_reply FROM community\.users/);
 });
 
 test('checks public, member, superadmin and explicitly granted group access in one read-only query', async () => {

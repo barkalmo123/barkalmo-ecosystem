@@ -10,7 +10,7 @@ test("returns the existing linked Community profile without issuing a local toke
  const dispatch=createCommunityCentralDispatcher({authorization:{async resolvePrincipal(value){received=value;return {communityUserId:"12",username:"member12",role:"member",permissions:["groups:read"]};},async linkProfile(){throw new Error("unused");}}});
  const response=await dispatch({id:"community-central-session"},{method:"GET",pathname:"/api/community/me",identity});
  assert.equal(response.status,200);
- assert.deepEqual(await response.json(),{data:{communityUserId:"12",username:"member12",role:"member",permissions:["groups:read"]}});
+ assert.deepEqual(await response.json(),{data:{communityUserId:"12",id:"12",username:"member12",role:"member",permissions:["groups:read"],perms:["groups:read"]}});
  assert.equal(received,identity);
 });
 
