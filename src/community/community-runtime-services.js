@@ -103,6 +103,9 @@ export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
     listDmConversations: authorization.listDmConversations,
     listDmMessages: authorization.listDmMessages,
     sendDmMessage: authorization.sendDmMessage,
+    listAnnouncements: authorization.listAnnouncements,
+    createAnnouncement: authorization.createAnnouncement,
+    deleteAnnouncement: authorization.deleteAnnouncement,
     linkProfile
   });
 }
