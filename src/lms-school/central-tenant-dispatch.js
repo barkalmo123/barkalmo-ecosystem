@@ -44,7 +44,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
    (select count(*)::int from lms_school_private.school_classes c where c.school_id=s.id and c.active=true) as class_count,
    (select count(*)::int from lms_school_private.school_subjects u where u.school_id=s.id and u.active=true) as subject_count,
    (s.management_agreement_reference is not null and length(trim(s.management_agreement_reference))>=4 and s.management_agreement_reviewed_by is not null and s.management_agreement_reviewed_at is not null) as agreement_ready,
-   exists(select 1 from billing_private.lms_school_account_subscriptions sub where sub.account_id=s.ecosystem_account_id and sub.status in ('active','grace') and (sub.current_period_end is null or sub.current_period_end>now()) and (sub.status<>'grace' or sub.grace_ends_at is null or sub.grace_ends_at>now())) as entitlement_ready
+   exists(select 1 from billing_private.lms_school_account_subscriptions sub where sub.account_id=s.ecosystem_account_id and (sub.status='active' and (sub.current_period_end is null or sub.current_period_end>now()) or sub.status='grace' and sub.grace_ends_at>now() and (sub.current_period_end is null or sub.current_period_end>now()))) as entitlement_ready
    from lms_school_private.schools s where s.id=$1 limit 1`,[schoolId]);
   const row=result.rows?.[0];if(!row)return null;
   const checks={
