@@ -252,12 +252,13 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      const b=req.body||{},studentId=text(b.student_id),feeId=text(b.fee_structure_id)||null,invoiceNumber=text(b.invoice_number),dueOn=b.due_on||null;
      let amount=typeof b.amount==="number"?b.amount:Number(b.amount),currency=text(b.currency||"KES").toUpperCase();
      if(!UUID.test(studentId)||feeId&&!UUID.test(feeId)||invoiceNumber.length<2||invoiceNumber.length>80||!Number.isFinite(amount)||amount<=0||Math.round(amount*100)!==amount*100||!/^[A-Z]{3}$/.test(currency)||dueOn!==null&&(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dueOn)||!Number.isFinite(Date.parse(dueOn+"T00:00:00Z"))||new Date(dueOn+"T00:00:00Z").toISOString().slice(0,10)!==dueOn))return fail(400,"INVALID_INVOICE","Provide a valid student, invoice number, positive amount, currency and optional due date.");
-     const student=await pool.query("select id,status from lms_school_private.school_students where id=$1 and school_id=$2",[studentId,tenantId]);
+     const student=await pool.query("select id,status,class_id from lms_school_private.school_students where id=$1 and school_id=$2",[studentId,tenantId]);
      if(!student.rows?.[0]||student.rows[0].status!=="active")return fail(400,"INVOICE_STUDENT_INVALID","The invoice student must be active and belong to this school.");
      if(feeId){
-      const fee=await pool.query("select amount,currency from lms_school_private.school_fee_structures where id=$1 and school_id=$2",[feeId,tenantId]);
+      const fee=await pool.query("select amount,currency,class_id from lms_school_private.school_fee_structures where id=$1 and school_id=$2",[feeId,tenantId]);
       if(!fee.rows?.[0])return fail(400,"INVOICE_FEE_STRUCTURE_MISMATCH","The fee structure must belong to this school.");
       if(Number(fee.rows[0].amount)!==amount||String(fee.rows[0].currency||"KES").toUpperCase()!==currency)return fail(400,"INVOICE_FEE_AMOUNT_MISMATCH","Invoice amount and currency must match the selected school fee structure.");
+      if(fee.rows[0].class_id&&fee.rows[0].class_id!==student.rows[0].class_id)return fail(400,"INVOICE_FEE_CLASS_MISMATCH","The selected fee structure is not assigned to this student’s class.");
      }
      const client=await pool.connect();let saved;
      try{
