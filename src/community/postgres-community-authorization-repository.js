@@ -184,6 +184,62 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
         if (inTransaction) await client.query('ROLLBACK').catch(() => {});
         throw error;
       } finally { client.release(); }
+    },
+    async listAnnouncements(limit = 50) {
+      const result = await pool.query(`SELECT a.id,a.title,a.body,a.ts,u.username
+        FROM ${table('announcements')} a LEFT JOIN ${table('users')} u ON u.id=a.user_id
+        ORDER BY a.id DESC LIMIT $1`, [limit]);
+      return (result.rows || []).map(row => ({ ...row, ts: row.ts == null ? null : Number(row.ts) }));
+    },
+    async createAnnouncement({ communityUserId, title, body } = {}) {
+      const userId = asId(communityUserId);
+      if (typeof pool.connect !== 'function') throw operationError(503, 'COMMUNITY_TRANSACTION_UNAVAILABLE', 'Community writes require a transaction-capable database connection.');
+      const client = await pool.connect();
+      let inTransaction = false;
+      try {
+        await client.query('BEGIN'); inTransaction = true;
+        const authorResult = await client.query(`SELECT id,username FROM ${table('users')} WHERE id=$1 AND verified=true AND role<>'bot' LIMIT 1`, [userId]);
+        const author = authorResult.rows?.[0];
+        if (!author) throw operationError(409, 'COMMUNITY_PROFILE_UNAVAILABLE', 'The linked Community profile is no longer available.');
+        const ts = Date.now();
+        const inserted = await client.query(`INSERT INTO ${table('announcements')}(user_id,title,body,ts)
+          VALUES($1,$2,$3,$4) RETURNING id,title,body,ts`, [userId, title, body, ts]);
+        const row = inserted.rows?.[0];
+        if (!row) throw operationError(503, 'COMMUNITY_ANNOUNCEMENT_READBACK_FAILED', 'The announcement could not be loaded after saving.');
+        const announcement = { ...row, username: author.username, ts: Number(row.ts) };
+        await client.query(`INSERT INTO ${table('audit_logs')}(actor_id,actor_username,action,target_type,target_id,details,ts)
+          VALUES($1,$2,'announcement.create','announcement',$3,$4::jsonb,$5)`,
+          [userId, author.username, String(row.id), JSON.stringify({ title }), ts]);
+        await client.query('COMMIT'); inTransaction = false;
+        return announcement;
+      } catch (error) {
+        if (inTransaction) await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally { client.release(); }
+    },
+    async deleteAnnouncement({ communityUserId, announcementId } = {}) {
+      const userId = asId(communityUserId), id = asId(announcementId);
+      if (typeof pool.connect !== 'function') throw operationError(503, 'COMMUNITY_TRANSACTION_UNAVAILABLE', 'Community writes require a transaction-capable database connection.');
+      const client = await pool.connect();
+      let inTransaction = false;
+      try {
+        await client.query('BEGIN'); inTransaction = true;
+        const authorResult = await client.query(`SELECT id,username FROM ${table('users')} WHERE id=$1 AND verified=true AND role<>'bot' LIMIT 1`, [userId]);
+        const author = authorResult.rows?.[0];
+        if (!author) throw operationError(409, 'COMMUNITY_PROFILE_UNAVAILABLE', 'The linked Community profile is no longer available.');
+        const deleted = await client.query(`DELETE FROM ${table('announcements')} WHERE id=$1 RETURNING id,title`, [id]);
+        const row = deleted.rows?.[0];
+        if (!row) throw operationError(404, 'COMMUNITY_ANNOUNCEMENT_NOT_FOUND', 'The announcement was not found.');
+        const ts = Date.now();
+        await client.query(`INSERT INTO ${table('audit_logs')}(actor_id,actor_username,action,target_type,target_id,details,ts)
+          VALUES($1,$2,'announcement.delete','announcement',$3,$4::jsonb,$5)`,
+          [userId, author.username, String(id), JSON.stringify({ title: row.title }), ts]);
+        await client.query('COMMIT'); inTransaction = false;
+        return { ok: true, id };
+      } catch (error) {
+        if (inTransaction) await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally { client.release(); }
     }
   });
 }

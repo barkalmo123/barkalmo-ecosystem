@@ -21,7 +21,9 @@ export function createCommunityCentralDispatcher({authorization}={}) {
       "community-members-read":["GET","/api/community/members"],
       "community-dm-conversations":["GET","/api/community/dm/conversations"],
       "community-dm-messages-read":["GET","/api/community/dm/messages"],
-      "community-dm-message-create":["POST","/api/community/dm/messages"]
+      "community-dm-message-create":["POST","/api/community/dm/messages"],
+      "community-announcements-read":["GET","/api/community/announcements"],
+      "community-announcement-create":["POST","/api/community/announcements"]
     };
     const contract=contracts[route?.id];
     if(contract&&(req.method!==contract[0]||req.pathname!==contract[1])) return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
@@ -81,6 +83,22 @@ export function createCommunityCentralDispatcher({authorization}={}) {
         if(typeof authorization.sendDmMessage!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Direct messages are not available yet."}});
         const message=await authorization.sendDmMessage(principal,body);
         return reply(201,{data:{ok:true,message}});
+      }
+      if(route?.id==="community-announcements-read"&&req.method==="GET"&&req.pathname==="/api/community/announcements"){
+        if(typeof authorization.listAnnouncements!=="function")return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
+        const requested=Number(queryOf(req).get("limit")||50),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):50;
+        return reply(200,await authorization.listAnnouncements(principal,{limit}));
+      }
+      if(route?.id==="community-announcement-create"&&req.method==="POST"&&req.pathname==="/api/community/announcements"){
+        const body=bodyOf(req);if(!body)return reply(400,{error:{code:"INVALID_JSON",message:"A valid announcement JSON object is required."}});
+        if(typeof authorization.createAnnouncement!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Announcements are not available yet."}});
+        const announcement=await authorization.createAnnouncement(principal,body);
+        return reply(201,{data:{ok:true,announcement}});
+      }
+      if(route?.id==="community-announcement-delete"&&req.method==="DELETE"&&/^\/api\/community\/announcements\/[1-9][0-9]*$/.test(req.pathname)){
+        if(typeof authorization.deleteAnnouncement!=="function")return reply(503,{error:{code:"COMMUNITY_WRITE_UNAVAILABLE",message:"Announcement deletion is not available yet."}});
+        const announcementId=req.pathname.split("/").pop();
+        return reply(200,{data:await authorization.deleteAnnouncement(principal,{id:announcementId})});
       }
     }catch(error){
       const e=safeError(error);

@@ -98,6 +98,31 @@ export function createCommunityAuthorizationService({ identity, repository }) {
       const body = textField(input.body, 'Message', 2000);
       if (!body) throw invalid('Write a direct message before sending.', 'COMMUNITY_DM_MESSAGE_EMPTY');
       return repository.createDmMessage({ communityUserId: principal.communityUserId, recipientId, body });
+    },
+    async listAnnouncements(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (typeof repository.listAnnouncements !== 'function') throw unavailable();
+      const requested = Number(input.limit ?? 50);
+      const limit = Number.isInteger(requested) ? Math.min(100, Math.max(1, requested)) : 50;
+      return repository.listAnnouncements(limit);
+    },
+    async createAnnouncement(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (!can(principal, 'announce')) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
+      if (typeof repository.createAnnouncement !== 'function') throw unavailable();
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('An announcement object is required.', 'COMMUNITY_ANNOUNCEMENT_INVALID');
+      const title = textField(input.title, 'Announcement title', 100);
+      const body = textField(input.body, 'Announcement', 2000);
+      if (!title || !body) throw invalid('Enter both a title and announcement.', 'COMMUNITY_ANNOUNCEMENT_REQUIRED');
+      return repository.createAnnouncement({ communityUserId: principal.communityUserId, title, body });
+    },
+    async deleteAnnouncement(principal, input = {}) {
+      if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
+      if (!can(principal, 'announce')) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
+      if (typeof repository.deleteAnnouncement !== 'function') throw unavailable();
+      if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('An announcement ID is required.', 'COMMUNITY_ANNOUNCEMENT_INVALID');
+      const announcementId = positiveId(input.id ?? input.announcementId, 'announcement ID');
+      return repository.deleteAnnouncement({ communityUserId: principal.communityUserId, announcementId });
     }
   });
 }
