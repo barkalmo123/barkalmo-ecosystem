@@ -728,6 +728,7 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
   else if (method === 'GET' && url === '/api/dm') centralPath = '/api/community/dm/conversations';
+  else if (method === 'GET' && url === '/api/announcements') centralPath = '/api/community/announcements';
   else if (method === 'GET') {
     const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
     const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
@@ -750,10 +751,17 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
       centralPath = '/api/community/dm/messages';
       centralMethod = 'POST';
       centralBody = { userId: direct[1], body: body?.body };
+    } else if (url === '/api/announcements') {
+      centralPath = '/api/community/announcements';
+      centralMethod = 'POST';
+      centralBody = { title: body?.title, body: body?.body };
     }
+  } else if (method === 'DELETE') {
+    const announcement = url.match(/^\/api\/announcements\/([1-9][0-9]*)$/);
+    if (announcement) { centralPath = '/api/community/announcements/' + announcement[1]; centralMethod = 'DELETE'; }
   }
   if (!centralPath) {
-    const error = new Error('This action is not yet available through the central Barkalmo API. Group and direct-message reading, text posting and self-profile editing are available now.');
+    const error = new Error('This action is not yet available through the central Barkalmo API. Group, direct-message and announcement reading, text posting and self-profile editing are available now.');
     error.status = 501;
     throw error;
   }
@@ -952,7 +960,7 @@ if (q.has('reset')) location.replace(accountCentreUrl());
 const VIEWS = ['vAnn', 'vAnnouncement', 'vGroups', 'vSet', 'vDash'];
 function closeNav() { $('nav').classList.remove('open'); $('navTog').setAttribute('aria-expanded', 'false'); }
 function view(v) {
-  if (centralMode && !['vGroups','vSet'].includes(v)) v = 'vGroups';
+  if (centralMode && !['vAnn','vGroups','vSet','vAnnouncement'].includes(v)) v = 'vGroups';
   const e = $(v), was = !e.classList.contains('hidden');
   VIEWS.forEach(x => $(x).classList.toggle('hidden', x !== v));
   document.querySelectorAll('.links button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -1016,7 +1024,7 @@ function openAnnouncement(a) {
 
 /* ----- announcements (only admins can post) ----- */
 async function loadAnn() {
-  let list = []; try { list = await api('/api/announcements'); } catch (e) { if (!isOnline()) { $('annlist').replaceChildren(el('div', { className: 'empty' }, 'You are offline. Announcements will appear when you reconnect.')); return; } }
+  let list = []; try { list = await api('/api/announcements'); } catch (e) { if (!isOnline()) { $('annlist').replaceChildren(el('div', { className: 'empty' }, 'You are offline. Announcements will appear when you reconnect.')); return; } toast(e.message || 'Announcements could not be loaded.'); }
   const box = $('annlist'); box.replaceChildren();
   if (!list.length) box.append(el('div', { className: 'empty' }, 'No announcements yet.'));
   list.forEach(a => {
