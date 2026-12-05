@@ -4,6 +4,7 @@ import { createCommunityIdentityAdapter } from "./community-identity-adapter.js"
 import { createCommunityAuthorizationService } from "./community-authorization-service.js";
 import { createCommunityAuthorizationRepository } from "./postgres-community-authorization-repository.js";
 import { createCommunityIdentityMappingRepository } from "./postgres-community-identity-mapping-repository.js";
+import { createCommunityFileService } from "./community-file-service.js";
 
 function httpError(status,code,message){
   const error=new Error(message);error.status=status;error.code=code;return error;
@@ -14,7 +15,7 @@ function httpError(status,code,message){
  * Ecosystem pool. Linking requires a verified central session and the existing
  * Community password; no email-only matching, profile creation or legacy JWT.
  */
-export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
+export function createCommunityRuntimeServices({ pool, authenticate, fileStorage = null, scanner = null } = {}) {
   if (!pool || typeof pool.query !== "function" || typeof pool.connect !== "function") {
     throw new TypeError("The existing Ecosystem PostgreSQL pool with transactions is required.");
   }
@@ -31,6 +32,8 @@ export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
   });
   const repository = createCommunityAuthorizationRepository({ pool, schema: "community" });
   const authorization = createCommunityAuthorizationService({ identity, repository });
+  const files = fileStorage && scanner ? createCommunityFileService({ pool, authorization, storage: fileStorage, scanner }) : null;
+  const filesUnavailable = () => { const error = new Error("Community private file storage and malware scanning are not configured."); error.status = 503; error.code = "COMMUNITY_FILE_STORAGE_UNAVAILABLE"; throw error; };
 
   async function linkProfile({ identity: verifiedIdentity, identifier, password } = {}) {
     const session = await resolveCentralSession(verifiedIdentity);
@@ -106,6 +109,10 @@ export function createCommunityRuntimeServices({ pool, authenticate } = {}) {
     listAnnouncements: authorization.listAnnouncements,
     createAnnouncement: authorization.createAnnouncement,
     deleteAnnouncement: authorization.deleteAnnouncement,
+    listGroupFiles: (...args) => files ? files.list(...args) : filesUnavailable(),
+    uploadGroupFile: (...args) => files ? files.upload(...args) : filesUnavailable(),
+    downloadGroupFile: (...args) => files ? files.download(...args) : filesUnavailable(),
+    deleteGroupFile: (...args) => files ? files.remove(...args) : filesUnavailable(),
     linkProfile
   });
 }

@@ -8,6 +8,7 @@ function setup({employee=null,updated=null}={}){
  const employeeRepository={
   async create({employee}){calls.push(["create",employee]);return {id:"emp-new",...employee};},
   async get(){return savedEmployee;},
+  async linkAccount(input){calls.push(["linkAccount",input]);return {...savedEmployee,accountId:input.accountId,version:savedEmployee.version+1};},
   async list(){return [savedEmployee];},
   async transferDepartment(input){calls.push(["transfer",input]);return updated;},
   async updateLifecycle(input){calls.push(["lifecycle",input]);return updated;}

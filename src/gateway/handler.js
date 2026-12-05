@@ -99,7 +99,12 @@ export function createGatewayHandler({
       return json(429, "RATE_LIMITED", "Too many requests. Please try again later.", requestId, { "retry-after": String(seconds) });
     }
 
-    const body = await readBoundedBody(request, maxBodyBytes);
+    const bodyLimit = route.maxBodyBytes ?? maxBodyBytes;
+    if (!Number.isSafeInteger(bodyLimit) || bodyLimit < 0) {
+      record({ outcome: "error", routeId: route.id, reason: "invalid_body_limit" });
+      return json(500, "INVALID_ROUTE_BODY_LIMIT", "The API route is not configured correctly.", requestId);
+    }
+    const body = await readBoundedBody(request, bodyLimit);
     if (body === undefined) {
       record({ outcome: "denied", routeId: route.id, reason: "body_too_large" });
       return json(413, "PAYLOAD_TOO_LARGE", "The request body exceeds the allowed size.", requestId);
