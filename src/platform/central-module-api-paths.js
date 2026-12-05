@@ -14,7 +14,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (["GET","POST"].includes(verb) && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/invoices$/i.test(path)) return true;
   if (["GET","POST"].includes(verb) && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/payments$/i.test(path)) return true;
   if (verb === "GET" && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/payments\\/[0-9a-f-]{36}\\/receipt$/i.test(path)) return true;
-  if (verb === "POST" && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/payments\\/(initialize|verify)$/i.test(path)) return true;
+  if (verb === "POST" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/payments\/(initialize|verify)$/i.test(path)) return true;
   if (verb === "PATCH" && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/activation$/i.test(path)) return true;
   if (verb === "PATCH" && path === "/api/community/me") return true;
   if (verb === "POST" && path === "/api/community/messages") return true;
