@@ -6,6 +6,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const ACCOUNT_ID=/^[A-Za-z0-9._:-]{3,128}$/;
 const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const text=value=>typeof value==="string"?value.trim():"";
+const hasSensitiveField=value=>!!value&&typeof value==="object"&&Object.entries(value).some(([key,child])=>/secret|credential|password|token|api[_-]?key|consumer[_-]?key|passkey/i.test(key)||hasSensitiveField(child));
 const slugify=value=>value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"school";
 export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("A PostgreSQL pool is required.");
@@ -33,9 +34,9 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID}={}){
      const b=req.body||{},methodCode=text(b.method_code),displayName=text(b.display_name),accountName=text(b.account_name),accountReference=text(b.account_reference),currency=text(b.currency||"KES").toUpperCase(),instructions=text(b.instructions);
      const allowed=["mpesa_paybill","mpesa_till","bank_transfer","cash","cheque","online_provider","other"];
      if(!allowed.includes(methodCode)||displayName.length<2||displayName.length>100||accountName.length>160||accountReference.length>120||instructions.length>1000||!/^[A-Z]{3}$/.test(currency))return fail(400,"INVALID_PAYMENT_METHOD","Provide a supported method, display name and valid account details.");
-     if(["credentials","secret","api_key","consumer_key","consumer_secret","passkey","password","token"].some(key=>Object.hasOwn(b,key)))return fail(400,"PAYMENT_CREDENTIALS_REQUIRE_VAULT","Provider credentials cannot be saved through this endpoint. A school-specific encrypted credential vault is required.");
+     if(hasSensitiveField(b))return fail(400,"PAYMENT_CREDENTIALS_REQUIRE_VAULT","Provider credentials cannot be saved through this endpoint. A school-specific encrypted credential vault is required.");
      const config=b.public_config&&typeof b.public_config==="object"&&!Array.isArray(b.public_config)?b.public_config:{};
-     if(JSON.stringify(config).length>4000||Object.keys(config).some(k=>/secret|credential|password|token|key/i.test(k)))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is too large or contains a restricted field.");
+     if(JSON.stringify(config).length>4000||hasSensitiveField(config))return fail(400,"INVALID_PUBLIC_PAYMENT_CONFIG","Public payment configuration is too large or contains a restricted field.");
      const client=await pool.connect();let saved;
      try{
       await client.query("begin");
