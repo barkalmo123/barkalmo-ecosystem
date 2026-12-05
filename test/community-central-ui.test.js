@@ -23,6 +23,7 @@ test("Community sign-in uses Account Centre and the same-origin central API", ()
 });
 
 test("Community UI reads and writes only the central groups, messages and self-profile endpoints", () => {
+  assert.match(html, /window\.barkalmoApiBase/);
   assert.match(html, /\/api\/community\/groups/);
   assert.match(html, /\/api\/community\/messages\?groupId=/);
   assert.match(html, /\/api\/community\/members\?groupId=/);
