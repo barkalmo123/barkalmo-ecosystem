@@ -41,7 +41,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
       const result = await pool.query(`SELECT m.id,m.group_id,m.user_id,m.kind,m.body,m.ts,m.reply_to_id,
         u.username,u.display_name,p.body AS reply_body,pu.username AS reply_username FROM ${table('messages')} m
         JOIN ${table('users')} u ON u.id=m.user_id LEFT JOIN ${table('messages')} p ON p.id=m.reply_to_id LEFT JOIN ${table('users')} pu ON pu.id=p.user_id
-        WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT $2`, [group, limit]);
+        WHERE m.group_id=$1 ORDER BY m.ts DESC,m.id DESC LIMIT $2`, [group, limit]);
       return (result.rows || []).reverse();
     },
     async listGroupMembers(groupId) {
