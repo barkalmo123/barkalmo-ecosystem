@@ -98,12 +98,14 @@ test("Community Hub landing page describes configured shared sign-in without rem
  assert.match(page,/local Community sign-in remains available/i);
  assert.ok(page.includes('href="/digital/community/"'));
 });
-test("Code Studio landing page links to its unified workspace and reports the runtime acceptance boundary",async()=>{
+test("Code Studio landing page links to its unified workspace and accurately reports central account and runtime support",async()=>{
  const page=await read("../public/services/code-studio/index.html");
  assert.ok(page.includes('href="/digital/code-studio/"'));
- assert.match(page,/isolated execution worker is connected/i);
- assert.match(page,/authenticated in-app execution is still awaiting final account-level verification/i);
- assert.match(page,/workspace sign-in and project account remain separate until central account-link integration is completed/i);
+ assert.match(page,/Central Barkalmo sign-in and owner-scoped cloud projects are integrated/i);
+ assert.match(page,/managed cloud execution is available only for the currently supported languages/i);
+ assert.match(page,/Sign in with your central Barkalmo account/i);
+ assert.match(page,/isolated worker for supported languages/i);
+ assert.doesNotMatch(page,/workspace sign-in and project account remain separate/i);
 });
 
 test("E-commerce service exposes draft store building without promising unconfigured live checkout",async()=>{
