@@ -6,8 +6,7 @@ const queryOf=req=>new URLSearchParams(req.search||"");
 
 /** Central Community session, explicit profile linking and read-only workspace APIs. */
 export function createCommunityCentralDispatcher({authorization}={}) {
-  if(!authorization||typeof authorization.resolvePrincipal!=="function"||typeof authorization.linkProfile!=="function"||
-     typeof authorization.listGroups!=="function"||typeof authorization.listMessages!=="function"||typeof authorization.listGroupMembers!=="function") {
+  if(!authorization||typeof authorization.resolvePrincipal!=="function"||typeof authorization.linkProfile!=="function") {
     throw new TypeError("Community central authorization, read and linking services are required.");
   }
   return async function dispatch(route,req) {
@@ -22,16 +21,21 @@ export function createCommunityCentralDispatcher({authorization}={}) {
     }
     try{
       const principal=await authorization.resolvePrincipal(req.identity);
-      if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") return reply(200,await authorization.listGroups(principal));
+      if(route?.id==="community-groups-read"&&req.method==="GET"&&req.pathname==="/api/community/groups") {
+        if(typeof authorization.listGroups!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
+        return reply(200,await authorization.listGroups(principal));
+      }
       if(route?.id==="community-messages-read"&&req.method==="GET"&&req.pathname==="/api/community/messages"){
         const query=queryOf(req),groupId=query.get("groupId");
         if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
         const requested=Number(query.get("limit")||50),limit=Number.isInteger(requested)?Math.min(100,Math.max(1,requested)):50;
+        if(typeof authorization.listMessages!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listMessages(principal,groupId,limit));
       }
       if(route?.id==="community-members-read"&&req.method==="GET"&&req.pathname==="/api/community/members"){
         const groupId=queryOf(req).get("groupId");
         if(!groupId||! /^[1-9]\d*$/.test(groupId)) return reply(400,{error:{code:"COMMUNITY_GROUP_REQUIRED",message:"A valid groupId query parameter is required."}});
+        if(typeof authorization.listGroupMembers!=="function") return reply(503,{error:{code:"COMMUNITY_READ_UNAVAILABLE"}});
         return reply(200,await authorization.listGroupMembers(principal,groupId));
       }
     }catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===403?"You do not have access to this Community resource.":"Community is temporarily unavailable."}});}
