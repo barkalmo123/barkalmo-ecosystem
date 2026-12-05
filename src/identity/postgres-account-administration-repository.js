@@ -50,6 +50,23 @@ export function createPostgresAccountAdministrationRepository({pool,revokeSessio
     async getExternalIdentity({accountId,linkId}){const q=await client.query("select id,account_id,provider,provider_subject,active from identity_private.external_identities where id=$1 and account_id=$2",[linkId,accountId]);const r=q.rows?.[0];return r?{id:r.id,accountId:r.account_id,provider:r.provider,providerSubject:r.provider_subject,active:r.active}:null;},
     async assertUnlinkAllowed({accountId,link}){const q=await client.query("select count(*)::int as total from identity_private.external_identities where account_id=$1 and active=true",[accountId]);if((q.rows?.[0]?.total||0)<=1)fail("LAST_SIGN_IN_METHOD","Cannot unlink the account's last linked external sign-in method.");},
     async unlinkExternalIdentity({accountId,linkId,unlinkedBy,unlinkedAt}){await client.query("update identity_private.external_identities set active=false,unlinked_by=$3,unlinked_at=$4 where id=$1 and account_id=$2 and active=true",[linkId,accountId,unlinkedBy,unlinkedAt]);},
+    async getAccountRoles({accountId}){
+     const q=await client.query("select a.id as assignment_id,r.role_key,a.department_id,a.assigned_at,a.revoked_at,a.revoked_by from access_private.role_assignments a join access_private.roles r on r.id=a.role_id where a.account_id=$1 order by a.assigned_at desc,a.id",[accountId]);
+     return (q.rows||[]).map(r=>({assignmentId:r.assignment_id,roleKey:r.role_key,departmentId:r.department_id,assignedAt:r.assigned_at,revokedAt:r.revoked_at,revokedBy:r.revoked_by,active:!r.revoked_at}));
+    },
+    async revokeRoleAssignment({accountId,assignmentId,actorId,reason}){
+     const current=await client.query("select id from access_private.role_assignments where id=$1::uuid and account_id=$2 and revoked_at is null for update",[assignmentId,accountId]);
+     if(!current.rows?.length)fail("ROLE_ASSIGNMENT_NOT_FOUND","Active role assignment was not found for this account.");
+     try{
+      const q=await client.query("select * from access_private.revoke_role_assignment($1::uuid,$2::text,$3::text)",[assignmentId,actorId,reason]);
+      const row=q.rows?.[0];if(!row||row.account_id!==accountId)fail("ROLE_ASSIGNMENT_NOT_FOUND","Active role assignment was not found for this account.");
+      return {assignmentId:row.assignment_id,accountId:row.account_id,roleKey:row.role_key,revokedAt:row.revoked_at,revoked:true};
+     }catch(error){
+      if(error?.code==="23514")fail("LAST_ROOT_ADMIN","The last active root administrator cannot be removed.");
+      if(error?.code==="P0002")fail("ROLE_ASSIGNMENT_NOT_FOUND","Active role assignment was not found for this account.");
+      throw error;
+     }
+    },
     async getSecurityHistory({accountId,limit}){const q=await client.query("select id,action,occurred_at,actor_id,metadata from identity_private.account_security_events where account_id=$1 order by occurred_at desc,id desc limit $2",[accountId,limit]);return (q.rows||[]).map(r=>({id:r.id,action:r.action,occurredAt:r.occurred_at,actorId:r.actor_id,ipRiskLabel:r.metadata?.ipRiskLabel??null}));}
    };
    const result=await work(tx);await client.query("commit");return result;
