@@ -10,6 +10,15 @@ export function createCommunityCentralDispatcher({authorization}={}) {
     throw new TypeError("Community central authorization, read and linking services are required.");
   }
   return async function dispatch(route,req) {
+    const contracts={
+      "community-central-session":["GET","/api/community/me"],
+      "community-central-link":["POST","/api/community/link"],
+      "community-groups-read":["GET","/api/community/groups"],
+      "community-messages-read":["GET","/api/community/messages"],
+      "community-members-read":["GET","/api/community/members"]
+    };
+    const contract=contracts[route?.id];
+    if(contract&&(req.method!==contract[0]||req.pathname!==contract[1])) return reply(404,{error:{code:"COMMUNITY_ROUTE_NOT_FOUND",message:"The Community API route was not found."}});
     if(route?.id==="community-central-session"&&req.method==="GET"&&req.pathname==="/api/community/me"){
       try{const p=await authorization.resolvePrincipal(req.identity);return reply(200,{data:{communityUserId:p.communityUserId,id:p.communityUserId,username:p.username,displayName:p.displayName,bio:p.bio,email:p.email,phone:p.phone,aiAutoReply:p.aiAutoReply,role:p.role,permissions:p.permissions,perms:p.permissions}});}
       catch(error){const e=safeError(error);return reply(e.status,{error:{code:e.code,message:e.status===409?"This Barkalmo account needs an explicit Community profile link.":e.status===401?"A verified Barkalmo account session is required.":e.status===403?"You do not have access to this Community profile.":"Community is temporarily unavailable."}});}
