@@ -133,6 +133,27 @@ export function createAccountAdministrationService({repository,resolveAccess,ver
     return {id:linkId,accountId,unlinked:true};
    });
   },
+  async listAccountRoles({actor,accountId}={}){
+   await actorContext(actor,"admin:accounts:read");if(!ID.test(accountId))fail("ACCOUNT_NOT_FOUND","Account ID is invalid.");
+   return repository.transaction(async tx=>{
+    if(typeof tx.getAccountRoles!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Role assignment lookup is unavailable.");
+    const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
+    return tx.getAccountRoles({accountId});
+   });
+  },
+  async revokeAccountRole({actor,accountId,assignmentId,reason:why}={}){
+   const actorId=await actorContext(actor,"admin:permissions:manage");
+   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+   if(!ID.test(accountId)||!UUID.test(assignmentId||""))fail("INVALID_ROLE_ASSIGNMENT","Account and role assignment IDs are invalid.");
+   why=reason(why);
+   return repository.transaction(async tx=>{
+    if(typeof tx.revokeRoleAssignment!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Role revocation is unavailable.");
+    const account=await tx.getAccount(accountId);if(!account)fail("ACCOUNT_NOT_FOUND","Account was not found.");
+    const revoked=await tx.revokeRoleAssignment({accountId,assignmentId,actorId,reason:why});
+    if(!revoked)fail("ROLE_ASSIGNMENT_NOT_FOUND","Active role assignment was not found for this account.");
+    return revoked;
+   });
+  },
   async getAccountSecurityHistory({actor,accountId,limit=50}={}){
    await actorContext(actor,"admin:accounts:read");if(!ID.test(accountId)||!Number.isInteger(limit)||limit<1||limit>100)fail("INVALID_QUERY","Account and history limit are invalid.");
    return repository.transaction(async tx=>{if(typeof tx.getSecurityHistory!=="function")fail("IDENTITY_ADAPTER_UNAVAILABLE","Security history is unavailable.");const events=await tx.getSecurityHistory({accountId,limit});return events.map(({id,action,occurredAt,actorId,ipRiskLabel})=>({id,action,occurredAt,actorId,ipRiskLabel}));});
