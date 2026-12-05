@@ -204,7 +204,7 @@ test("school academic structure writes are limited to school administrators and 
  const dispatch=createLmsSchoolTenantDispatch({pool});
  const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/academic-years`,{name:"2026",starts_on:"2026-01-01",ends_on:"2026-12-31",is_current:true}));
  assert.equal(response.status,201);
- assert.ok(calls.some(c=>c.sql.includes("school.academic.academic-years.created")));
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args?.[2]==="school.academic.academic-years.created"));
 });
 test("school academic structure denies teacher writes and pending-school reads",async()=>{
  for(const membership of [{school_status:"active",membership_status:"active",role:"teacher"},{school_status:"pending",membership_status:"active",role:"owner"}]){
