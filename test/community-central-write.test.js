@@ -116,7 +116,7 @@ test("repository inserts text, reply linkage and audit record in one transaction
   assert.equal(message.reply_to_id,3);
   assert.deepEqual(calls[0],{sql:"BEGIN",params:[]});
   const insert=calls.find(c=>c.sql.includes("INSERT INTO community.messages"));
-  assert.deepEqual(insert.params,["2","7","Hello",insert.params[3],"3"]);
+  assert.deepEqual(insert.params,["2","7","Hello",insert.params[3],3]);
   assert.match(insert.sql,/VALUES\(\$1,\$2,'text',\$3,\$4,\$5\)/);
   const audit=calls.find(c=>c.sql.includes("INSERT INTO community.audit_logs"));
   assert.equal(audit.params[2],"2");
