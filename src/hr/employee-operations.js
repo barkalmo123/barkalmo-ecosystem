@@ -73,6 +73,7 @@ export function createEmployeeOperations({employeeRepository,payrollRepository,d
    await permit(actor,PERMISSIONS.transferDepartment);
    if(!nonempty(employeeId)||!nonempty(departmentId)||!nonempty(reason)||!Number.isSafeInteger(expectedVersion)||expectedVersion<1)fail("INVALID_DEPARTMENT_TRANSFER","Employee, target department, reason and expectedVersion are required.");
    const current=await employeeRepository.get({employeeId});if(!current)return null;
+   if(current.version!==expectedVersion)fail("EMPLOYEE_VERSION_CONFLICT","Employee changed since it was loaded. Refresh and retry.");
    const target=await departmentRepository.get({departmentId});if(!target)fail("DEPARTMENT_NOT_FOUND","The target department does not exist.");if(target.status!=="active")fail("DEPARTMENT_NOT_ACTIVE","Employees can only be transferred to active departments.");
    if(current.departmentId===departmentId&&positionId===current.positionId&&managerEmployeeId===current.managerEmployeeId)fail("NO_TRANSFER_CHANGES","Choose a different department, position or reporting manager.");
    let targetJobTitle=current.jobTitle;
