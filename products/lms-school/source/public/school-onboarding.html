@@ -20,44 +20,64 @@
 <div class="wide"><button type="submit">Submit institution registration</button> <a class="button" href="/index.html">School portal</a></div>
 </form><div id="success" class="success"></div><p id="error" class="error"></p></section>
 
-<section class="panel" id="payment-setup">
-<h2>Configure your school's payment account</h2>
-<p class="muted">You can prepare your own collection method while registration is pending. Sign in with the Barkalmo account whose email you entered as the school's management email. The payment details are saved only against this School ID and are encrypted where provider credentials are supplied.</p>
-<div class="grid">
-<label class="wide">School ID<input id="payment-school-id" placeholder="Paste the School ID returned after registration"></label>
-<div class="wide row"><a class="button" href="/">Sign in with Barkalmo Account</a><span class="muted">After signing in, return to this page in the same browser tab.</span></div>
-<label>Payment method<select id="payment-method"><option value="mpesa_till">M-Pesa Till</option><option value="mpesa_paybill">M-Pesa Paybill</option><option value="online_provider">Paystack online payments</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="cheque">Cheque</option></select></label>
-<label>Display name<input id="payment-name" placeholder="e.g. School M-Pesa Till"></label>
-<label>Account / Till / Paybill reference<input id="payment-reference" required placeholder="Enter this school's account reference"></label>
-<label>Account holder name<input id="payment-account-name" placeholder="School / institution name"></label>
-<label class="wide">Payment instructions<textarea id="payment-instructions" rows="2" placeholder="Optional instructions shown to parents and learners"></textarea></label>
-<label class="wide" id="paystack-secret-wrap" style="display:none">School's Paystack secret key<input id="paystack-secret" type="password" autocomplete="new-password" placeholder="sk_test_… or sk_live_…"><span class="muted">Sent securely and encrypted by the LMS server. Leave blank to preserve an already saved key.</span></label>
-</div>
-<p id="payment-note" class="muted">M-Pesa Till and Paybill details will be displayed in this school's portal for manual payment recording. Automated online collection is currently available through Paystack.</p>
-<div class="row"><button type="button" id="save-payment">Save this school's payment method</button><button type="button" class="button" id="load-payments" style="background:#d5e1f4">View saved methods</button></div>
-<p id="payment-status" class="muted" aria-live="polite"></p><div id="saved-payments" class="muted"></div>
+<section class="panel" id="my-schools">
+<h2>My registered schools</h2>
+<p class="muted">Sign in with your central Barkalmo account to see institutions linked to your account.</p>
+<div class="row"><a class="button" href="/account.html">Sign in with Barkalmo Account</a><button type="button" id="load-schools" style="background:#d5e1f4">Refresh my schools</button></div>
+<div id="school-list" class="muted" aria-live="polite">Sign in, then refresh to view your schools.</div>
 </section>
-
+<section class="panel" id="payment-setup">
+<h2>School payment settings</h2>
+<p class="muted">Payment methods will be configured inside each school's secure tenant workspace after administrator activation. This onboarding page does not collect payment credentials or write to the legacy LMS payment store.</p>
+<p class="muted">Each school will manage its own M-Pesa Till, Paybill, bank and supported online payment settings. No school's payment details will be shared with another school.</p>
+</section>
 <section class="panel"><h3>What happens next?</h3><ol><li>Barkalmo reviews the institution details and management agreement.</li><li>The nominated school owner signs in with the Barkalmo account matching the management email and can save the school's own payment method against its School ID while registration is pending.</li><li>Before approval, Central Superadmin may enable a time-limited preview and issue separate temporary credentials for the school administrator, principal, teacher, bursar, registrar, learner, parent and auditor views. Preview uses synthetic read-only data and expires automatically.</li><li>After the institution is approved, the preview is revoked. Once its entitlement is active, the school administrator claims the School ID and manages the institution's real records.</li></ol><p class="muted">Do not send passwords, student records or payment credentials in this form. The School ID is not a password.</p></section>
 </main><script>
 const form=document.getElementById('school-form'),error=document.getElementById('error'),success=document.getElementById('success');
-const schoolInput=document.getElementById('payment-school-id'),paymentMethod=document.getElementById('payment-method'),paymentStatus=document.getElementById('payment-status');
-const token=()=>{try{return sessionStorage.getItem('tok')||''}catch{return ''}};
-const clean=v=>String(v||'').replace(/[&<>"']/g,'');
-const selectedSchool=()=>schoolInput.value.trim();
-function methodUI(){const paystack=paymentMethod.value==='online_provider';document.getElementById('paystack-secret-wrap').style.display=paystack?'block':'none';document.getElementById('payment-note').textContent=paystack?'Paystack credentials are stored encrypted and used only for this school. The school must own this Paystack account.':'M-Pesa Till and Paybill details are displayed in this school portal for manual payment recording. Automated online collection is currently available through Paystack.';if(!document.getElementById('payment-name').value)document.getElementById('payment-name').value=paymentMethod.options[paymentMethod.selectedIndex].text}
-paymentMethod.addEventListener('change',methodUI);methodUI();
-try{const saved=sessionStorage.getItem('barkalmo.pending.school.id');if(saved)schoolInput.value=saved}catch{}
-form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';success.style.display='none';const body=Object.fromEntries(new FormData(form).entries());try{const r=await fetch('/api/schools/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||'Registration failed');const id=String(j.school.id);schoolInput.value=id;try{sessionStorage.setItem('barkalmo.pending.school.id',id)}catch{}success.style.display='block';success.textContent='Registration received. School ID: '+id+'. Sign in with the management email, then save your school's payment method below. Registration remains pending until Barkalmo Superadmin reviews and approves it.';form.reset();}catch(err){error.textContent=err.message||'Could not submit registration.';}});
-document.getElementById('save-payment').addEventListener('click',async()=>{
- paymentStatus.textContent='';const id=selectedSchool(),auth=token(),method=paymentMethod.value,reference=document.getElementById('payment-reference').value.trim(),secret=document.getElementById('paystack-secret').value.trim();
- if(!id)return paymentStatus.textContent='Enter the School ID first.';
- if(!auth)return paymentStatus.textContent='Sign in with the Barkalmo Account whose email matches the school's management email, then return here.';
- if(!reference)return paymentStatus.textContent='Enter the school's own account, Till or Paybill reference.';
- const item={method_code:method,display_name:document.getElementById('payment-name').value.trim()||paymentMethod.options[paymentMethod.selectedIndex].text,account_reference:reference,account_name:document.getElementById('payment-account-name').value.trim(),currency:'KES',instructions:document.getElementById('payment-instructions').value.trim(),enabled:true};
- if(method==='online_provider'){if(secret)item.credentials={provider:'paystack',secret_key:secret};else{const existingResponse=await fetch('/api/schools/'+encodeURIComponent(id)+'/payment-methods',{headers:{Authorization:'Bearer '+auth}}),existingData=await existingResponse.json().catch(()=>({}));const saved=(existingData.items||[]).find(x=>x.method_code==='online_provider'&&x.account_reference===reference&&x.has_credentials);if(!existingResponse.ok||!saved)return paymentStatus.textContent='Enter the school's Paystack secret key to save this account for the first time.';}}
- try{paymentStatus.textContent='Saving to this school's secure payment settings…';const r=await fetch('/api/schools/'+encodeURIComponent(id)+'/payment-methods',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+auth},body:JSON.stringify({items:[item]})});const d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||'Could not save this payment method.');document.getElementById('paystack-secret').value='';paymentStatus.textContent='Saved. This payment method belongs to School ID '+id+' only. It will be available in that school's portal after activation; no other school can use it.';await loadPayments();}catch(err){paymentStatus.textContent=err.message||'Payment setup failed.';}
+const schoolList=document.getElementById('school-list');
+const centralToken=async()=>{
+ if(window.barkalmoAuth&&typeof window.barkalmoAuth.getAccessToken==='function'){
+  const token=await window.barkalmoAuth.getAccessToken();if(token)return token;
+ }
+ try{
+  const saved=JSON.parse(sessionStorage.getItem('barkalmo-auth-session')||'null');
+  if(typeof saved?.access_token==='string'&&saved.access_token)return saved.access_token;
+  if(typeof saved?.currentSession?.access_token==='string'&&saved.currentSession.access_token)return saved.currentSession.access_token;
+ }catch{}
+ return '';
+};
+async function centralRequest(path,options={}){
+ const token=await centralToken();if(!token)throw new Error('Sign in with your central Barkalmo account first. Do not use an old LMS registration-number login.');
+ const response=await fetch(path,{...options,headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+token,...(options.headers||{})},credentials:'same-origin'});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok){
+  const issue=payload.error;
+  throw new Error(typeof issue==='string'?issue:(issue?.message||issue?.code||'Request failed ('+response.status+').'));
+ }
+ return payload;
+}
+const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadSchools(){
+ schoolList.textContent='Loading your school memberships…';
+ try{
+  const data=await centralRequest('/api/lms/schools');
+  const schools=Array.isArray(data.schools)?data.schools:[];
+  schoolList.innerHTML=schools.length?schools.map(s=>'<div class="panel"><strong>'+safe(s.name)+'</strong><p class="muted">School ID: '+safe(s.id)+' · '+safe(s.status)+' · '+safe(s.membership_role||'member')+'</p></div>').join(''):'No school registrations are linked to this account yet.';
+ }catch(e){schoolList.textContent=e.message||'Could not load your schools.';}
+}
+document.getElementById('load-schools').addEventListener('click',loadSchools);
+form.addEventListener('submit',async e=>{
+ e.preventDefault();error.textContent='';success.style.display='none';
+ const fields=Object.fromEntries(new FormData(form).entries());
+ const typeMap={junior_secondary:'secondary',college:'tertiary'};
+ const body={name:fields.name,email:fields.owner_email,legal_name:fields.legal_name,registration_number:fields.registration_number,school_type:typeMap[fields.school_type]||fields.school_type,curriculum:fields.curriculum,county:fields.county,town:fields.town,address:fields.address,phone:fields.phone,website:fields.website};
+ try{
+  const result=await centralRequest('/api/lms/schools',{method:'POST',body:JSON.stringify(body)});
+  const school=result.school;if(!school?.id)throw new Error('The registration response did not include a School ID.');
+  try{sessionStorage.setItem('barkalmo.pending.school.id',school.id)}catch{}
+  success.style.display='block';
+  success.textContent='Registration received. School ID: '+school.id+'. Status: pending administrator review. Your central Barkalmo account is the school owner. School operations and tenant payment settings remain locked until approval and activation.';
+  form.reset();await loadSchools();
+ }catch(err){error.textContent=err.message||'Could not submit school registration.';}
 });
-document.getElementById('load-payments').addEventListener('click',loadPayments);
-async function loadPayments(){const id=selectedSchool(),auth=token(),out=document.getElementById('saved-payments');if(!id||!auth){out.textContent='Enter the School ID and sign in first.';return;}try{const r=await fetch('/api/schools/'+encodeURIComponent(id)+'/payment-methods',{headers:{Authorization:'Bearer '+auth}}),d=await r.json().catch(()=>({}));if(!r.ok||d.error)throw new Error(d.error||'Could not load saved payment methods.');out.innerHTML=(d.items||[]).map(x=>'<p><strong>'+clean(x.display_name)+'</strong> · '+clean(x.method_code)+' · '+clean(x.account_reference)+' · '+(x.enabled?'Enabled':'Disabled')+(x.has_credentials?' · Provider credentials saved':'')+'</p>').join('')||'No payment methods saved yet.';}catch(err){out.textContent=err.message||'Could not load saved methods.';}}
 </script></body></html>
