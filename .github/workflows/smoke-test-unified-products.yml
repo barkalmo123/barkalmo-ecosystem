@@ -113,8 +113,8 @@ jobs:
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/lms-school/" "/digital/lms-school"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" "/digital/careers"
           curl -fsSL --max-time 30 "https://barkalmo-ecosystem-api.onrender.com/digital/careers/" -o /tmp/careers.html
-          grep -q 'https://barkalmo-ecosystem-api.onrender.com/digital/careers' /tmp/careers.html
-          echo "PASS Careers canonical links use the unified digital path"
+          grep -q '<base href="/digital/careers/">' /tmp/careers.html
+          echo "PASS Careers page assets resolve under the unified /digital/careers/ base path"
           check_same_digital_path "https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/" "/digital/code-studio"
           # The family heritage system is intentionally excluded from this ecosystem.
           check_html "https://barkalmo-ecosystem-api.onrender.com/digital/cybersecurity/"
