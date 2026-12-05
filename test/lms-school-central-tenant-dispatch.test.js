@@ -321,7 +321,8 @@ test("student records are school-scoped, registrar-managed and audited",async()=
  const dispatch=createLmsSchoolTenantDispatch({pool});
  const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/students`,{admission_number:"ADM-001",first_name:"Amina",last_name:"Otieno",guardian_email:"parent@example.org"}));
  const body=await response.json();assert.equal(response.status,201);assert.equal(body.student.admission_number,"ADM-001");
- assert.ok(calls.some(c=>c.sql.includes("where school_id=$1")));assert.ok(calls.some(c=>c.sql.includes("'school.student.created'")));
+ const studentInsert=calls.find(c=>c.sql.startsWith("insert into lms_school_private.school_students"));
+ assert.ok(studentInsert);assert.equal(studentInsert.args[0],SCHOOL);assert.ok(calls.some(c=>c.sql.includes("'school.student.created'")));
 });
 test("student records reject unauthorized school roles and cross-school classes",async()=>{
  const calls=[],pool={async query(sql,args){calls.push({sql,args});if(sql.includes("school_memberships"))return{rows:[{school_status:"active",membership_status:"active",role:"teacher"}]};return{rows:[]};},async connect(){throw new Error("not used");}};
