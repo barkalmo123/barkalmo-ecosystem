@@ -728,8 +728,8 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
   if (method === 'GET' && url === '/api/me') centralPath = '/api/community/me';
   else if (method === 'GET' && url === '/api/groups') centralPath = '/api/community/groups';
   else if (method === 'GET') {
-    const messages = url.match(/^\/api\/groups\/([1-9]\\d*)\/messages$/);
-    const members = url.match(/^\/api\/groups\/([1-9]\\d*)\/members$/);
+    const messages = url.match(/^\/api\/groups\/([1-9][0-9]*)\/messages$/);
+    const members = url.match(/^\/api\/groups\/([1-9][0-9]*)\/members$/);
     if (messages) centralPath = '/api/community/messages?groupId=' + encodeURIComponent(messages[1]);
     else if (members) centralPath = '/api/community/members?groupId=' + encodeURIComponent(members[1]);
   }
@@ -895,28 +895,12 @@ async function start(t, suppliedProfile) {
   $('form')?.classList.add('hidden');
   $('text').disabled = true;
   view('vGroups');
-  if (isOnline()) await loadGroups();
-  else { groups = recentGroups(); renderGroupList(); toast('Offline mode: showing only groups and messages saved on this device.'); }
+  if (!isOnline()) toast('Offline mode: showing only groups and messages saved on this device.');
 }
 window.startBarkalmoCommunity = start;
 const q = new URLSearchParams(location.search);
 $('forgot').onclick = event => { event.preventDefault(); const url = new URL(document.querySelector('meta[name="barkalmo-account-centre"]')?.content || '/digital/account.html', location.origin); url.searchParams.set('mode', 'reset'); url.searchParams.set('returnTo', location.pathname); location.assign(url.href); };
 if (q.has('reset')) location.replace(accountCentreUrl());
-
-$('forgot').onclick = async e => { e.preventDefault(); const v = await ask('Reset your password', [{ label: 'Your account email', type: 'email' }], 'Send request'); if (!v) return;
-  try { say($('amsg'), (await api('/api/forgot', 'POST', { email: v[0] })).message, true); } catch (err) { say($('amsg'), err.message); } };
-if (resetToken) setMode('reset');
-if (q.get('verified') === '1') say($('amsg'), 'Email confirmed. You can sign in now.', true);
-if (q.get('verified') === '0') say($('amsg'), 'That confirmation link is invalid or already used.');
-const sso = location.hash.match(/^#sso=(.+)$/);
-if (sso) {
-  history.replaceState(null, '', '/');
-  start(sso[1]).catch(error => say($('amsg'), error.message || 'Single sign-in could not be completed.'));
-} else {
-  let savedToken = '';
-  try { savedToken = localStorage.getItem('bk_token') || ''; } catch {}
-  if (savedToken) start(savedToken).catch(error => say($('amsg'), error.message || 'Your saved session could not be restored.'));
-}
 
 /* ----- views ----- */
 const VIEWS = ['vAnn', 'vAnnouncement', 'vGroups', 'vSet', 'vDash'];
