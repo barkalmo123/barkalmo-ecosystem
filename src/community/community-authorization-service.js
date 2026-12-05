@@ -108,7 +108,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     },
     async createAnnouncement(principal, input = {}) {
       if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
-      requirePermission(principal, 'announce');
+      if (!can(principal, 'announce')) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
       if (typeof repository.createAnnouncement !== 'function') throw unavailable();
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('An announcement object is required.', 'COMMUNITY_ANNOUNCEMENT_INVALID');
       const title = textField(input.title, 'Announcement title', 100);
@@ -118,7 +118,7 @@ export function createCommunityAuthorizationService({ identity, repository }) {
     },
     async deleteAnnouncement(principal, input = {}) {
       if (!principal?.communityUserId) throw forbidden('A linked Community profile is required.', 'COMMUNITY_PROFILE_REQUIRED');
-      requirePermission(principal, 'announce');
+      if (!can(principal, 'announce')) throw forbidden('You do not have permission for this Community action.', 'COMMUNITY_PERMISSION_REQUIRED');
       if (typeof repository.deleteAnnouncement !== 'function') throw unavailable();
       if (!input || typeof input !== 'object' || Array.isArray(input)) throw invalid('An announcement ID is required.', 'COMMUNITY_ANNOUNCEMENT_INVALID');
       const announcementId = positiveId(input.id ?? input.announcementId, 'announcement ID');
