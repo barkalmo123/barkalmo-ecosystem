@@ -772,7 +772,7 @@ const api = async (url, method = 'GET', body, extraHeaders = {}) => {
     options.body = JSON.stringify(centralBody);
   }
   try {
-    response = await fetch(centralPath, options);
+    response = await fetch(new URL(centralPath, window.barkalmoApiBase || location.origin).href, options);
   } catch (cause) {
     console.error('[central Community API network error]', centralPath, cause?.message || cause);
     throw new Error('The Barkalmo Ecosystem API could not be reached. Check your connection and retry.');
