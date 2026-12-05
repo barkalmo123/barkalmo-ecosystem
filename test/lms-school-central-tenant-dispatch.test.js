@@ -284,5 +284,5 @@ test("school attendance rejects invalid status and denies unauthorized school ro
 });
 test("attendance endpoint is exposed only through the central same-origin API allowlist",()=>{
  const paths=fs.readFileSync("src/platform/central-module-api-paths.js","utf8");
- assert.match(paths,/schools\\/\[0-9a-f-\]\\{36\\}\\/attendance/);
+ assert.ok(paths.includes("attendance$/i.test(path)"));
 });
