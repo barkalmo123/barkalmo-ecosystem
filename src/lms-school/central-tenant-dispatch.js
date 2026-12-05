@@ -151,7 +151,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const access=await resolveAccess({accountId});
     const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
     if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can manage school administrators.");
-    const school=await pool.query("select id,status from lms_school_private.schools where id=$1",[adminSchoolId]);
+    const school=await pool.query("select id,status,ecosystem_account_id from lms_school_private.schools where id=$1",[adminSchoolId]);
     if(!school.rows?.[0])return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");
     if(school.rows[0].status!=="pending")return fail(409,"SCHOOL_NOT_PENDING","Initial school administrator assignments are managed before activation.");
     if(req.method==="GET"){
@@ -162,7 +162,9 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     if(!EMAIL.test(email)||!["school_admin","principal","registrar"].includes(role)||reason.length<8||reason.length>500)return fail(400,"INVALID_SCHOOL_ADMINISTRATOR","Provide an active Barkalmo account email, an authorised school role and an audit reason.");
     const account=await pool.query("select id,email from identity_private.accounts where lower(email)=lower($1) and status='active' limit 1",[email]);
     if(!account.rows?.[0])return fail(404,"ACTIVE_ACCOUNT_NOT_FOUND","No active Barkalmo account uses that email.");
-    const saved=await pool.query("insert into lms_school_private.school_memberships(school_id,user_id,role,status) values($1,$2,$3,'active') on conflict(school_id,user_id) do update set role=excluded.role,status='active' returning id,user_id,role,status",[adminSchoolId,account.rows[0].id,role]);
+    if(account.rows[0].id===school.rows[0].ecosystem_account_id)return fail(409,"SCHOOL_OWNER_ROLE_LOCKED","The registered owner cannot be replaced by a delegated administrator assignment.");
+    const saved=await pool.query("insert into lms_school_private.school_memberships(school_id,user_id,role,status) values($1,$2,$3,'active') on conflict(school_id,user_id) do update set role=excluded.role,status='active' where lms_school_private.school_memberships.role<>'owner' returning id,user_id,role,status",[adminSchoolId,account.rows[0].id,role]);
+    if(!saved.rows?.[0])return fail(409,"SCHOOL_OWNER_ROLE_LOCKED","An existing school owner membership cannot be reassigned as a delegated administrator.");
     await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.administrator.assigned','school_membership',$3,$4::jsonb)",[adminSchoolId,accountId,saved.rows?.[0]?.id,JSON.stringify({administrator_account_id:account.rows[0].id,email:account.rows[0].email,role,reason})]);
     return reply(201,{ok:true,administrator:saved.rows?.[0]});
    }
