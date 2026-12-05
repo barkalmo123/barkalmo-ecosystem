@@ -100,8 +100,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   try{lessonAttendanceResponse=await dispatchLessonAttendance({pool,req,accountId,path});}
   catch(error){console.error("LMS lesson/attendance dispatch failed",{code:error?.code||"LMS_LESSON_ATTENDANCE_FAILURE"});return fail(500,"LMS_SCHOOL_REQUEST_FAILED","The LMS School request could not be completed.");}
   if(lessonAttendanceResponse)return lessonAttendanceResponse;
-  const isAdminDirectory=path==="/api/lms/schools/admin",approvalMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/approval$/i.exec(path),invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory&&!approvalMatch&&!academicMatch&&!feeMatch&&!peopleMatch&&!attendanceMatch&&!invoiceMatch&&!paymentMatch&&!paymentActionMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const isAdminDirectory=path==="/api/lms/schools/admin",adminMembershipMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/administrators$/i.exec(path),approvalMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/approval$/i.exec(path),invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory&&!adminMembershipMatch&&!approvalMatch&&!academicMatch&&!feeMatch&&!peopleMatch&&!attendanceMatch&&!invoiceMatch&&!paymentMatch&&!paymentActionMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(attendanceMatch){
@@ -144,6 +144,27 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const result=await pool.query("select id,slug,name,legal_name,registration_number,school_type,curriculum,county,town,address,phone,email,website,owner_email,ecosystem_account_id,status,management_agreement_reference,management_agreement_reviewed_by,management_agreement_reviewed_at,activated_by,activated_at,created_at,updated_at from lms_school_private.schools order by case status when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end,created_at desc limit 500");
     const schools=await Promise.all(result.rows.map(async school=>({...school,readiness:await getApprovalReadiness(pool,school.id)})));
     return reply(200,{schools});
+   }
+   if(adminMembershipMatch){
+    const adminSchoolId=adminMembershipMatch[1];
+    if(!UUID.test(adminSchoolId)||!["GET","POST"].includes(req.method)||typeof resolveAccess!=="function")return fail(405,"SCHOOL_ADMINISTRATOR_METHOD_NOT_ALLOWED","School administrator management supports GET and POST.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can manage school administrators.");
+    const school=await pool.query("select id,status from lms_school_private.schools where id=$1",[adminSchoolId]);
+    if(!school.rows?.[0])return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");
+    if(school.rows[0].status!=="pending")return fail(409,"SCHOOL_NOT_PENDING","Initial school administrator assignments are managed before activation.");
+    if(req.method==="GET"){
+     const admins=await pool.query("select m.user_id as account_id,a.email,a.display_name,m.role,m.status from lms_school_private.school_memberships m join identity_private.accounts a on a.id=m.user_id where m.school_id=$1 and m.status='active' and m.role in ('owner','school_admin','principal','registrar') order by case m.role when 'owner' then 0 when 'school_admin' then 1 when 'principal' then 2 else 3 end,a.email",[adminSchoolId]);
+     return reply(200,{administrators:admins.rows});
+    }
+    const body=req.body||{},email=text(body.email).toLowerCase(),role=text(body.role),reason=text(body.reason);
+    if(!EMAIL.test(email)||!["school_admin","principal","registrar"].includes(role)||reason.length<8||reason.length>500)return fail(400,"INVALID_SCHOOL_ADMINISTRATOR","Provide an active Barkalmo account email, an authorised school role and an audit reason.");
+    const account=await pool.query("select id,email from identity_private.accounts where lower(email)=lower($1) and status='active' limit 1",[email]);
+    if(!account.rows?.[0])return fail(404,"ACTIVE_ACCOUNT_NOT_FOUND","No active Barkalmo account uses that email.");
+    const saved=await pool.query("insert into lms_school_private.school_memberships(school_id,user_id,role,status) values($1,$2,$3,'active') on conflict(school_id,user_id) do update set role=excluded.role,status='active' returning id,user_id,role,status",[adminSchoolId,account.rows[0].id,role]);
+    await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.administrator.assigned','school_membership',$3,$4::jsonb)",[adminSchoolId,accountId,saved.rows?.[0]?.id,JSON.stringify({administrator_account_id:account.rows[0].id,email:account.rows[0].email,role,reason})]);
+    return reply(201,{ok:true,administrator:saved.rows?.[0]});
    }
    if(approvalMatch){
     if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School agreement review uses PATCH.");
