@@ -55,9 +55,11 @@ test("resolves a Community principal through central verified identity and expli
   assert.deepEqual(principal, {
     centralSubject: SUBJECT,
     communityUserId: "12",
+    id: "12",
     username: "member12",
     role: "member",
     permissions: [],
+    perms: [],
     displayName: null,
     bio: null,
     email: null,
