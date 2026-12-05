@@ -163,7 +163,7 @@ try {
   try {
   if(req.method==="POST"&&url.pathname==="/auth/admin-page-session"){
    try{
-    const match=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+    const match=/^Bearer (\S+)$/i.exec(String(req.headers.authorization||""));
     if(!match){sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
     const body=await readJsonBody(req);
     const pathname=typeof body.path==="string"?body.path:"";
