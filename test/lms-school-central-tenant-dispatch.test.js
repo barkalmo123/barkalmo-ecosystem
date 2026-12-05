@@ -207,14 +207,13 @@ test("school academic structure writes are limited to school administrators and 
  assert.equal(response.status,201);
  assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args?.[2]==="school.academic.academic-years.created"));
 });
-test("school academic structure denies teacher writes and pending-school reads",async()=>{
- for(const membership of [{school_status:"active",membership_status:"active",role:"teacher"},{school_status:"pending",membership_status:"active",role:"owner"}]){
+test("school academic structure denies teacher writes and permits only pending owner setup reads",async()=>{
+ for(const membership of [{school_status:"active",membership_status:"active",role:"teacher",method:"POST",expected:403},{school_status:"pending",membership_status:"active",role:"owner",method:"GET",expected:200},{school_status:"pending",membership_status:"active",role:"school_admin",method:"GET",expected:409}]){
   const calls=[],pool={async query(sql){calls.push(sql);return{rows:[membership]};},async connect(){throw new Error("not used");}};
   const dispatch=createLmsSchoolTenantDispatch({pool});
-  const method=membership.school_status==="pending"?"GET":"POST";
-  const response=await dispatch(route,req(method,`/api/lms/schools/${SCHOOL}/subjects`,{name:"Mathematics"}));
-  assert.equal(response.status,membership.school_status==="pending"?409:403);
-  assert.equal(calls.length,1);
+  const response=await dispatch(route,req(membership.method,`/api/lms/schools/${SCHOOL}/subjects`,{name:"Mathematics"}));
+  assert.equal(response.status,membership.expected);
+  assert.equal(calls.length,membership.expected===200?2:1);
  }
 });
 
@@ -513,7 +512,7 @@ test("pending school owner can prepare academic structure before activation with
  const created=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1",level:"Primary",stream:"A",capacity:40}));
  assert.equal(created.status,201);
  assert.ok(calls.some(c=>c.sql.startsWith("insert into lms_school_private.school_classes")));
- assert.ok(calls.some(c=>c.sql.includes("school.academic.classes.created")));
+ assert.ok(calls.some(c=>c.sql.includes("school_audit_events")&&c.args[2]==="school.academic.classes.created"));
  const read=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/classes`));
  assert.equal(read.status,200);
 });
