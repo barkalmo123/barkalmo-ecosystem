@@ -6,6 +6,7 @@ const asId = value => {
 const operationError = (status, code, message) => {
   const error = new Error(message); error.status = status; error.code = code; return error;
 };
+const withNumericTimestamp = row => row && row.ts != null ? { ...row, ts: Number(row.ts) } : row;
 const profileFromRow = row => Object.freeze({
   communityUserId: String(row.id), id: String(row.id), username: String(row.username),
   displayName: row.display_name ?? null, bio: row.bio ?? null, email: row.email ?? null,
@@ -51,7 +52,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
         u.username,u.display_name,p.body AS reply_body,pu.username AS reply_username FROM ${table('messages')} m
         JOIN ${table('users')} u ON u.id=m.user_id LEFT JOIN ${table('messages')} p ON p.id=m.reply_to_id LEFT JOIN ${table('users')} pu ON pu.id=p.user_id
         WHERE m.group_id=$1 ORDER BY m.ts DESC,m.id DESC LIMIT $2`, [group, limit]);
-      return (result.rows || []).reverse();
+      return (result.rows || []).reverse().map(withNumericTimestamp);
     },
     async listGroupMembers(groupId) {
       const group = asId(groupId);
@@ -99,7 +100,7 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
           VALUES($1,$2,'message.create','group',$3,$4::jsonb,$5)`,
           [userId, actor.username, String(group), JSON.stringify({ messageId: String(messageId), kind: 'text' }), ts]);
         await client.query('COMMIT'); inTransaction = false;
-        return message;
+        return withNumericTimestamp(message);
       } catch (error) {
         if (inTransaction) await client.query('ROLLBACK').catch(() => {});
         throw error;
