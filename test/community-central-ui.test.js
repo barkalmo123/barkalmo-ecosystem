@@ -7,9 +7,9 @@ const sso = await readFile(new URL("../products/community/source/public/barkalmo
 const vite = await readFile(new URL("../vite.config.js", import.meta.url), "utf8");
 
 test("Community loads the bundled central Supabase browser session bridge", () => {
-  assert.match(html, /\/digital\/community\/barkalmo-auth-bridge\.js/);
+  assert.match(html, /\/digital\/community\/assets\/community-auth-bridge\.js/);
   assert.match(vite, /src\/auth\/supabase-browser\.js/);
-  assert.match(vite, /community\/barkalmo-auth-bridge\.js/);
+  assert.match(vite, /assets\/community-auth-bridge\.js/);
 });
 
 test("Community sign-in uses Account Centre and the same-origin central API", () => {
