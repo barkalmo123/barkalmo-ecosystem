@@ -14,7 +14,7 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(route.id!=="lms-school-tenant-api")return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const accountId=text(req.identity?.subject);
   if(!ACCOUNT_ID.test(accountId))return fail(401,"AUTHENTICATION_REQUIRED","Sign in with your Barkalmo account to access LMS School.");
-  const path=req.pathname||"",attendanceMatch=/^\\/api\\/lms\\/schools\\/([0-9a-f-]{36})\\/attendance$/i.exec(path),isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  const path=req.pathname||"",attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),isAdminDirectory=path==="/api/lms/schools/admin",feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
   if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch&&!attendanceMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
@@ -59,12 +59,12 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     if(req.method==="POST"&&!writers.includes(membership.role))return fail(403,"SCHOOL_ATTENDANCE_REQUIRED","Your school role cannot mark attendance.");
     if(req.method==="GET"){
      const date=text(req.query?.date||req.urlSearchParams?.get?.("date"));
-     if(date&&!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return fail(400,"INVALID_ATTENDANCE_DATE","Date must use YYYY-MM-DD format.");
+     if(date&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date))return fail(400,"INVALID_ATTENDANCE_DATE","Date must use YYYY-MM-DD format.");
      const result=await pool.query("select a.id,a.student_id,a.class_id,a.attendance_date,a.status,a.notes,a.marked_by,a.created_at,s.admission_number,s.first_name,s.last_name from lms_school_private.school_attendance a join lms_school_private.school_students s on s.id=a.student_id and s.school_id=a.school_id where a.school_id=$1 and ($2::date is null or a.attendance_date=$2::date) order by a.attendance_date desc,s.last_name,s.first_name limit 2000",[tenantId,date||null]);
      return reply(200,{attendance:result.rows});
     }
     const b=req.body||{},studentId=text(b.student_id),attendanceDate=text(b.attendance_date),status=text(b.status).toLowerCase(),notes=text(b.notes);
-    if(!UUID.test(studentId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(attendanceDate)||!Number.isFinite(Date.parse(attendanceDate+"T00:00:00Z"))||new Date(attendanceDate+"T00:00:00Z").toISOString().slice(0,10)!==attendanceDate||!["present","absent","late","excused"].includes(status)||notes.length>500)return fail(400,"INVALID_ATTENDANCE_RECORD","Provide a valid student, date, status and notes (maximum 500 characters).");
+    if(!UUID.test(studentId)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(attendanceDate)||!Number.isFinite(Date.parse(attendanceDate+"T00:00:00Z"))||new Date(attendanceDate+"T00:00:00Z").toISOString().slice(0,10)!==attendanceDate||!["present","absent","late","excused"].includes(status)||notes.length>500)return fail(400,"INVALID_ATTENDANCE_RECORD","Provide a valid student, date, status and notes (maximum 500 characters).");
     const student=await pool.query("select id,class_id,status from lms_school_private.school_students where id=$1 and school_id=$2",[studentId,tenantId]);
     if(!student.rows?.[0]||student.rows[0].status!=="active")return fail(400,"STUDENT_NOT_ACTIVE_IN_SCHOOL","The student must be active and belong to this school.");
     const classId=student.rows[0].class_id;
