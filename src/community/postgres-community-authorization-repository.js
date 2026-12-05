@@ -128,6 +128,62 @@ export function createCommunityAuthorizationRepository({ pool, schema = 'communi
         if (inTransaction) await client.query('ROLLBACK').catch(() => {});
         throw error;
       } finally { client.release(); }
+    },
+    async listDmConversations(communityUserId) {
+      const userId = asId(communityUserId);
+      const result = await pool.query(`SELECT u.id,u.username,u.display_name,MAX(m.id) AS last_id,
+        (array_agg(m.body ORDER BY m.id DESC))[1] AS last_message,
+        (array_agg(m.ts ORDER BY m.id DESC))[1] AS last_ts
+        FROM ${table('users')} u JOIN ${table('dm_messages')} m
+          ON ((m.sender_id=$1 AND m.recipient_id=u.id) OR (m.recipient_id=$1 AND m.sender_id=u.id))
+        WHERE u.id<>$1 AND u.verified=true AND u.role<>'bot'
+        GROUP BY u.id ORDER BY MAX(m.id) DESC`, [userId]);
+      return (result.rows || []).map(row => ({ ...row, last_ts: row.last_ts == null ? null : Number(row.last_ts) }));
+    },
+    async listDmMessages(communityUserId, otherUserId, limit = 100) {
+      const userId = asId(communityUserId), other = asId(otherUserId);
+      if (userId === other) throw operationError(400, 'COMMUNITY_DM_SELF', 'Choose another member for a direct conversation.');
+      const target = await pool.query(`SELECT id FROM ${table('users')} WHERE id=$1 AND verified=true AND role<>'bot' LIMIT 1`, [other]);
+      if (!target.rows?.length) throw operationError(404, 'COMMUNITY_DM_MEMBER_NOT_FOUND', 'The Community member was not found.');
+      const result = await pool.query(`SELECT m.id,m.sender_id,m.recipient_id,m.body,m.ts,m.ai_generated,u.username,u.display_name
+        FROM ${table('dm_messages')} m JOIN ${table('users')} u ON u.id=m.sender_id
+        WHERE (m.sender_id=$1 AND m.recipient_id=$2) OR (m.sender_id=$2 AND m.recipient_id=$1)
+        ORDER BY m.ts DESC,m.id DESC LIMIT $3`, [userId, other, limit]);
+      return (result.rows || []).reverse().map(withNumericTimestamp);
+    },
+    async createDmMessage({ communityUserId, recipientId, body } = {}) {
+      const senderId = asId(communityUserId), recipient = asId(recipientId);
+      if (senderId === recipient) throw operationError(400, 'COMMUNITY_DM_SELF', 'Choose another member for a direct conversation.');
+      const messageBody = typeof body === 'string' ? body.trim() : '';
+      if (!messageBody || messageBody.length > 2000) throw operationError(400, 'COMMUNITY_DM_MESSAGE_INVALID', 'Write a direct message of 1 to 2000 characters.');
+      if (typeof pool.connect !== 'function') throw operationError(503, 'COMMUNITY_TRANSACTION_UNAVAILABLE', 'Community writes require a transaction-capable database connection.');
+      const client = await pool.connect();
+      let inTransaction = false;
+      try {
+        await client.query('BEGIN'); inTransaction = true;
+        const participants = await client.query(`SELECT id,username FROM ${table('users')}
+          WHERE id IN ($1,$2) AND verified=true AND role<>'bot' ORDER BY id FOR SHARE`, [senderId, recipient]);
+        const sender = participants.rows?.find(row => String(row.id) === senderId);
+        const target = participants.rows?.find(row => String(row.id) === recipient);
+        if (!sender) throw operationError(409, 'COMMUNITY_PROFILE_UNAVAILABLE', 'The linked Community profile is no longer available.');
+        if (!target) throw operationError(404, 'COMMUNITY_DM_MEMBER_NOT_FOUND', 'The Community member was not found.');
+        const ts = Date.now();
+        const inserted = await client.query(`INSERT INTO ${table('dm_messages')}(sender_id,recipient_id,body,ts,ai_generated)
+          VALUES($1,$2,$3,$4,false) RETURNING id`, [senderId, recipient, messageBody, ts]);
+        const messageId = inserted.rows?.[0]?.id;
+        const loaded = await client.query(`SELECT m.id,m.sender_id,m.recipient_id,m.body,m.ts,m.ai_generated,u.username,u.display_name
+          FROM ${table('dm_messages')} m JOIN ${table('users')} u ON u.id=m.sender_id WHERE m.id=$1 LIMIT 1`, [messageId]);
+        const message = loaded.rows?.[0];
+        if (!message) throw operationError(503, 'COMMUNITY_DM_READBACK_FAILED', 'The direct message was saved but could not be loaded.');
+        await client.query(`INSERT INTO ${table('audit_logs')}(actor_id,actor_username,action,target_type,target_id,details,ts)
+          VALUES($1,$2,'dm.message.create','user',$3,$4::jsonb,$5)`,
+          [senderId, sender.username, recipient, JSON.stringify({ messageId: String(messageId), recipientId: recipient }), ts]);
+        await client.query('COMMIT'); inTransaction = false;
+        return withNumericTimestamp(message);
+      } catch (error) {
+        if (inTransaction) await client.query('ROLLBACK').catch(() => {});
+        throw error;
+      } finally { client.release(); }
     }
   });
 }
