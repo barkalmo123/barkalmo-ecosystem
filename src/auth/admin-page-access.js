@@ -8,7 +8,7 @@ function hide(anchor){if(!hiddenLinks.has(anchor)){anchor.dataset.barkalmoAdminH
 function show(anchor){anchor.hidden=false;delete anchor.dataset.barkalmoAdminHidden;hiddenLinks.delete(anchor);}
 function scan(root=document){
  const anchors=root.querySelectorAll?root.querySelectorAll("a[href]"):[];
- for(const anchor of anchors){const path=pathOf(anchor);if(!protectedPath(path))continue;if(allowedPaths.has(path))show(anchor);else hide(anchor);}
+ for(const anchor of anchors){const path=canonicalPath(pathOf(anchor));if(!protectedPath(path))continue;if(allowedPaths.has(path))show(anchor);else hide(anchor);}
 }
 async function initialize(){
  const anchors=[...document.querySelectorAll("a[href]")];
@@ -27,7 +27,7 @@ async function initialize(){
 }
 document.addEventListener("click",async event=>{
  const anchor=event.target?.closest?.("a[href]");if(!anchor)return;
- const path=pathOf(anchor);if(!protectedPath(path))return;
+ const path=canonicalPath(pathOf(anchor));if(!protectedPath(path))return;
  if(!allowedPaths.has(path)){event.preventDefault();hide(anchor);return;}
  event.preventDefault();
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token)return;
