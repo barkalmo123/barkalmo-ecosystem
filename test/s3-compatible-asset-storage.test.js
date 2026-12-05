@@ -81,3 +81,27 @@ test("rejects unsafe keys and non-HTTPS presigned URLs", async () => {
   });
   await assert.rejects(unsafe.createUploadUrl({ objectKey: "website-assets/a/p/id", contentType: "image/png", maxBytes: 1 }), /HTTPS/);
 });
+
+test("Community private files can be stored and receive short-lived attachment-only URLs", async () => {
+  const { storage, sent, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = setup();
+  const bytes = new Uint8Array([1,2,3]);
+  await storage.putPrivateObject({ objectKey: "community-files/groups/9/file-1", bytes, contentType: "application/pdf" });
+  const put = sent.find(item => item instanceof PutObjectCommand);
+  assert.equal(put.input.Bucket, "private-assets");
+  assert.equal(put.input.Key, "community-files/groups/9/file-1");
+  assert.equal(put.input.ContentLength, 3);
+  const link = await storage.createDownloadUrl({ objectKey: "community-files/groups/9/file-1", fileName: "report.pdf", contentType: "application/pdf" });
+  assert.match(link.url, /^https:/);
+  const get = sent.find(item => item.signed)?.signed;
+  assert.equal(get instanceof GetObjectCommand, true);
+  assert.equal(get.input.ResponseContentDisposition, 'attachment; filename="report.pdf"');
+  assert.equal(get.input.ResponseCacheControl, "private, no-store");
+  await storage.deletePrivateObject({ objectKey: "community-files/groups/9/file-1" });
+  assert.equal(sent.at(-1) instanceof DeleteObjectCommand, true);
+});
+
+test("Community private storage rejects unsafe keys and active content inline previews", async () => {
+  const { storage } = setup();
+  await assert.rejects(storage.putPrivateObject({ objectKey: "../community-files/evil", bytes: new Uint8Array([1]), contentType: "application/pdf" }), /server-generated/);
+  await assert.rejects(storage.createDownloadUrl({ objectKey: "community-files/groups/9/file-1", fileName: "report.pdf", contentType: "application/pdf", inline: true }), /safe media/);
+});
