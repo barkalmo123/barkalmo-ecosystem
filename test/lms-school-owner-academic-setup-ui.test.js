@@ -11,7 +11,8 @@ test("owner academic setup loads and writes only within the selected school tena
  for(const resource of ["academic-years","terms","classes","subjects"]){
   assert.ok(source.includes(resource));
  }
- assert.match(source,/\/api\/lms\/schools\/['\+]\+encodeURIComponent\(schoolId\)\+['\+]\+\//);
+ assert.match(source,/\/api\/lms\/schools\//);
+ assert.match(source,/encodeURIComponent\(schoolId\)/);
  assert.match(source,/data-academic-create/);
  assert.match(source,/centralRequest\('\/api\/lms\/schools\/'\+encodeURIComponent\(schoolId\)\+'\/'\+resource/);
 });
