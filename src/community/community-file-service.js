@@ -50,9 +50,11 @@ export function createCommunityFileService({pool,authorization,storage,scanner,i
     const file=safeName(name),fileId=String(idFactory()),objectKey=keyFor(group,fileId),ts=Date.now();
     const scan=await scanner.scan({bytes,contentType:file.contentType,sizeBytes:bytes.byteLength});
     if(scan?.clean!==true) throw failure(422,"COMMUNITY_FILE_SCAN_NOT_CLEAN","The file did not pass malware scanning and was not saved.");
-    await storage.putPrivateObject({objectKey,bytes,contentType:file.contentType});
-    const client=await pool.connect();let inTransaction=false;
+    try { await storage.putPrivateObject({objectKey,bytes,contentType:file.contentType}); }
+    catch(error) { await storage.deletePrivateObject({objectKey}).catch(()=>{}); throw error; }
+    let client=null,inTransaction=false;
     try {
+      client=await pool.connect();
       await client.query("BEGIN");inTransaction=true;
       const access=await client.query(`SELECT u.id,u.username FROM community.users u JOIN community.chat_groups g ON g.id=$2
         WHERE u.id=$1 AND u.verified=true AND (g.is_public=true OR u.role='superadmin'
@@ -76,7 +78,7 @@ export function createCommunityFileService({pool,authorization,storage,scanner,i
       if(inTransaction) await client.query("ROLLBACK").catch(()=>{});
       await storage.deletePrivateObject({objectKey}).catch(()=>{});
       throw error;
-    } finally {client.release();}
+    } finally {client?.release();}
   }
 
   async function download(principal,fileId,{inline=false}={}) {
