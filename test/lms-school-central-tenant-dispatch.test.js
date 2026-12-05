@@ -60,5 +60,5 @@ test("central LMS tenant API is registered, dispatched and served through the sa
  assert.match(ecosystem,/lmsSchoolTenantRoutes/);
  assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);
  assert.match(adapters,/createLmsSchoolTenantDispatch/);
- assert.match(paths,/api\\\\/lms\\\\/schools/);
+ assert.ok(paths.includes('path === "/api/lms/schools"'));
 });
