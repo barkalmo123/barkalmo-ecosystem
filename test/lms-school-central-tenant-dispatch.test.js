@@ -88,7 +88,7 @@ function paymentPoolFor({membership={status:"active",role:"owner"},methodRows=[{
  const pool={
   async query(sql,args){
    calls.push({scope:"pool",sql,args});
-   if(sql.includes("select s.status,m.role"))return{rows:membership?[membership]:[]};
+   if(sql.includes("select s.status as school_status,m.status as membership_status,m.role"))return{rows:membership?[{school_status:membership.school_status||"active",membership_status:membership.membership_status||"active",role:membership.role}]:[]};
    if(sql.includes("from lms_school_private.school_payment_methods"))return{rows:methodRows};
    if(sql.startsWith("update lms_school_private.school_payment_methods"))return{rows:methodRows};
    return{rows:[]};
@@ -120,10 +120,10 @@ test("tenant payment method creation is school-scoped and writes an audit event 
  assert.ok(x.calls.some(c=>c.sql==="commit"));
 });
 test("tenant payment method management denies teacher membership and pending school access",async()=>{
- for(const membership of [{status:"active",role:"teacher"},{status:"pending",role:"owner"}]){
+ for(const membership of [{school_status:"active",role:"teacher"},{school_status:"pending",role:"owner"}]){
   const x=paymentPoolFor({membership}),dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
   const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/payment-methods`));
-  assert.equal(response.status,membership.status==="pending"?409:403);
+  assert.equal(response.status,membership.school_status==="pending"?409:403);
  }
 });
 test("tenant payment API rejects provider secrets rather than storing plaintext",async()=>{
