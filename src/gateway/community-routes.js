@@ -11,5 +11,8 @@ export const communityGatewayRoutes=Object.freeze([
  Object.freeze({id:"community-dm-message-create",productId:"community-hub",pathPrefix:"/api/community/dm/messages",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"community-announcements-read",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"community-announcement-create",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["POST"],authenticationRequired:true,requiredCapabilities:[]}),
- Object.freeze({id:"community-announcement-delete",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["DELETE"],authenticationRequired:true,requiredCapabilities:[]})
+ Object.freeze({id:"community-announcement-delete",productId:"community-hub",pathPrefix:"/api/community/announcements",methods:["DELETE"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"community-files-read",productId:"community-hub",pathPrefix:"/api/community/files",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"community-file-upload",productId:"community-hub",pathPrefix:"/api/community/files",methods:["POST"],authenticationRequired:true,requiredCapabilities:[],maxBodyBytes:8*1024*1024}),
+ Object.freeze({id:"community-file-delete",productId:"community-hub",pathPrefix:"/api/community/files",methods:["DELETE"],authenticationRequired:true,requiredCapabilities:[]})
 ]);
