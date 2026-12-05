@@ -10,7 +10,7 @@ test("school approval stores agreement review separately from activation",()=>{
  assert.match(migration,/management_agreement_reviewed_by/);
  assert.match(migration,/management_agreement_reviewed_at/);
  assert.match(dispatch,/school\.management_agreement\.reviewed/);
- assert.match(dispatch,/confirm_agreement_review===true/);
+ assert.match(dispatch,/confirm_agreement_review!==true/);
 });
 
 test("school readiness covers identity, ownership, delegated administrators, academics, agreement and entitlement",()=>{
