@@ -45,7 +45,10 @@ test("Careers callback rejects missing configuration, incomplete requests and id
   await assert.rejects(configured.exchange(request),e=>e.status===403&&e.code==="CAREERS_SSO_ACCOUNT_MISMATCH");
 });
 
-test("Account Centre permits the registered Careers product callback",async()=>{
+test("Account Centre permits the registered Careers product callback and server exposes its protected exchange route",async()=>{
   const portal=await readFile(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
+  const server=await readFile(new URL("../src/platform/server.js",import.meta.url),"utf8");
   assert.match(portal,/community-hub","lms-school","code-studio","careers/);
+  assert.match(server,/url\.pathname===\"\/api\/careers\/sso\/exchange\"/);
+  assert.match(server,/BARKALMO_SSO_CLIENT_SECRET__CAREERS/);
 });
