@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createCommunityAuthorizationService } from "../src/community/community-authorization-service.js";
 import { createCommunityCentralDispatcher } from "../src/community/community-central-dispatch.js";
+import { createCommunityAuthorizationRepository } from "../src/community/postgres-community-authorization-repository.js";
 import { communityGatewayRoutes } from "../src/gateway/community-routes.js";
 import { validateEcosystemRoutes, ecosystemDispatcherMap } from "../src/gateway/ecosystem-routes.js";
 import { isCentralModuleApiRoute } from "../src/platform/central-module-api-paths.js";
@@ -61,4 +62,32 @@ test("central dispatcher serves announcements and rejects invalid write bodies",
   assert.deepEqual(await json(await dispatch(route("community-announcement-delete"),{method:"DELETE",pathname:"/api/community/announcements/2",identity})),{status:200,body:{data:{ok:true,id:"2"}}});
   assert.deepEqual(await json(await dispatch(route("community-announcement-create"),{...request("POST","/api/community/announcements",{}),body:new TextEncoder().encode("{")})),{status:400,body:{error:{code:"INVALID_JSON",message:"A valid announcement JSON object is required."}}});
   assert.deepEqual(calls,[["read",{limit:20}],["create",{title:"News",body:"Update"}],["delete",{id:"2"}]]);
+});
+
+test("announcement create/delete use existing Community tables and commit audit rows atomically",async()=>{
+  const calls=[];
+  const client={
+    async query(sql,params=[]){
+      calls.push({sql,params});
+      if(["BEGIN","COMMIT","ROLLBACK"].includes(sql))return {rows:[]};
+      if(sql.includes("SELECT id,username FROM community.users"))return {rows:[{id:7,username:"admin"}]};
+      if(sql.includes("INSERT INTO community.announcements"))return {rows:[{id:12,title:"Notice",body:"Body",ts:"1700000000000"}]};
+      if(sql.includes("DELETE FROM community.announcements"))return {rows:[{id:12,title:"Notice"}]};
+      if(sql.includes("INSERT INTO community.audit_logs"))return {rows:[]};
+      throw new Error("Unexpected query: "+sql);
+    },
+    release(){calls.push({sql:"RELEASE",params:[]});}
+  };
+  const repository=createCommunityAuthorizationRepository({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+  const created=await repository.createAnnouncement({communityUserId:"7",title:"Notice",body:"Body"});
+  assert.equal(created.id,12);
+  assert.equal(created.ts,1700000000000);
+  assert.ok(calls.some(c=>c.sql.includes("announcement.create")));
+  assert.equal(calls.find(c=>c.sql.includes("INSERT INTO community.announcements")).params[0],"7");
+  assert.equal(calls.filter(c=>c.sql==="COMMIT").length,1);
+  const deleted=await repository.deleteAnnouncement({communityUserId:"7",announcementId:"12"});
+  assert.deepEqual(deleted,{ok:true,id:"12"});
+  assert.ok(calls.some(c=>c.sql.includes("announcement.delete")));
+  assert.equal(calls.filter(c=>c.sql==="COMMIT").length,2);
+  assert.equal(calls.filter(c=>c.sql==="ROLLBACK").length,0);
 });
