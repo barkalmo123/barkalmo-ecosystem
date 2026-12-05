@@ -170,11 +170,11 @@ test("school payment credentials are encrypted at rest and never returned by the
  const key=Buffer.alloc(32,9).toString("base64"),vault=createLmsSchoolPaymentCredentialVault({key});
  const x=paymentPoolFor(),dispatch=createLmsSchoolTenantDispatch({pool:x.pool,credentialVault:vault,idFactory:()=>"55555555-5555-4555-8555-555555555555"});
  const secret="provider-secret-value";
- const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"online_provider",display_name:"Online",account_reference:"",credentials:{consumer_secret:secret,consumer_key:"public-id"}}));
+ const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/payment-methods`,{method_code:"online_provider",display_name:"Online",account_reference:"",credentials:{provider:"paystack",secret_key:"sk_test_"+secret,consumer_key:"public-id"}}));
  assert.equal(response.status,201);
  const insert=x.calls.find(c=>c.sql?.startsWith("insert into lms_school_private.school_payment_methods"));
  assert.equal(insert.args[0],"55555555-5555-4555-8555-555555555555");
- assert.notEqual(insert.args[10],JSON.stringify({consumer_secret:secret,consumer_key:"public-id"}));
+ assert.notEqual(insert.args[10],JSON.stringify({provider:"paystack",secret_key:"sk_test_"+secret,consumer_key:"public-id"}));
  assert.equal(insert.args[10].includes(secret),false);
  const body=await response.text();
  assert.equal(body.includes(secret),false);
