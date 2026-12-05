@@ -34,6 +34,30 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   if(!response.ok||payload.status!==true||payload.data?.status!=="success")throw new Error("Paystack has not verified a successful transaction.");
   return payload.data;
  };
+ const getApprovalReadiness=async(executor,schoolId)=>{
+  const result=await executor.query(`select s.id,s.status,s.name,s.legal_name,s.registration_number,s.school_type,s.county,s.town,s.address,s.phone,s.email,s.owner_email,s.ecosystem_account_id,s.management_agreement_reference,s.management_agreement_reviewed_by,s.management_agreement_reviewed_at,
+   (length(trim(coalesce(s.name,'')))>=2 and length(trim(coalesce(s.email,'')))>=6 and s.school_type in ('primary','secondary','mixed','tertiary','international','other') and (length(trim(coalesce(s.legal_name,'')))>=2 or length(trim(coalesce(s.registration_number,'')))>=2) and length(trim(coalesce(s.county,'')))>=2 and length(trim(coalesce(s.town,'')))>=2 and length(trim(coalesce(s.address,'')))>=4 and length(trim(coalesce(s.phone,'')))>=7) as identity_ready,
+   (s.ecosystem_account_id is not null and exists(select 1 from identity_private.accounts a where a.id=s.ecosystem_account_id and a.status='active') and exists(select 1 from lms_school_private.school_memberships m where m.school_id=s.id and m.user_id=s.ecosystem_account_id and m.role='owner' and m.status='active')) as owner_ready,
+   (select count(*)::int from lms_school_private.school_memberships m where m.school_id=s.id and m.status='active' and m.role in ('school_admin','principal','registrar')) as authorised_admin_count,
+   (select count(*)::int from lms_school_private.school_academic_years y where y.school_id=s.id) as academic_year_count,
+   (select count(*)::int from lms_school_private.school_terms t join lms_school_private.school_academic_years y on y.id=t.academic_year_id and y.school_id=t.school_id where t.school_id=s.id) as term_count,
+   (select count(*)::int from lms_school_private.school_classes c where c.school_id=s.id and c.active=true) as class_count,
+   (select count(*)::int from lms_school_private.school_subjects u where u.school_id=s.id and u.active=true) as subject_count,
+   (s.management_agreement_reference is not null and length(trim(s.management_agreement_reference))>=4 and s.management_agreement_reviewed_by is not null and s.management_agreement_reviewed_at is not null) as agreement_ready,
+   exists(select 1 from billing_private.lms_school_account_subscriptions sub where sub.account_id=s.ecosystem_account_id and (sub.status='active' and (sub.current_period_end is null or sub.current_period_end>now()) or sub.status='grace' and sub.grace_ends_at>now() and (sub.current_period_end is null or sub.current_period_end>now()))) as entitlement_ready
+   from lms_school_private.schools s where s.id=$1 limit 1`,[schoolId]);
+  const row=result.rows?.[0];if(!row)return null;
+  const checks={
+   school_identity:{ready:row.identity_ready===true,label:"School identity and registration details"},
+   ownership_and_admins:{ready:row.owner_ready===true&&Number(row.authorised_admin_count)>0,label:"Linked owner and at least one authorised school administrator"},
+   academic_setup:{ready:Number(row.academic_year_count)>0&&Number(row.term_count)>0&&Number(row.class_count)>0&&Number(row.subject_count)>0,label:"Academic year, term, class and subject setup"},
+   management_agreement:{ready:row.agreement_ready===true,label:"Signed management agreement reference reviewed by Super Admin"},
+   entitlement:{ready:row.entitlement_ready===true,label:"Active subscription or approved complimentary entitlement"},
+   superadmin_activation:{ready:row.status==="active",label:"Separate final Super Admin activation decision"}
+  };
+  const readyToActivate=Object.entries(checks).filter(([key])=>key!=="superadmin_activation").every(([,value])=>value.ready);
+  return {...row,authorised_admin_count:Number(row.authorised_admin_count),academic_year_count:Number(row.academic_year_count),term_count:Number(row.term_count),class_count:Number(row.class_count),subject_count:Number(row.subject_count),checks,ready_to_activate:readyToActivate&&row.status==="pending"};
+ };
  return async function dispatch(route,req){
   const rawBody=req.body instanceof Uint8Array?req.body:null;
   if(route.id==="lms-school-payment-webhook"){
@@ -76,8 +100,8 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
   try{lessonAttendanceResponse=await dispatchLessonAttendance({pool,req,accountId,path});}
   catch(error){console.error("LMS lesson/attendance dispatch failed",{code:error?.code||"LMS_LESSON_ATTENDANCE_FAILURE"});return fail(500,"LMS_SCHOOL_REQUEST_FAILED","The LMS School request could not be completed.");}
   if(lessonAttendanceResponse)return lessonAttendanceResponse;
-  const isAdminDirectory=path==="/api/lms/schools/admin",invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
-  if(!match&&!isAdminDirectory&&!academicMatch&&!feeMatch&&!peopleMatch&&!attendanceMatch&&!invoiceMatch&&!paymentMatch&&!paymentActionMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
+  const isAdminDirectory=path==="/api/lms/schools/admin",adminMembershipMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/administrators$/i.exec(path),approvalMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/approval$/i.exec(path),invoiceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/invoices$/i.exec(path),paymentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments(?:\/([0-9a-f-]{36})\/receipt)?$/i.exec(path),paymentActionMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/payments\/(initialize|verify)$/i.exec(path),peopleMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(students|staff)$/i.exec(path),attendanceMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/attendance$/i.exec(path),assessmentMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(assessments|results)$/i.exec(path),feeMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/fee-structures$/i.exec(path),academicMatch=/^\/api\/lms\/schools\/([0-9a-f-]{36})\/(academic-years|terms|classes|subjects)$/i.exec(path),match=/^\/api\/lms\/schools(?:\/([0-9a-f-]{36}))?(?:\/(payment-methods)(?:\/([0-9a-f-]{36}))?|\/(activation))?$/.exec(path);
+  if(!match&&!isAdminDirectory&&!adminMembershipMatch&&!approvalMatch&&!academicMatch&&!feeMatch&&!peopleMatch&&!attendanceMatch&&!invoiceMatch&&!paymentMatch&&!paymentActionMatch&&!assessmentMatch)return fail(404,"NOT_FOUND","The LMS school route was not found.");
   const schoolId=match?.[1]||null, isPaymentMethods=Boolean(match?.[2]), paymentMethodId=match?.[3]||null, isActivation=Boolean(match?.[4]);
   try{
    if(attendanceMatch){
@@ -117,8 +141,54 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
     const access=await resolveAccess({accountId});
     const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
     if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can view all school registrations.");
-    const result=await pool.query("select id,slug,name,legal_name,registration_number,school_type,curriculum,county,town,email,owner_email,status,management_agreement_reference,activated_by,activated_at,created_at,updated_at from lms_school_private.schools order by case status when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end,created_at desc limit 500");
-    return reply(200,{schools:result.rows});
+    const result=await pool.query("select id,slug,name,legal_name,registration_number,school_type,curriculum,county,town,address,phone,email,website,owner_email,ecosystem_account_id,status,management_agreement_reference,management_agreement_reviewed_by,management_agreement_reviewed_at,activated_by,activated_at,created_at,updated_at from lms_school_private.schools order by case status when 'pending' then 0 when 'active' then 1 when 'suspended' then 2 else 3 end,created_at desc limit 500");
+    const schools=await Promise.all(result.rows.map(async school=>({...school,readiness:await getApprovalReadiness(pool,school.id)})));
+    return reply(200,{schools});
+   }
+   if(adminMembershipMatch){
+    const adminSchoolId=adminMembershipMatch[1];
+    if(!UUID.test(adminSchoolId)||!["GET","POST"].includes(req.method)||typeof resolveAccess!=="function")return fail(405,"SCHOOL_ADMINISTRATOR_METHOD_NOT_ALLOWED","School administrator management supports GET and POST.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can manage school administrators.");
+    const school=await pool.query("select id,status,ecosystem_account_id from lms_school_private.schools where id=$1",[adminSchoolId]);
+    if(!school.rows?.[0])return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");
+    if(school.rows[0].status!=="pending")return fail(409,"SCHOOL_NOT_PENDING","Initial school administrator assignments are managed before activation.");
+    if(req.method==="GET"){
+     const admins=await pool.query("select m.user_id as account_id,a.email,a.display_name,m.role,m.status from lms_school_private.school_memberships m join identity_private.accounts a on a.id=m.user_id where m.school_id=$1 and m.status='active' and m.role in ('owner','school_admin','principal','registrar') order by case m.role when 'owner' then 0 when 'school_admin' then 1 when 'principal' then 2 else 3 end,a.email",[adminSchoolId]);
+     return reply(200,{administrators:admins.rows});
+    }
+    const body=req.body||{},email=text(body.email).toLowerCase(),role=text(body.role),reason=text(body.reason);
+    if(!EMAIL.test(email)||!["school_admin","principal","registrar"].includes(role)||reason.length<8||reason.length>500)return fail(400,"INVALID_SCHOOL_ADMINISTRATOR","Provide an active Barkalmo account email, an authorised school role and an audit reason.");
+    const account=await pool.query("select id,email from identity_private.accounts where lower(email)=lower($1) and status='active' limit 1",[email]);
+    if(!account.rows?.[0])return fail(404,"ACTIVE_ACCOUNT_NOT_FOUND","No active Barkalmo account uses that email.");
+    if(account.rows[0].id===school.rows[0].ecosystem_account_id)return fail(409,"SCHOOL_OWNER_ROLE_LOCKED","The registered owner cannot be replaced by a delegated administrator assignment.");
+    const saved=await pool.query("insert into lms_school_private.school_memberships(school_id,user_id,role,status) values($1,$2,$3,'active') on conflict(school_id,user_id) do update set role=excluded.role,status='active' where school_memberships.role<>'owner' returning id,user_id,role,status",[adminSchoolId,account.rows[0].id,role]);
+    if(!saved.rows?.[0])return fail(409,"SCHOOL_OWNER_ROLE_LOCKED","An existing school owner membership cannot be reassigned as a delegated administrator.");
+    await pool.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.administrator.assigned','school_membership',$3,$4::jsonb)",[adminSchoolId,accountId,saved.rows?.[0]?.id,JSON.stringify({administrator_account_id:account.rows[0].id,email:account.rows[0].email,role,reason})]);
+    return reply(201,{ok:true,administrator:saved.rows?.[0]});
+   }
+   if(approvalMatch){
+    if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School agreement review uses PATCH.");
+    const approvalSchoolId=approvalMatch[1];
+    if(!UUID.test(approvalSchoolId)||typeof resolveAccess!=="function")return fail(503,"LMS_ADMIN_AUTH_UNAVAILABLE","Central administrator authorization is unavailable.");
+    const access=await resolveAccess({accountId});
+    const roles=Array.isArray(access?.roles)?access.roles.map(role=>role?.key):[];
+    if(!roles.includes("super-admin")||!access?.capabilities?.includes("admin:dashboard:read"))return fail(403,"SUPER_ADMIN_REQUIRED","Only an authorized Super Admin can review school agreements.");
+    const body=req.body||{},reference=text(body.agreement_reference),reason=text(body.reason);
+    if(reference.length<4||reference.length>180||body.confirm_agreement_review!==true||reason.length<8||reason.length>500)return fail(400,"INVALID_AGREEMENT_REVIEW","Provide the signed agreement reference, explicitly confirm review, and record an audit reason.");
+    const client=await pool.connect();let school;
+    try{
+     await client.query("begin");
+     const current=await client.query("select id,status from lms_school_private.schools where id=$1 for update",[approvalSchoolId]);
+     if(!current.rows?.[0]){await client.query("rollback");return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");}
+     if(current.rows[0].status!=="pending"){await client.query("rollback");return fail(409,"SCHOOL_NOT_PENDING","Only a pending school can have its initial approval agreement reviewed.");}
+     const saved=await client.query("update lms_school_private.schools set management_agreement_reference=$2,management_agreement_reviewed_by=$3,management_agreement_reviewed_at=now(),updated_at=now() where id=$1 returning id,name,management_agreement_reference,management_agreement_reviewed_by,management_agreement_reviewed_at",[approvalSchoolId,reference,accountId]);
+     school=saved.rows?.[0];
+     await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,'school.management_agreement.reviewed','school',$1,$3::jsonb)",[approvalSchoolId,accountId,JSON.stringify({agreement_reference:reference,reason})]);
+     await client.query("commit");
+    }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release();}
+    return reply(200,{ok:true,school,readiness:await getApprovalReadiness(pool,approvalSchoolId)});
    }
    if(isActivation){
     if(req.method!=="PATCH")return fail(405,"METHOD_NOT_ALLOWED","School activation uses PATCH.");
@@ -133,7 +203,12 @@ export function createLmsSchoolTenantDispatch({pool,idFactory=randomUUID,resolve
      await client.query("begin");
      const current=await client.query("select id,status from lms_school_private.schools where id=$1 for update",[schoolId]);
      if(!current.rows?.[0]){await client.query("rollback");return fail(404,"SCHOOL_NOT_FOUND","The school registration was not found.");}
-     const result=await client.query("update lms_school_private.schools set status=$2,activated_by=$3,activated_at=case when $2='active' then coalesce(activated_at,now()) else activated_at end,updated_at=now() where id=$1 returning id,name,status,activated_by,activated_at,updated_at",[schoolId,status,accountId]);
+     if(status==="active"){
+      if(current.rows[0].status!=="pending"){await client.query("rollback");return fail(409,"SCHOOL_NOT_PENDING","Only a pending school can be activated through initial approval.");}
+      const readiness=await getApprovalReadiness(client,schoolId);
+      if(!readiness?.ready_to_activate){await client.query("rollback");return reply(409,{error:{code:"SCHOOL_APPROVAL_NOT_READY",message:"The school cannot be activated until all six approval areas are complete."},readiness});}
+     }
+     const result=await client.query("update lms_school_private.schools set status=$2,activated_by=$3,activated_at=case when $2='active' then now() else activated_at end,updated_at=now() where id=$1 returning id,name,status,activated_by,activated_at,updated_at",[schoolId,status,accountId]);
      updated=result.rows?.[0];
      await client.query("insert into lms_school_private.school_audit_events(school_id,actor_user_id,action,resource,resource_id,details) values($1,$2,$3,'school',$1,$4::jsonb)",[schoolId,accountId,"school."+status,JSON.stringify({from_status:current.rows[0].status,to_status:status,reason})]);
      await client.query("commit");
