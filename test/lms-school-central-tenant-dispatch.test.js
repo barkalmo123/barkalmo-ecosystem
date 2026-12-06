@@ -63,6 +63,7 @@ test("central LMS tenant API is registered, dispatched and served through the sa
  assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);assert.match(ecosystem,/"lms-school-payment-webhook":"lmsSchoolTenant"/);
  assert.match(adapters,/createLmsSchoolTenantDispatch/);
  assert.ok(paths.includes('path === "/api/lms/schools"'));
+ assert.ok(paths.includes("profile$/i.test(path)"));
 });
 
 test("central identity account IDs may use the platform's documented text identifier format",async()=>{
@@ -520,5 +521,32 @@ test("pending school non-owner cannot prepare academic structure",async()=>{
  const pool={async query(sql){if(sql.includes("school_memberships"))return{rows:[{school_status:"pending",membership_status:"active",role:"school_admin"}]};return{rows:[]};},async connect(){throw new Error("must not write");}};
  const dispatch=createLmsSchoolTenantDispatch({pool});
  const response=await dispatch(route,req("POST",`/api/lms/schools/${SCHOOL}/classes`,{name:"Grade 1"}));
+ assert.equal(response.status,409);
+});
+
+test("pending school owner can read institution identity profile",async()=>{
+ const x=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
+ const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/profile`));
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.school.id,SCHOOL);
+ assert.match(x.calls[0].sql,/m\.user_id=\$2 and m\.status='active'/);
+});
+test("pending school owner profile update validates identity fields and writes audit",async()=>{
+ const x=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
+ const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
+ const response=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{name:"Sample School",legal_name:"Sample School Limited",registration_number:"REG-123",school_type:"primary",curriculum:"Kenya CBC",county:"Kisumu",town:"Kisumu",address:"Main Road, Kisumu",phone:"+254700000000",email:"office@example.org",website:"https://example.org"}));
+ assert.equal(response.status,200);
+ assert.ok(x.calls.some(c=>c.sql.startsWith("update lms_school_private.schools set name=")));
+ assert.ok(x.calls.some(c=>c.sql.includes("'school.profile.updated'")));
+});
+test("school identity profile cannot be updated by delegated administrators or after activation",async()=>{
+ const delegated=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"school_admin"}]});
+ const dispatch=createLmsSchoolTenantDispatch({pool:delegated.pool});
+ const denied=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
+ assert.equal(denied.status,403);
+ const active=poolFor({queryRows:[{id:SCHOOL,status:"active",role:"owner"}]});
+ const locked=createLmsSchoolTenantDispatch({pool:active.pool});
+ const response=await locked(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
  assert.equal(response.status,409);
 });
