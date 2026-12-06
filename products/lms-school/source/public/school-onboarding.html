@@ -68,11 +68,14 @@ async function loadSchools(){
 
 async function openSchoolProfile(schoolId){
  const host=document.getElementById('profile-'+schoolId);if(!host)return;
- host.innerHTML='<p class="muted">Loading institution identity details…</p>';
+ host.innerHTML='<p class="muted">Loading institution identity and approval readiness…</p>';
  try{
   const data=await centralRequest('/api/lms/schools/'+encodeURIComponent(schoolId)+'/profile');
-  const s=data.school||{};
-  host.innerHTML='<section class="setup-card"><h3>Institution identity and registration details</h3><form data-school-profile="'+safe(schoolId)+'" class="grid">'+
+  const s=data.school||{},readiness=data.readiness||{},checks=readiness.checks||{},entries=Object.entries(checks);
+  const complete=entries.filter(([,v])=>v.ready).length,total=entries.length;
+  const checklist=entries.map(([key,item])=>'<li class="readiness-item"><span aria-hidden="true">'+(item.ready?'✓':'○')+'</span><span>'+safe(item.label)+'</span><strong>'+(item.ready?'Complete':'Pending')+'</strong></li>').join('');
+  const status=s.status==='active'?'Active':s.status==='pending'?'Pending Barkalmo review':safe(s.status||'Unknown');
+  const identityForm=s.status==='pending'?'<section class="setup-card"><h3>Institution identity and registration details</h3><form data-school-profile="'+safe(schoolId)+'" class="grid">'+
    '<label>Institution name<input name="name" required minlength="2" maxlength="180" value="'+safe(s.name)+'"></label>'+
    '<label>Official contact email<input name="email" type="email" required value="'+safe(s.email)+'"></label>'+
    '<label>Legal name<input name="legal_name" value="'+safe(s.legal_name)+'"></label>'+
@@ -82,7 +85,8 @@ async function openSchoolProfile(schoolId){
    '<label>County<input name="county" required minlength="2" value="'+safe(s.county)+'"></label><label>Town<input name="town" required minlength="2" value="'+safe(s.town)+'"></label>'+
    '<label>Official phone<input name="phone" type="tel" required value="'+safe(s.phone)+'"></label><label>Website<input name="website" type="url" value="'+safe(s.website)+'"></label>'+
    '<label class="wide">Physical / postal address<textarea name="address" required minlength="4" rows="2">'+safe(s.address)+'</textarea></label>'+
-   '<div class="wide"><button type="submit">Save institution details</button></div></form><p class="muted">The registered owner can update identity details while the school is pending. Saving does not approve or activate the school.</p></section>';
+   '<div class="wide"><button type="submit">Save institution details</button></div></form><p class="muted">Only the registered owner can edit identity details while the school is pending. Saving does not approve or activate the school.</p></section>':'<section class="setup-card"><h3>Institution identity</h3><p>'+safe(s.name)+' · '+safe(s.legal_name||s.registration_number||'Registration detail not supplied')+'</p><p class="muted">Identity details are locked after activation. Contact Barkalmo Super Admin for an audited correction.</p></section>';
+  host.innerHTML='<section class="setup-card"><h3>School approval readiness</h3><p><strong>'+complete+' of '+total+' approval areas complete</strong> · '+status+'</p><ul class="readiness-list">'+checklist+'</ul><p class="muted">This checklist shows requirements only. It does not approve or activate the school. Final activation remains a separate Super Admin decision.</p></section>'+identityForm;
  }catch(e){host.innerHTML='<p class="error">'+safe(e.message||'Could not load school profile.')+'</p>';}
 }
 async function openAcademicSetup(schoolId){
