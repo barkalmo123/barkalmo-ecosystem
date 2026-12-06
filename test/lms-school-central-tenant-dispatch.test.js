@@ -546,7 +546,7 @@ test("school identity profile cannot be updated by delegated administrators or a
  const denied=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
  assert.equal(denied.status,403);
  const active=poolFor({queryRows:[{id:SCHOOL,status:"active",role:"owner"}]});
- const locked=await dispatch=createLmsSchoolTenantDispatch({pool:active.pool});
+ const locked=createLmsSchoolTenantDispatch({pool:active.pool});
  const response=await locked(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
  assert.equal(response.status,409);
 });
