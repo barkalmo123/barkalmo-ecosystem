@@ -63,6 +63,7 @@ test("central LMS tenant API is registered, dispatched and served through the sa
  assert.match(ecosystem,/"lms-school-tenant-api":"lmsSchoolTenant"/);assert.match(ecosystem,/"lms-school-payment-webhook":"lmsSchoolTenant"/);
  assert.match(adapters,/createLmsSchoolTenantDispatch/);
  assert.ok(paths.includes('path === "/api/lms/schools"'));
+ assert.ok(paths.includes("profile$/i.test(path)"));
 });
 
 test("central identity account IDs may use the platform's documented text identifier format",async()=>{
