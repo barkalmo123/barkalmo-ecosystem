@@ -527,7 +527,7 @@ test("pending school non-owner cannot prepare academic structure",async()=>{
 test("pending school owner can read institution identity profile",async()=>{
  const x=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
  const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
- const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/profile"));
+ const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/profile`));
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.school.id,SCHOOL);
  assert.match(x.calls[0].sql,/m\.user_id=\$2 and m\.status='active'/);
