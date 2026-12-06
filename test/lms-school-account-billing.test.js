@@ -34,7 +34,7 @@ test("LMS billing exposes only authenticated Superadmin billing routes",()=>{
  assert.deepEqual(lmsSchoolBillingRoutes.map(x=>x.requiredCapabilities[0]),["admin:billing:manage","admin:billing:manage","admin:billing:manage"]);
  assert.ok(lmsSchoolBillingRoutes.every(x=>x.authenticationRequired));
 });
-test("account subscription assignment resolves the active ecosystem account and syncs LMS entitlement",async()=>{
+test("school plan creation rejects omitted, null, blank and non-numeric prices before writing",async()=>{\n const cases=[{},{monthly_price_kes:null,annual_price_kes:0},{monthly_price_kes:"",annual_price_kes:0},{monthly_price_kes:0,annual_price_kes:"  "},{monthly_price_kes:"free",annual_price_kes:0},{monthly_price_kes:0,annual_price_kes:true}];\n for(const prices of cases){\n  const x=setup();\n  const response=await x.dispatch({id:"lms-school-billing-plans"},x.req("POST",{plan_code:"school-standard",name:"School Standard",...prices}));\n  assert.equal(response.status,400,JSON.stringify(prices));\n  assert.equal(x.calls.length,0,"invalid prices must be rejected before any database write");\n }\n});\n\ntest("account subscription assignment resolves the active ecosystem account and syncs LMS entitlement",async()=>{
  const x=setup();
  const response=await x.dispatch({id:"lms-school-billing-subscriptions"},x.req("POST",{account_email:"school.owner@example.org",plan_code:"school-standard",billing_interval:"year",source:"gift",duration_days:365,reason:"Approved school access agreement ABC-2026"}));
  const body=await response.json();
