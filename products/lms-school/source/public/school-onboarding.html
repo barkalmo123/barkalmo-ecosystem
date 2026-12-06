@@ -62,10 +62,29 @@ async function loadSchools(){
  try{
   const data=await centralRequest('/api/lms/schools');
   const schools=Array.isArray(data.schools)?data.schools:[];
-  schoolList.innerHTML=schools.length?schools.map(s=>'<div class="panel"><strong>'+safe(s.name)+'</strong><p class="muted">School ID: '+safe(s.id)+' · '+safe(s.status)+' · '+safe(s.membership_role||'member')+'</p>'+(s.membership_role==='owner'&&['pending','active'].includes(s.status)?'<div class="school-actions"><button type="button" data-academic-school="'+safe(s.id)+'">Configure academic structure</button></div><div id="academic-'+safe(s.id)+'"></div>':'')+'</div>').join(''):'No school registrations are linked to this account yet.';
+  schoolList.innerHTML=schools.length?schools.map(s=>'<div class="panel"><strong>'+safe(s.name)+'</strong><p class="muted">School ID: '+safe(s.id)+' · '+safe(s.status)+' · '+safe(s.membership_role||'member')+'</p>'+(s.membership_role==='owner'&&['pending','active'].includes(s.status)?'<div class="school-actions"><button type="button" data-profile-school="'+safe(s.id)+'">Complete school identity</button><button type="button" data-academic-school="'+safe(s.id)+'">Configure academic structure</button></div><div id="profile-'+safe(s.id)+'"></div><div id="academic-'+safe(s.id)+'"></div>':'')+'</div>').join(''):'No school registrations are linked to this account yet.';
  }catch(e){schoolList.textContent=e.message||'Could not load your schools.';}
 }
 
+async function openSchoolProfile(schoolId){
+ const host=document.getElementById('profile-'+schoolId);if(!host)return;
+ host.innerHTML='<p class="muted">Loading institution identity details…</p>';
+ try{
+  const data=await centralRequest('/api/lms/schools/'+encodeURIComponent(schoolId)+'/profile');
+  const s=data.school||{};
+  host.innerHTML='<section class="setup-card"><h3>Institution identity and registration details</h3><form data-school-profile="'+safe(schoolId)+'" class="grid">'+
+   '<label>Institution name<input name="name" required minlength="2" maxlength="180" value="'+safe(s.name)+'"></label>'+
+   '<label>Official contact email<input name="email" type="email" required value="'+safe(s.email)+'"></label>'+
+   '<label>Legal name<input name="legal_name" value="'+safe(s.legal_name)+'"></label>'+
+   '<label>Registration number<input name="registration_number" value="'+safe(s.registration_number)+'"></label>'+
+   '<label>Institution type<select name="school_type">'+['primary','secondary','mixed','tertiary','international','other'].map(v=>'<option value="'+v+'" '+(s.school_type===v?'selected':'')+'>'+v.replace('_',' ')+'</option>').join('')+'</select></label>'+
+   '<label>Curriculum<input name="curriculum" maxlength="120" value="'+safe(s.curriculum||'Kenya CBC')+'"></label>'+
+   '<label>County<input name="county" required minlength="2" value="'+safe(s.county)+'"></label><label>Town<input name="town" required minlength="2" value="'+safe(s.town)+'"></label>'+
+   '<label>Official phone<input name="phone" type="tel" required value="'+safe(s.phone)+'"></label><label>Website<input name="website" type="url" value="'+safe(s.website)+'"></label>'+
+   '<label class="wide">Physical / postal address<textarea name="address" required minlength="4" rows="2">'+safe(s.address)+'</textarea></label>'+
+   '<div class="wide"><button type="submit">Save institution details</button></div></form><p class="muted">The registered owner can update identity details while the school is pending. Saving does not approve or activate the school.</p></section>';
+ }catch(e){host.innerHTML='<p class="error">'+safe(e.message||'Could not load school profile.')+'</p>';}
+}
 async function openAcademicSetup(schoolId){
  const host=document.getElementById('academic-'+schoolId);if(!host)return;
  host.innerHTML='<p class="muted">Loading school academic structure…</p>';
@@ -82,7 +101,14 @@ async function openAcademicSetup(schoolId){
    '<section class="setup-card"><h3>Subjects</h3><form data-academic-create="subjects" data-school="'+safe(schoolId)+'"><label>Subject name<input name="name" required maxlength="180" placeholder="e.g. Mathematics"></label><label>Subject code<input name="code" maxlength="80"></label><label>Level / stage<input name="level" maxlength="120"></label><label>Category<input name="category" maxlength="120"></label><button type="submit">Save subject</button></form><div class="setup-list">'+list(subjects,x=>safe(x.name)+(x.code?' · '+safe(x.code):'')+(x.level?' · '+safe(x.level):''))+'</div></section></div><p class="muted">These are school-owned settings. Configure only the academic years, terms, classes and subjects actually used by this institution. Student and finance operations remain unavailable until activation.</p>';
  }catch(e){host.innerHTML='<p class="error">'+safe(e.message||'Could not load academic structure.')+'</p>';}
 }
-schoolList.addEventListener('click',e=>{const b=e.target.closest('[data-academic-school]');if(b)openAcademicSetup(b.dataset.academicSchool);});
+schoolList.addEventListener('click',e=>{const p=e.target.closest('[data-profile-school]');if(p){openSchoolProfile(p.dataset.profileSchool);return;}const b=e.target.closest('[data-academic-school]');if(b)openAcademicSetup(b.dataset.academicSchool);});
+schoolList.addEventListener('submit',async e=>{
+ const form=e.target.closest('form[data-school-profile]');if(!form)return;e.preventDefault();
+ const schoolId=form.dataset.schoolProfile,body=Object.fromEntries(new FormData(form).entries()),typeMap={junior_secondary:'secondary',college:'tertiary'};
+ body.school_type=typeMap[body.school_type]||body.school_type;
+ try{await centralRequest('/api/lms/schools/'+encodeURIComponent(schoolId)+'/profile',{method:'PATCH',body:JSON.stringify(body)});alert('Institution identity details saved. The school remains pending Barkalmo review.');await loadSchools();await openSchoolProfile(schoolId);}
+ catch(err){alert(err.message||'Could not save institution identity details.');}
+});
 schoolList.addEventListener('submit',async e=>{
  const form=e.target.closest('form[data-academic-create]');if(!form)return;e.preventDefault();
  const resource=form.dataset.academicCreate,schoolId=form.dataset.school,values=Object.fromEntries(new FormData(form).entries());
