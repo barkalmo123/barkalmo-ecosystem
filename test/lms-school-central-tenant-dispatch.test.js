@@ -525,15 +525,15 @@ test("pending school non-owner cannot prepare academic structure",async()=>{
 });
 
 test("pending school owner can read institution identity profile",async()=>{
- const x=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
+ const x=poolFor({queryRows:[{id:SCHOOL,school_status:"pending",status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
  const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
  const response=await dispatch(route,req("GET",`/api/lms/schools/${SCHOOL}/profile`));
  const body=await response.json();
- assert.equal(response.status,200);assert.equal(body.school.id,SCHOOL);
+ assert.equal(response.status,200);assert.equal(body.school.id,SCHOOL);assert.equal(body.school.status,"pending");assert.ok(body.readiness?.checks?.school_identity);
  assert.match(x.calls[0].sql,/m\.user_id=\$2 and m\.status='active'/);
 });
 test("pending school owner profile update validates identity fields and writes audit",async()=>{
- const x=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
+ const x=poolFor({queryRows:[{id:SCHOOL,school_status:"pending",status:"pending",role:"owner",name:"Sample School",email:"office@example.org"}]});
  const dispatch=createLmsSchoolTenantDispatch({pool:x.pool});
  const response=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{name:"Sample School",legal_name:"Sample School Limited",registration_number:"REG-123",school_type:"primary",curriculum:"Kenya CBC",county:"Kisumu",town:"Kisumu",address:"Main Road, Kisumu",phone:"+254700000000",email:"office@example.org",website:"https://example.org"}));
  assert.equal(response.status,200);
@@ -541,12 +541,18 @@ test("pending school owner profile update validates identity fields and writes a
  assert.ok(x.calls.some(c=>c.sql.includes("'school.profile.updated'")));
 });
 test("school identity profile cannot be updated by delegated administrators or after activation",async()=>{
- const delegated=poolFor({queryRows:[{id:SCHOOL,status:"pending",role:"school_admin"}]});
+ const delegated=poolFor({queryRows:[{id:SCHOOL,school_status:"pending",status:"pending",role:"school_admin"}]});
  const dispatch=createLmsSchoolTenantDispatch({pool:delegated.pool});
  const denied=await dispatch(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
  assert.equal(denied.status,403);
- const active=poolFor({queryRows:[{id:SCHOOL,status:"active",role:"owner"}]});
+ const active=poolFor({queryRows:[{id:SCHOOL,school_status:"active",status:"active",role:"owner"}]});
  const locked=createLmsSchoolTenantDispatch({pool:active.pool});
  const response=await locked(route,req("PATCH",`/api/lms/schools/${SCHOOL}/profile`,{}));
  assert.equal(response.status,409);
+});
+
+test("school onboarding displays approval readiness and keeps activation separate",()=>{
+ const page=fs.readFileSync("products/lms-school/source/public/school-onboarding.html","utf8");
+ assert.match(page,/School approval readiness/);assert.match(page,/readiness\.checks/);assert.match(page,/Final activation remains a separate Super Admin decision/);
+ assert.match(page,/s\.status==='pending'/);
 });
