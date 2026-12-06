@@ -4,6 +4,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   const path = moduleRoute.targetPath, verb = String(method || "").toUpperCase();
   if (verb === "GET" && (path === "/api/public/careers/vacancies" || path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
   if (verb === "GET" && path === "/api/lms/schools/admin") return true;
+  if (["GET","PATCH"].includes(verb) && /^\\/api\\/lms\\/schools\\/[0-9a-f-]{36}\\/profile$/i.test(path)) return true;
   if ([ "GET", "POST" ].includes(verb) && (path === "/api/lms/schools" || /^\/api\/lms\/schools\/[0-9a-f-]{36}$/i.test(path))) return true;
   if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/(academic-years|terms|classes|subjects)$/i.test(path)) return true;
   if (["GET","POST"].includes(verb) && /^\/api\/lms\/schools\/[0-9a-f-]{36}\/fee-structures$/i.test(path)) return true;
