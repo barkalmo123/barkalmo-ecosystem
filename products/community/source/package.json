@@ -7,7 +7,7 @@
     "start": "node server.js",
     "desktop:dist": "electron-builder --win nsis --x64",
     "desktop:dir": "electron-builder --dir --win --x64",
-    "check": "node --check server.js && node --check scripts/check-inline-js.cjs && node scripts/check-inline-js.cjs"
+    "check": "node --check server.js && node --check public/barkalmo-sso.js && node --check scripts/check-inline-js.cjs && node --check test/central-account-centre.test.cjs && node scripts/check-inline-js.cjs && node --test test/central-account-centre.test.cjs"
   },
   "engines": {
     "node": ">=18"
