@@ -25,7 +25,8 @@ export function createAiChatDispatch({client,pool,helpResponder}={}){
    }catch{return reply(503,{error:{code:"AI_PRICING_UNAVAILABLE",message:"AI service pricing could not be verified. Please try again later.",requestId:request.requestId}});}
   }
   const history=payload.history??[];if(!Array.isArray(history)||history.length>12||history.some(item=>!item||!["user","assistant"].includes(item.role)||!text(item.content)||item.content.length>8000))return reply(400,{error:{code:"INVALID_HISTORY",requestId:request.requestId}});
-  try{const result=await client.chat({userId:accountId,message:payload.message,history});return reply(200,{data:{...result,product:payload.product}});}
+  const attachments=payload.attachments??[];if(!Array.isArray(attachments)||attachments.length>5||attachments.some(file=>!file||!text(file.storage_path)||file.storage_path.length>1000||!text(file.filename)||file.filename.length>180))return reply(400,{error:{code:"INVALID_ATTACHMENTS",requestId:request.requestId}});
+  try{const result=await client.chat({userId:accountId,message:payload.message,history,attachments});return reply(200,{data:{...result,product:payload.product}});}
   catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:502;return reply(status,{error:{code:error?.code||"AI_UNAVAILABLE",message:"Barkalmo AI is temporarily unavailable. Please try again later.",requestId:request.requestId}});}
  };
 }
