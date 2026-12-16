@@ -57,3 +57,17 @@ test("normalizes rotation and rejects out-of-range layer rotation",()=>{
  const legacy=base();
  assert.equal(validateCreativeDesignSnapshot(legacy).layers[0].rotation,0);
 });
+
+
+test("validates vector paths and normalizes their nodes",()=>{
+ const value=base();value.layers=[{id:"path-1",type:"path",x:10,y:20,points:[{x:10,y:20},{x:80,y:20},{x:45,y:90}],closed:true,color:"#123456",strokeWidth:4}];
+ const clean=validateCreativeDesignSnapshot(value).layers[0];
+ assert.equal(clean.type,"path");assert.equal(clean.closed,true);assert.deepEqual(clean.points,[{x:10,y:20},{x:80,y:20},{x:45,y:90}]);
+});
+
+test("rejects vector paths with too few, too many or unsafe nodes",()=>{
+ for(const points of [[{x:1,y:2}],[...Array.from({length:101},(_,i)=>({x:i,y:i}))],[{x:1,y:2},{x:Infinity,y:3}]]){
+  const value=base();value.layers=[{id:"path-1",type:"path",x:1,y:2,points}];
+  assert.throws(()=>validateCreativeDesignSnapshot(value),{code:"INVALID_CREATIVE_DOCUMENT"});
+ }
+});
