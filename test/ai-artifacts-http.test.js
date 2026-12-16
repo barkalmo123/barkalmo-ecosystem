@@ -53,3 +53,16 @@ test("AI artifact API streams private downloads without base64 JSON buffering",a
  const response=await dispatch(route("ai-artifacts"),{...request("/api/ai/files/content","GET",{}),search:"storage_path=private%2Faccount-1%2Fproject.zip"});
  assert.equal(response.status,200);assert.equal(call.userId,"account-1");assert.equal(call.storagePath,"private/account-1/project.zip");assert.equal(response.headers.get("content-type"),"application/zip");assert.equal(await response.text(),"ZIPDATA");
 });
+
+test("resumable upload actions require consent and preserve the verified account owner",async()=>{
+ const calls=[];const client={uploadFile:async()=>({}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),createUploadSession:async args=>(calls.push(["create",args]),{upload_id:"session-1",chunk_size:2097152,total_chunks:2}),uploadFileChunk:async args=>(calls.push(["chunk",args]),{received:true}),completeUploadSession:async args=>(calls.push(["complete",args]),{storage_path:"private/account-1/large.pdf"}),abortUploadSession:async args=>(calls.push(["abort",args]),{aborted:true})};
+ const dispatch=createAiArtifactsDispatch({client});
+ let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"create-upload-session",filename:"large.pdf",mime_type:"application/pdf",size_bytes:3000000}));
+ assert.equal(response.status,400);
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"create-upload-session",filename:"large.pdf",mime_type:"application/pdf",size_bytes:3000000,consent:true}));
+ assert.equal(response.status,201);assert.equal(calls[0][1].userId,"account-1");
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"upload-chunk",upload_id:"session-1",index:0,data:"YQ==",consent:true}));
+ assert.equal(response.status,200);assert.equal(calls[1][1].userId,"account-1");
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"complete-upload-session",upload_id:"session-1",consent:true}));
+ assert.equal(response.status,201);assert.equal(calls[2][1].uploadId,"session-1");
+});
