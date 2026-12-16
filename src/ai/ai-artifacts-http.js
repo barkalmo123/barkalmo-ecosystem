@@ -10,8 +10,9 @@ export function createAiArtifactsDispatch({client}={}){
   try{
    if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/files"){
     if(request.method==="GET")return reply(200,{data:await client.listFiles({userId,limit:new URLSearchParams(request.search||"").get("limit")||50})});
+    if(request.method==="POST"&&request.pathname==="/api/ai/files/download"){const body=parse(request);if(!body||!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});const file=await client.downloadFile({userId,storagePath:body.storage_path});if(!text(file?.data))return reply(502,{error:{code:"INVALID_FILE_RESPONSE",requestId:request.requestId}});const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>15_000_000)return reply(413,{error:{code:"FILE_DOWNLOAD_LIMIT",requestId:request.requestId}});return new Response(bytes,{status:200,headers:{"content-type":file.content_type||"application/octet-stream","content-disposition":"attachment; filename=\"barkalmo-ai-file\"","cache-control":"no-store","x-content-type-options":"nosniff"}});}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
-    if(request.method==="POST"){
+    if(request.method==="POST"&&request.pathname==="/api/ai/files"){
      if(body.action==="generate"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
       const artifact=generateAiArtifact(body);
@@ -34,6 +35,6 @@ export function createAiArtifactsDispatch({client}={}){
     return reply(200,{data:await client.executePython({userId,code:body.code,input:body.input||{}})});
    }
    return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
-  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
+  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:error?.code==="UNSUPPORTED_ARTIFACT_FORMAT"?400:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
  };
 }
