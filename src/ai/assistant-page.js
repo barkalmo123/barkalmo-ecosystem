@@ -10,9 +10,9 @@ async function uploadChatFiles(token){
  const readBase64=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read the selected file chunk."));reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.readAsDataURL(blob);});
  const sendAction=async body=>{const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({...body,consent:true}),cache:"no-store"});const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Private file transfer failed.");return payload?.data||{};};
  for(const file of files){
-  const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+  const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document","image/jpeg","image/png","image/webp"];
   if(!allowed.includes(file.type)&&!(/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name)))throw new Error(file.name+" is not a supported analysis format.");
-  if(file.size>25*1024*1024)throw new Error(file.name+" exceeds the 25 MB per-file analysis limit.");
+  if(file.size>25*1024*1024)throw new Error(file.name+" exceeds the 25 MB per-file analysis limit.");\n  if(file.type.startsWith("image/")&&file.size>3*1024*1024)throw new Error(file.name+" exceeds the 3 MB visual analysis limit.");
   const session=await sendAction({action:"create-upload-session",filename:file.name,mime_type:file.type||"application/octet-stream",size_bytes:file.size});
   if(!session.upload_id||!session.chunk_size||!session.total_chunks)throw new Error("The private upload session could not be created.");
   try{
