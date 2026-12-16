@@ -224,6 +224,7 @@ function renderCanvas(workspace){
    <label>Font family<select id="design-font"><option>Arial</option><option>Georgia</option><option>Verdana</option><option>Trebuchet MS</option><option>Courier New</option></select></label>
    <div class="design-control-grid"><label>Alignment<select id="design-align"><option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option></select></label><label>Weight<select id="design-weight"><option value="400">Regular</option><option value="600" selected>Semibold</option><option value="700">Bold</option></select></label></div>
    <label>Selected layer opacity<input id="design-opacity" type="range" min="10" max="100" value="100"></label>
+   <label>Selected layer rotation<input id="design-rotation" type="range" min="-180" max="180" step="1" value="0"></label>
    <button id="design-add-text" class="studio-primary">Add text</button>
    <div class="design-control-grid"><button id="design-add-rect" class="studio-secondary">Rectangle</button><button id="design-add-circle" class="studio-secondary">Circle</button><button id="design-add-triangle" class="studio-secondary">Triangle</button><button id="design-add-star" class="studio-secondary">Star</button><button id="design-add-line" class="studio-secondary">Line</button><button id="design-add-image" class="studio-secondary">Add image</button></div>
    <input id="design-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
@@ -255,7 +256,7 @@ function renderCanvas(workspace){
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle=design.background;ctx.fillRect(0,0,canvas.width,canvas.height);
   for(const layer of design.layers){
    if(layer.visible===false)continue;
-   ctx.save();ctx.globalAlpha=layer.opacity??1;ctx.fillStyle=layer.color||"#172b4d";ctx.strokeStyle=layer.color||"#172b4d";ctx.lineWidth=layer.strokeWidth||5;
+   ctx.save();const layerBounds=bounds(layer),centerX=layerBounds.x+layerBounds.w/2,centerY=layerBounds.y+layerBounds.h/2;ctx.translate(centerX,centerY);ctx.rotate((layer.rotation||0)*Math.PI/180);ctx.translate(-centerX,-centerY);ctx.globalAlpha=layer.opacity??1;ctx.fillStyle=layer.color||"#172b4d";ctx.strokeStyle=layer.color||"#172b4d";ctx.lineWidth=layer.strokeWidth||5;
    if(layer.type==="text"){ctx.font=(layer.fontWeight||"600")+" "+layer.fontSize+"px "+layer.fontFamily;ctx.textAlign=layer.align||"left";ctx.textBaseline="top";String(layer.text||"").split("\n").forEach((line,i)=>ctx.fillText(line,layer.x,layer.y+i*layer.fontSize*1.2));}
    if(layer.type==="rect"){ctx.fillRect(layer.x,layer.y,layer.width,layer.height);if(layer.outline){ctx.strokeRect(layer.x,layer.y,layer.width,layer.height);}}
    if(layer.type==="circle"){ctx.beginPath();ctx.arc(layer.x,layer.y,layer.radius,0,Math.PI*2);ctx.fill();}
@@ -271,7 +272,7 @@ function renderCanvas(workspace){
  const renderLayers=()=>{const box=workspace.querySelector("#design-layer-list");box.innerHTML=design.layers.map(l=>'<div class="design-layer-row"><button class="design-layer '+(l.id===design.selected?'selected':'')+'" data-layer="'+escapeHtml(l.id)+'">'+l.type.toUpperCase()+' · '+escapeHtml(l.name||l.text||l.id)+'</button><button type="button" class="design-layer-state" data-layer-action="visibility" data-layer="'+escapeHtml(l.id)+'">'+(l.visible===false?'Show':'Hide')+'</button><button type="button" class="design-layer-state" data-layer-action="lock" data-layer="'+escapeHtml(l.id)+'">'+(l.locked?'Unlock':'Lock')+'</button></div>').reverse().join("")||'<span class="studio-note">No layers yet.</span>';};
  const add=(layer)=>{layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;record();sync();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
- const selectedText=()=>{const l=selected();if(!l)return;workspace.querySelector("#design-color").value=l.color||"#172b4d";workspace.querySelector("#design-opacity").value=Math.round((l.opacity??1)*100);if(l.type==="text"){workspace.querySelector("#design-text").value=l.text;workspace.querySelector("#design-font-size").value=l.fontSize;workspace.querySelector("#design-font").value=l.fontFamily;workspace.querySelector("#design-align").value=l.align||"left";workspace.querySelector("#design-weight").value=l.fontWeight||"600";}};
+ const selectedText=()=>{const l=selected();if(!l)return;workspace.querySelector("#design-color").value=l.color||"#172b4d";workspace.querySelector("#design-opacity").value=Math.round((l.opacity??1)*100);workspace.querySelector("#design-rotation").value=Math.max(-180,Math.min(180,l.rotation||0));if(l.type==="text"){workspace.querySelector("#design-text").value=l.text;workspace.querySelector("#design-font-size").value=l.fontSize;workspace.querySelector("#design-font").value=l.fontFamily;workspace.querySelector("#design-align").value=l.align||"left";workspace.querySelector("#design-weight").value=l.fontWeight||"600";}};
  workspace.querySelector("#design-apply-template").onclick=()=>{
   const choice=workspace.querySelector("#design-template").value;if(!choice)return alert("Choose a starter template.");
   const templates={
@@ -315,7 +316,7 @@ function renderCanvas(workspace){
    else if(l.type==="triangle"||l.type==="star"){const pts=l.type==="triangle"?[[l.x+l.width/2,l.y],[l.x+l.width,l.y+l.height],[l.x,l.y+l.height]]:Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?l.height*.22:l.height*.48;return[l.x+l.width/2+Math.cos(a)*r,l.y+l.height/2+Math.sin(a)*r]});shape='<polygon points="'+pts.map(p=>p.join(",")).join(" ")+'" fill="'+esc(l.color)+'"/>';}
    else if(l.type==="line")shape='<line x1="'+l.x+'" y1="'+l.y+'" x2="'+l.x2+'" y2="'+l.y2+'" stroke="'+esc(l.color)+'" stroke-width="'+(l.strokeWidth||5)+'"/>';
    else if(l.type==="image")shape='<image href="'+esc(l.src)+'" x="'+l.x+'" y="'+l.y+'" width="'+l.width+'" height="'+l.height+'" preserveAspectRatio="none"/>';
-   return shape?'<g opacity="'+opacity+'">'+shape+'</g>':"";
+   const box=bounds(l),cx=box.x+box.w/2,cy=box.y+box.h/2,rotation=Number(l.rotation)||0;return shape?'<g opacity="'+opacity+'" transform="rotate('+rotation+' '+cx+' '+cy+')">'+shape+'</g>':"";
   }).join("");
   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+design.width+'" height="'+design.height+'" viewBox="0 0 '+design.width+' '+design.height+'"><rect width="100%" height="100%" fill="'+design.background+'"/>'+elements+'</svg>';
   download(new Blob([svg],{type:"image/svg+xml"}),"barkalmo-design.svg");
@@ -332,6 +333,7 @@ function renderCanvas(workspace){
  workspace.querySelector("#design-align").onchange=e=>{const l=selected();if(l?.type==="text"){l.align=e.target.value;record();draw();}};
  workspace.querySelector("#design-weight").onchange=e=>{const l=selected();if(l?.type==="text"){l.fontWeight=e.target.value;record();draw();}};
  workspace.querySelector("#design-opacity").oninput=e=>{const l=selected();if(l){l.opacity=Number(e.target.value)/100;draw();}};workspace.querySelector("#design-opacity").onchange=()=>record();
+ workspace.querySelector("#design-rotation").oninput=e=>{const l=selected();if(l){l.rotation=Number(e.target.value);draw();}};workspace.querySelector("#design-rotation").onchange=()=>record();
  workspace.querySelector("#design-text").onchange=e=>{const l=selected();if(l?.type==="text"){l.text=e.target.value;record();draw();renderLayers();}};
  record();sync();
 }
