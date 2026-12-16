@@ -21,6 +21,7 @@ const attrNumber=(node,name,fallback)=>{const raw=node.getAttribute(name);if(raw
 const colour=(node)=>{const fill=node.getAttribute("fill"),stroke=node.getAttribute("stroke"),candidate=fill&&fill!=="none"?fill:stroke&&stroke!=="none"?stroke:"#172b4d";return /^#[0-9a-f]{6}$/i.test(candidate)?candidate:"#172b4d";};
 export function parseSvgDesign(source,Parser=globalThis.DOMParser,canvas={width:1200,height:800}){
  if(typeof source!=="string"||source.length>1024*1024)throw new TypeError("SVG file must be smaller than 1 MB.");
+ if(/<!\\s*(?:DOCTYPE|ENTITY)/i.test(source))throw new TypeError("SVG document type declarations and entities are not accepted.");
  if(typeof Parser!=="function")throw new TypeError("This browser does not support secure SVG import.");
  const doc=new Parser().parseFromString(source,"image/svg+xml"),root=doc.documentElement;
  if(!root||root.localName!=="svg"||doc.querySelector("parsererror"))throw new TypeError("The file is not valid SVG XML.");
