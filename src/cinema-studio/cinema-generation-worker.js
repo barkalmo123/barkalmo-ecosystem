@@ -166,7 +166,7 @@ export function createCinemaGenerationWorker({pool,provider,imageProvider=null,r
   const pending=await pool.query(`select j.project_id,j.owner_id,j.metadata->>'batchKey' as batch_key
    from public.cinema_generation_jobs j
    join public.cinema_projects p on p.id=j.project_id and p.owner_id=j.owner_id
-   where j.status='succeeded' and nullif(j.metadata->>'batchKey','') is not null and p.production_type not in ('image','poster')
+   where nullif(j.metadata->>'batchKey','') is not null and p.production_type not in ('image','poster')
    group by j.project_id,j.owner_id,j.metadata->>'batchKey'
    having bool_and(j.status='succeeded')
     and not exists(select 1 from public.cinema_assets a where a.project_id=j.project_id and a.owner_id=j.owner_id and a.metadata->>'batchKey'=j.metadata->>'batchKey' and a.metadata->>'isFinal'='true')`);
