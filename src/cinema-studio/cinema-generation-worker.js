@@ -158,5 +158,22 @@ export function createCinemaGenerationWorker({pool,provider,imageProvider=null,r
    }catch(e){await c.query("rollback").catch(()=>{});throw e}finally{c.release?.()}
   }catch(error){await settleFailure(job,error);return "failed";}
  }
- return Object.freeze({async runOnce(){const jobs=await claim();const results=[];for(const job of jobs)results.push(await runJob(job));return {claimed:jobs.length,results};}});
+ return Object.freeze({async runOnce(){
+  const jobs=await claim(),results=[];
+  for(const job of jobs)results.push(await runJob(job));
+  // Recover completed scene batches whose FFmpeg assembly previously failed.
+  // Scene jobs remain succeeded; retry assembly without re-running paid generation.
+  const pending=await pool.query(`select j.project_id,j.owner_id,j.metadata->>'batchKey' as batch_key
+   from public.cinema_generation_jobs j
+   where j.status='succeeded' and nullif(j.metadata->>'batchKey','') is not null
+   group by j.project_id,j.owner_id,j.metadata->>'batchKey'
+   having bool_and(j.status='succeeded')
+    and not exists(select 1 from public.cinema_assets a where a.project_id=j.project_id and a.owner_id=j.owner_id and a.metadata->>'batchKey'=j.metadata->>'batchKey' and a.metadata->>'isFinal'='true')`);
+  const assemblies=[];
+  for(const batch of pending.rows){
+   try{assemblies.push({projectId:batch.project_id,batchKey:batch.batch_key,status:await assembleBatch({projectId:batch.project_id,ownerId:batch.owner_id,batchKey:batch.batch_key})?"ready":"waiting"});}
+   catch(error){assemblies.push({projectId:batch.project_id,batchKey:batch.batch_key,status:"retry_pending",code:typeof error?.code==="string"?error.code:"ASSEMBLY_FAILED"});}
+  }
+  return {claimed:jobs.length,results,assemblies};
+ }});
 }
