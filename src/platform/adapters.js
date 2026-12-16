@@ -23,6 +23,9 @@ import {createEcosystemHelpResponder} from "../ai/ecosystem-help-responder.js";
 import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createAiArtifactsDispatch} from "../ai/ai-artifacts-http.js";
+import {createPostgresAiBillingRepositories} from "../ai/postgres-ai-billing-repositories.js";
+import {createEffectiveEntitlementService} from "../billing/effective-entitlements.js";
+import {createUsageMeteringService} from "../billing/usage-metering.js";
 import {createCodeStudioRuntimeDispatch} from "../code-studio/runtime-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 import {createCareersCvService} from "../careers/careers-cv-service.js";
@@ -112,7 +115,34 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder()});
  const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
- const aiArtifacts=createAiArtifactsDispatch({client:sharedAiClient});
+ let aiArtifacts;
+ let aiProjectMetering=null,resolveAiProjectLimits=null;
+ if(typeof env.BARKALMO_AI_PLAN_CATALOGUE_JSON==="string"&&env.BARKALMO_AI_PLAN_CATALOGUE_JSON.trim()){
+  try{
+   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
+   if(!catalogue||!Array.isArray(catalogue.plans))throw new Error("Invalid AI plan catalogue.");
+   const byId=new Map(catalogue.plans.map(plan=>[plan.id,plan]));
+   const planResolver={
+    async resolve({planId}){const plan=byId.get(planId);return plan?{id:plan.id,products:plan.products||{}}:null;},
+    async resolveFree(){const plan=byId.get("free");return plan?{id:plan.id,products:plan.products||{}}:null;}
+   };
+   const repositories=createPostgresAiBillingRepositories({pool});
+   const effective=createEffectiveEntitlementService({subscriptionRepository:repositories.subscriptionRepository,planResolver,usageResolver:repositories.usageResolver});
+   aiProjectMetering=createUsageMeteringService({entitlementRepository:effective,reservationRepository:repositories.reservationRepository});
+   resolveAiProjectLimits=async({userId,requestedFiles,idempotencyKey})=>{
+    const effectivePlan=await effective.getEffectivePlan({accountId:userId,productId:"barkalmo-ai"});
+    const product=effectivePlan.plan.products?.["barkalmo-ai"];
+    const quotas=product?.quotas||{};
+    const limits={maxFiles:quotas["ai.project.files"],maxInputBytes:quotas["ai.project.source_bytes"],maxOutputBytes:quotas["ai.project.archive_bytes"]};
+    if(!product?.features?.includes("ai.project.generate")||!Number.isSafeInteger(limits.maxFiles)||!Number.isSafeInteger(limits.maxInputBytes)||!Number.isSafeInteger(limits.maxOutputBytes))return {allowed:false,reason:"AI_PROJECT_ENTITLEMENTS_INCOMPLETE"};
+    if(requestedFiles>limits.maxFiles)return {allowed:false,reason:"AI_PROJECT_FILE_QUOTA_EXCEEDED",limit:limits.maxFiles,remaining:limits.maxFiles};
+    const reservation=await aiProjectMetering.reserve({accountId:userId,productId:"barkalmo-ai",feature:"ai.project.generate",units:1,idempotencyKey});
+    return reservation.allowed?{allowed:true,reservationId:reservation.reservationId,limits}:{allowed:false,reason:reservation.reason,limit:reservation.limit,remaining:reservation.remaining};
+   };
+   console.info("Barkalmo AI plan metering initialized",{configured:true});
+  }catch(error){console.warn("Barkalmo AI plan metering disabled",{code:"AI_BILLING_CONFIGURATION_INVALID"});}
+ }else console.warn("Barkalmo AI plan metering disabled",{code:"AI_PLAN_CATALOGUE_NOT_CONFIGURED"});
+ aiArtifacts=createAiArtifactsDispatch({client:sharedAiClient,resolveProjectLimits:resolveAiProjectLimits,metering:aiProjectMetering});
  const codeStudioRuntime=createCodeStudioRuntimeDispatch({env,fetchImpl});
  const cinemaProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_MODEL_ID||env.BARKALMO_CINEMA_FAL_MODEL_ID||"fal-ai/wan/v2.7/text-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_PROMPT_FIELD,duration:env.BARKALMO_CINEMA_FAL_DURATION_FIELD,aspectRatio:env.BARKALMO_CINEMA_FAL_ASPECT_RATIO_FIELD,referenceImage:env.BARKALMO_CINEMA_FAL_REFERENCE_IMAGE_FIELD,resolution:env.BARKALMO_CINEMA_FAL_RESOLUTION_FIELD,audio:env.BARKALMO_CINEMA_FAL_AUDIO_URL_FIELD,generateAudio:env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD,safetyChecker:env.BARKALMO_CINEMA_FAL_SAFETY_FIELD||"enable_safety_checker"}});
  const cinemaReferenceVideoProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_MODEL_ID||"fal-ai/wan/v2.7/reference-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_PROMPT_FIELD||"prompt",duration:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_DURATION_FIELD||"duration",aspectRatio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_ASPECT_RATIO_FIELD||"aspect_ratio",referenceImage:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_IMAGE_FIELD||"reference_image_urls",resolution:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_RESOLUTION_FIELD||"resolution",audio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_AUDIO_URL_FIELD||null,generateAudio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_GENERATE_AUDIO_FIELD||env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD||null,safetyChecker:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_SAFETY_FIELD||"enable_safety_checker"}});
