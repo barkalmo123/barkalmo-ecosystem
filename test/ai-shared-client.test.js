@@ -52,3 +52,17 @@ test("shared AI client forwards private file and Python requests with signed eco
  for(const call of calls){assert.equal(call.options.headers["x-barkalmo-app"],"ecosystem");assert.ok(call.options.headers["x-barkalmo-context"].split(".").length===2);assert.equal(call.options.headers.authorization,"Bearer app-key");}
  assert.equal(JSON.parse(calls[2].options.body).code,"print(1+1)");
 });
+
+test("shared AI project generator uses a trusted generator instruction and signed account context",async()=>{
+ let request;
+ const client=createSharedAiClient({env,clock:()=>1760000000000,fetchImpl:async(url,options)=>{request={url,options};return new Response(JSON.stringify({text:'{"files":{"index.html":"<main>Ready</main>"}}',provider:"groq",model:"test-model"}),{status:200,headers:{"content-type":"application/json"}});}});
+ const result=await client.generateProject({userId:"account-9",prompt:"Build a task tracker",projectType:"web-application",maxFiles:12});
+ assert.equal(request.url,"https://ai.barkalmo.co.ke/v1/chat");
+ const body=JSON.parse(request.options.body);
+ assert.match(body.messages[0].content,/senior full-stack project generator/);
+ assert.match(body.messages[0].content,/12 files/);
+ assert.match(body.messages[1].content,/Build a task tracker/);
+ assert.equal(body.max_tokens,6000);
+ assert.equal(result.provider,"groq");
+ assert.ok(request.options.headers["x-barkalmo-context"]);
+});
