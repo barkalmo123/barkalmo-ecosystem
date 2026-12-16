@@ -3,7 +3,7 @@ import {createAiProjectArchive} from "./ai-project-archive.js";
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const parse=request=>{try{return JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return null;}};
-export function createAiArtifactsDispatch({client,resolveProjectLimits}={}){
+export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}={}){
  if(!client||typeof client.uploadFile!=="function"||typeof client.executePython!=="function")throw new TypeError("Shared Barkalmo AI artifact client is required.");
  return async function dispatch(route,request){
   const userId=request.identity?.subject;
@@ -19,8 +19,15 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits}={}){
       if(typeof resolveProjectLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",message:"Project generation is paused until trusted subscription entitlements are connected.",requestId:request.requestId}});
       const entitlement=await resolveProjectLimits({userId,projectType:body.project_type||"web-application",requestedFiles:Object.keys(body.files||{}).length});
       if(!entitlement||entitlement.allowed!==true)return reply(403,{error:{code:entitlement?.reason||"AI_PROJECT_QUOTA_EXCEEDED",message:"Your current Barkalmo AI plan does not allow this project generation or its requested size.",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
-      const archive=createAiProjectArchive({name:body.name,projectType:body.project_type||"web-application",files:body.files,limits:entitlement.limits||{}});
-      const stored=await client.uploadFile({userId,filename:archive.filename,mimeType:archive.mimeType,data:archive.data});
+      let archive,stored;
+      try{
+       archive=createAiProjectArchive({name:body.name,projectType:body.project_type||"web-application",files:body.files,limits:entitlement.limits||{}});
+       stored=await client.uploadFile({userId,filename:archive.filename,mimeType:archive.mimeType,data:archive.data});
+       if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:stored.file_id||stored.storage_path||archive.filename});
+      }catch(error){
+       if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"project_generation_failed"});}catch{}}
+       throw error;
+      }
       const previewSource=typeof body.files?.["index.html"]==="string"?body.files["index.html"]:null;
       return reply(201,{data:{...stored,filename:archive.filename,mime_type:archive.mimeType,size_bytes:archive.sizeBytes,source_bytes:archive.sourceBytes,file_count:archive.fileCount,project_manifest:archive.manifest,preview:{available:Boolean(previewSource),entry_point:"index.html",rendering:"sandboxed-iframe-srcdoc",html:previewSource&&previewSource.length<=1_000_000?previewSource:null,requires_sandbox:"allow-scripts"}}});
      }
