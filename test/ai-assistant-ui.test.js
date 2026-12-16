@@ -51,6 +51,7 @@ test("file sharing is part of the existing chat composer and sends private file 
   assert.match(script,/attachments\}\)/);
   assert.match(script,/storage_path:path/);
   assert.match(script,/100\*1024\*1024/);
+  assert.match(script,/25\*1024\*1024/);
   assert.match(script,/create-upload-session/);
   assert.match(script,/upload-chunk/);
 });
