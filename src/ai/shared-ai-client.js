@@ -60,7 +60,7 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
   let response;
-  try{response=await fetchImpl(endpoint.toString().replace(/\\/+$/, "")+path,{method,headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(60000)});}catch{throw safeError();}
+  try{response=await fetchImpl(endpoint.origin+path,{method,headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(60000)});}catch{throw safeError();}
   const data=await response.json().catch(()=>null);
   if(!response.ok){const error=Object.assign(new Error("Barkalmo AI file or execution request failed."),{code:data?.code||"AI_UNAVAILABLE"});throw error;}
   return data?.data;
