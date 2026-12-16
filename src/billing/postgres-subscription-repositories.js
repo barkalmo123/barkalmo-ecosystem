@@ -1,0 +1,89 @@
+import { randomUUID, createHash } from "node:crypto";
+
+const required = (v, name) => { if (typeof v !== "string" || !v.trim()) throw new TypeError(name + " is required."); return v; };
+const date = v => v instanceof Date ? v.toISOString() : new Date(v).toISOString();
+const mapSubscription = r => r && ({
+ id:r.subscription_id, accountId:r.account_id, planId:r.plan_id, interval:r.billing_interval,
+ status:r.status, currentPeriodStart:date(r.current_period_start), currentPeriodEnd:date(r.current_period_end),
+ graceEndsAt:r.grace_ends_at ? date(r.grace_ends_at) : null, cancelAtPeriodEnd:r.cancel_at_period_end,
+ cancelledAt:r.cancelled_at ? date(r.cancelled_at) : null, paymentReference:r.payment_reference,
+ pendingChange:r.pending_change, version:r.version, createdAt:date(r.created_at), updatedAt:date(r.updated_at)
+});
+
+export function createPostgresSubscriptionRepositories({pool}={}) {
+ if(!pool || typeof pool.query!=="function" || typeof pool.connect!=="function") throw new TypeError("PostgreSQL pool is required.");
+ const subscriptionRepository=Object.freeze({
+  async create({subscription,idempotencyKey}) {
+   required(subscription?.accountId,"accountId"); required(idempotencyKey,"idempotencyKey");
+   const id=subscription.id || randomUUID();
+   const q=await pool.query(`insert into ai_billing_private.account_subscriptions
+    (subscription_id,account_id,plan_id,billing_interval,status,current_period_start,current_period_end,
+     grace_ends_at,cancel_at_period_end,cancelled_at,payment_reference,pending_change,version,idempotency_key)
+    values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+    on conflict(account_id,idempotency_key) where idempotency_key is not null do update set updated_at=ai_billing_private.account_subscriptions.updated_at
+    returning *`,[id,subscription.accountId,subscription.planId,subscription.interval,subscription.status,
+      subscription.currentPeriodStart,subscription.currentPeriodEnd,subscription.graceEndsAt,
+      Boolean(subscription.cancelAtPeriodEnd),subscription.cancelledAt,subscription.paymentReference,
+      subscription.pendingChange||null,subscription.version||1,idempotencyKey]);
+   const saved=q.rows[0];
+   if(saved.plan_id!==subscription.planId||saved.billing_interval!==subscription.interval) {
+    const error=new Error("Subscription idempotency key was reused with different plan details.");error.code="SUBSCRIPTION_IDEMPOTENCY_CONFLICT";throw error;
+   }
+   return mapSubscription(saved);
+  },
+  async getForAccount({accountId,subscriptionId}) {
+   const q=await pool.query("select * from ai_billing_private.account_subscriptions where account_id=$1::uuid and subscription_id=$2::uuid",[required(accountId,"accountId"),required(subscriptionId,"subscriptionId")]);
+   return mapSubscription(q.rows[0]);
+  },
+  async updateForAccount({accountId,subscriptionId,expectedVersion,patch}) {
+   const fields={status:"status",paymentReference:"payment_reference",currentPeriodStart:"current_period_start",currentPeriodEnd:"current_period_end",graceEndsAt:"grace_ends_at",cancelAtPeriodEnd:"cancel_at_period_end",cancelledAt:"cancelled_at",pendingChange:"pending_change"};
+   const sets=[],values=[required(accountId,"accountId"),required(subscriptionId,"subscriptionId"),expectedVersion];
+   for(const [key,value] of Object.entries(patch||{})){if(!fields[key] || value===undefined)continue;values.push(value);sets.push(fields[key]+"=$"+values.length+(key==="pendingChange"?"::jsonb":""));}
+   if(!sets.length)return this.getForAccount({accountId,subscriptionId});
+   sets.push("version=version+1","updated_at=now()");
+   const q=await pool.query("update ai_billing_private.account_subscriptions set "+sets.join(",")+" where account_id=$1::uuid and subscription_id=$2::uuid and version=$3 returning *",values);
+   return mapSubscription(q.rows[0]);
+  },
+  async listForAccount({accountId,limit=20}) {
+   const q=await pool.query("select * from ai_billing_private.account_subscriptions where account_id=$1::uuid order by updated_at desc limit $2",[required(accountId,"accountId"),limit]);
+   return q.rows.map(mapSubscription);
+  }
+ });
+ const checkoutRepository=Object.freeze({
+  async getByReference({reference}) {
+   const q=await pool.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1",[required(reference,"reference")]);
+   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:r.amount_minor,currency:r.currency,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status};
+  },
+  async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency}) {
+   const q=await pool.query(`insert into ai_billing_private.subscription_checkouts
+    (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status)
+    values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing')
+    on conflict(provider_reference) do nothing returning provider_reference`,
+    [reference,accountId,subscriptionId,planId,interval,amountMinor,currency]);
+   if(q.rowCount===1)return {reserved:true};
+   const prior=await this.getByReference({reference});
+   if(!prior || prior.accountId!==accountId || prior.subscriptionId!==subscriptionId || prior.planId!==planId || prior.interval!==interval || prior.amountMinor!==amountMinor || prior.currency!==currency) {
+    const error=new Error("Payment reference is already reserved for a different checkout.");error.code="PAYMENT_REFERENCE_CONFLICT";throw error;
+   }
+   return {reserved:false,prior};
+  },
+  async recordInitialized(data) {
+   const q=await pool.query(`update ai_billing_private.subscription_checkouts set authorization_url=$2,access_code=$3,status='initialized',updated_at=now()
+    where provider_reference=$1 and account_id=$4::uuid and subscription_id=$5::uuid and status in ('initializing','initialized') returning provider_reference`,
+    [data.reference,data.authorizationUrl,data.accessCode,data.accountId,data.subscriptionId]);
+   if(q.rowCount!==1)throw new Error("Checkout reservation could not be finalized.");
+  },
+  async recordVerified({reference,paidAt,providerTransactionId}) {
+   await pool.query("update ai_billing_private.subscription_checkouts set status='paid',paid_at=$2,provider_transaction_id=$3,updated_at=now() where provider_reference=$1 and status<>'paid'",[reference,paidAt,providerTransactionId||null]);
+  }
+ });
+ const inbox=Object.freeze({
+  async insertIfAbsent({scope,provider,eventId,event,receivedAt}) {
+   const q=await pool.query("insert into ai_billing_private.webhook_inbox(scope,provider,event_id,event_payload,received_at,status) values($1,$2,$3,$4::jsonb,$5,'received') on conflict(scope,provider,event_id) do nothing returning event_id",[scope,provider,eventId,JSON.stringify(event),receivedAt]);
+   return {inserted:q.rowCount===1};
+  },
+  async markProcessed({scope,provider,eventId,processedAt}) {await pool.query("update ai_billing_private.webhook_inbox set status='processed',processed_at=$4 where scope=$1 and provider=$2 and event_id=$3",[scope,provider,eventId,processedAt]);},
+  async markFailed({scope,provider,eventId,failedAt,reasonCode}) {await pool.query("update ai_billing_private.webhook_inbox set status='failed',failed_at=$4,failure_code=$5,attempts=attempts+1 where scope=$1 and provider=$2 and event_id=$3",[scope,provider,eventId,failedAt,reasonCode]);}
+ });
+ return Object.freeze({subscriptionRepository,checkoutRepository,inbox});
+}

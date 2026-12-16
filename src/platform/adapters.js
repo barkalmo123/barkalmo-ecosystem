@@ -22,6 +22,11 @@ import {createAiChatDispatch} from "../ai/ai-chat-http.js";
 import {createEcosystemHelpResponder} from "../ai/ecosystem-help-responder.js";
 import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
+import {createAiArtifactsDispatch} from "../ai/ai-artifacts-http.js";
+import {createAiSubscriptionDispatch} from "../billing/ai-subscription-dispatch.js";
+import {createPostgresAiBillingRepositories} from "../ai/postgres-ai-billing-repositories.js";
+import {createEffectiveEntitlementService} from "../billing/effective-entitlements.js";
+import {createUsageMeteringService} from "../billing/usage-metering.js";
 import {createCodeStudioRuntimeDispatch} from "../code-studio/runtime-http.js";
 import {createCentralCareersDispatcher} from "../careers/central-careers-adapter.js";
 import {createCareersCvService} from "../careers/careers-cv-service.js";
@@ -108,9 +113,48 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
  console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
- const aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder()});
+ let aiChat;
  const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
+ let aiArtifacts;
+ let aiProjectMetering=null,resolveAiProjectLimits=null,resolveAiFeatureLimits=null;
+ if(typeof env.BARKALMO_AI_PLAN_CATALOGUE_JSON==="string"&&env.BARKALMO_AI_PLAN_CATALOGUE_JSON.trim()){
+  try{
+   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
+   if(!catalogue||!Array.isArray(catalogue.plans))throw new Error("Invalid AI plan catalogue.");
+   const byId=new Map(catalogue.plans.map(plan=>[plan.id,plan]));
+   const planResolver={
+    async resolve({planId}){const plan=byId.get(planId);return plan?{id:plan.id,products:plan.products||{}}:null;},
+    async resolveFree(){const plan=byId.get("free");return plan?{id:plan.id,products:plan.products||{}}:null;}
+   };
+   const repositories=createPostgresAiBillingRepositories({pool});
+   const effective=createEffectiveEntitlementService({subscriptionRepository:repositories.subscriptionRepository,planResolver,usageResolver:repositories.usageResolver});
+   aiProjectMetering=createUsageMeteringService({entitlementRepository:effective,reservationRepository:repositories.reservationRepository});
+   resolveAiProjectLimits=async({userId,requestedFiles,idempotencyKey,reserve=true})=>{
+    const effectivePlan=await effective.getEffectivePlan({accountId:userId,productId:"barkalmo-ai"});
+    const product=effectivePlan.plan.products?.["barkalmo-ai"];
+    const quotas=product?.quotas||{};
+    const limits={maxFiles:quotas["ai.project.files"],maxInputBytes:quotas["ai.project.source_bytes"],maxOutputBytes:quotas["ai.project.archive_bytes"]};
+    if(!product?.features?.includes("ai.project.generate")||!Number.isSafeInteger(limits.maxFiles)||!Number.isSafeInteger(limits.maxInputBytes)||!Number.isSafeInteger(limits.maxOutputBytes))return {allowed:false,reason:"AI_PROJECT_ENTITLEMENTS_INCOMPLETE"};
+    if(requestedFiles>limits.maxFiles)return {allowed:false,reason:"AI_PROJECT_FILE_QUOTA_EXCEEDED",limit:limits.maxFiles,remaining:limits.maxFiles};
+    if(reserve===false)return {allowed:true,limits};
+    const reservation=await aiProjectMetering.reserve({accountId:userId,productId:"barkalmo-ai",feature:"ai.project.generate",units:1,idempotencyKey});
+    return reservation.allowed?{allowed:true,reservationId:reservation.reservationId,limits}:{allowed:false,reason:reservation.reason,limit:reservation.limit,remaining:reservation.remaining};
+   };
+   resolveAiFeatureLimits=async({userId,feature,idempotencyKey,units=1})=>{
+    if(typeof userId!=="string"||!userId.trim()||typeof feature!=="string"||!feature.trim())return {allowed:false,reason:"INVALID_AI_ENTITLEMENT_REQUEST"};
+    const effectivePlan=await effective.getEffectivePlan({accountId:userId,productId:"barkalmo-ai"});
+    const product=effectivePlan.plan.products?.["barkalmo-ai"];
+    if(!product||!Array.isArray(product.features)||!product.features.includes(feature))return {allowed:false,reason:"AI_FEATURE_NOT_INCLUDED"};
+    const reservation=await aiProjectMetering.reserve({accountId:userId,productId:"barkalmo-ai",feature,units,idempotencyKey});
+    return reservation.allowed?{allowed:true,reservationId:reservation.reservationId,planId:effectivePlan.plan.id}:{allowed:false,reason:reservation.reason,limit:reservation.limit,remaining:reservation.remaining,planId:effectivePlan.plan.id};
+   };
+   console.info("Barkalmo AI plan metering initialized",{configured:true});
+  }catch(error){console.warn("Barkalmo AI plan metering disabled",{code:"AI_BILLING_CONFIGURATION_INVALID"});}
+ }else console.warn("Barkalmo AI plan metering disabled",{code:"AI_PLAN_CATALOGUE_NOT_CONFIGURED"});
+ aiArtifacts=createAiArtifactsDispatch({client:sharedAiClient,resolveProjectLimits:resolveAiProjectLimits,resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
+ aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
+ const aiSubscriptions=createAiSubscriptionDispatch({pool,env,fetchImpl});
  const codeStudioRuntime=createCodeStudioRuntimeDispatch({env,fetchImpl});
  const cinemaProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_MODEL_ID||env.BARKALMO_CINEMA_FAL_MODEL_ID||"fal-ai/wan/v2.7/text-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_PROMPT_FIELD,duration:env.BARKALMO_CINEMA_FAL_DURATION_FIELD,aspectRatio:env.BARKALMO_CINEMA_FAL_ASPECT_RATIO_FIELD,referenceImage:env.BARKALMO_CINEMA_FAL_REFERENCE_IMAGE_FIELD,resolution:env.BARKALMO_CINEMA_FAL_RESOLUTION_FIELD,audio:env.BARKALMO_CINEMA_FAL_AUDIO_URL_FIELD,generateAudio:env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD,safetyChecker:env.BARKALMO_CINEMA_FAL_SAFETY_FIELD||"enable_safety_checker"}});
  const cinemaReferenceVideoProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_MODEL_ID||"fal-ai/wan/v2.7/reference-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_PROMPT_FIELD||"prompt",duration:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_DURATION_FIELD||"duration",aspectRatio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_ASPECT_RATIO_FIELD||"aspect_ratio",referenceImage:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_IMAGE_FIELD||"reference_image_urls",resolution:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_RESOLUTION_FIELD||"resolution",audio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_AUDIO_URL_FIELD||null,generateAudio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_GENERATE_AUDIO_FIELD||env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD||null,safetyChecker:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_SAFETY_FIELD||"enable_safety_checker"}});
@@ -202,5 +246,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,authorize:(route,identity)=>route?.id==="ai-chat"&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,authorize:(route,identity)=>["ai-chat","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }

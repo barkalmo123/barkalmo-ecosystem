@@ -25,7 +25,7 @@ test("starts a pending subscription and delegates checkout without activating it
   const {service,rows}=setup();
   const result=await service.start({accountId:"acct_1",planId:"starter",interval:"month",idempotencyKey:"start-1"});
   assert.equal(result.subscription.status,"pending");
-  assert.equal(rows.get("sub_start-1").status,"pending");
+  assert.equal(rows.get(result.subscription.id).status,"pending");
   assert.equal(result.checkout.provider,"adapter");
 });
 test("activates only through the verified-payment adapter boundary",async()=>{

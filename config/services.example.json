@@ -228,6 +228,16 @@
       "integrationMode": "server-api",
       "requiresAuthentication": true,
       "featureFlag": "SERVICE_PROFESSIONAL_SERVICES"
+    },
+    {
+      "id": "customer-care",
+      "name": "Customer Care",
+      "category": "business",
+      "description": "Customer enquiries, support cases and customer-care conversations through Barkalmo's shared service queue.",
+      "status": "in-progress",
+      "integrationMode": "server-api",
+      "requiresAuthentication": false,
+      "featureFlag": "SERVICE_CUSTOMER_CARE"
     }
   ]
 }

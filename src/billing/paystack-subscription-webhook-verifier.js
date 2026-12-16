@@ -1,0 +1,29 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const text=v=>typeof v==="string"&&v.length>0;
+export function createPaystackSubscriptionWebhookVerifier({secretKey=process.env.BARKALMO_PAYSTACK_SECRET_KEY}={}) {
+ if(!text(secretKey))throw new TypeError("A Paystack secret key is required.");
+ return Object.freeze({
+  async verify({headers,rawBody}) {
+   const signature=headers?.get?.("x-paystack-signature") || headers?.["x-paystack-signature"];
+   if(!text(signature)||!(rawBody instanceof Uint8Array)||rawBody.byteLength===0)throw new Error("Invalid Paystack webhook signature.");
+   const expected=createHmac("sha512",secretKey).update(rawBody).digest();
+   let supplied;try{supplied=Buffer.from(signature,"hex");}catch{throw new Error("Invalid Paystack webhook signature.");}
+   if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))throw new Error("Invalid Paystack webhook signature.");
+   let payload;try{payload=JSON.parse(Buffer.from(rawBody).toString("utf8"));}catch{throw new Error("Invalid Paystack webhook payload.");}
+   if(payload?.event!=="charge.success" && payload?.event!=="charge.failed")throw new Error("Unsupported Paystack event.");
+   const data=payload.data;
+   if(!data||typeof data.reference!=="string"||!data.reference)throw new Error("Paystack event reference is missing.");
+   const metadata=data.metadata||{};
+   if(metadata.purpose!=="barkalmo_subscription"||typeof metadata.account_id!=="string"||typeof metadata.subscription_id!=="string")throw new Error("Not a Barkalmo AI subscription payment.");
+   const occurredAt=new Date(data.paid_at||data.transaction_date||Date.now());
+   if(!Number.isFinite(occurredAt.getTime()))throw new Error("Invalid Paystack event timestamp.");
+   return Object.freeze({
+    provider:"paystack",eventId:String(data.id||data.reference),type:payload.event==="charge.success"?"subscription.payment_succeeded":"subscription.payment_failed",
+    occurredAt:occurredAt.toISOString(),providerReference:data.reference,subscriptionReference:data.reference,
+    accountId:metadata.account_id,subscriptionId:metadata.subscription_id,planId:metadata.plan_id,interval:metadata.interval,
+    amountMinor:Number.isSafeInteger(data.amount)?data.amount:null,currency:typeof data.currency==="string"?data.currency.toUpperCase():null
+   });
+  }
+ });
+}

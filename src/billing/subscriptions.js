@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 /**
  * Subscription lifecycle domain service. Storage and payment execution are injected.
  * Platform subscriptions are separate from merchant customer-payment flows.
@@ -45,7 +46,7 @@ export function createSubscriptionService({ repository, planResolver, paymentAda
       if (!isRecord(plan) || plan.id !== planId || !isRecord(plan.products)) fail("A trusted, entitlement-compatible plan is required.");
       const now = clock().toISOString();
       const record = {
-        id: "sub_" + idempotencyKey,
+        id: randomUUID(),
         accountId, planId, interval, status: "pending",
         currentPeriodStart: now, currentPeriodEnd: addInterval(now, interval),
         graceEndsAt: null, cancelAtPeriodEnd: false, cancelledAt: null,
@@ -79,6 +80,7 @@ export function createSubscriptionService({ repository, planResolver, paymentAda
       const at = validDate(paidAt, "paidAt");
       const plan = await planResolver.resolve({planId: current.planId, interval: current.interval});
       if (!isRecord(plan) || plan.id !== current.planId || !isRecord(plan.products)) fail("Trusted plan resolution failed.");
+      if (current.paymentReference === providerReference && current.status === "active") return publicSubscription(current);
       const updated = await repository.updateForAccount({
         accountId, subscriptionId, expectedVersion: current.version,
         patch: {
