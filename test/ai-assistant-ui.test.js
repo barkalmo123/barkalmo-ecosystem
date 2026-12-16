@@ -64,3 +64,7 @@ test("Barkalmo AI exposes consent-gated image generation in the existing compose
  assert.match(script,/\/api\/ai\/files/);
  assert.match(script,/Download generated image/);
 });
+
+test("generated project and image downloads use the streaming file endpoint",()=>{
+ assert.match(script,/\/api\/ai\/files\/content\?storage_path=/);
+});
