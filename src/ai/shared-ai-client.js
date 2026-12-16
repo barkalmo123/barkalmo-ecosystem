@@ -158,6 +158,10 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
     throw error;
    }
   },
+  async createUploadSession({userId,filename,mimeType,sizeBytes}={}){return artifactRequest({userId,path:"/v1/files/upload-sessions",method:"POST",body:{filename,mime_type:mimeType,size_bytes:sizeBytes}});},
+  async uploadFileChunk({userId,uploadId,index,data}={}){if(!text(uploadId)||!Number.isSafeInteger(index)||index<0||!text(data)||data.length>11_000_000)throw new TypeError("Upload chunk is invalid.");return artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(uploadId)+"/chunks/"+index,method:"PUT",body:{data}});},
+  async completeUploadSession({userId,uploadId}={}){if(!text(uploadId))throw new TypeError("Upload session is invalid.");return artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(uploadId)+"/complete",method:"POST",body:{}});},
+  async abortUploadSession({userId,uploadId}={}){if(!text(uploadId))throw new TypeError("Upload session is invalid.");return artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(uploadId),method:"DELETE",body:{}});},
   async listFiles({userId,limit=50}={}){const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));return artifactRequest({userId,path:"/v1/files?limit="+safeLimit});},
   async downloadFileStream({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactStreamRequest({userId,path:"/v1/files/content?storage_path="+encodeURIComponent(storagePath)});},
   async downloadFile({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactRequest({userId,path:"/v1/files/download",method:"POST",body:{storage_path:storagePath}});},
