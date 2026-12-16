@@ -58,7 +58,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   });
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
- return async function dispatch(route,request) {
+ const dispatch=async function dispatch(route,request) {
   if(route.id==="ai-subscription-paystack-webhook") {
    if(!webhook)return json(503,{error:{code:unavailable||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"}});
    try { const result=await webhook.receive({provider:"paystack",headers:request.headers,rawBody:request.body});return json(200,{data:result}); }
@@ -99,4 +99,6 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    return json(status,{error:{code:error?.code||"SUBSCRIPTION_OPERATION_FAILED",message:"The subscription operation could not be completed."}});
   }
  };
+ dispatch.retryWebhooks=async ({limit=25}={})=>webhook?webhook.retryFailed({limit}):({claimed:0,processed:0,failed:0,unavailable});
+ return dispatch;
 }
