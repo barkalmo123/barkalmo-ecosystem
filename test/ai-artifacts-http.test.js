@@ -45,3 +45,11 @@ test("image generation requires consent and stores generated image in the signed
  response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain landscape",consent:true}));
  assert.equal(response.status,201);assert.equal(generated.userId,"account-1");assert.equal(uploaded.userId,"account-1");assert.equal(uploaded.mimeType,"image/png");assert.equal(Buffer.from(uploaded.data,"base64").toString(),"png");
 });
+
+test("AI artifact API streams private downloads without base64 JSON buffering",async()=>{
+ let call;
+ const client={uploadFile:async()=>({}),listFiles:async()=>[],downloadFileStream:async args=>(call=args,new Response("ZIPDATA",{status:200,headers:{"content-type":"application/zip","content-disposition":"attachment; filename=project.zip"}})),deleteFile:async()=>({}),executePython:async()=>({})};
+ const dispatch=createAiArtifactsDispatch({client});
+ const response=await dispatch(route("ai-artifacts"),{...request("/api/ai/files/content","GET",{}),search:"storage_path=private%2Faccount-1%2Fproject.zip"});
+ assert.equal(response.status,200);assert.equal(call.userId,"account-1");assert.equal(call.storagePath,"private/account-1/project.zip");assert.equal(response.headers.get("content-type"),"application/zip");assert.equal(await response.text(),"ZIPDATA");
+});
