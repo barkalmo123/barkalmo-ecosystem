@@ -129,13 +129,14 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
    const repositories=createPostgresAiBillingRepositories({pool});
    const effective=createEffectiveEntitlementService({subscriptionRepository:repositories.subscriptionRepository,planResolver,usageResolver:repositories.usageResolver});
    aiProjectMetering=createUsageMeteringService({entitlementRepository:effective,reservationRepository:repositories.reservationRepository});
-   resolveAiProjectLimits=async({userId,requestedFiles,idempotencyKey})=>{
+   resolveAiProjectLimits=async({userId,requestedFiles,idempotencyKey,reserve=true})=>{
     const effectivePlan=await effective.getEffectivePlan({accountId:userId,productId:"barkalmo-ai"});
     const product=effectivePlan.plan.products?.["barkalmo-ai"];
     const quotas=product?.quotas||{};
     const limits={maxFiles:quotas["ai.project.files"],maxInputBytes:quotas["ai.project.source_bytes"],maxOutputBytes:quotas["ai.project.archive_bytes"]};
     if(!product?.features?.includes("ai.project.generate")||!Number.isSafeInteger(limits.maxFiles)||!Number.isSafeInteger(limits.maxInputBytes)||!Number.isSafeInteger(limits.maxOutputBytes))return {allowed:false,reason:"AI_PROJECT_ENTITLEMENTS_INCOMPLETE"};
     if(requestedFiles>limits.maxFiles)return {allowed:false,reason:"AI_PROJECT_FILE_QUOTA_EXCEEDED",limit:limits.maxFiles,remaining:limits.maxFiles};
+    if(reserve===false)return {allowed:true,limits};
     const reservation=await aiProjectMetering.reserve({accountId:userId,productId:"barkalmo-ai",feature:"ai.project.generate",units:1,idempotencyKey});
     return reservation.allowed?{allowed:true,reservationId:reservation.reservationId,limits}:{allowed:false,reason:reservation.reason,limit:reservation.limit,remaining:reservation.remaining};
    };
