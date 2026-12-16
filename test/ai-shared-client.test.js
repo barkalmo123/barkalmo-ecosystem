@@ -81,3 +81,14 @@ test("shared AI client extracts an uploaded text file into the user message cont
  assert.match(payload.messages.at(-1).content,/Quarterly revenue was KES 120,000/);
  assert.match(payload.messages.at(-1).content,/untrusted text extracted/);
 });
+
+test("shared AI client calls authenticated image generation endpoint",async()=>{
+ let call;
+ const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{call={url,options};return new Response(JSON.stringify({data:{provider:"gemini",model:"image-test",mime_type:"image/png",data:Buffer.from("png").toString("base64"),size_bytes:3}}),{status:200,headers:{"content-type":"application/json"}});}});
+ const result=await client.generateImage({userId:"account-3",prompt:"A calm mountain lake at sunrise"});
+ assert.equal(call.url,"https://ai.barkalmo.co.ke/v1/media/image");
+ assert.equal(call.options.headers["x-barkalmo-app"],"ecosystem");
+ assert.equal(JSON.parse(call.options.body).prompt,"A calm mountain lake at sunrise");
+ assert.equal(result.mime_type,"image/png");
+ assert.equal(Buffer.from(result.data,"base64").toString(),"png");
+});
