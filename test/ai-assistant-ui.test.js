@@ -52,3 +52,7 @@ test("file sharing is part of the existing chat composer and sends private file 
   assert.match(script,/storage_path:path/);
   assert.match(script,/5\*1024\*1024/);
 });
+
+test("selected files are not silently ignored in Python or project modes",()=>{
+  assert.match(script,/capability!=="chat"&&selectedFiles\(\)\.length/);
+});
