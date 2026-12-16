@@ -1,0 +1,32 @@
+const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+const text=value=>typeof value==="string"&&value.trim().length>0;
+const parse=request=>{try{return JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return null;}};
+export function createAiArtifactsDispatch({client}={}){
+ if(!client||typeof client.uploadFile!=="function"||typeof client.executePython!=="function")throw new TypeError("Shared Barkalmo AI artifact client is required.");
+ return async function dispatch(route,request){
+  const userId=request.identity?.subject;
+  if(!text(userId))return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+  try{
+   if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/files"){
+    if(request.method==="GET")return reply(200,{data:await client.listFiles({userId,limit:request.query?.limit||50})});
+    const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
+    if(request.method==="POST"){
+     if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to store this file in your private Barkalmo AI workspace.",requestId:request.requestId}});
+     if(!text(body.filename)||!text(body.mime_type)||!text(body.data)||body.data.length>21_000_000)return reply(413,{error:{code:"INVALID_FILE_UPLOAD",requestId:request.requestId}});
+     return reply(201,{data:await client.uploadFile({userId,filename:body.filename,mimeType:body.mime_type,data:body.data})});
+    }
+    if(request.method==="DELETE"){
+     if(!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});
+     return reply(200,{data:await client.deleteFile({userId,storagePath:body.storage_path})});
+    }
+   }
+   if(route?.id==="ai-python"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/python/execute"&&request.method==="POST"){
+    const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
+    if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to run this code in the isolated Python execution service.",requestId:request.requestId}});
+    if(!text(body.code)||body.code.length>20000)return reply(400,{error:{code:"INVALID_PYTHON_CODE",requestId:request.requestId}});
+    return reply(200,{data:await client.executePython({userId,code:body.code,input:body.input||{}})});
+   }
+   return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
+  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
+ };
+}
