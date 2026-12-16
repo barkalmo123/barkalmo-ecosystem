@@ -35,6 +35,6 @@ export function createAiArtifactsDispatch({client}={}){
     return reply(200,{data:await client.executePython({userId,code:body.code,input:body.input||{}})});
    }
    return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
-  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:error?.code==="UNSUPPORTED_ARTIFACT_FORMAT"?400:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
+  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:error?.code==="UNSUPPORTED_ARTIFACT_FORMAT"||error instanceof TypeError?400:error instanceof RangeError?413:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
  };
 }
