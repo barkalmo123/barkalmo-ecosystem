@@ -86,16 +86,15 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    let fileContext="";
    for(const attachment of attachments){
     if(!attachment||!text(attachment.storage_path)||attachment.storage_path.length>1000)throw new TypeError("An attachment reference is invalid.");
-    const file=await artifactRequest({userId,path:"/v1/files/download",method:"POST",body:{storage_path:attachment.storage_path}});
-    if(!text(file?.data)||file.data.length>7_000_000)throw new TypeError("An attached file exceeds the analysis limit.");
-    const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>5*1024*1024)throw new TypeError("An attached file exceeds the 5 MB analysis limit.");
-    const mime=String(file.content_type||attachment.mime_type||"").toLowerCase();let extracted="";
+    const file=await artifactStreamRequest({userId,path:"/v1/files/content?storage_path="+encodeURIComponent(attachment.storage_path)});
+    const bytes=Buffer.from(await file.arrayBuffer());if(!bytes.length||bytes.length>25*1024*1024)throw new TypeError("An attached file exceeds the 25 MB analysis limit.");
+    const mime=String(file.headers.get("content-type")||attachment.mime_type||"").toLowerCase();let extracted="";
     if(mime==="application/pdf"||/\.pdf$/i.test(attachment.filename||"")){const parsed=await pdfParse(bytes);extracted=parsed.text||"";}
     else if(mime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||/\.docx$/i.test(attachment.filename||"")){const parsed=await mammoth.extractRawText({buffer:bytes});extracted=parsed.value||"";}
     else if(mime.startsWith("text/")||mime==="application/json"||/\.(txt|md|csv|json)$/i.test(attachment.filename||""))extracted=bytes.toString("utf8");
     else throw new TypeError("Unsupported analysis file type: "+(attachment.filename||"attachment"));
     if(!extracted.trim())throw new TypeError("No readable text was found in "+(attachment.filename||"the attached file")+".");
-    fileContext+="\n\n--- ATTACHED FILE: "+String(attachment.filename||"file").replace(/[\r\n]/g," ").slice(0,180)+" ---\n"+extracted.slice(0,30000);
+    if(fileContext.length>=100000)throw new TypeError("The combined extracted attachment text exceeds the analysis context allowance.");\n    fileContext+="\n\n--- ATTACHED FILE: "+String(attachment.filename||"file").replace(/[\r\n]/g," ").slice(0,180)+" ---\n"+extracted.slice(0,20000);
    }
    const prior=history.map(item=>{
     if(!item||!["user","assistant"].includes(item.role)||!text(item.content)||item.content.length>8000)throw new TypeError("Conversation history contains an invalid message.");
