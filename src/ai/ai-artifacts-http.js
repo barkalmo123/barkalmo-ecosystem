@@ -14,6 +14,27 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
     if(request.method==="POST"&&request.pathname==="/api/ai/files/download"){const body=parse(request);if(!body||!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});const file=await client.downloadFile({userId,storagePath:body.storage_path});if(!text(file?.data))return reply(502,{error:{code:"INVALID_FILE_RESPONSE",requestId:request.requestId}});const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>15_000_000)return reply(413,{error:{code:"FILE_DOWNLOAD_LIMIT",requestId:request.requestId}});const downloadName=String(body.storage_path.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)||"barkalmo-ai-file";return new Response(bytes,{status:200,headers:{"content-type":file.content_type||"application/octet-stream","content-disposition":"attachment; filename=\""+downloadName+"\"","cache-control":"no-store","x-content-type-options":"nosniff"}})}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"&&request.pathname==="/api/ai/files"){
+     if(body.action==="generate-project-from-prompt"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      if(typeof client.generateProject!=="function")return reply(503,{error:{code:"AI_PROJECT_GENERATOR_NOT_CONFIGURED",requestId:request.requestId}});
+      const projectType=body.project_type||"web-application";
+      if(!["website","web-application","platform"].includes(projectType)||!text(body.prompt)||body.prompt.length>8000)return reply(400,{error:{code:"INVALID_PROJECT_GUIDANCE",requestId:request.requestId}});
+      if(typeof resolveProjectLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",message:"Project generation is paused until trusted subscription entitlements are connected.",requestId:request.requestId}});
+      const entitlement=await resolveProjectLimits({userId,projectType,requestedFiles:1,idempotencyKey:text(body.idempotency_key)?body.idempotency_key:request.requestId});
+      if(!entitlement||entitlement.allowed!==true)return reply(403,{error:{code:entitlement?.reason||"AI_PROJECT_QUOTA_EXCEEDED",message:"Your current Barkalmo AI plan does not allow project generation.",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+      try{
+       const generated=await client.generateProject({userId,prompt:body.prompt,projectType,maxFiles:entitlement.limits.maxFiles});
+       let parsed;try{const raw=generated.text.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");parsed=JSON.parse(raw);}catch{throw Object.assign(new Error("The generated project was not valid JSON."),{code:"AI_PROJECT_OUTPUT_INVALID"});}
+       if(!parsed||!parsed.files||typeof parsed.files!=="object"||Array.isArray(parsed.files))throw Object.assign(new Error("The generated project file map was invalid."),{code:"AI_PROJECT_OUTPUT_INVALID"});
+       const archive=createAiProjectArchive({name:body.name,projectType,files:parsed.files,limits:entitlement.limits});
+       const stored=await client.uploadFile({userId,filename:archive.filename,mimeType:archive.mimeType,data:archive.data});
+       if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:stored.file_id||stored.storage_path||archive.filename});
+       return reply(201,{data:{...stored,filename:archive.filename,mime_type:archive.mimeType,size_bytes:archive.sizeBytes,source_bytes:archive.sourceBytes,file_count:archive.fileCount,project_manifest:archive.manifest,files:parsed.files,provider:generated.provider,model:generated.model,preview:{available:typeof parsed.files["index.html"]==="string",entry_point:"index.html",rendering:"sandboxed-iframe-srcdoc",requires_sandbox:"allow-scripts"}}});
+      }catch(error){
+       if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"project_generation_failed"});}catch{}}
+       throw error;
+      }
+     }
      if(body.action==="generate-project"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
       if(typeof resolveProjectLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",message:"Project generation is paused until trusted subscription entitlements are connected.",requestId:request.requestId}});
