@@ -34,11 +34,11 @@ The existing Barkalmo AI account subscription domain is now connected to authent
 
 - Configure real plan prices, feature entitlements and quotas in the operator-owned catalogue; no prices or limits are supplied by this code.
 - Apply and verify the new migration in the approved environment.
-- Add a scheduled renewal/expiry worker and recurring-charge/tokenization workflow. The current checkout creates a one-time transaction; automatic recurring collection is not implemented.
+- A standalone scheduled lifecycle worker is now implemented for period-end cancellation, active-period expiry, and grace-period suspension. It must still be explicitly configured as a background process. The current checkout creates a one-time transaction; automatic recurring collection/tokenization is not implemented.
 - Add webhook retry/replay and reconciliation worker for inbox rows in failed/received states, plus operational alerting.
 - Complete authenticated end-to-end tests using Paystack test mode and a non-production database, including duplicate webhook delivery, concurrent checkout attempts, failures and refunds.
 - Configure the confirmed account email and HTTPS callback URL, then verify the deployed webhook URL in Paystack.
-- Decide and configure grace-period policy and cancellation-at-period-end processing. The API records the cancellation flag; a scheduled lifecycle worker must enforce it at period end.
+- Decide and configure the grace-period policy. The worker enforces the configured grace deadline and period-end cancellation once deployed; it does not choose the grace period or charge recurring renewals.
 - No production secrets, live Paystack calls, database migrations, plan prices, deployments or paid media calls were changed by this implementation.
 
 
