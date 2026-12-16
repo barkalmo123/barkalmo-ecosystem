@@ -118,6 +118,6 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
     return reply(200,{data:await client.executePython({userId,code:body.code,input:body.input||{}})});
    }
    return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
-  }catch(error){const status=error?.code==="AI_NOT_CONFIGURED"?503:error?.code==="PYTHON_SANDBOX_NOT_CONFIGURED"||error?.code==="ARTIFACT_STORAGE_NOT_CONFIGURED"?503:error?.code==="AI_FILE_NOT_FOUND"?404:error?.code==="UNSUPPORTED_ARTIFACT_FORMAT"||error instanceof TypeError?400:error instanceof RangeError?413:502;return reply(status,{error:{code:error?.code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
+  }catch(error){const code=error?.code;const status=code==="AI_NOT_CONFIGURED"||code==="PYTHON_SANDBOX_NOT_CONFIGURED"||code==="ARTIFACT_STORAGE_NOT_CONFIGURED"||code==="AI_FILE_STORAGE_NOT_CONFIGURED"?503:code==="AI_FILE_NOT_FOUND"||code==="FILE_NOT_FOUND"||code==="UPLOAD_SESSION_NOT_FOUND"?404:code==="UPLOAD_SESSION_EXPIRED"?410:code==="UPLOAD_CHUNK_MISSING"||code==="UPLOAD_CHUNK_INVALID"||code==="UPLOAD_SIZE_MISMATCH"?409:code==="FILE_TOO_LARGE"||code==="UPLOAD_CHUNK_TOO_LARGE"||error instanceof RangeError?413:code==="UNSUPPORTED_ARTIFACT_FORMAT"||error instanceof TypeError?400:502;return reply(status,{error:{code:code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
  };
 }
