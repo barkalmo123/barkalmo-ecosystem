@@ -45,3 +45,8 @@ test("Creative Studio renders editable cubic Bézier handles and exports cubic S
 test("Creative Studio exposes non-destructive union, subtract and intersect path operations",()=>{
  for(const value of ["design-boolean-a","design-boolean-b","design-boolean-union","design-boolean-subtract","design-boolean-intersect","booleanPolygonPaths","Original paths remain editable"])assert.ok(main.includes(value),value);
 });
+
+ 
+test("Creative Studio safely imports supported SVG files as editable vector layers",()=>{
+ for(const value of ["design-import-svg","design-svg-file","parseSvgDesign","image/svg+xml","100 layers","Imported ","editable SVG vector layers"])assert.ok(main.includes(value),value);
+});
