@@ -66,3 +66,12 @@ test("resumable upload actions require consent and preserve the verified account
  response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"complete-upload-session",upload_id:"session-1",consent:true}));
  assert.equal(response.status,201);assert.equal(calls[2][1].uploadId,"session-1");
 });
+
+test("Python execution returns private generated-file references to the signed-in user",async()=>{
+ const client={uploadFile:async()=>({}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async args=>({stdout:"created report",exit_code:0,artifacts:[{filename:"report.pdf",mime_type:"application/pdf",storage_path:"private/account-1/report.pdf"}]})};
+ const dispatch=createAiArtifactsDispatch({client});
+ const response=await dispatch(route("ai-python"),request("/api/ai/python/execute","POST",{code:"create_report()",consent:true}));
+ assert.equal(response.status,200);
+ const data=(await response.json()).data;
+ assert.equal(data.artifacts[0].storage_path,"private/account-1/report.pdf");
+});
