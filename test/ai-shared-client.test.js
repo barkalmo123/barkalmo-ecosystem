@@ -128,3 +128,11 @@ test("shared AI analyses image attachments through authenticated vision route",a
  const vision=calls.find(x=>x.url.endsWith("/v1/vision"));assert.ok(vision);const body=JSON.parse(vision.options.body);assert.equal(body.image.mime_type,"image/png");assert.equal(Buffer.from(body.image.data,"base64").toString(),"png");
  const chat=JSON.parse(calls.at(-1).options.body);assert.match(chat.messages.at(-1).content,/Visual analysis: The image shows a mountain lake/);
 });
+
+test("shared AI client submits and polls fal video jobs with signed account context",async()=>{
+ const calls=[];const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({data:url.includes("job_token")?{status:"IN_PROGRESS",provider:"fal"}:{status:"IN_QUEUE",request_id:"request-1",job_token:"signed-job"}}),{status:200,headers:{"content-type":"application/json"}})}});
+ const submitted=await client.submitVideo({userId:"account-1",prompt:"cinematic sunrise",duration:5,aspectRatio:"9:16"});
+ assert.equal(submitted.job_token,"signed-job");assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/media/video");
+ const polled=await client.getVideoJob({userId:"account-1",jobToken:"signed-job"});
+ assert.equal(polled.status,"IN_PROGRESS");assert.match(calls[1].url,/job_token=signed-job/);assert.ok(calls.every(x=>x.options.headers["x-barkalmo-context"]));
+});
