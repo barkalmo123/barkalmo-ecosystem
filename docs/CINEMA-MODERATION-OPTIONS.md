@@ -21,7 +21,9 @@ References:
 
 ### Safe proof-of-concept gate
 
-Before adopting it, run a non-production benchmark against a curated, appropriately licensed dataset containing safe look-alikes and representative unsafe examples. Measure per-category precision/recall, false positives, false negatives, video frame-sampling coverage, latency, peak RAM, CPU time and temporary-disk use. Do not store or circulate harmful benchmark images in ordinary development artifacts. Keep uncertain results in review; only a fully passed policy may be marked safe. The proof of concept must not add a separate paid Render service or trigger paid media generation.
+A local-only CLI proof of concept has now been added at `tools/cinema-moderation-poc/`. It pins `openmoderate[video]==1.1.8`, provides a Dockerfile with FFmpeg, and documents image/video scanning and a benchmark protocol. It does not start an HTTP server, connect to the Cinema API, deploy to Render, or require production credentials. Build and run instructions are in that folder's README.
+
+Before adopting it, run a non-production benchmark against a curated, appropriately licensed dataset containing safe look-alikes and representative unsafe examples. Measure per-category precision/recall, false positives, false negatives, video frame-sampling coverage, latency, peak RAM, CPU time and temporary-disk use. Do not store or circulate harmful benchmark images in ordinary development artifacts. Keep uncertain results in review; only a fully passed policy may be marked safe. The proof of concept must not add a separate paid Render service or trigger paid media generation. No model inference or accuracy/performance benchmark has yet been run as part of this repository change.
 
 ## Candidate B — Azure AI Content Safety F0 (deferred)
 
