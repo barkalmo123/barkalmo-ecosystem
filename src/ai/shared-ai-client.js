@@ -56,6 +56,16 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   return data?.data;
  }
 
+ async function artifactRequest({userId,path,method="GET",body}={}){
+  if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+  if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
+  let response;
+  try{response=await fetchImpl(endpoint.toString().replace(/\\/+$/, "")+path,{method,headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(60000)});}catch{throw safeError();}
+  const data=await response.json().catch(()=>null);
+  if(!response.ok){const error=Object.assign(new Error("Barkalmo AI file or execution request failed."),{code:data?.code||"AI_UNAVAILABLE"});throw error;}
+  return data?.data;
+ }
+
  return Object.freeze({
   configured,
   async chat({userId,message,history=[]}={}){
@@ -81,6 +91,14 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
    return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",fallback_used:data.fallback_used===true,request_id:text(data.request_id)?data.request_id:null});
   },
+  async uploadFile({userId,filename,mimeType,data}={}){
+   if(!text(filename)||filename.length>180||!text(mimeType)||!text(data)||data.length>21_000_000)throw new TypeError("File upload requires a filename, MIME type and bounded base64 data.");
+   return artifactRequest({userId,path:"/v1/files",method:"POST",body:{filename,mime_type:mimeType,data}});
+  },
+  async listFiles({userId,limit=50}={}){const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));return artifactRequest({userId,path:"/v1/files?limit="+safeLimit});},
+  async downloadFile({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactRequest({userId,path:"/v1/files/download",method:"POST",body:{storage_path:storagePath}});},
+  async deleteFile({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactRequest({userId,path:"/v1/files",method:"DELETE",body:{storage_path:storagePath}});},
+  async executePython({userId,code,input={}}={}){if(!text(code)||code.length>20000||!input||typeof input!=="object"||Array.isArray(input)||JSON.stringify(input).length>100000)throw new TypeError("Python code or input is invalid or exceeds the configured limits.");return artifactRequest({userId,path:"/v1/python/execute",method:"POST",body:{code,input}});},
   async listConversations({userId}={}){return conversationRequest({userId,path:""});},
   async createConversation({userId,title}={}){return conversationRequest({userId,path:"",method:"POST",body:{title}});},
   async getConversation({userId,id}={}){return conversationRequest({userId,path:"/"+encodeURIComponent(id)});},
