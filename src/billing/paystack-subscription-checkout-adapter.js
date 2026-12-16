@@ -34,7 +34,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
   if (typeof quoteResolver?.resolve !== "function" ||
       typeof customerResolver?.resolve !== "function" ||
       typeof checkoutRepository?.recordInitialized !== "function" ||
-      typeof checkoutRepository?.getByReference !== "function") {
+      typeof checkoutRepository?.getByReference !== "function" || typeof checkoutRepository?.reserve !== "function") {
     fail("PAYSTACK_ADAPTER_DEPENDENCIES_MISSING", "Trusted quote, customer and checkout repository adapters are required.");
   }
   if (typeof fetchImpl !== "function") fail("PAYSTACK_FETCH_UNAVAILABLE", "A server-side HTTP client is required.");
@@ -64,6 +64,8 @@ export function createPaystackSubscriptionCheckoutAdapter({
             prior.planId !== planId || prior.interval !== interval) {
           fail("PAYMENT_REFERENCE_CONFLICT", "The payment reference is already associated with a different subscription.");
         }
+        if (prior.status === "paid") fail("PAYMENT_ALREADY_COMPLETED", "This subscription checkout has already been paid.");
+        if (!text(prior.authorizationUrl) || !text(prior.accessCode)) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout reference is already being initialized. Retry shortly.");
         return Object.freeze({ reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
       }
       const [quote, customer] = await Promise.all([
@@ -77,6 +79,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
       if (!customer || !text(customer.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
         fail("SUBSCRIPTION_CUSTOMER_EMAIL_REQUIRED", "A verified customer email is required for Paystack checkout.");
       }
+      await checkoutRepository.reserve({ reference, accountId, subscriptionId, planId, interval, amountMinor: quote.amountMinor, currency: quote.currency });
       const data = await request("/transaction/initialize", { body: {
         email: customer.email, amount: quote.amountMinor, currency: quote.currency,
         reference, callback_url: callbackUrl,
