@@ -121,9 +121,14 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
      }
      if(body.action==="generate"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
-      const artifact=generateAiArtifact(body);
-      const stored=await client.uploadFile({userId,filename:artifact.filename,mimeType:artifact.mimeType,data:artifact.data});
-      return reply(201,{data:{...stored,filename:artifact.filename,mime_type:artifact.mimeType,size_bytes:artifact.sizeBytes}});
+      if(typeof resolveFeatureLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",requestId:request.requestId}});
+      const entitlement=await resolveFeatureLimits({userId,feature:"ai.files.generate",units:1,idempotencyKey:request.requestId});
+      if(!entitlement?.allowed)return reply(403,{error:{code:entitlement?.reason||"AI_FILE_GENERATION_QUOTA_EXCEEDED",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+      try{const artifact=generateAiArtifact(body);
+       const stored=await client.uploadFile({userId,filename:artifact.filename,mimeType:artifact.mimeType,data:artifact.data});
+       if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:stored.file_id||stored.storage_path||stored.id||request.requestId});
+       return reply(201,{data:{...stored,filename:artifact.filename,mime_type:artifact.mimeType,size_bytes:artifact.sizeBytes}});
+      }catch(error){if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"artifact_generation_failed"});}catch{}}throw error;}
      }
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to store this file in your private Barkalmo AI workspace.",requestId:request.requestId}});
      if(!text(body.filename)||!text(body.mime_type)||!text(body.data)||body.data.length>21_000_000)return reply(413,{error:{code:"INVALID_FILE_UPLOAD",requestId:request.requestId}});
@@ -138,7 +143,13 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to run this code in the isolated Python execution service.",requestId:request.requestId}});
     if(!text(body.code)||body.code.length>20000)return reply(400,{error:{code:"INVALID_PYTHON_CODE",requestId:request.requestId}});
-    return reply(200,{data:await client.executePython({userId,code:body.code,input:body.input||{}})});
+    if(typeof resolveFeatureLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",requestId:request.requestId}});
+    const entitlement=await resolveFeatureLimits({userId,feature:"ai.python.execute",units:1,idempotencyKey:request.requestId});
+    if(!entitlement?.allowed)return reply(403,{error:{code:entitlement?.reason||"AI_PYTHON_QUOTA_EXCEEDED",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+    try{const result=await client.executePython({userId,code:body.code,input:body.input||{}});
+     if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:result.execution_id||request.requestId});
+     return reply(200,{data:result});
+    }catch(error){if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"python_execution_failed"});}catch{}}throw error;}
    }
    return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
   }catch(error){const code=error?.code;const status=code==="AI_NOT_CONFIGURED"||code==="PYTHON_SANDBOX_NOT_CONFIGURED"||code==="ARTIFACT_STORAGE_NOT_CONFIGURED"||code==="AI_FILE_STORAGE_NOT_CONFIGURED"?503:code==="AI_FILE_NOT_FOUND"||code==="FILE_NOT_FOUND"||code==="UPLOAD_SESSION_NOT_FOUND"?404:code==="UPLOAD_SESSION_EXPIRED"?410:code==="UPLOAD_CHUNK_MISSING"||code==="UPLOAD_CHUNK_INVALID"||code==="UPLOAD_SIZE_MISMATCH"?409:code==="FILE_TOO_LARGE"||code==="UPLOAD_CHUNK_TOO_LARGE"||error instanceof RangeError?413:code==="UNSUPPORTED_ARTIFACT_FORMAT"||error instanceof TypeError?400:502;return reply(status,{error:{code:code||"AI_ARTIFACT_OPERATION_FAILED",message:"Barkalmo AI file and execution services are temporarily unavailable.",requestId:request.requestId}});}
