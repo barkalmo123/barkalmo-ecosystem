@@ -115,3 +115,16 @@ test("large private artifacts upload through resumable authenticated chunks",asy
  assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/files/upload-sessions");
  assert.equal(calls.at(-1).url,"https://ai.barkalmo.co.ke/v1/files/upload-sessions/123e4567-e89b-42d3-a456-426614174000/complete");
 });
+
+test("shared AI analyses image attachments through authenticated vision route",async()=>{
+ const calls=[];
+ const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{
+  calls.push({url,options});
+  if(url.includes("/v1/files/content?"))return new Response(Buffer.from("png"),{status:200,headers:{"content-type":"image/png"}});
+  if(url.endsWith("/v1/vision"))return new Response(JSON.stringify({text:"The image shows a mountain lake."}),{status:200,headers:{"content-type":"application/json"}});
+  return new Response(JSON.stringify({text:"The image shows a mountain lake.",provider:"test",model:"vision-chat"}),{status:200,headers:{"content-type":"application/json"}});
+ }});
+ await client.chat({userId:"account-5",message:"Describe this image",attachments:[{storage_path:"private/account-5/photo.png",filename:"photo.png",mime_type:"image/png"}]});
+ const vision=calls.find(x=>x.url.endsWith("/v1/vision"));assert.ok(vision);const body=JSON.parse(vision.options.body);assert.equal(body.image.mime_type,"image/png");assert.equal(Buffer.from(body.image.data,"base64").toString(),"png");
+ const chat=JSON.parse(calls.at(-1).options.body);assert.match(chat.messages.at(-1).content,/Visual analysis: The image shows a mountain lake/);
+});
