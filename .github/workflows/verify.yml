@@ -24,5 +24,7 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run test:platform
+      - name: Verify Community Hub source and SSO contract
+        run: npm --prefix products/community/source run check && node --test products/community/source/test/central-account-centre.test.cjs
       - if: always()
         run: npm run build
