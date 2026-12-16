@@ -15,8 +15,7 @@ export function booleanPolygonPaths(first,second,operation){
  const a=normalize(first),b=normalize(second),sa=split(a,b),sb=split(b,a),crossings=sa.count;
  if(!crossings){
   const aInB=inside(a[0],b),bInA=inside(b[0],a);
-  if(aInB||bInA){if(operation==="union")return (aInB?b:a).map(p=>({...p}));if(operation==="intersect")return (aInB?a:b).map(p=>({...p}));if(bInA)return[];throw new Error("Subtracting a fully enclosed shape creates a hole; hole editing is not yet supported.");}
-  if(operation==="subtract"){if(aInB)return[];throw new Error("Subtracting a fully enclosed shape creates a hole; hole editing is not yet supported.");}
+  if(aInB||bInA){if(operation==="union")return (aInB?b:a).map(p=>({...p}));if(operation==="intersect")return (aInB?a:b).map(p=>({...p}));if(aInB)return[];throw new Error("Subtracting a fully enclosed shape creates a hole; hole editing is not yet supported.");}
   if(operation==="intersect")return[];
   throw new Error("Union of separate shapes would create multiple contours; select overlapping shapes.");
  }
