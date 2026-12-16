@@ -3,7 +3,7 @@ import {createAiProjectArchive} from "./ai-project-archive.js";
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const parse=request=>{try{return JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return null;}};
-export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}={}){
+export function createAiArtifactsDispatch({client,resolveProjectLimits,resolveFeatureLimits,metering}={}){
  if(!client||typeof client.uploadFile!=="function"||typeof client.executePython!=="function")throw new TypeError("Shared Barkalmo AI artifact client is required.");
  return async function dispatch(route,request){
   const userId=request.identity?.subject;
