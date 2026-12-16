@@ -21,6 +21,7 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "communityCentral",
   "aiChat",
   "aiArtifacts",
+  "aiSubscriptions",
   "commerce",
   "commercePayments",
   "merchantCommerce",
