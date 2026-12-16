@@ -43,3 +43,12 @@ test("generated preview does not grant same-origin or network access", () => {
   assert.match(script, /connect-src &#39;none&#39;/);
   assert.doesNotMatch(script, /sandbox","allow-scripts allow-same-origin/);
 });
+
+test("file sharing is part of the existing chat composer and sends private file references",()=>{
+  assert.match(html,/id="chat-files"/);
+  assert.match(html,/Attach files for Barkalmo AI to analyse/);
+  assert.match(script,/uploadChatFiles\(token\)/);
+  assert.match(script,/attachments\}\)/);
+  assert.match(script,/storage_path:path/);
+  assert.match(script,/5\*1024\*1024/);
+});
