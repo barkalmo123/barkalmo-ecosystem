@@ -108,6 +108,12 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
    return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",fallback_used:data.fallback_used===true,request_id:text(data.request_id)?data.request_id:null});
   },
+  async generateImage({userId,prompt}={}){
+   if(!text(prompt)||prompt.length>4000)throw new TypeError("Image guidance must contain 1–4000 characters.");
+   const result=await artifactRequest({userId,path:"/v1/media/image",method:"POST",body:{prompt}});
+   if(!text(result?.data)||!/^image\/(png|jpeg|webp)$/.test(result.mime_type||""))throw new TypeError("The image provider returned an unsupported image payload.");
+   return result;
+  },
   async generateProject({userId,prompt,projectType="web-application",maxFiles=40}={}){
    if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
    if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
