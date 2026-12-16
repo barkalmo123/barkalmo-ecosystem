@@ -75,3 +75,11 @@ test("Help Assistant finds learning courses and directs customers to Academy",as
  assert.match(body.data.text,/Related learning options|Data Analysis/i);
  assert.ok(body.data.links.some(link=>link.href==="/academy.html"));
 });
+
+test("Barkalmo AI chat routes to the independent AI Engine, not Help Assistant",async()=>{
+ let aiCalled=false,helpCalled=false,received;
+ const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(aiCalled=true,received=args,{text:"AI Engine response",provider:"groq"})},helpResponder:async()=>{helpCalled=true;return {text:"Help Assistant response"};}});
+ const response=await handler(route,req({consent:true,message:"Analyse this problem",product:"barkalmo-ai"}));
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.data.text,"AI Engine response");assert.equal(aiCalled,true);assert.equal(helpCalled,false);assert.equal(received.userId,"verified-user");
+});
