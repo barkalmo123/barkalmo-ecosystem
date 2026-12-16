@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+const html = await readFile(new URL("../ai-assistant/index.html", import.meta.url), "utf8");
+const script = await readFile(new URL("../src/ai/assistant-page.js", import.meta.url), "utf8");
+
+test("Barkalmo AI exposes advanced capabilities inside its existing chat composer", () => {
+  assert.match(html, /id="chat-workspace"/);
+  assert.match(html, /id="form"/);
+  assert.match(html, /id="ai-capability"/);
+  assert.match(html, /option value="python"/);
+  assert.match(html, /option value="website"/);
+  assert.match(html, /option value="web-application"/);
+  assert.match(html, /option value="platform"/);
+  assert.match(html, /id="project-result"/);
+  assert.doesNotMatch(html, /id="project-workspace"|id="projectWorkspacePanel"/);
+});
+
+test("Barkalmo AI sends normal chat to the independent AI product", () => {
+  assert.match(script, /product:"barkalmo-ai"/);
+  assert.match(script, /fetch\(api/);
+  assert.doesNotMatch(script, /product:"assistant"/);
+});
+
+test("Python execution is initiated from the existing composer with explicit consent", () => {
+  assert.match(script, /capability==="python"/);
+  assert.match(script, /\/api\/ai\/python\/execute/);
+  assert.match(script, /code:prompt,consent:true/);
+});
+
+test("website, application and platform generation returns in-chat preview and ZIP export", () => {
+  assert.match(script, /generate-project-from-prompt/);
+  assert.match(script, /\/api\/ai\/files/);
+  assert.match(script, /sandboxed iframe|setAttribute\("sandbox","allow-scripts"\)/);
+  assert.match(script, /Download complete project ZIP/);
+  assert.match(script, /package-project/);
+  assert.match(script, /Package edited source as ZIP/);
+});
+
+test("generated preview does not grant same-origin or network access", () => {
+  assert.match(script, /setAttribute\("sandbox","allow-scripts"\)/);
+  assert.match(script, /connect-src &#39;none&#39;/);
+  assert.doesNotMatch(script, /sandbox","allow-scripts allow-same-origin/);
+});
