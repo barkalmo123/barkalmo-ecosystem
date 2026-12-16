@@ -21,6 +21,25 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
     if(request.method==="POST"&&request.pathname==="/api/ai/files/download"){const body=parse(request);if(!body||!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});const file=await client.downloadFile({userId,storagePath:body.storage_path});if(!text(file?.data))return reply(502,{error:{code:"INVALID_FILE_RESPONSE",requestId:request.requestId}});const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>15_000_000)return reply(413,{error:{code:"FILE_DOWNLOAD_LIMIT",requestId:request.requestId}});const downloadName=String(body.storage_path.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)||"barkalmo-ai-file";return new Response(bytes,{status:200,headers:{"content-type":file.content_type||"application/octet-stream","content-disposition":"attachment; filename=\""+downloadName+"\"","cache-control":"no-store","x-content-type-options":"nosniff"}})}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"&&request.pathname==="/api/ai/files"){
+     if(body.action==="create-upload-session"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      if(!text(body.filename)||!text(body.mime_type)||!Number.isSafeInteger(body.size_bytes)||body.size_bytes<1||body.size_bytes>100*1024*1024)return reply(413,{error:{code:"INVALID_FILE_UPLOAD",requestId:request.requestId}});
+      return reply(201,{data:await client.createUploadSession({userId,filename:body.filename,mimeType:body.mime_type,sizeBytes:body.size_bytes})});
+     }
+     if(body.action==="upload-chunk"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      if(!text(body.upload_id)||!Number.isSafeInteger(body.index)||body.index<0||!text(body.data))return reply(400,{error:{code:"INVALID_UPLOAD_CHUNK",requestId:request.requestId}});
+      return reply(200,{data:await client.uploadFileChunk({userId,uploadId:body.upload_id,index:body.index,data:body.data})});
+     }
+     if(body.action==="complete-upload-session"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      if(!text(body.upload_id))return reply(400,{error:{code:"INVALID_UPLOAD_SESSION",requestId:request.requestId}});
+      return reply(201,{data:await client.completeUploadSession({userId,uploadId:body.upload_id})});
+     }
+     if(body.action==="abort-upload-session"){
+      if(!text(body.upload_id))return reply(400,{error:{code:"INVALID_UPLOAD_SESSION",requestId:request.requestId}});
+      return reply(200,{data:await client.abortUploadSession({userId,uploadId:body.upload_id})});
+     }
      if(body.action==="generate-image"){
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this image.",requestId:request.requestId}});
      if(!text(body.prompt)||body.prompt.length>4000)return reply(400,{error:{code:"INVALID_IMAGE_GUIDANCE",requestId:request.requestId}});
