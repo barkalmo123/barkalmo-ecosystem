@@ -47,3 +47,13 @@ test("preserves layer visibility and lock state and rejects invalid flags",()=>{
  const invalid=base();invalid.layers[0].locked="yes";
  assert.throws(()=>validateCreativeDesignSnapshot(invalid),{code:"INVALID_CREATIVE_DOCUMENT"});
 });
+
+
+test("normalizes rotation and rejects out-of-range layer rotation",()=>{
+ const value=base();value.layers[0].rotation=45;
+ assert.equal(validateCreativeDesignSnapshot(value).layers[0].rotation,45);
+ const invalid=base();invalid.layers[0].rotation=3601;
+ assert.throws(()=>validateCreativeDesignSnapshot(invalid),{code:"INVALID_CREATIVE_DOCUMENT"});
+ const legacy=base();
+ assert.equal(validateCreativeDesignSnapshot(legacy).layers[0].rotation,0);
+});
