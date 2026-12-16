@@ -17,7 +17,7 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
      if(body.action==="generate-project"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
       if(typeof resolveProjectLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",message:"Project generation is paused until trusted subscription entitlements are connected.",requestId:request.requestId}});
-      const entitlement=await resolveProjectLimits({userId,projectType:body.project_type||"web-application",requestedFiles:Object.keys(body.files||{}).length});
+      const entitlement=await resolveProjectLimits({userId,projectType:body.project_type||"web-application",requestedFiles:Object.keys(body.files||{}).length,idempotencyKey:text(body.idempotency_key)?body.idempotency_key:request.requestId});
       if(!entitlement||entitlement.allowed!==true)return reply(403,{error:{code:entitlement?.reason||"AI_PROJECT_QUOTA_EXCEEDED",message:"Your current Barkalmo AI plan does not allow this project generation or its requested size.",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
       let archive,stored;
       try{
