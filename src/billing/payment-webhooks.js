@@ -57,7 +57,6 @@ export function createSubscriptionWebhookService({verifiers,inbox,subscriptionRe
     await inbox.markFailed({scope:"barkalmo_subscription",provider,eventId:event.eventId,failedAt:clock().toISOString(),reasonCode:typeof error?.code==="string"?error.code:"PROCESSING_FAILED"});
     throw error;
    }
-  }
   },
   async retryFailed({limit=25}={}) {
    if(typeof inbox.claimRetryable!=="function") throw new TypeError("Inbox retry claiming is not configured.");
