@@ -35,3 +35,8 @@ test("Creative Studio edited images can be saved and restored as account-owned s
 test("Creative Studio supports vector pen paths, node editing and SVG path export",()=>{
  for(const value of ["design-pen-tool","design-node-tool","design-finish-path","type:\"path\"","path.points.push","nodeDrag","<path d=","Vector path"])assert.ok(main.includes(value),value);
 });
+
+
+test("Creative Studio renders editable cubic Bézier handles and exports cubic SVG commands",()=>{
+ for(const value of ["design-smooth-path","bezierCurveTo","nodeDrag.handle","prev.out","next.in"," C","Add curve handles"])assert.ok(main.includes(value),value);
+});
