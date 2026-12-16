@@ -30,3 +30,34 @@ test("Creative Studio edited images can be saved and restored as account-owned s
  assert.match(main,/await apply\(data\)/);
  assert.match(main,/full-resolution media-library storage is a separate integration still pending/i);
 });
+
+
+test("Creative Studio supports vector pen paths, node editing and SVG path export",()=>{
+ for(const value of ["design-pen-tool","design-node-tool","design-finish-path","type:\"path\"","path.points.push","nodeDrag","<path d=","Vector path"])assert.ok(main.includes(value),value);
+});
+
+
+test("Creative Studio renders editable cubic Bézier handles and exports cubic SVG commands",()=>{
+ for(const value of ["design-smooth-path","bezierCurveTo","nodeDrag.handle","prev.out","next.in"," C","Add curve handles"])assert.ok(main.includes(value),value);
+});
+
+ 
+test("Creative Studio exposes non-destructive union, subtract and intersect path operations",()=>{
+ for(const value of ["design-boolean-a","design-boolean-b","design-boolean-union","design-boolean-subtract","design-boolean-intersect","booleanPolygonPaths","Original paths remain editable"])assert.ok(main.includes(value),value);
+});
+
+ 
+test("Creative Studio safely imports supported SVG files as editable vector layers",()=>{
+ for(const value of ["design-import-svg","design-svg-file","parseSvgDesign","image/svg+xml","100 layers","Imported ","editable SVG vector layers"])assert.ok(main.includes(value),value);
+});
+
+ 
+test("Creative Studio raster editor provides reversible non-destructive tonal adjustments",()=>{
+ for(const value of ["image-brightness","image-contrast","image-saturation","image-grayscale","adjustments.brightness","adjustments.contrast","adjustments.saturation","adjustments.grayscale","syncAdjustmentControls","ctx.filter=state.filter"])assert.ok(main.includes(value),value);
+});
+
+test("Creative Studio image workspace includes marquee selection, crop, brush and overlay eraser tools",()=>{
+ for(const value of ["image-tool-select","image-tool-crop","image-tool-brush","image-tool-eraser","image-apply-crop","image-clear-paint","image-cancel-selection","pointerdown","pointermove","pointercancel","destination-out","image-brush-size"])assert.ok(main.includes(value),value);
+ assert.match(main,/Current visual adjustments and paint are now part of the cropped working image/);
+ assert.match(css,/\.image-stage canvas[^}]*touch-action:none/);
+});
