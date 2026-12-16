@@ -76,7 +76,7 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
      return reply(200,{data:await client.deleteFile({userId,storagePath:body.storage_path})});
     }
    }
-   if(route?.id==="ai-images"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/images/generate"&&request.method==="POST"){
+   if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/images/generate"&&request.method==="POST"){
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this image.",requestId:request.requestId}});
     if(!text(body.prompt)||body.prompt.length>4000)return reply(400,{error:{code:"INVALID_IMAGE_GUIDANCE",requestId:request.requestId}});
