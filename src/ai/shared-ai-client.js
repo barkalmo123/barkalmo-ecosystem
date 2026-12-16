@@ -94,7 +94,8 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
     else if(mime.startsWith("text/")||mime==="application/json"||/\.(txt|md|csv|json)$/i.test(attachment.filename||""))extracted=bytes.toString("utf8");
     else throw new TypeError("Unsupported analysis file type: "+(attachment.filename||"attachment"));
     if(!extracted.trim())throw new TypeError("No readable text was found in "+(attachment.filename||"the attached file")+".");
-    if(fileContext.length>=100000)throw new TypeError("The combined extracted attachment text exceeds the analysis context allowance.");\n    fileContext+="\n\n--- ATTACHED FILE: "+String(attachment.filename||"file").replace(/[\r\n]/g," ").slice(0,180)+" ---\n"+extracted.slice(0,20000);
+    if(fileContext.length>=100000)throw new TypeError("The combined extracted attachment text exceeds the analysis context allowance.");
+    fileContext+="\n\n--- ATTACHED FILE: "+String(attachment.filename||"file").replace(/[\r\n]/g," ").slice(0,180)+" ---\n"+extracted.slice(0,20000);
    }
    const prior=history.map(item=>{
     if(!item||!["user","assistant"].includes(item.role)||!text(item.content)||item.content.length>8000)throw new TypeError("Conversation history contains an invalid message.");
