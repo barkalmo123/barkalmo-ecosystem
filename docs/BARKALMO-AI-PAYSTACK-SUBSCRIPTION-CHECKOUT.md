@@ -45,3 +45,8 @@ The existing Barkalmo AI account subscription domain is now connected to authent
 ## Operational note
 
 The webhook inbox is durable and duplicate-safe, but this branch does not yet include a background replay worker. Do not treat failed inbox rows as automatically retried; reconcile them through the approved operator process until that worker is deployed.
+
+
+## Scheduled lifecycle enforcement worker
+
+A separate, idempotent worker is now available at `src/workers/ai-subscription-lifecycle-worker.js`. Run it as a dedicated background worker process using the same private `BARKALMO_DATABASE_URL` and TLS CA configuration as the API. It polls every 60 seconds by default; `BARKALMO_AI_SUBSCRIPTION_LIFECYCLE_INTERVAL_MS` may be set from 10,000 to 3,600,000 ms. The worker uses row-level `FOR UPDATE SKIP LOCKED` batching so multiple instances do not process the same subscription simultaneously. It cancels active subscriptions whose period ended with `cancel_at_period_end`, expires other active subscriptions at period end, and suspends past-due/grace subscriptions after `grace_ends_at`. It never charges a payment method, changes plan prices, or performs a refund. Pending plan changes and recurring charge collection remain unimplemented. The worker must be explicitly deployed/enabled as a background process; adding the code does not start it in production.
