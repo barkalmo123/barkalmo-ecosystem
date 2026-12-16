@@ -40,6 +40,19 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
       if(!text(body.upload_id))return reply(400,{error:{code:"INVALID_UPLOAD_SESSION",requestId:request.requestId}});
       return reply(200,{data:await client.abortUploadSession({userId,uploadId:body.upload_id})});
      }
+     if(body.action==="generate-video"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this video.",requestId:request.requestId}});
+      if(!text(body.prompt)||body.prompt.length>2500)return reply(400,{error:{code:"INVALID_VIDEO_GUIDANCE",requestId:request.requestId}});
+      if(typeof client.submitVideo!=="function")return reply(503,{error:{code:"AI_VIDEO_GENERATION_NOT_CONFIGURED",requestId:request.requestId}});
+      const job=await client.submitVideo({userId,prompt:body.prompt,duration:body.duration??5,aspectRatio:body.aspect_ratio||"16:9"});
+      return reply(202,{data:job});
+     }
+     if(body.action==="poll-video"){
+      if(!body.consent||!text(body.job_token))return reply(400,{error:{code:"INVALID_VIDEO_JOB",requestId:request.requestId}});
+      if(typeof client.getVideoJob!=="function")return reply(503,{error:{code:"AI_VIDEO_GENERATION_NOT_CONFIGURED",requestId:request.requestId}});
+      const job=await client.getVideoJob({userId,jobToken:body.job_token});
+      return reply(200,{data:job});
+     }
      if(body.action==="generate-image"){
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this image.",requestId:request.requestId}});
      if(!text(body.prompt)||body.prompt.length>4000)return reply(400,{error:{code:"INVALID_IMAGE_GUIDANCE",requestId:request.requestId}});
