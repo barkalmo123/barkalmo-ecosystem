@@ -78,7 +78,7 @@ test("Help Assistant finds learning courses and directs customers to Academy",as
 
 test("Barkalmo AI chat routes to the independent AI Engine, not Help Assistant",async()=>{
  let aiCalled=false,helpCalled=false,received;
- const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(aiCalled=true,received=args,{text:"AI Engine response",provider:"groq"})},helpResponder:async()=>{helpCalled=true;return {text:"Help Assistant response"};}});
+ const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(aiCalled=true,received=args,{text:"AI Engine response",provider:"groq"})},helpResponder:async()=>{helpCalled=true;return {text:"Help Assistant response"};},resolveFeatureLimits:async()=>({allowed:true})});
  const response=await handler(route,req({consent:true,message:"Analyse this problem",product:"barkalmo-ai"}));
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.data.text,"AI Engine response");assert.equal(aiCalled,true);assert.equal(helpCalled,false);assert.equal(received.userId,"verified-user");
@@ -86,7 +86,7 @@ test("Barkalmo AI chat routes to the independent AI Engine, not Help Assistant",
 
 test("Barkalmo AI chat validates and forwards private attachment references",async()=>{
  let received;
- const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(received=args,{text:"Analysed file"})},helpResponder:async()=>({text:"help"})});
+ const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(received=args,{text:"Analysed file"})},helpResponder:async()=>({text:"help"}),resolveFeatureLimits:async()=>({allowed:true})});
  let response=await handler(route,req({consent:true,message:"Summarise this",product:"barkalmo-ai",attachments:Array.from({length:6},(_,i)=>({storage_path:"private/f"+i,filename:"f"+i+".txt"}))}));
  assert.equal(response.status,400);assert.equal((await response.json()).error.code,"INVALID_ATTACHMENTS");
  response=await handler(route,req({consent:true,message:"Summarise this",product:"barkalmo-ai",attachments:[{storage_path:"private/account-1/report.txt",filename:"report.txt"}]}));
