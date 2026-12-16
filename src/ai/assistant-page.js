@@ -37,6 +37,7 @@ $("form").addEventListener("submit",async event=>{
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fai-assistant%2F");return;}
  const button=$("send"),capability=$("ai-capability").value;button.disabled=true;$("clear-chat").disabled=true;add("user",prompt);notice(capability==="chat"?"Sending your message securely…":"Barkalmo AI is creating your "+capability.replaceAll("-"," ")+"…");
  try{
+  if(capability!=="chat"&&selectedFiles().length)throw new Error("File attachments are currently supported with Barkalmo AI chat. Send your files in chat mode, then use Python or project generation in a separate request.");
   if(capability==="python"){
    const response=await fetch("/api/ai/python/execute",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({code:prompt,consent:true}),cache:"no-store"});
    const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Python execution failed.");
