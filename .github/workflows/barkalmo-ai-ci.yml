@@ -1,0 +1,31 @@
+name: Barkalmo AI integration checks
+on:
+  pull_request:
+    paths:
+      - "src/ai/**"
+      - "ai-assistant/**"
+      - "test/ai-*.test.js"
+      - "package.json"
+      - ".github/workflows/barkalmo-ai-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/ai/**"
+      - "ai-assistant/**"
+      - "test/ai-*.test.js"
+      - "package.json"
+      - ".github/workflows/barkalmo-ai-ci.yml"
+jobs:
+  ai-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Run Barkalmo AI tests
+        run: node --test --test-reporter=spec test/ai-*.test.js
+      - name: Build ecosystem
+        run: npm run build
