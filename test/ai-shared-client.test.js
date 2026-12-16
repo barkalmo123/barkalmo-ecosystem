@@ -36,7 +36,8 @@ test("shared AI client sends approved ecosystem catalogue as system context",asy
  const client=createSharedAiClient({env:{BARKALMO_AI_ENGINE_URL:"https://ai.example.com",BARKALMO_AI_APP_ID:"barkalmo",BARKALMO_AI_APP_KEY:"app-key",BARKALMO_AI_CONTEXT_SECRET:"x".repeat(40)},fetchImpl:async(_url,options)=>{sent=JSON.parse(options.body);return new Response(JSON.stringify({text:"I can help with Barkalmo services.",provider:"test",model:"test"}),{status:200,headers:{"content-type":"application/json"}});}});
  await client.chat({userId:"account-1",message:"What services are available?",history:[]});
  assert.equal(sent.messages[0].role,"system");
- assert.match(sent.messages[0].content,/APPROVED ECOSYSTEM MODULES/);\n assert.match(sent.messages[0].content,/independent general-purpose assistant/);\n assert.doesNotMatch(sent.messages[0].content,/You are the Barkalmo Help Assistant/);
+ assert.match(sent.messages[0].content,/APPROVED ECOSYSTEM MODULES/);
+ assert.match(sent.messages[0].content,/independent general-purpose assistant/);\n assert.doesNotMatch(sent.messages[0].content,/You are the Barkalmo Help Assistant/);
  assert.match(sent.messages[0].content,/Customer Care/);
 });
 
