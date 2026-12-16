@@ -83,7 +83,13 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    return {inserted:q.rowCount===1};
   },
   async markProcessed({scope,provider,eventId,processedAt}) {await pool.query("update ai_billing_private.webhook_inbox set status='processed',processed_at=$4 where scope=$1 and provider=$2 and event_id=$3",[scope,provider,eventId,processedAt]);},
-  async markFailed({scope,provider,eventId,failedAt,reasonCode}) {await pool.query("update ai_billing_private.webhook_inbox set status='failed',failed_at=$4,failure_code=$5,attempts=attempts+1 where scope=$1 and provider=$2 and event_id=$3",[scope,provider,eventId,failedAt,reasonCode]);}
+  async markFailed({scope,provider,eventId,failedAt,reasonCode}) {
+   await pool.query("update ai_billing_private.webhook_inbox set status='failed',failed_at=$4,failure_code=$5,attempts=attempts+1,next_attempt_at=case when attempts+1 < 8 then $4::timestamptz + make_interval(secs => least(900,5 * power(2,least(attempts,8))::integer)) else null end,locked_at=null where scope=$1 and provider=$2 and event_id=$3",[scope,provider,eventId,failedAt,reasonCode]);
+  },
+  async claimRetryable({scope,limit=25,now}) {
+   const q=await pool.query("with candidates as (select scope,provider,event_id from ai_billing_private.webhook_inbox where scope=$1 and attempts < 8 and ((status in ('received','failed') and coalesce(next_attempt_at,received_at) <= $2::timestamptz) or (status='processing' and locked_at < $2::timestamptz - interval '5 minutes')) order by coalesce(next_attempt_at,received_at),received_at for update skip locked limit $3) update ai_billing_private.webhook_inbox w set status='processing',locked_at=$2::timestamptz from candidates c where w.scope=c.scope and w.provider=c.provider and w.event_id=c.event_id returning w.provider,w.event_id,w.event_payload",[scope,now,limit]);
+   return q.rows.map(r=>({provider:r.provider,event_id:r.event_id,event:r.event_payload}));
+  }
  });
  return Object.freeze({subscriptionRepository,checkoutRepository,inbox});
 }
