@@ -371,6 +371,12 @@ function renderImage(workspace) {
         <label>Contrast <output id="image-contrast-value">100%</output><input id="image-contrast" type="range" min="25" max="200" value="100"></label>
         <label>Saturation <output id="image-saturation-value">100%</output><input id="image-saturation" type="range" min="0" max="200" value="100"></label>
         <label>Grayscale <output id="image-grayscale-value">0%</output><input id="image-grayscale" type="range" min="0" max="100" value="0"></label>
+        <div class="design-divider"></div>
+        <strong class="image-adjust-heading">Selection, crop & paint tools</strong>
+        <div class="design-control-grid"><button id="image-tool-select" class="studio-secondary" aria-pressed="true">Marquee select</button><button id="image-tool-crop" class="studio-secondary" aria-pressed="false">Crop select</button><button id="image-tool-brush" class="studio-secondary" aria-pressed="false">Brush</button><button id="image-tool-eraser" class="studio-secondary" aria-pressed="false">Overlay eraser</button></div>
+        <label>Brush colour<input id="image-brush-color" type="color" value="#e64b35"></label>
+        <label>Brush size <output id="image-brush-size-value">18 px</output><input id="image-brush-size" type="range" min="1" max="120" value="18"></label>
+        <div class="image-actions"><button id="image-apply-crop" class="studio-secondary" disabled>Apply crop</button><button id="image-clear-paint" class="studio-secondary">Clear paint</button><button id="image-cancel-selection" class="studio-secondary">Clear selection</button></div>
         <div class="image-actions"><button id="rotate-image" class="studio-secondary">Rotate 90°</button><button id="reset-image" class="studio-secondary">Reset</button></div>
         <div class="image-actions"><button id="image-cloud-save" class="studio-secondary" disabled>Save image to account</button><button id="image-cloud-open" class="studio-secondary">Open saved image</button></div>
         <button id="download-image" class="studio-primary" disabled>Download edited image</button>
@@ -381,7 +387,10 @@ function renderImage(workspace) {
     </div>`;
   const canvas=workspace.querySelector("#image-canvas");
   const ctx=canvas.getContext("2d");
-  let source=null;
+  const overlay=document.createElement("canvas");
+  const overlayCtx=overlay.getContext("2d");
+  let source=null,toolMode="select",cropRect=null,activeStroke=null;
+  let brushStrokes=[];
   const adjustments={brightness:100,contrast:100,saturation:100,grayscale:0};
   const adjustmentKeys=Object.keys(adjustments);
   const syncAdjustmentControls=()=>{for(const key of adjustmentKeys){const input=workspace.querySelector("#image-"+key),output=workspace.querySelector("#image-"+key+"-value");input.value=adjustments[key];output.textContent=adjustments[key]+"%";}};
@@ -397,7 +406,32 @@ function renderImage(workspace) {
     ctx.filter=state.filter+" brightness("+adjustments.brightness+"%) contrast("+adjustments.contrast+"%) saturate("+adjustments.saturation+"%) grayscale("+adjustments.grayscale+"%)";
     ctx.drawImage(source,-source.naturalWidth/2,-source.naturalHeight/2);
     ctx.restore();
+    if(overlay.width!==canvas.width||overlay.height!==canvas.height){overlay.width=canvas.width;overlay.height=canvas.height;}
+    overlayCtx.clearRect(0,0,overlay.width,overlay.height);
+    const paintStroke=stroke=>{if(!stroke.points.length)return;overlayCtx.save();overlayCtx.globalCompositeOperation=stroke.mode==="erase"?"destination-out":"source-over";overlayCtx.strokeStyle=stroke.color;overlayCtx.lineWidth=stroke.size;overlayCtx.lineCap="round";overlayCtx.lineJoin="round";overlayCtx.beginPath();overlayCtx.moveTo(stroke.points[0].x,stroke.points[0].y);if(stroke.points.length===1)overlayCtx.lineTo(stroke.points[0].x+.01,stroke.points[0].y+.01);else for(let i=1;i<stroke.points.length;i++)overlayCtx.lineTo(stroke.points[i].x,stroke.points[i].y);overlayCtx.stroke();overlayCtx.restore();};
+    for(const stroke of brushStrokes)paintStroke(stroke);
+    if(activeStroke)paintStroke(activeStroke);
+    ctx.drawImage(overlay,0,0);
+    if(cropRect){const x=Math.min(cropRect.x,cropRect.x+cropRect.w),y=Math.min(cropRect.y,cropRect.y+cropRect.h),w=Math.abs(cropRect.w),h=Math.abs(cropRect.h);ctx.save();ctx.fillStyle="rgba(0,0,0,.48)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.clearRect(x,y,w,h);ctx.strokeStyle="#73d8ed";ctx.lineWidth=Math.max(1,canvas.width/700);ctx.setLineDash([8,5]);ctx.strokeRect(x,y,w,h);ctx.restore();}
   };
+  const pointFromEvent=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};};
+  const setTool=mode=>{toolMode=mode;for(const name of ["select","crop","brush","eraser"]){const button=workspace.querySelector("#image-tool-"+name);button.setAttribute("aria-pressed",String(name===mode));button.classList.toggle("active",name===mode);}canvas.style.cursor=mode==="select"?"default":"crosshair";};
+  for(const mode of ["select","crop","brush","eraser"])workspace.querySelector("#image-tool-"+mode).addEventListener("click",()=>setTool(mode));
+  workspace.querySelector("#image-brush-size").addEventListener("input",e=>workspace.querySelector("#image-brush-size-value").textContent=e.target.value+" px");
+  workspace.querySelector("#image-cancel-selection").addEventListener("click",()=>{cropRect=null;workspace.querySelector("#image-apply-crop").disabled=true;draw();});
+  workspace.querySelector("#image-clear-paint").addEventListener("click",()=>{brushStrokes=[];activeStroke=null;draw();});
+  workspace.querySelector("#image-apply-crop").addEventListener("click",()=>{
+    if(!source||!cropRect)return;
+    const x=Math.max(0,Math.floor(Math.min(cropRect.x,cropRect.x+cropRect.w))),y=Math.max(0,Math.floor(Math.min(cropRect.y,cropRect.y+cropRect.h)));
+    const w=Math.min(canvas.width-x,Math.floor(Math.abs(cropRect.w))),h=Math.min(canvas.height-y,Math.floor(Math.abs(cropRect.h)));
+    if(w<8||h<8){workspace.querySelector("#image-cloud-status").textContent="Select a larger crop area (at least 8 × 8 pixels).";return;}
+    const output=document.createElement("canvas");output.width=w;output.height=h;output.getContext("2d").drawImage(canvas,x,y,w,h,0,0,w,h);
+    const cropped=new Image();cropped.onload=()=>{source=cropped;cropRect=null;brushStrokes=[];activeStroke=null;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;workspace.querySelector("#image-filter").value="none";syncAdjustmentControls();workspace.querySelector("#image-apply-crop").disabled=true;workspace.querySelector("#image-cloud-status").textContent="Crop applied. Current visual adjustments and paint are now part of the cropped working image.";setTool("select");draw();};cropped.src=output.toDataURL("image/png");
+  });
+  canvas.addEventListener("pointerdown",e=>{if(!source)return;const p=pointFromEvent(e);canvas.setPointerCapture(e.pointerId);if(toolMode==="brush"||toolMode==="eraser"){activeStroke={mode:toolMode==="eraser"?"erase":"paint",color:workspace.querySelector("#image-brush-color").value,size:Number(workspace.querySelector("#image-brush-size").value),points:[p]};}else{cropRect={x:p.x,y:p.y,w:0,h:0};workspace.querySelector("#image-apply-crop").disabled=true;}draw();});
+  canvas.addEventListener("pointermove",e=>{if(!source)return;const p=pointFromEvent(e);if(activeStroke){activeStroke.points.push(p);draw();}else if(cropRect&&canvas.hasPointerCapture(e.pointerId)){cropRect.w=p.x-cropRect.x;cropRect.h=p.y-cropRect.y;workspace.querySelector("#image-apply-crop").disabled=Math.abs(cropRect.w)<8||Math.abs(cropRect.h)<8;draw();}});
+  const finishPointer=()=>{if(activeStroke){brushStrokes.push(activeStroke);activeStroke=null;draw();}if(cropRect)workspace.querySelector("#image-apply-crop").disabled=Math.abs(cropRect.w)<8||Math.abs(cropRect.h)<8;};
+  canvas.addEventListener("pointerup",finishPointer);canvas.addEventListener("pointercancel",finishPointer);
   workspace.querySelector("#image-file").addEventListener("change",event=>{
     const file=event.target.files?.[0];
     if(!file)return;
@@ -405,14 +439,14 @@ function renderImage(workspace) {
     if(file.size>12*1024*1024){workspace.querySelector("#image-empty").textContent="Image is larger than the 12 MB prototype limit.";return;}
     const url=URL.createObjectURL(file);
     const img=new Image();
-    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;state.imageName=file.name;source=img;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-cloud-status").textContent="Image ready. Save a compressed snapshot to your Barkalmo account when signed in.";draw();};
+    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;state.imageName=file.name;source=img;cropRect=null;brushStrokes=[];activeStroke=null;workspace.querySelector("#image-apply-crop").disabled=true;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-cloud-status").textContent="Image ready. Save a compressed snapshot to your Barkalmo account when signed in.";draw();};
     img.onerror=()=>{URL.revokeObjectURL(url);workspace.querySelector("#image-empty").textContent="This image could not be opened.";};
     img.src=url;
   });
   workspace.querySelector("#image-filter").addEventListener("change",event=>{state.filter=event.target.value;draw();});
   for(const key of adjustmentKeys)workspace.querySelector("#image-"+key).addEventListener("input",event=>{adjustments[key]=Number(event.target.value);workspace.querySelector("#image-"+key+"-value").textContent=adjustments[key]+"%";draw();});
   workspace.querySelector("#rotate-image").addEventListener("click",()=>{state.rotation=(state.rotation+90)%360;draw();});
-  workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;workspace.querySelector("#image-filter").value="none";syncAdjustmentControls();draw();});
+  workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";cropRect=null;brushStrokes=[];activeStroke=null;workspace.querySelector("#image-apply-crop").disabled=true;for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;workspace.querySelector("#image-filter").value="none";syncAdjustmentControls();draw();});
   workspace.querySelector("#image-cloud-save").addEventListener("click",async()=>{
     const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-save");
     if(!source){status.textContent="Choose an image before saving.";return;}
@@ -442,7 +476,7 @@ function renderImage(workspace) {
         const restored=new Image();
         await new Promise((resolve,reject)=>{restored.onload=resolve;restored.onerror=()=>reject(new Error("The saved image could not be opened."));restored.src=saved.dataUrl;});
         if(state.image)URL.revokeObjectURL(state.image);
-        state.image=null;state.imageName=saved.name||"Saved Barkalmo image";source=restored;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();
+        state.image=null;state.imageName=saved.name||"Saved Barkalmo image";source=restored;cropRect=null;brushStrokes=[];activeStroke=null;workspace.querySelector("#image-apply-crop").disabled=true;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();
         workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";draw();
       });
       if(project)status.textContent="Restored from your Barkalmo account · version "+project.currentVersion+".";
