@@ -30,3 +30,8 @@ test("Creative Studio edited images can be saved and restored as account-owned s
  assert.match(main,/await apply\(data\)/);
  assert.match(main,/full-resolution media-library storage is a separate integration still pending/i);
 });
+
+
+test("Creative Studio supports vector pen paths, node editing and SVG path export",()=>{
+ for(const value of ["design-pen-tool","design-node-tool","design-finish-path","type:\"path\"","path.points.push","nodeDrag","<path d=","Vector path"])assert.ok(main.includes(value),value);
+});
