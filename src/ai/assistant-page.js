@@ -12,7 +12,7 @@ async function uploadChatFiles(token){
  for(const file of files){
   const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
   if(!allowed.includes(file.type)&&!(/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name)))throw new Error(file.name+" is not a supported analysis format.");
-  if(file.size>100*1024*1024)throw new Error(file.name+" exceeds the 100 MB file limit.");
+  if(file.size>25*1024*1024)throw new Error(file.name+" exceeds the 25 MB per-file analysis limit.");
   const session=await sendAction({action:"create-upload-session",filename:file.name,mime_type:file.type||"application/octet-stream",size_bytes:file.size});
   if(!session.upload_id||!session.chunk_size||!session.total_chunks)throw new Error("The private upload session could not be created.");
   try{
