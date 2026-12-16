@@ -43,7 +43,7 @@ create policy cinema_account_entitlements_owner_read
 insert into public.cinema_plan_entitlements
   (plan_key,enabled,max_video_seconds,monthly_credits,max_resolution,storage_limit_bytes,allow_long_form,price_amount,currency,billing_interval,policy)
 values
-  ('free',true,10,500,'720p',536870912,false,0,'KES','month','{"sceneMaxSeconds":10,"exports":"standard"}'::jsonb),
+  ('free',true,5,500,'720p',536870912,false,0,'KES','month','{"sceneMaxSeconds":10,"exports":"standard"}'::jsonb),
   ('premium',false,7200,720000,'1080p',21474836480,true,0,'KES','month','{"sceneMaxSeconds":10,"exports":"premium"}'::jsonb)
 on conflict (plan_key) do nothing;
 
