@@ -70,8 +70,10 @@ Do not store provider credentials in Supabase tables, source code, browser stora
 
 The adapter is model-neutral, but the current recommended starting profile is:
 - Text-to-video: `fal-ai/wan/v2.7/text-to-video` with `prompt`, `duration`, `aspect_ratio` and `resolution` fields.
-- Image-guided video: `fal-ai/wan/v2.7/image-to-video` with `prompt`, `duration`, `image_url` and `resolution`; the generated aspect ratio follows the supplied first-frame image.
-- Still images: `wan/v2.6/text-to-image` with `prompt`, `image_size` and optional `image_url` fields.
+- Image-guided video: `fal-ai/wan/v2.7/reference-to-video` with the configured `reference_image_urls` array, `prompt`, `duration`, `aspect_ratio` and `resolution` mappings. Validate the current endpoint schema against fal before enabling it.
+- Still images: `fal-ai/nano-banana-2` with `prompt`, `aspect_ratio` and `resolution`; reference edits use `fal-ai/nano-banana-2/edit` and the `image_urls` array.
+
+The profiles above now match the code-level defaults in the Cinema API. Do not switch a model or input-field mapping without updating the matching server configuration and provider contract tests.
 
 These are the code-level default model IDs and can be overridden through environment settings. They are not active until the fal API key, private storage and moderation service are configured. Validate the exact model schemas, output behavior and costs in the Barkalmo fal account before enabling production. Text-to-video can auto-generate matching background music when no audio URL is supplied; image-guided video inherits its aspect ratio from the uploaded first-frame image, and a dedicated soundtrack upload/mix workflow remains a release gate. Wan 2.7 currently advertises 2–15 second clips, 720p/1080p output and usage pricing around USD 0.10/second at 720p and USD 0.15/second at 1080p; provider prices can change. A two-minute 1080p production could therefore cost roughly USD 18 in raw video generation alone, before moderation, storage, retries and Barkalmo's margin. Configure credit grants and plan prices against measured costs; do not enable the default premium plan without an approved price.
 
@@ -99,7 +101,11 @@ These are the code-level default model IDs and can be overridden through environ
 
 ## Database
 
-Review and apply `supabase/migrations/20261216120000_cinema_studio_foundation.sql` to the intended Barkalmo Supabase project only after a database backup and schema review. Do not apply this migration to HR or any other database.
+Review and apply both migrations, in timestamp order, to the intended Barkalmo Supabase project only after a database backup and schema review:
+- `supabase/migrations/20261216120000_cinema_studio_foundation.sql`
+- `supabase/migrations/20261216130000_cinema_studio_billing_entitlements.sql`
+
+The second migration adds plan billing fields, account entitlements and the private Paystack checkout/webhook records. Do not apply either migration to HR or any other database.
 
 ## Remaining production gates
 
