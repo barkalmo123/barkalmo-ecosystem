@@ -9,14 +9,16 @@ create table if not exists public.cinema_projects (
   settings jsonb not null default '{}'::jsonb,
   status text not null default 'draft' check (status in ('draft','planning','queued','generating','ready','failed','archived')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  unique(id, owner_id)
 );
 create index if not exists cinema_projects_owner_updated_idx on public.cinema_projects(owner_id, updated_at desc);
 
 create table if not exists public.cinema_project_files (
   id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.cinema_projects(id) on delete cascade,
+  project_id uuid not null,
   owner_id uuid not null references auth.users(id) on delete cascade,
+  foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   storage_key text not null,
   original_name text not null,
   mime_type text not null,
@@ -30,8 +32,9 @@ create index if not exists cinema_project_files_owner_idx on public.cinema_proje
 
 create table if not exists public.cinema_scenes (
   id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.cinema_projects(id) on delete cascade,
+  project_id uuid not null,
   owner_id uuid not null references auth.users(id) on delete cascade,
+  foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   scene_number integer not null check (scene_number > 0),
   title text not null default '',
   prompt text not null default '',
@@ -46,9 +49,10 @@ create index if not exists cinema_scenes_owner_project_idx on public.cinema_scen
 
 create table if not exists public.cinema_generation_jobs (
   id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.cinema_projects(id) on delete cascade,
+  project_id uuid not null,
   scene_id uuid references public.cinema_scenes(id) on delete set null,
   owner_id uuid not null references auth.users(id) on delete cascade,
+  foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   provider_key text not null,
   model_key text not null,
   provider_job_id text,
@@ -68,9 +72,10 @@ create index if not exists cinema_jobs_status_idx on public.cinema_generation_jo
 
 create table if not exists public.cinema_assets (
   id uuid primary key default gen_random_uuid(),
-  project_id uuid not null references public.cinema_projects(id) on delete cascade,
+  project_id uuid not null,
   job_id uuid references public.cinema_generation_jobs(id) on delete set null,
   owner_id uuid not null references auth.users(id) on delete cascade,
+  foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   storage_key text not null unique,
   media_type text not null check (media_type in ('image','video','audio','subtitle','storyboard','other')),
   duration_seconds numeric(12,3),
