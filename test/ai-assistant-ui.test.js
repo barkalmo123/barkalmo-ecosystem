@@ -83,3 +83,11 @@ test("Barkalmo AI composer accepts image attachments for visual analysis",()=>{
  assert.match(script,/image\/png/);
  assert.match(script,/3\*1024\*1024/);
 });
+
+test("Barkalmo AI composer exposes fal video generation and previews private MP4 output",()=>{
+ assert.match(html,/<option value="video">Generate a video<\/option>/);
+ assert.match(script,/action:"generate-video"/);
+ assert.match(script,/action:"poll-video"/);
+ assert.match(script,/createElement\("video"\)/);
+ assert.match(script,/Download generated video/);
+});
