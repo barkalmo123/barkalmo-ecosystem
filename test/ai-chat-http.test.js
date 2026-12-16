@@ -83,3 +83,12 @@ test("Barkalmo AI chat routes to the independent AI Engine, not Help Assistant",
  const body=await response.json();
  assert.equal(response.status,200);assert.equal(body.data.text,"AI Engine response");assert.equal(aiCalled,true);assert.equal(helpCalled,false);assert.equal(received.userId,"verified-user");
 });
+
+test("Barkalmo AI chat validates and forwards private attachment references",async()=>{
+ let received;
+ const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async args=>(received=args,{text:"Analysed file"})},helpResponder:async()=>({text:"help"})});
+ let response=await handler(route,req({consent:true,message:"Summarise this",product:"barkalmo-ai",attachments:Array.from({length:6},(_,i)=>({storage_path:"private/f"+i,filename:"f"+i+".txt"}))}));
+ assert.equal(response.status,400);assert.equal((await response.json()).error.code,"INVALID_ATTACHMENTS");
+ response=await handler(route,req({consent:true,message:"Summarise this",product:"barkalmo-ai",attachments:[{storage_path:"private/account-1/report.txt",filename:"report.txt"}]}));
+ assert.equal(response.status,200);assert.equal(received.attachments[0].filename,"report.txt");
+});
