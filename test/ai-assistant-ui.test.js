@@ -56,3 +56,11 @@ test("file sharing is part of the existing chat composer and sends private file 
 test("selected files are not silently ignored in Python or project modes",()=>{
   assert.match(script,/capability!=="chat"&&selectedFiles\(\)\.length/);
 });
+
+test("Barkalmo AI exposes consent-gated image generation in the existing composer",()=>{
+ assert.match(html,/option value="image"/);
+ assert.match(script,/capability==="image"/);
+ assert.match(script,/action:"generate-image"/);
+ assert.match(script,/\/api\/ai\/files/);
+ assert.match(script,/Download generated image/);
+});
