@@ -94,3 +94,17 @@ test("media generation fails closed when trusted subscription entitlements are u
  const video=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic clip",consent:true}));
  assert.equal(image.status,503);assert.equal(video.status,503);
 });
+
+test("fal media generation commits quota reservations only after provider acceptance and releases failed attempts",async()=>{
+ const committed=[],released=[],reserved=[];
+ const client={uploadFile:async()=>({storage_path:"private/image.png",id:"file-1"}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),generateImage:async()=>({data:"cG5n",mime_type:"image/png",provider:"fal",model:"flux"}),submitVideo:async()=>({request_id:"fal-request-1",job_token:"signed-job",provider:"fal"})};
+ const resolveFeatureLimits=async args=>(reserved.push(args),{allowed:true,reservationId:"reservation-"+args.feature});
+ const metering={commit:async args=>committed.push(args),release:async args=>released.push(args)};
+ const dispatch=createAiArtifactsDispatch({client,resolveFeatureLimits,metering});
+ let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain",consent:true}));
+ assert.equal(response.status,201);
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic clip",consent:true}));
+ assert.equal(response.status,202);
+ assert.deepEqual(reserved.map(x=>x.feature),["ai.media.image","ai.media.video"]);
+ assert.equal(committed.length,2);assert.equal(released.length,0);
+});
