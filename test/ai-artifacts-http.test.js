@@ -39,7 +39,7 @@ test("prompt-to-project generation releases a reserved quota when generation fai
 test("image generation requires consent and stores generated image in the signed user's workspace",async()=>{
  let generated,uploaded;
  const client={uploadFile:async args=>(uploaded=args,{storage_path:"private/image.png",filename:args.filename}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),generateImage:async args=>(generated=args,{data:Buffer.from("png").toString("base64"),mime_type:"image/png",size_bytes:3,provider:"test",model:"image-test"})};
- const dispatch=createAiArtifactsDispatch({client});
+ const dispatch=createAiArtifactsDispatch({client,resolveFeatureLimits:async()=>({allowed:true})});
  let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain landscape"}));
  assert.equal(response.status,400);
  response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain landscape",consent:true}));
@@ -78,11 +78,19 @@ test("Python execution returns private generated-file references to the signed-i
 
 test("fal video generation is consent-gated and returns a queue job",async()=>{
  const calls=[];const client={uploadFile:async()=>({}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),submitVideo:async args=>(calls.push(args),{provider:"fal",status:"IN_QUEUE",request_id:"request-1",job_token:"signed-job"}),getVideoJob:async args=>(calls.push(args),{status:"COMPLETED",provider:"fal",file:{storage_path:"private/account-1/video.mp4",filename:"video.mp4"}})};
- const dispatch=createAiArtifactsDispatch({client});
+ const dispatch=createAiArtifactsDispatch({client,resolveFeatureLimits:async()=>({allowed:true})});
  let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic sunrise"}));
  assert.equal(response.status,400);
  response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic sunrise",consent:true}));
  assert.equal(response.status,202);assert.equal((await response.json()).data.provider,"fal");assert.equal(calls[0].userId,"account-1");
  response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"poll-video",job_token:"signed-job",consent:true}));
  assert.equal(response.status,200);assert.equal((await response.json()).data.file.storage_path,"private/account-1/video.mp4");assert.equal(calls[1].userId,"account-1");
+});
+
+test("media generation fails closed when trusted subscription entitlements are unavailable",async()=>{
+ const client={uploadFile:async()=>({}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),generateImage:async()=>({data:"cG5n",mime_type:"image/png"}),submitVideo:async()=>({job_token:"job",request_id:"job"})};
+ const dispatch=createAiArtifactsDispatch({client});
+ const image=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain",consent:true}));
+ const video=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic clip",consent:true}));
+ assert.equal(image.status,503);assert.equal(video.status,503);
 });
