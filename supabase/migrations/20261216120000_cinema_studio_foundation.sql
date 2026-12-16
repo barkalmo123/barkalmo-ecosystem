@@ -43,14 +43,15 @@ create table if not exists public.cinema_scenes (
   continuity_key text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(project_id, scene_number)
+  unique(project_id, scene_number),
+  unique(id, project_id, owner_id)
 );
 create index if not exists cinema_scenes_owner_project_idx on public.cinema_scenes(owner_id, project_id, scene_number);
 
 create table if not exists public.cinema_generation_jobs (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null,
-  scene_id uuid references public.cinema_scenes(id) on delete set null,
+  scene_id uuid,
   owner_id uuid not null references auth.users(id) on delete cascade,
   foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   provider_key text not null,
@@ -65,7 +66,10 @@ create table if not exists public.cinema_generation_jobs (
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(owner_id, idempotency_key)
+  unique(owner_id, idempotency_key),
+  unique(id, owner_id),
+  unique(id, project_id, owner_id),
+  foreign key(scene_id, project_id, owner_id) references public.cinema_scenes(id, project_id, owner_id)
 );
 create index if not exists cinema_jobs_owner_created_idx on public.cinema_generation_jobs(owner_id, created_at desc);
 create index if not exists cinema_jobs_status_idx on public.cinema_generation_jobs(status, created_at);
@@ -73,7 +77,7 @@ create index if not exists cinema_jobs_status_idx on public.cinema_generation_jo
 create table if not exists public.cinema_assets (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null,
-  job_id uuid references public.cinema_generation_jobs(id) on delete set null,
+  job_id uuid,
   owner_id uuid not null references auth.users(id) on delete cascade,
   foreign key(project_id, owner_id) references public.cinema_projects(id, owner_id) on delete cascade,
   storage_key text not null unique,
@@ -83,7 +87,8 @@ create table if not exists public.cinema_assets (
   height integer,
   file_size_bytes bigint,
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key(job_id, project_id, owner_id) references public.cinema_generation_jobs(id, project_id, owner_id)
 );
 create index if not exists cinema_assets_owner_project_idx on public.cinema_assets(owner_id, project_id, created_at desc);
 
@@ -120,7 +125,8 @@ create table if not exists public.cinema_credit_ledger (
   entry_type text not null check (entry_type in ('grant','reserve','consume','release','refund','purchase','adjustment')),
   credits integer not null check (credits <> 0),
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key(job_id, owner_id) references public.cinema_generation_jobs(id, owner_id)
 );
 create index if not exists cinema_credit_ledger_owner_created_idx on public.cinema_credit_ledger(owner_id, created_at desc);
 
