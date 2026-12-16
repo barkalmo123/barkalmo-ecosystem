@@ -16,7 +16,12 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   if(!Array.isArray(catalogue.plans)||!catalogue.plans.some(p=>p.id==="free"))throw new Error("Free plan catalogue entry is required.");
   const byId=new Map(catalogue.plans.map(p=>[p.id,p]));
   const planResolver={
-   async resolve({planId}){const p=byId.get(planId);return p?{id:p.id,products:p.products||{},prices:p.prices||{}}:null;},
+   async resolve({planId,interval}){
+    const p=byId.get(planId),product=p?.products?.["barkalmo-ai"];
+    const price=p?.prices?.[interval]||product?.prices?.[interval];
+    if(!p||!product||!price||!Number.isSafeInteger(price.amountMinor)||price.amountMinor<=0||typeof price.currency!=="string"||!/^[A-Z]{3}$/.test(price.currency))return null;
+    return {id:p.id,products:p.products||{},prices:p.prices||{}};
+   },
    async resolveFree(){const p=byId.get("free");return p?{id:p.id,products:p.products||{}}:null;}
   };
   const quoteResolver={async resolve({accountId,planId,interval}){
@@ -67,7 +72,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   let body={};try{body=request.body?.length?JSON.parse(new TextDecoder().decode(request.body)):{};}catch{return json(400,{error:{code:"INVALID_JSON"} });}
   try {
    if(body.action==="start") {
-    if(!text(body.idempotencyKey)||!text(body.planId)||!["month","year"].includes(body.interval))return json(400,{error:{code:"INVALID_SUBSCRIPTION_REQUEST"}});
+    if(!text(body.idempotencyKey)||!text(body.planId)||body.planId==="free"||!["month","year"].includes(body.interval))return json(400,{error:{code:"INVALID_SUBSCRIPTION_REQUEST"}});
     const result=await service.start({accountId,planId:body.planId,interval:body.interval,idempotencyKey:body.idempotencyKey});
     return json(201,{data:result});
    }
