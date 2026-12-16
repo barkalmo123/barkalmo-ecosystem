@@ -12,6 +12,10 @@ const asDate=v=>v instanceof Date?v:new Date(v);
 export function createPostgresAiBillingRepositories({pool,clock=()=>new Date(),reservationTtlSeconds=900}={}){
  if(!pool||typeof pool.connect!=="function")throw new TypeError("A PostgreSQL pool is required.");
  if(!Number.isSafeInteger(reservationTtlSeconds)||reservationTtlSeconds<60||reservationTtlSeconds>86400)throw new TypeError("reservationTtlSeconds must be 60..86400.");
+ const usageResolver=Object.freeze({
+  async getUsage({accountId,productId,feature}){const q=await pool.query("select coalesce(sum(units),0)::bigint as used from ai_billing_private.usage_events where account_id=$1::uuid and product_id=$2 and feature=$3 and event_type='usage_committed' and occurred_at>=date_trunc('month',now())",[accountId,productId,feature]);return {[productId]:{[feature]:Number(q.rows?.[0]?.used??0)}};},
+  async getUsageSummary({accountId}){const q=await pool.query("select product_id,feature,coalesce(sum(units),0)::bigint as used from ai_billing_private.usage_events where account_id=$1::uuid and event_type='usage_committed' and occurred_at>=date_trunc('month',now()) group by product_id,feature",[accountId]);const out={};for(const row of q.rows){out[row.product_id]??={};out[row.product_id][row.feature]=Number(row.used);}return out;}
+ });
  const subscriptionRepository=Object.freeze({
   async getCurrentForAccount({accountId}){
    if(!nonEmpty(accountId))throw new TypeError("accountId is required.");
@@ -88,5 +92,5 @@ export function createPostgresAiBillingRepositories({pool,clock=()=>new Date(),r
    return q.rowCount===1;
   }
  });
- return Object.freeze({subscriptionRepository,reservationRepository});
+ return Object.freeze({subscriptionRepository,reservationRepository,usageResolver});
 }
