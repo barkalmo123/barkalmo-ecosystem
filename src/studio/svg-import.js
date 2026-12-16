@@ -19,20 +19,22 @@ export function parseSvgPathData(data){
 }
 const attrNumber=(node,name,fallback)=>{const raw=node.getAttribute(name);if(raw===null&&fallback!==undefined)return fallback;if(raw===null||!NUMBER.test(raw.trim()))throw new TypeError("SVG "+name+" attribute is invalid.");const value=Number(raw);if(!Number.isFinite(value)||Math.abs(value)>10000)throw new TypeError("SVG "+name+" exceeds supported bounds.");return value;};
 const colour=(node)=>{const fill=node.getAttribute("fill"),stroke=node.getAttribute("stroke"),candidate=fill&&fill!=="none"?fill:stroke&&stroke!=="none"?stroke:"#172b4d";return /^#[0-9a-f]{6}$/i.test(candidate)?candidate:"#172b4d";};
-export function parseSvgDesign(source,Parser=globalThis.DOMParser){
+export function parseSvgDesign(source,Parser=globalThis.DOMParser,canvas={width:1200,height:800}){
  if(typeof source!=="string"||source.length>1024*1024)throw new TypeError("SVG file must be smaller than 1 MB.");
  if(typeof Parser!=="function")throw new TypeError("This browser does not support secure SVG import.");
  const doc=new Parser().parseFromString(source,"image/svg+xml"),root=doc.documentElement;
  if(!root||root.localName!=="svg"||doc.querySelector("parsererror"))throw new TypeError("The file is not valid SVG XML.");
  if(doc.querySelector("script,foreignObject,iframe,object,embed,image,use,style,filter,animate,animateTransform,linearGradient,radialGradient"))throw new TypeError("SVG scripts, external resources, styles and advanced effects are not accepted.");
+ const rootAllowed=new Set(["xmlns","width","height","viewBox","version"]);for(const attr of [...root.attributes])if(!rootAllowed.has(attr.name))throw new TypeError("SVG root contains unsupported attributes.");
  const nodes=[...root.children];if(!nodes.length||nodes.length>100)throw new TypeError("SVG must contain between 1 and 100 top-level shapes.");
  const vb=(root.getAttribute("viewBox")||"").trim().split(/[\\s,]+/).map(Number);
  const width=vb.length===4?vb[2]:attrNumber(root,"width",1200),height=vb.length===4?vb[3]:attrNumber(root,"height",800),minX=vb.length===4?vb[0]:0,minY=vb.length===4?vb[1]:0;
  if(![width,height,minX,minY].every(Number.isFinite)||width<=0||height<=0||width>10000||height>10000||Math.abs(minX)>10000||Math.abs(minY)>10000)throw new TypeError("SVG viewBox or dimensions are invalid.");
- const scale=Math.min(1,(1200-80)/width,(800-80)/height),offsetX=(1200-width*scale)/2-minX*scale,offsetY=(800-height*scale)/2-minY*scale;
+ const canvasWidth=Math.max(320,Math.min(3000,Number(canvas.width)||1200)),canvasHeight=Math.max(320,Math.min(3000,Number(canvas.height)||800));
+ const scale=Math.min(1,(canvasWidth-80)/width,(canvasHeight-80)/height),offsetX=(canvasWidth-width*scale)/2-minX*scale,offsetY=(canvasHeight-height*scale)/2-minY*scale;
  const map=pts=>pts.map(p=>({x:offsetX+p.x*scale,y:offsetY+p.y*scale}));
  return nodes.map((node,index)=>{
-  if(node.children.length||node.hasAttribute("transform")||node.hasAttribute("style")||node.hasAttribute("class"))throw new TypeError("Nested groups, transforms and CSS styling are not supported. Flatten the SVG before importing.");
+  const type=node.localName,allowedAttrs=new Set(["x","y","width","height","cx","cy","r","rx","ry","x1","y1","x2","y2","points","d","fill","stroke","stroke-width"]);if(node.children.length||[...node.attributes].some(a=>!allowedAttrs.has(a.name)||/^on/i.test(a.name)))throw new TypeError("Nested groups, transforms, event handlers and CSS styling are not supported. Flatten the SVG before importing.");
   const type=node.localName;let points=[],closed=false;
   if(type==="rect"){const x=attrNumber(node,"x",0),y=attrNumber(node,"y",0),w=attrNumber(node,"width"),h=attrNumber(node,"height");if(w<=0||h<=0)throw new TypeError("SVG rectangle dimensions must be positive.");points=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];closed=true;}
   else if(type==="circle"||type==="ellipse"){const cx=attrNumber(node,"cx",0),cy=attrNumber(node,"cy",0),rx=type==="circle"?attrNumber(node,"r"):attrNumber(node,"rx"),ry=type==="circle"?rx:attrNumber(node,"ry");if(rx<=0||ry<=0)throw new TypeError("SVG ellipse radii must be positive.");points=Array.from({length:32},(_,i)=>({x:cx+Math.cos(i*Math.PI/16)*rx,y:cy+Math.sin(i*Math.PI/16)*ry}));closed=true;}
