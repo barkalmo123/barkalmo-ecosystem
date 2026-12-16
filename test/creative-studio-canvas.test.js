@@ -55,3 +55,9 @@ test("Creative Studio safely imports supported SVG files as editable vector laye
 test("Creative Studio raster editor provides reversible non-destructive tonal adjustments",()=>{
  for(const value of ["image-brightness","image-contrast","image-saturation","image-grayscale","adjustments.brightness","adjustments.contrast","adjustments.saturation","adjustments.grayscale","syncAdjustmentControls","ctx.filter=state.filter"])assert.ok(main.includes(value),value);
 });
+
+test("Creative Studio image workspace includes marquee selection, crop, brush and overlay eraser tools",()=>{
+ for(const value of ["image-tool-select","image-tool-crop","image-tool-brush","image-tool-eraser","image-apply-crop","image-clear-paint","image-cancel-selection","pointerdown","pointermove","pointercancel","destination-out","image-brush-size"])assert.ok(main.includes(value),value);
+ assert.match(main,/Current visual adjustments and paint are now part of the cropped working image/);
+ assert.match(css,/\.image-stage canvas[^}]*touch-action:none/);
+});
