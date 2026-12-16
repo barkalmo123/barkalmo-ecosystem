@@ -44,8 +44,13 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this video.",requestId:request.requestId}});
       if(!text(body.prompt)||body.prompt.length>2500)return reply(400,{error:{code:"INVALID_VIDEO_GUIDANCE",requestId:request.requestId}});
       if(typeof client.submitVideo!=="function")return reply(503,{error:{code:"AI_VIDEO_GENERATION_NOT_CONFIGURED",requestId:request.requestId}});
-      const job=await client.submitVideo({userId,prompt:body.prompt,duration:body.duration??5,aspectRatio:body.aspect_ratio||"16:9"});
-      return reply(202,{data:job});
+      if(typeof resolveFeatureLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",requestId:request.requestId}});
+      const entitlement=await resolveFeatureLimits({userId,feature:"ai.media.video",units:1,idempotencyKey:request.requestId});
+      if(!entitlement?.allowed)return reply(403,{error:{code:entitlement?.reason||"AI_VIDEO_QUOTA_EXCEEDED",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+      try{const job=await client.submitVideo({userId,prompt:body.prompt,duration:body.duration??5,aspectRatio:body.aspect_ratio||"16:9"});
+       if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:job.request_id||request.requestId});
+       return reply(202,{data:job});
+      }catch(error){if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"video_generation_submit_failed"});}catch{}}throw error;}
      }
      if(body.action==="poll-video"){
       if(!body.consent||!text(body.job_token))return reply(400,{error:{code:"INVALID_VIDEO_JOB",requestId:request.requestId}});
@@ -57,10 +62,15 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this image.",requestId:request.requestId}});
      if(!text(body.prompt)||body.prompt.length>4000)return reply(400,{error:{code:"INVALID_IMAGE_GUIDANCE",requestId:request.requestId}});
      if(typeof client.generateImage!=="function")return reply(503,{error:{code:"AI_IMAGE_GENERATION_NOT_CONFIGURED",requestId:request.requestId}});
-     const generated=await client.generateImage({userId,prompt:body.prompt});
-     const extension={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[generated.mime_type];
-     const stored=await client.uploadFile({userId,filename:"barkalmo-ai-image-"+Date.now()+"."+extension,mimeType:generated.mime_type,data:generated.data});
-     return reply(201,{data:{...stored,mime_type:generated.mime_type,size_bytes:generated.size_bytes,provider:generated.provider,model:generated.model}});
+     if(typeof resolveFeatureLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",requestId:request.requestId}});
+     const entitlement=await resolveFeatureLimits({userId,feature:"ai.media.image",units:1,idempotencyKey:request.requestId});
+     if(!entitlement?.allowed)return reply(403,{error:{code:entitlement?.reason||"AI_IMAGE_QUOTA_EXCEEDED",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+     try{const generated=await client.generateImage({userId,prompt:body.prompt});
+      const extension={"image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[generated.mime_type];
+      const stored=await client.uploadFile({userId,filename:"barkalmo-ai-image-"+Date.now()+"."+extension,mimeType:generated.mime_type,data:generated.data});
+      if(entitlement.reservationId&&metering?.commit)await metering.commit({accountId:userId,reservationId:entitlement.reservationId,outcomeId:stored.file_id||stored.storage_path||stored.id||request.requestId});
+      return reply(201,{data:{...stored,mime_type:generated.mime_type,size_bytes:generated.size_bytes,provider:generated.provider,model:generated.model}});
+     }catch(error){if(entitlement.reservationId&&metering?.release){try{await metering.release({accountId:userId,reservationId:entitlement.reservationId,reason:"image_generation_failed"});}catch{}}throw error;}
     }
     if(body.action==="package-project"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
