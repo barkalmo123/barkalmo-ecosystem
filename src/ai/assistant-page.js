@@ -66,7 +66,7 @@ $("form").addEventListener("submit",async event=>{
    const result=$("project-result");result.hidden=false;result.replaceChildren();const heading=document.createElement("strong");heading.textContent="Your video is being generated";result.append(heading);
    const note=document.createElement("p");note.className="result-note";note.textContent="fal queue · "+(job.model||"video model")+" · 5 seconds · 16:9. You can keep this page open while the job runs.";result.append(note);
    let completed=null;
-   for(let attempt=0;attempt<180;attempt++){
+   for(;;){
     await new Promise(resolve=>setTimeout(resolve,3000));
     const poll=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({action:"poll-video",job_token:job.job_token,consent:true}),cache:"no-store"});
     const state=await poll.json().catch(()=>null);if(!poll.ok)throw new Error(state?.error?.message||state?.error?.code||"Video status check failed.");
@@ -74,7 +74,7 @@ $("form").addEventListener("submit",async event=>{
     if(job.status==="COMPLETED"&&job.file?.storage_path){completed=job;break;}
     notice(job.status==="IN_QUEUE"?"Your video is waiting in fal's generation queue…":"fal is generating your video…");
    }
-   if(!completed)throw new Error("The video is still processing. Your job token is retained in this browser session; try again later to resume.");
+   if(!completed)throw new Error("Video generation did not return a completed file.");
    sessionStorage.removeItem("barkalmo-ai-video-job");
    const videoResponse=await fetch("/api/ai/files/content?storage_path="+encodeURIComponent(completed.file.storage_path),{method:"GET",headers:{authorization:"Bearer "+token},cache:"no-store"});if(!videoResponse.ok)throw new Error("The generated video could not be retrieved from private storage.");
    const videoBlob=await videoResponse.blob(),videoUrl=URL.createObjectURL(videoBlob),preview=document.createElement("video");preview.controls=true;preview.playsInline=true;preview.src=videoUrl;preview.style.cssText="display:block;width:100%;max-height:560px;margin:12px auto;border-radius:10px;background:#000";result.append(preview);
