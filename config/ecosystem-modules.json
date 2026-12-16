@@ -222,6 +222,24 @@
       "workspacePath": "/digital/creative-studio/"
     },
     {
+      "id": "cinema-studio",
+      "name": "Cinema Studio",
+      "group": "Create & Build",
+      "description": "Cinematic movie, video, reel and photorealistic image production workspace with prompt/PDF/image guidance, scene storyboards, timeline planning, geography and environment controls, provider-based rendering and free/premium entitlements. Generation activation requires provider configuration and end-to-end verification.",
+      "status": "foundation",
+      "path": "/digital/cinema-studio/",
+      "publicPath": "/services/cinema-studio/",
+      "keywords": [
+        "AI video generator",
+        "AI movie maker",
+        "cinematic video production",
+        "AI image generator",
+        "video reels",
+        "film storyboard"
+      ],
+      "workspacePath": "/digital/cinema-studio/"
+    },
+    {
       "id": "business-eshops",
       "name": "Business E-shops",
       "group": "Commerce",

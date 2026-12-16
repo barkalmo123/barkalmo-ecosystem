@@ -118,6 +118,8 @@ export default defineConfig({
         "admin-ride-drivers.html",
         "admin-ride-operations.html",
         "studio.html",
+        "cinema-studio/index.html",
+        "services/cinema-studio/index.html",
         "services/hybrid-cyber/index.html",
         "src/auth/supabase-browser.js"
       ],
