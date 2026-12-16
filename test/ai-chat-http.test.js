@@ -5,7 +5,7 @@ import {createEcosystemHelpResponder} from "../src/ai/ecosystem-help-responder.j
 const route={id:"ai-chat",productId:"barkalmo-ai"};
 const pricingPool=(mode="free")=>({query:async()=>({rows:[{pricing_mode:mode,active:true,amount:mode==="fixed"?100:0}]})});
 const req=(body,identity={subject:"verified-user"})=>({method:"POST",pathname:"/api/ai/chat",body:new TextEncoder().encode(JSON.stringify(body)),identity,requestId:"request-12345678"});
-const dispatch=({mode="free",client}={})=>createAiChatDispatch({pool:pricingPool(mode),client,helpResponder:createEcosystemHelpResponder()});
+const dispatch=({mode="free",client,resolveFeatureLimits=async()=>({allowed:true})}={})=>createAiChatDispatch({pool:pricingPool(mode),client,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits});
 
 test("Help Assistant answers from the ecosystem catalogue without calling an AI provider",async()=>{
  let aiCalled=false;
@@ -91,4 +91,18 @@ test("Barkalmo AI chat validates and forwards private attachment references",asy
  assert.equal(response.status,400);assert.equal((await response.json()).error.code,"INVALID_ATTACHMENTS");
  response=await handler(route,req({consent:true,message:"Summarise this",product:"barkalmo-ai",attachments:[{storage_path:"private/account-1/report.txt",filename:"report.txt"}]}));
  assert.equal(response.status,200);assert.equal(received.attachments[0].filename,"report.txt");
+});
+
+test("Barkalmo AI chat requires trusted subscription entitlement and fails closed",async()=>{
+ const client={chat:async()=>({text:"should not run"})};
+ let response=await createAiChatDispatch({pool:pricingPool(),client,helpResponder:createEcosystemHelpResponder()})(route,req({consent:true,message:"hello",product:"barkalmo-ai"}));
+ assert.equal(response.status,503);
+ response=await createAiChatDispatch({pool:pricingPool(),client,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:async()=>({allowed:false,reason:"QUOTA_EXCEEDED",limit:2,remaining:0})})(route,req({consent:true,message:"hello",product:"barkalmo-ai"}));
+ assert.equal(response.status,403);assert.equal((await response.json()).error.code,"QUOTA_EXCEEDED");
+});
+test("Barkalmo AI chat commits its atomic reservation after a successful response",async()=>{
+ const committed=[],released=[];
+ const handler=createAiChatDispatch({pool:pricingPool(),client:{chat:async()=>({text:"response",request_id:"engine-1"})},helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:async args=>({allowed:true,reservationId:"chat-reservation",feature:args.feature}),metering:{commit:async args=>committed.push(args),release:async args=>released.push(args)}});
+ const response=await handler(route,req({consent:true,message:"hello",product:"barkalmo-ai"}));
+ assert.equal(response.status,200);assert.equal(committed[0].reservationId,"chat-reservation");assert.equal(committed[0].outcomeId,"engine-1");assert.equal(released.length,0);
 });
