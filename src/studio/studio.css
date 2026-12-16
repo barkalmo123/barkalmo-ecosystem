@@ -4,3 +4,6 @@
 @media(max-width:900px){.design-layout{grid-template-columns:1fr}.design-tools{order:2}.design-workarea{order:1}.design-stage{min-height:300px}.design-toolbar{flex-wrap:wrap}}
 
 .design-layer-row{display:flex;gap:5px;align-items:center;width:100%}.design-layer-row .design-layer{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.design-layer-state{background:#0b1d2e;color:#a9c7da;border:1px solid #36536b;border-radius:6px;padding:7px 8px;font-size:9px;cursor:pointer}.design-layer-state:hover{border-color:#76cfe4;color:#8ce0f0}
+
+.image-stage canvas{touch-action:none;cursor:crosshair}
+.design-control-grid button[aria-pressed="true"]{border-color:#76cfe4;color:#8ce0f0;background:#1b4056}
