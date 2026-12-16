@@ -39,7 +39,7 @@ $("form").addEventListener("submit",async event=>{
  try{
   if(capability!=="chat"&&selectedFiles().length)throw new Error("File attachments are currently supported with Barkalmo AI chat. Send your files in chat mode, then use Python or project generation in a separate request.");
   if(capability==="image"){
-   const response=await fetch("/api/ai/images/generate",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({prompt,consent:true}),cache:"no-store"});
+   const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({action:"generate-image",prompt,consent:true}),cache:"no-store"});
    const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Image generation failed.");
    const data=payload?.data||{};if(!data.storage_path)throw new Error("Generated image was not saved to your private AI workspace.");
    const result=$("project-result");result.hidden=false;result.replaceChildren();
