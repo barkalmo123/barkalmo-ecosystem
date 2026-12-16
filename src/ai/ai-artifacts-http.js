@@ -1,3 +1,4 @@
+import {generateAiArtifact} from "./ai-artifact-generator.js";
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const parse=request=>{try{return JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return null;}};
@@ -11,6 +12,12 @@ export function createAiArtifactsDispatch({client}={}){
     if(request.method==="GET")return reply(200,{data:await client.listFiles({userId,limit:new URLSearchParams(request.search||"").get("limit")||50})});
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"){
+     if(body.action==="generate"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      const artifact=generateAiArtifact(body);
+      const stored=await client.uploadFile({userId,filename:artifact.filename,mimeType:artifact.mimeType,data:artifact.data});
+      return reply(201,{data:{...stored,filename:artifact.filename,mime_type:artifact.mimeType,size_bytes:artifact.sizeBytes}});
+     }
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to store this file in your private Barkalmo AI workspace.",requestId:request.requestId}});
      if(!text(body.filename)||!text(body.mime_type)||!text(body.data)||body.data.length>21_000_000)return reply(413,{error:{code:"INVALID_FILE_UPLOAD",requestId:request.requestId}});
      return reply(201,{data:await client.uploadFile({userId,filename:body.filename,mimeType:body.mime_type,data:body.data})});
