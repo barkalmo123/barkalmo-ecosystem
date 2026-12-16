@@ -37,7 +37,8 @@ test("shared AI client sends approved ecosystem catalogue as system context",asy
  await client.chat({userId:"account-1",message:"What services are available?",history:[]});
  assert.equal(sent.messages[0].role,"system");
  assert.match(sent.messages[0].content,/APPROVED ECOSYSTEM MODULES/);
- assert.match(sent.messages[0].content,/independent general-purpose assistant/);\n assert.doesNotMatch(sent.messages[0].content,/You are the Barkalmo Help Assistant/);
+ assert.match(sent.messages[0].content,/independent general-purpose assistant/);
+ assert.doesNotMatch(sent.messages[0].content,/You are the Barkalmo Help Assistant/);
  assert.match(sent.messages[0].content,/Customer Care/);
 });
 
