@@ -71,3 +71,15 @@ The Render API startup log has confirmed `configured: true`, `engineUrlConfigure
 6. Confirm an account without `ai:assistant:use` is denied and an account without `admin:ai:manage` cannot open the AI administration API.
 
 The focused AI test files are included in the repository test script. They have not been represented here as executed. Do not mark the module customer-ready until the authenticated acceptance checks and relevant tests pass.
+
+
+## Ecosystem-owned file and Python capabilities
+
+The Ecosystem API exposes authenticated, server-mediated endpoints for the Barkalmo AI workspace:
+
+- `POST /api/ai/files` — upload a file as `{filename,mime_type,data,consent:true}`, where data is base64.
+- `GET /api/ai/files` — list the current account's private artifacts.
+- `DELETE /api/ai/files` — remove an owned artifact using `storage_path`.
+- `POST /api/ai/python/execute` — run bounded Python source using `{code,input,consent:true}`.
+
+The ecosystem derives the account ID from its verified session and signs the context server-to-server. The browser never receives engine credentials or sandbox tokens. File downloads are deliberately not exposed through this first browser API slice until the response-size and content-disposition contract is verified; file listing and deletion are account-scoped. The engine's private artifact bucket and isolated Python runner must be configured before these endpoints can succeed. They fail closed while unavailable. Do not pass HR, payroll, identity or tenant records into Python implicitly; users must deliberately upload or provide data within the approved workspace.
