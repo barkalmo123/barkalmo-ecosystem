@@ -141,8 +141,22 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",request_id:text(data.request_id)?data.request_id:null});
   },
   async uploadFile({userId,filename,mimeType,data}={}){
-   if(!text(filename)||filename.length>180||!text(mimeType)||!text(data)||data.length>21_000_000)throw new TypeError("File upload requires a filename, MIME type and bounded base64 data.");
-   return artifactRequest({userId,path:"/v1/files",method:"POST",body:{filename,mime_type:mimeType,data}});
+   if(!text(filename)||filename.length>180||!text(mimeType)||!text(data)||data.length>140_000_000)throw new TypeError("File upload requires a filename, MIME type and base64 data under 100 MB.");
+   const bytes=Buffer.from(data,"base64");
+   if(!bytes.length||bytes.length>100*1024*1024||bytes.toString("base64").replace(/=+$/,"")!==data.replace(/=+$/,""))throw new TypeError("File upload data is invalid or exceeds 100 MB.");
+   if(data.length<=20_900_000)return artifactRequest({userId,path:"/v1/files",method:"POST",body:{filename,mime_type:mimeType,data}});
+   const session=await artifactRequest({userId,path:"/v1/files/upload-sessions",method:"POST",body:{filename,mime_type:mimeType,size_bytes:bytes.length}});
+   if(!text(session?.upload_id)||!Number.isSafeInteger(session.chunk_size)||session.chunk_size<1||session.chunk_size>8*1024*1024||!Number.isSafeInteger(session.total_chunks)||session.total_chunks<1)throw new TypeError("The AI Engine returned an invalid upload session.");
+   try{
+    for(let index=0;index<session.total_chunks;index++){
+     const chunk=bytes.subarray(index*session.chunk_size,Math.min(bytes.length,(index+1)*session.chunk_size));
+     await artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(session.upload_id)+"/chunks/"+index,method:"PUT",body:{data:chunk.toString("base64")}});
+    }
+    return artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(session.upload_id)+"/complete",method:"POST",body:{}});
+   }catch(error){
+    try{await artifactRequest({userId,path:"/v1/files/upload-sessions/"+encodeURIComponent(session.upload_id),method:"DELETE",body:{}});}catch{}
+    throw error;
+   }
   },
   async listFiles({userId,limit=50}={}){const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));return artifactRequest({userId,path:"/v1/files?limit="+safeLimit});},
   async downloadFileStream({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactStreamRequest({userId,path:"/v1/files/content?storage_path="+encodeURIComponent(storagePath)});},
