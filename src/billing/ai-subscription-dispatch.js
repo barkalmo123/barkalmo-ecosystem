@@ -72,7 +72,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   let body={};try{body=request.body?.length?JSON.parse(new TextDecoder().decode(request.body)):{};}catch{return json(400,{error:{code:"INVALID_JSON"} });}
   try {
    if(body.action==="start") {
-    if(!text(body.idempotencyKey)||!text(body.planId)||body.planId==="free"||!["month","year"].includes(body.interval))return json(400,{error:{code:"INVALID_SUBSCRIPTION_REQUEST"}});
+    if(!text(body.idempotencyKey)||!/^[A-Za-z0-9_-]{8,100}$/.test(body.idempotencyKey)||!text(body.planId)||body.planId==="free"||!["month","year"].includes(body.interval))return json(400,{error:{code:"INVALID_SUBSCRIPTION_REQUEST"}});
     const result=await service.start({accountId,planId:body.planId,interval:body.interval,idempotencyKey:body.idempotencyKey});
     return json(201,{data:result});
    }
