@@ -50,3 +50,8 @@ test("Creative Studio exposes non-destructive union, subtract and intersect path
 test("Creative Studio safely imports supported SVG files as editable vector layers",()=>{
  for(const value of ["design-import-svg","design-svg-file","parseSvgDesign","image/svg+xml","100 layers","Imported ","editable SVG vector layers"])assert.ok(main.includes(value),value);
 });
+
+ 
+test("Creative Studio raster editor provides reversible non-destructive tonal adjustments",()=>{
+ for(const value of ["image-brightness","image-contrast","image-saturation","image-grayscale","adjustments.brightness","adjustments.contrast","adjustments.saturation","adjustments.grayscale","syncAdjustmentControls","ctx.filter=state.filter"])assert.ok(main.includes(value),value);
+});
