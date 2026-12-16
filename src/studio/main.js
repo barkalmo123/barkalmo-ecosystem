@@ -254,6 +254,7 @@ function renderCanvas(workspace){
  const draw=()=>{
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle=design.background;ctx.fillRect(0,0,canvas.width,canvas.height);
   for(const layer of design.layers){
+   if(layer.visible===false)continue;
    ctx.save();ctx.globalAlpha=layer.opacity??1;ctx.fillStyle=layer.color||"#172b4d";ctx.strokeStyle=layer.color||"#172b4d";ctx.lineWidth=layer.strokeWidth||5;
    if(layer.type==="text"){ctx.font=(layer.fontWeight||"600")+" "+layer.fontSize+"px "+layer.fontFamily;ctx.textAlign=layer.align||"left";ctx.textBaseline="top";String(layer.text||"").split("\n").forEach((line,i)=>ctx.fillText(line,layer.x,layer.y+i*layer.fontSize*1.2));}
    if(layer.type==="rect"){ctx.fillRect(layer.x,layer.y,layer.width,layer.height);if(layer.outline){ctx.strokeRect(layer.x,layer.y,layer.width,layer.height);}}
@@ -266,7 +267,7 @@ function renderCanvas(workspace){
   }
  };
  const bounds=l=>{if(l.type==="rect"||l.type==="image"||l.type==="triangle"||l.type==="star")return{x:l.x,y:l.y,w:l.width,h:l.height};if(l.type==="circle")return{x:l.x-l.radius,y:l.y-l.radius,w:l.radius*2,h:l.radius*2};if(l.type==="line")return{x:Math.min(l.x,l.x2),y:Math.min(l.y,l.y2),w:Math.abs(l.x2-l.x),h:Math.abs(l.y2-l.y)};ctx.save();ctx.font=(l.fontWeight||"600")+" "+l.fontSize+"px "+l.fontFamily;const w=Math.max(40,...String(l.text||"").split("\n").map(x=>ctx.measureText(x).width));ctx.restore();return{x:l.align==="center"?l.x-w/2:l.align==="right"?l.x-w:l.x,y:l.y,w,h:l.fontSize*1.25*Math.max(1,String(l.text||"").split("\n").length)};};
- const hit=(x,y)=>{for(let i=design.layers.length-1;i>=0;i--){const b=bounds(design.layers[i]);if(x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8)return design.layers[i];}return null;};
+ const hit=(x,y)=>{for(let i=design.layers.length-1;i>=0;i--){if(design.layers[i].visible===false)continue;const b=bounds(design.layers[i]);if(x>=b.x-8&&x<=b.x+b.w+8&&y>=b.y-8&&y<=b.y+b.h+8)return design.layers[i];}return null;};
  const renderLayers=()=>{const box=workspace.querySelector("#design-layer-list");box.innerHTML=design.layers.map(l=>'<button class="design-layer '+(l.id===design.selected?'selected':'')+'" data-layer="'+l.id+'">'+l.type.toUpperCase()+' · '+escapeHtml(l.name||l.text||l.id)+'</button>').reverse().join("")||'<span class="studio-note">No layers yet.</span>';};
  const add=(layer)=>{layer.id="layer-"+Math.random().toString(36).slice(2,11);design.layers.push(layer);design.selected=layer.id;record();sync();};
  const download=(blob,name)=>{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
@@ -312,7 +313,7 @@ function renderCanvas(workspace){
  };
  workspace.querySelector("#design-layer-list").onclick=e=>{const b=e.target.closest("[data-layer]");if(!b)return;design.selected=b.dataset.layer;selectedText();draw();renderLayers();};
  let drag=null;
- canvas.onpointerdown=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=hit(x,y);design.selected=l?.id||null;if(l)drag={id:l.id,dx:x-l.x,dy:y-l.y,origin:cloneDesign()};selectedText();draw();renderLayers();canvas.setPointerCapture(e.pointerId);};
+ canvas.onpointerdown=e=>{const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=hit(x,y);design.selected=l?.id||null;if(l&&!l.locked)drag={id:l.id,dx:x-l.x,dy:y-l.y,origin:cloneDesign()};selectedText();draw();renderLayers();canvas.setPointerCapture(e.pointerId);};
  canvas.onpointermove=e=>{if(!drag)return;const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height,l=selected();if(!l)return;l.x=x-drag.dx;l.y=y-drag.dy;if(l.type==="line"){const dx=l.x-(drag.origin.layers.find(x=>x.id===l.id).x);const dy=l.y-(drag.origin.layers.find(x=>x.id===l.id).y);l.x2=drag.origin.layers.find(x=>x.id===l.id).x2+dx;l.y2=drag.origin.layers.find(x=>x.id===l.id).y2+dy;}draw();};
  canvas.onpointerup=()=>{if(drag){record();drag=null;renderLayers();}};
  canvas.onpointercancel=()=>{if(drag){drag=null;}};
