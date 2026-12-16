@@ -50,7 +50,9 @@ test("file sharing is part of the existing chat composer and sends private file 
   assert.match(script,/uploadChatFiles\(token\)/);
   assert.match(script,/attachments\}\)/);
   assert.match(script,/storage_path:path/);
-  assert.match(script,/5\*1024\*1024/);
+  assert.match(script,/100\*1024\*1024/);
+  assert.match(script,/create-upload-session/);
+  assert.match(script,/upload-chunk/);
 });
 
 test("selected files are not silently ignored in Python or project modes",()=>{
