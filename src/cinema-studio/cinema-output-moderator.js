@@ -11,7 +11,7 @@ export function createCinemaOutputModerator({endpoint,apiKey,fetchImpl=fetch,tim
   async check({mediaUrl,contentType}={}) {
    if(!text(mediaUrl)||mediaUrl.length>4096||!ALLOWED_MEDIA_TYPES.has(contentType))throw invalid("Provider media URL or content type is not supported.");
    let media;try{media=new URL(mediaUrl);}catch{throw invalid("Provider media URL is invalid.");}
-   const trustedHost=media.hostname==="fal.media"||media.hostname.endsWith(".fal.media");
+   const trustedHost=media.hostname==="fal.media"||media.hostname.endsWith(".fal.media")||media.hostname==="storage.googleapis.com";
    if(media.protocol!=="https:"||!trustedHost||media.username||media.password||media.hash||media.port&&media.port!=="443")throw invalid("Only trusted provider media can be submitted for moderation.");
    let response;
    try{
