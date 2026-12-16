@@ -58,6 +58,13 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
   return data?.data;
  }
 
+ async function artifactStreamRequest({userId,path}={}){
+  if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+  if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
+  let response;try{response=await fetchImpl(endpoint.origin+path,{method:"GET",headers:{"x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},signal:AbortSignal.timeout(120000)});}catch{throw safeError();}
+  if(!response.ok){const data=await response.json().catch(()=>null);throw Object.assign(new Error("Barkalmo AI file download failed."),{code:data?.code||"AI_UNAVAILABLE"});}
+  return response;
+ }
  async function artifactRequest({userId,path,method="GET",body}={}){
   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
@@ -138,6 +145,7 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    return artifactRequest({userId,path:"/v1/files",method:"POST",body:{filename,mime_type:mimeType,data}});
   },
   async listFiles({userId,limit=50}={}){const safeLimit=Math.max(1,Math.min(100,Number(limit)||50));return artifactRequest({userId,path:"/v1/files?limit="+safeLimit});},
+  async downloadFileStream({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactStreamRequest({userId,path:"/v1/files/content?storage_path="+encodeURIComponent(storagePath)});},
   async downloadFile({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactRequest({userId,path:"/v1/files/download",method:"POST",body:{storage_path:storagePath}});},
   async deleteFile({userId,storagePath}={}){if(!text(storagePath)||storagePath.length>1000)throw new TypeError("A valid stored file path is required.");return artifactRequest({userId,path:"/v1/files",method:"DELETE",body:{storage_path:storagePath}});},
   async executePython({userId,code,input={}}={}){if(!text(code)||code.length>20000||!input||typeof input!=="object"||Array.isArray(input)||JSON.stringify(input).length>100000)throw new TypeError("Python code or input is invalid or exceeds the configured limits.");return artifactRequest({userId,path:"/v1/python/execute",method:"POST",body:{code,input}});},
