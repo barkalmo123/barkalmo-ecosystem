@@ -365,6 +365,12 @@ function renderImage(workspace) {
         <div class="panel-heading"><span>03 / IMAGE WORKSPACE</span><strong>Image editor</strong></div>
         <label class="upload-zone">Choose an image<input id="image-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
         <label>Filter<select id="image-filter"><option value="none">Original</option><option value="grayscale(1)">Grayscale</option><option value="sepia(.8)">Sepia</option><option value="contrast(1.25) saturate(1.15)">Contrast + colour</option><option value="brightness(1.15)">Brighten</option></select></label>
+        <div class="design-divider"></div>
+        <strong class="image-adjust-heading">Non-destructive adjustments</strong>
+        <label>Brightness <output id="image-brightness-value">100%</output><input id="image-brightness" type="range" min="25" max="200" value="100"></label>
+        <label>Contrast <output id="image-contrast-value">100%</output><input id="image-contrast" type="range" min="25" max="200" value="100"></label>
+        <label>Saturation <output id="image-saturation-value">100%</output><input id="image-saturation" type="range" min="0" max="200" value="100"></label>
+        <label>Grayscale <output id="image-grayscale-value">0%</output><input id="image-grayscale" type="range" min="0" max="100" value="0"></label>
         <div class="image-actions"><button id="rotate-image" class="studio-secondary">Rotate 90°</button><button id="reset-image" class="studio-secondary">Reset</button></div>
         <div class="image-actions"><button id="image-cloud-save" class="studio-secondary" disabled>Save image to account</button><button id="image-cloud-open" class="studio-secondary">Open saved image</button></div>
         <button id="download-image" class="studio-primary" disabled>Download edited image</button>
@@ -376,6 +382,9 @@ function renderImage(workspace) {
   const canvas=workspace.querySelector("#image-canvas");
   const ctx=canvas.getContext("2d");
   let source=null;
+  const adjustments={brightness:100,contrast:100,saturation:100,grayscale:0};
+  const adjustmentKeys=Object.keys(adjustments);
+  const syncAdjustmentControls=()=>{for(const key of adjustmentKeys){const input=workspace.querySelector("#image-"+key),output=workspace.querySelector("#image-"+key+"-value");input.value=adjustments[key];output.textContent=adjustments[key]+"%";}};
   const draw=()=>{
     if(!source)return;
     const sideways=Math.abs(state.rotation)%180===90;
@@ -385,7 +394,7 @@ function renderImage(workspace) {
     ctx.save();
     ctx.translate(canvas.width/2,canvas.height/2);
     ctx.rotate(state.rotation*Math.PI/180);
-    ctx.filter=state.filter;
+    ctx.filter=state.filter+" brightness("+adjustments.brightness+"%) contrast("+adjustments.contrast+"%) saturate("+adjustments.saturation+"%) grayscale("+adjustments.grayscale+"%)";
     ctx.drawImage(source,-source.naturalWidth/2,-source.naturalHeight/2);
     ctx.restore();
   };
@@ -401,8 +410,9 @@ function renderImage(workspace) {
     img.src=url;
   });
   workspace.querySelector("#image-filter").addEventListener("change",event=>{state.filter=event.target.value;draw();});
+  for(const key of adjustmentKeys)workspace.querySelector("#image-"+key).addEventListener("input",event=>{adjustments[key]=Number(event.target.value);workspace.querySelector("#image-"+key+"-value").textContent=adjustments[key]+"%";draw();});
   workspace.querySelector("#rotate-image").addEventListener("click",()=>{state.rotation=(state.rotation+90)%360;draw();});
-  workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";workspace.querySelector("#image-filter").value="none";draw();});
+  workspace.querySelector("#reset-image").addEventListener("click",()=>{state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;workspace.querySelector("#image-filter").value="none";syncAdjustmentControls();draw();});
   workspace.querySelector("#image-cloud-save").addEventListener("click",async()=>{
     const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-save");
     if(!source){status.textContent="Choose an image before saving.";return;}
@@ -432,7 +442,7 @@ function renderImage(workspace) {
         const restored=new Image();
         await new Promise((resolve,reject)=>{restored.onload=resolve;restored.onerror=()=>reject(new Error("The saved image could not be opened."));restored.src=saved.dataUrl;});
         if(state.image)URL.revokeObjectURL(state.image);
-        state.image=null;state.imageName=saved.name||"Saved Barkalmo image";source=restored;state.rotation=0;state.filter="none";
+        state.image=null;state.imageName=saved.name||"Saved Barkalmo image";source=restored;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();
         workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";draw();
       });
       if(project)status.textContent="Restored from your Barkalmo account · version "+project.currentVersion+".";
