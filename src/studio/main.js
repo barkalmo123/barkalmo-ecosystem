@@ -412,7 +412,7 @@ function renderImage(workspace) {
     for(const stroke of brushStrokes)paintStroke(stroke);
     if(activeStroke)paintStroke(activeStroke);
     ctx.drawImage(overlay,0,0);
-    if(cropRect){const x=Math.min(cropRect.x,cropRect.x+cropRect.w),y=Math.min(cropRect.y,cropRect.y+cropRect.h),w=Math.abs(cropRect.w),h=Math.abs(cropRect.h);ctx.save();ctx.fillStyle="rgba(0,0,0,.48)";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.clearRect(x,y,w,h);ctx.strokeStyle="#73d8ed";ctx.lineWidth=Math.max(1,canvas.width/700);ctx.setLineDash([8,5]);ctx.strokeRect(x,y,w,h);ctx.restore();}
+    if(cropRect){const x=Math.min(cropRect.x,cropRect.x+cropRect.w),y=Math.min(cropRect.y,cropRect.y+cropRect.h),w=Math.abs(cropRect.w),h=Math.abs(cropRect.h);ctx.save();ctx.fillStyle="rgba(0,0,0,.48)";ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.rect(x,y,w,h);ctx.fill("evenodd");ctx.strokeStyle="#73d8ed";ctx.lineWidth=Math.max(1,canvas.width/700);ctx.setLineDash([8,5]);ctx.strokeRect(x,y,w,h);ctx.restore();}
   };
   const pointFromEvent=e=>{const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};};
   const setTool=mode=>{toolMode=mode;for(const name of ["select","crop","brush","eraser"]){const button=workspace.querySelector("#image-tool-"+name);button.setAttribute("aria-pressed",String(name===mode));button.classList.toggle("active",name===mode);}canvas.style.cursor=mode==="select"?"default":"crosshair";};
