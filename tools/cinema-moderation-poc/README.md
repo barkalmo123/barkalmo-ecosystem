@@ -86,3 +86,14 @@ Do not connect this candidate to Cinema until all of the following are independe
 - No claim that this candidate is production-approved.
 
 OpenModerate package: https://pypi.org/project/openmoderate/
+
+## Run the GitHub build check manually
+
+The repository includes `.github/workflows/cinema-moderation-poc.yml`, which is intentionally manual-trigger only.
+
+1. Open the repository's **Actions** tab.
+2. Select **Cinema moderation POC build**.
+3. Select **Run workflow**, choose `feature/barkalmo-cinema-studio`, and confirm.
+4. Wait for the Docker build and CLI help smoke test to complete.
+
+This workflow builds the image and checks the CLI entrypoint only. It does **not** download model weights or run image/video inference, and it does not establish moderation accuracy. The model benchmark remains a separate local test using licensed samples.
