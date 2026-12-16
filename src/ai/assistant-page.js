@@ -5,16 +5,25 @@ const selectedFiles=()=>Array.from($("chat-files").files||[]);
 $("chat-files").addEventListener("change",()=>{const files=selectedFiles();$("attachment-list").textContent=files.map(f=>f.name+" ("+Math.ceil(f.size/1024)+" KB)").join(" · ");if(files.length>5)notice("Select no more than five files.","error");});
 async function uploadChatFiles(token){
  const files=selectedFiles();if(files.length>5)throw new Error("Select no more than five files.");
+ const totalBytes=files.reduce((sum,file)=>sum+file.size,0);if(totalBytes>100*1024*1024)throw new Error("The combined attachment size exceeds 100 MB per message.");
  const refs=[];
+ const readBase64=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read the selected file chunk."));reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.readAsDataURL(blob);});
+ const sendAction=async body=>{const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({...body,consent:true}),cache:"no-store"});const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Private file transfer failed.");return payload?.data||{};};
  for(const file of files){
-  if(file.size>5*1024*1024)throw new Error(file.name+" exceeds the 5 MB per-file limit.");
   const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
   if(!allowed.includes(file.type)&&!(/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name)))throw new Error(file.name+" is not a supported analysis format.");
-  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.readAsDataURL(file);});
-  const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({filename:file.name,mime_type:file.type||"application/octet-stream",data,consent:true}),cache:"no-store"});
-  const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Could not upload "+file.name);
-  const stored=payload?.data||{},path=stored.storage_path||stored.path;if(!path)throw new Error("Private file storage did not return a file reference.");
-  refs.push({storage_path:path,filename:file.name,mime_type:file.type||"application/octet-stream"});
+  if(file.size>100*1024*1024)throw new Error(file.name+" exceeds the 100 MB file limit.");
+  const session=await sendAction({action:"create-upload-session",filename:file.name,mime_type:file.type||"application/octet-stream",size_bytes:file.size});
+  if(!session.upload_id||!session.chunk_size||!session.total_chunks)throw new Error("The private upload session could not be created.");
+  try{
+   for(let index=0;index<session.total_chunks;index++){
+    const chunk=file.slice(index*session.chunk_size,Math.min(file.size,(index+1)*session.chunk_size));
+    await sendAction({action:"upload-chunk",upload_id:session.upload_id,index,data:await readBase64(chunk)});
+   }
+   const stored=await sendAction({action:"complete-upload-session",upload_id:session.upload_id});
+   const path=stored.storage_path||stored.path;if(!path)throw new Error("Private file storage did not return a file reference.");
+   refs.push({storage_path:path,filename:file.name,mime_type:file.type||"application/octet-stream"});
+  }catch(error){try{await sendAction({action:"abort-upload-session",upload_id:session.upload_id});}catch{}throw error;}
  }
  return refs;
 }
