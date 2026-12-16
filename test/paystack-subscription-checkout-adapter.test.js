@@ -7,7 +7,12 @@ function fixture({ verified = true } = {}) {
   const records = new Map();
   const checkoutRepository = {
     async getByReference({ reference }) { return records.get(reference) || null; },
-    async recordInitialized(record) { records.set(record.reference, record); }
+    async reserve(record) {
+      if (records.has(record.reference)) return { reserved: false, prior: records.get(record.reference) };
+      records.set(record.reference, { ...record, status: "initializing" });
+      return { reserved: true };
+    },
+    async recordInitialized(record) { records.set(record.reference, { ...records.get(record.reference), ...record, status: "initialized" }); }
   };
   const adapter = createPaystackSubscriptionCheckoutAdapter({
     env: {
