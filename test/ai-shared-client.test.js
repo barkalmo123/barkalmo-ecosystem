@@ -102,3 +102,14 @@ test("shared AI client returns an authenticated streamed file response",async()=
  assert.equal(call.options.headers["x-barkalmo-app"],"ecosystem");
  assert.equal(await response.text(),"ZIPDATA");
 });
+
+test("large private artifacts upload through resumable authenticated chunks",async()=>{
+ const chunkSize=2*1024*1024,calls=[];
+ const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{calls.push({url,options});if(url.endsWith("/v1/files/upload-sessions"))return new Response(JSON.stringify({data:{upload_id:"123e4567-e89b-42d3-a456-426614174000",chunk_size:chunkSize,total_chunks:8}}),{status:201});if(url.endsWith("/complete"))return new Response(JSON.stringify({data:{storage_path:"private/account-1/large.zip",size:16*1024*1024}}),{status:201});return new Response(JSON.stringify({data:{received:true}}),{status:200});}});
+ const data=Buffer.alloc(16*1024*1024,7).toString("base64");
+ const result=await client.uploadFile({userId:"account-1",filename:"large.zip",mimeType:"application/zip",data});
+ assert.equal(result.storage_path,"private/account-1/large.zip");
+ assert.equal(calls.filter(x=>/\/chunks\//.test(x.url)).length,8);
+ assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/files/upload-sessions");
+ assert.equal(calls.at(-1).url,"https://ai.barkalmo.co.ke/v1/files/upload-sessions/123e4567-e89b-42d3-a456-426614174000/complete");
+});
