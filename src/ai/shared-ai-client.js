@@ -91,6 +91,25 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
    return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",fallback_used:data.fallback_used===true,request_id:text(data.request_id)?data.request_id:null});
   },
+  async generateProject({userId,prompt,projectType="web-application",maxFiles=40}={}){
+   if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
+   if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
+   if(!text(prompt)||prompt.trim().length>8000)throw new TypeError("Project guidance must contain 1–8000 characters.");
+   if(!["website","web-application","platform"].includes(projectType))throw new TypeError("Unsupported project type.");
+   if(!Number.isSafeInteger(maxFiles)||maxFiles<1||maxFiles>200)throw new TypeError("Invalid project file allowance.");
+   const system="You are Barkalmo AI's senior full-stack project generator. Generate a runnable, coherent "+projectType+" starter project from the user's requirements. Return ONLY a valid JSON object with exactly one top-level property named files. files must be an object mapping safe relative file paths to UTF-8 source strings. Include a useful README.md, package.json when appropriate, and a working index.html entry point for web previews. Keep dependencies minimal, do not include secrets, credentials, .env files, binary assets, node_modules, or generated build outputs. Do not claim integrations are connected unless the source contains a clearly marked placeholder. Use accessible responsive UI, clear project structure, and functional client-side interactions. Limit output to at most "+maxFiles+" files and keep total source text below 1.5 MB. Escape JSON strings correctly. No Markdown fences, commentary, or additional properties.";
+   let response;
+   try{response=await fetchImpl(endpoint.toString().replace(/\\/$/,"")+"/v1/chat",{
+    method:"POST",
+    headers:{"content-type":"application/json","x-barkalmo-app":appId,authorization:"Bearer "+key,"x-barkalmo-context":signContext(userId)},
+    body:JSON.stringify({messages:[{role:"system",content:system},{role:"user",content:"Build this project.\nProject type: "+projectType+"\nRequirements:\n"+prompt.trim()}],max_tokens:6000,temperature:0.25}),
+    signal:AbortSignal.timeout(180000)
+   });}catch{throw safeError();}
+   if(!response.ok)throw safeError();
+   const data=await response.json().catch(()=>null);
+   if(!data||typeof data.text!=="string"||!data.text.trim())throw safeError();
+   return Object.freeze({text:data.text,provider:text(data.provider)?data.provider:"unknown",model:text(data.model)?data.model:"unknown",request_id:text(data.request_id)?data.request_id:null});
+  },
   async uploadFile({userId,filename,mimeType,data}={}){
    if(!text(filename)||filename.length>180||!text(mimeType)||!text(data)||data.length>21_000_000)throw new TypeError("File upload requires a filename, MIME type and bounded base64 data.");
    return artifactRequest({userId,path:"/v1/files",method:"POST",body:{filename,mime_type:mimeType,data}});
