@@ -71,3 +71,15 @@ test("rejects vector paths with too few, too many or unsafe nodes",()=>{
   assert.throws(()=>validateCreativeDesignSnapshot(value),{code:"INVALID_CREATIVE_DOCUMENT"});
  }
 });
+
+
+test("validates and preserves cubic Bézier control handles",()=>{
+ const value=base();value.layers=[{id:"curve-1",type:"path",x:10,y:20,points:[{x:10,y:20,out:{x:30,y:0}},{x:80,y:20,in:{x:60,y:40}}],closed:false}];
+ const points=validateCreativeDesignSnapshot(value).layers[0].points;
+ assert.deepEqual(points[0].out,{x:30,y:0});assert.deepEqual(points[1].in,{x:60,y:40});
+});
+
+test("rejects non-finite Bézier control handles",()=>{
+ const value=base();value.layers=[{id:"curve-1",type:"path",x:10,y:20,points:[{x:10,y:20,out:{x:Infinity,y:0}},{x:80,y:20}]}];
+ assert.throws(()=>validateCreativeDesignSnapshot(value),{code:"INVALID_CREATIVE_DOCUMENT"});
+});
