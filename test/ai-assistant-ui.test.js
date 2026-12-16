@@ -91,3 +91,12 @@ test("Barkalmo AI composer exposes fal video generation and previews private MP4
  assert.match(script,/createElement\("video"\)/);
  assert.match(script,/Download generated video/);
 });
+
+test("Barkalmo AI video controls expose supported duration and aspect ratios",()=>{
+ assert.match(html,/id="video-duration"/);
+ assert.match(html,/value="15">15 seconds/);
+ assert.match(html,/id="video-aspect"/);
+ assert.match(html,/value="9:16"/);
+ assert.match(script,/Number\(\$\("video-duration"\)\.value\|\|5\)/);
+ assert.match(script,/\$\("video-aspect"\)\.value/);
+});
