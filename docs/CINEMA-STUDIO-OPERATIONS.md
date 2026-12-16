@@ -59,6 +59,7 @@ Cancellation and retries:
 
 
 Output moderation:
+- Review `docs/CINEMA-MODERATION-OPTIONS.md` for the current self-hosted OpenModerate candidate and deferred Azure F0 option. Neither is approved or deployed; production remains fail-closed until a measured moderator is configured.
 - `BARKALMO_CINEMA_MODERATION_URL` — HTTPS endpoint implementing the contract in `CINEMA-MODERATION-CONTRACT.md`.
 - `BARKALMO_CINEMA_MODERATION_TOKEN` — server-side bearer token.
 
