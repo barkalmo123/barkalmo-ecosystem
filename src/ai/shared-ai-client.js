@@ -125,6 +125,20 @@ export function createSharedAiClient({env=process.env,fetchImpl=fetch,clock=()=>
    if(!text(result?.data)||!/^image\/(png|jpeg|webp)$/.test(result.mime_type||""))throw new TypeError("The image provider returned an unsupported image payload.");
    return result;
   },
+  async submitVideo({userId,prompt,duration=5,aspectRatio="16:9"}={}){
+   if(!text(prompt)||prompt.length>2500)throw new TypeError("Video guidance must contain 1–2500 characters.");
+   if(!Number.isInteger(duration)||duration<3||duration>15)throw new TypeError("Video duration must be between 3 and 15 seconds.");
+   if(!["16:9","9:16","1:1"].includes(aspectRatio))throw new TypeError("Unsupported video aspect ratio.");
+   const result=await artifactRequest({userId,path:"/v1/media/video",method:"POST",body:{prompt,duration,aspect_ratio:aspectRatio}});
+   if(!text(result?.job_token)||!text(result?.request_id))throw new TypeError("fal did not return a valid video job.");
+   return result;
+  },
+  async getVideoJob({userId,jobToken}={}){
+   if(!text(jobToken)||jobToken.length>4096)throw new TypeError("A valid video job token is required.");
+   const result=await artifactRequest({userId,path:"/v1/media/video?job_token="+encodeURIComponent(jobToken)});
+   if(!text(result?.status))throw new TypeError("fal returned an invalid video job status.");
+   return result;
+  },
   async generateProject({userId,prompt,projectType="web-application",maxFiles=40}={}){
    if(!configured)throw Object.assign(new Error("Shared Barkalmo AI is not configured for this application."),{code:"AI_NOT_CONFIGURED"});
    if(!text(userId)||userId.length>200)throw new TypeError("A verified account ID is required.");
