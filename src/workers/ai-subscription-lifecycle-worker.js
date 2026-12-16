@@ -1,9 +1,11 @@
 import pg from "pg";
 import { createPlatformPostgresPool } from "../platform/postgres-pool.js";
 import { createPostgresSubscriptionLifecycleWorker } from "../billing/postgres-subscription-lifecycle-worker.js";
+import { createAiSubscriptionDispatch } from "../billing/ai-subscription-dispatch.js";
 
 const pool=createPlatformPostgresPool({Pool:pg.Pool,env:process.env});
 const worker=createPostgresSubscriptionLifecycleWorker({pool});
+const subscriptionDispatch=createAiSubscriptionDispatch({pool,env:process.env});
 const interval=Number(process.env.BARKALMO_AI_SUBSCRIPTION_LIFECYCLE_INTERVAL_MS||60000);
 if(!Number.isInteger(interval)||interval<10000||interval>3600000)throw new Error("BARKALMO_AI_SUBSCRIPTION_LIFECYCLE_INTERVAL_MS must be 10000..3600000.");
 let stopped=false,running=false,timer=null;
@@ -13,6 +15,8 @@ async function tick(){
  try{
   const result=await worker.runOnce();
   if(result.processed)console.info("Barkalmo AI subscription lifecycle batch",result);
+  const retries=await subscriptionDispatch.retryWebhooks({limit:25});
+  if(retries.claimed)console.info("Barkalmo AI subscription webhook retry batch",retries);
  }catch(error){console.error("Barkalmo AI subscription lifecycle worker failed",{code:typeof error?.code==="string"?error.code:"WORKER_FAILED"});}
  finally{running=false;if(!stopped)timer=setTimeout(tick,interval);}
 }
