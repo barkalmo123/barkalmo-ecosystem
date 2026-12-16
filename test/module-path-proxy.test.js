@@ -91,6 +91,7 @@ test("standalone product catalogue links stay on the unified /digital path", asy
     "ecommerce-builder": "/digital/ecommerce-builder/",
     "portfolio-builder": "/digital/portfolio-builder/",
     "creative-studio": "/digital/creative-studio/",
+    "cinema-studio": "/digital/cinema-studio/",
     "business-eshops": "/digital/business-eshops/",
     "merchant-portal": "/digital/merchant-portal/",
     "hr-workspace": "/digital/hr-workspace/",

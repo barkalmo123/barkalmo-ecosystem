@@ -16,7 +16,7 @@ test("service carousel gives every public module its own image and direct servic
  const pairs=[...block.matchAll(/"([^"]+)":"([^"]+)"/g)].map(match=>[match[1],match[2]]);
  const images=new Map(pairs);
  const publicRows=moduleCatalogue.modules.filter(row=>!row.private&&row.publicPath);
- assert.equal(publicRows.length,22);
+ assert.equal(publicRows.length,23);
  for(const row of publicRows)assert.ok(images.has(row.id),"missing service image for "+row.id);
  assert.equal(new Set(pairs.map(([,url])=>url)).size,publicRows.length,"service images must be unique");
  const descriptionBlock=homepage.match(/const serviceDemoDescriptions=\{([\s\S]*?)\n  \};/)?.[1]||"";

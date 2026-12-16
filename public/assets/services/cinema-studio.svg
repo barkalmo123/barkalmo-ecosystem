@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+<title id="title">Barkalmo Cinema Studio</title><desc id="desc">A cinematic camera and film frames in a deep midnight-blue studio with teal light.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#07111f"/><stop offset=".55" stop-color="#142b4a"/><stop offset="1" stop-color="#07111f"/></linearGradient>
+ <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#70e1ed" stop-opacity=".8"/><stop offset="1" stop-color="#70e1ed" stop-opacity="0"/></linearGradient>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9f6fa"/><stop offset=".5" stop-color="#547b9a"/><stop offset="1" stop-color="#172b42"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<rect width="1400" height="900" fill="url(#bg)"/>
+<circle cx="1080" cy="190" r="210" fill="#3dc8d8" opacity=".16" filter="url(#glow)"/>
+<path d="M0 0h620L1050 900H430z" fill="url(#beam)" opacity=".16"/>
+<g fill="none" stroke="#7bd9e8" opacity=".25"><path d="M0 720 1400 250M0 800 1400 330M0 880 1400 410" stroke-width="2"/><circle cx="1090" cy="260" r="165"/><circle cx="1090" cy="260" r="205"/></g>
+<g transform="translate(235 260)">
+ <path d="M120 270h620l80 80H40z" fill="#0b1828" stroke="#6da9bd" stroke-width="8"/>
+ <rect x="160" y="130" width="520" height="260" rx="28" fill="url(#metal)" stroke="#b4edf3" stroke-width="9"/>
+ <rect x="210" y="175" width="240" height="150" rx="12" fill="#0a1c30"/>
+ <path d="m225 300 72-70 54 44 48-59 42 85z" fill="#50b6c9" opacity=".65"/>
+ <circle cx="560" cy="260" r="92" fill="#07111f" stroke="#b8f4f7" stroke-width="17"/>
+ <circle cx="560" cy="260" r="58" fill="#1c4e6c" stroke="#6ed9e5" stroke-width="8"/>
+ <circle cx="560" cy="260" r="28" fill="#07111f"/>
+ <rect x="300" y="72" width="220" height="58" rx="14" fill="#203d5a" stroke="#92dbe6" stroke-width="7"/>
+ <path d="M345 72V25h135v47M680 205l135-65 40 42-130 83z" fill="#244765" stroke="#8ad9e4" stroke-width="8"/>
+ <path d="M80 400h680l-65 45H145z" fill="#19334d" stroke="#6da9bd" stroke-width="7"/>
+ <path d="M340 445v170m190-170v170m-265 0h340" stroke="#91cbd9" stroke-width="15" stroke-linecap="round"/>
+ <circle cx="430" cy="520" r="15" fill="#7de3eb"/>
+</g>
+<g transform="translate(880 565) rotate(-12)">
+ <rect width="390" height="160" rx="22" fill="#07111f" stroke="#6bd5e2" stroke-width="7"/>
+ <rect x="18" y="22" width="52" height="116" rx="7" fill="#21425f"/><rect x="91" y="22" width="52" height="116" rx="7" fill="#21425f"/><rect x="164" y="22" width="52" height="116" rx="7" fill="#21425f"/><rect x="237" y="22" width="52" height="116" rx="7" fill="#21425f"/><rect x="310" y="22" width="52" height="116" rx="7" fill="#21425f"/>
+</g>
+<text x="92" y="115" fill="#e9fbff" font-family="Arial,sans-serif" font-size="38" font-weight="700" letter-spacing="9">BARKALMO</text>
+<text x="96" y="166" fill="#78dbe8" font-family="Arial,sans-serif" font-size="25" letter-spacing="6">CINEMA STUDIO</text>
+</svg>

@@ -35,6 +35,7 @@ import { createModulePathProxy } from "./module-path-proxy.js";
 import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 import { isProtectedAdminDocument, canAccessAdminPage } from "../admin/admin-page-access.js";
+import { startCinemaGenerationLoop } from "../cinema-studio/cinema-generation-loop.js";
 
 const staticRoot=resolve(fileURLToPath(new URL("../../dist/",import.meta.url)));
 async function readJsonBody(req,maxBytes=16*1024){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>maxBytes)throw Object.assign(new Error("Request body too large."),{status:413,code:"PAYLOAD_TOO_LARGE"});chunks.push(chunk);}try{const value=JSON.parse(Buffer.concat(chunks).toString("utf8"));if(!value||typeof value!=="object"||Array.isArray(value))throw new Error("Invalid JSON object.");return value;}catch{throw Object.assign(new Error("A valid JSON object is required."),{status:400,code:"INVALID_JSON"});}}
@@ -114,6 +115,12 @@ try {
  const invitationWorkerEnv=["BARKALMO_INVITATION_ENCRYPTION_KEY","RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
  const missingInvitationWorkerEnv=invitationWorkerEnv.filter(key=>!process.env[key]);
  let invitationDeliveryLoop=null;
+ let cinemaGenerationLoop=null;
+ if(adapters.cinemaGenerationWorker){
+  const configuredInterval=Number(process.env.BARKALMO_CINEMA_WORKER_INTERVAL_MS||15000);
+  try{cinemaGenerationLoop=startCinemaGenerationLoop({worker:adapters.cinemaGenerationWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:15000});console.info("Cinema Studio generation worker enabled");}
+  catch(error){console.error("Cinema Studio generation worker disabled",{code:"CINEMA_WORKER_CONFIGURATION_INVALID"});}
+ }else console.info("Cinema Studio generation worker disabled; provider credentials and private storage must both be configured.");
  if(missingInvitationWorkerEnv.length===0){
   try{
    const invitationWorker=createInvitationDeliveryWorker({pool,sealer:createWorkerSealer({env:process.env}),sender:createResendInvitationSender({appUrl:process.env.BARKALMO_PUBLIC_APP_URL})});
@@ -228,6 +235,6 @@ try {
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.on("error",error=>{console.error("Ecosystem API server bind failed",{code:typeof error?.code==="string"?error.code:"UNKNOWN"});process.exit(1);});
  server.listen(port,"0.0.0.0",()=>console.info("Barkalmo Ecosystem API listening",{port}));
- let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
+ let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await cinemaGenerationLoop?.stop();adapters.cinemaStorageRuntime?.close?.();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
  process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
 } catch(error) { await pool.end().catch(()=>{}); throw error; }

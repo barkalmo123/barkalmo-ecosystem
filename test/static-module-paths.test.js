@@ -53,3 +53,12 @@ test("LMS and Community API requests remain assigned to the migration proxy", ()
   assert.equal(resolveStaticModulePath("/digital/lms-school/api/users").kind, "api");
   assert.equal(resolveStaticModulePath("/digital/community/api/groups").kind, "api");
 });
+
+test("Cinema Studio resolves as a first-party ecosystem module", () => {
+  const route = resolveStaticModulePath("/digital/cinema-studio/");
+  assert.equal(route.kind, "entry");
+  assert.equal(route.targetPath, "/digital/cinema-studio/index.html");
+  const api = resolveStaticModulePath("/digital/cinema-studio/api/v1/cinema/projects");
+  assert.equal(api.kind, "api");
+  assert.equal(api.targetPath, "/api/v1/cinema/projects");
+});
