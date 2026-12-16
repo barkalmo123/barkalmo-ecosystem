@@ -41,3 +41,7 @@ The existing Barkalmo AI account subscription domain is now connected to authent
 - Decide and configure grace-period policy and cancellation-at-period-end processing. The API records the cancellation flag; a scheduled lifecycle worker must enforce it at period end.
 - No production secrets, live Paystack calls, database migrations, plan prices, deployments or paid media calls were changed by this implementation.
 
+
+## Operational note
+
+The webhook inbox is durable and duplicate-safe, but this branch does not yet include a background replay worker. Do not treat failed inbox rows as automatically retried; reconcile them through the approved operator process until that worker is deployed.
