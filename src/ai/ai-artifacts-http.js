@@ -8,7 +8,7 @@ export function createAiArtifactsDispatch({client}={}){
   if(!text(userId))return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
    if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/files"){
-    if(request.method==="GET")return reply(200,{data:await client.listFiles({userId,limit:request.query?.limit||50})});
+    if(request.method==="GET")return reply(200,{data:await client.listFiles({userId,limit:new URLSearchParams(request.search||"").get("limit")||50})});
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"){
      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to store this file in your private Barkalmo AI workspace.",requestId:request.requestId}});
