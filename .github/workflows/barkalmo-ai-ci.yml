@@ -3,6 +3,11 @@ on:
   pull_request:
     paths:
       - "src/ai/**"
+      - "src/billing/**"
+      - "src/gateway/**"
+      - "src/platform/adapters.js"
+      - "supabase/migrations/**"
+      - "test/paystack-subscription-*.test.js"
       - "ai-assistant/**"
       - "test/ai-*.test.js"
       - "package.json"
@@ -26,6 +31,6 @@ jobs:
       - name: Install dependencies
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run Barkalmo AI tests
-        run: node --test --test-reporter=spec test/ai-*.test.js
+        run: node --test --test-reporter=spec test/ai-*.test.js test/paystack-subscription-*.test.js
       - name: Build ecosystem
         run: npm run build
