@@ -71,11 +71,11 @@ test("shared AI client extracts an uploaded text file into the user message cont
  const calls=[];const textContent="Quarterly revenue was KES 120,000.";
  const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{
   calls.push({url,options});
-  if(url.endsWith("/v1/files/download"))return new Response(JSON.stringify({data:Buffer.from(textContent).toString("base64"),content_type:"text/plain"}),{status:200,headers:{"content-type":"application/json"}});
+  if(url.includes("/v1/files/content?"))return new Response(textContent,{status:200,headers:{"content-type":"text/plain"}});
   return new Response(JSON.stringify({text:"The report says revenue was KES 120,000.",provider:"test",model:"test"}),{status:200,headers:{"content-type":"application/json"}});
  }});
  await client.chat({userId:"account-1",message:"Summarise this report",attachments:[{storage_path:"private/account-1/report.txt",filename:"report.txt",mime_type:"text/plain"}]});
- assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/files/download");
+ assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/files/content?storage_path=private%2Faccount-1%2Freport.txt");
  const payload=JSON.parse(calls[1].options.body);
  assert.match(payload.messages.at(-1).content,/ATTACHED FILE: report.txt/);
  assert.match(payload.messages.at(-1).content,/Quarterly revenue was KES 120,000/);
