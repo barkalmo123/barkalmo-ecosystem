@@ -9,8 +9,15 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
   const userId=request.identity?.subject;
   if(!text(userId))return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
   try{
-   if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&(request.pathname==="/api/ai/files"||request.pathname==="/api/ai/files/download")){
+   if(route?.id==="ai-artifacts"&&route.productId==="barkalmo-ai"&&(request.pathname==="/api/ai/files"||request.pathname==="/api/ai/files/download"||request.pathname==="/api/ai/files/content")){
     if(request.method==="GET"&&request.pathname==="/api/ai/files")return reply(200,{data:await client.listFiles({userId,limit:new URLSearchParams(request.search||"").get("limit")||50})});
+    if(request.method==="GET"&&request.pathname==="/api/ai/files/content"){
+     const storagePath=new URLSearchParams(request.search||"").get("storage_path");
+     if(!text(storagePath))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});
+     if(typeof client.downloadFileStream!=="function")return reply(503,{error:{code:"STREAMING_DOWNLOAD_NOT_CONFIGURED",requestId:request.requestId}});
+     const upstream=await client.downloadFileStream({userId,storagePath});
+     return new Response(upstream.body,{status:200,headers:{"content-type":upstream.headers.get("content-type")||"application/octet-stream","content-disposition":upstream.headers.get("content-disposition")||"attachment","cache-control":"no-store","x-content-type-options":"nosniff"}});
+    }
     if(request.method==="POST"&&request.pathname==="/api/ai/files/download"){const body=parse(request);if(!body||!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});const file=await client.downloadFile({userId,storagePath:body.storage_path});if(!text(file?.data))return reply(502,{error:{code:"INVALID_FILE_RESPONSE",requestId:request.requestId}});const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>15_000_000)return reply(413,{error:{code:"FILE_DOWNLOAD_LIMIT",requestId:request.requestId}});const downloadName=String(body.storage_path.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)||"barkalmo-ai-file";return new Response(bytes,{status:200,headers:{"content-type":file.content_type||"application/octet-stream","content-disposition":"attachment; filename=\""+downloadName+"\"","cache-control":"no-store","x-content-type-options":"nosniff"}})}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"&&request.pathname==="/api/ai/files"){
