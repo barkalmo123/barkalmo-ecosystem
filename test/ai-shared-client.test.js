@@ -39,3 +39,16 @@ test("shared AI client sends approved ecosystem catalogue as system context",asy
  assert.match(sent.messages[0].content,/APPROVED ECOSYSTEM MODULES/);
  assert.match(sent.messages[0].content,/Customer Care/);
 });
+
+test("shared AI client forwards private file and Python requests with signed ecosystem context",async()=>{
+ const calls=[];
+ const client=createSharedAiClient({env,clock:()=>1760000000000,fetchImpl:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({data:{execution_id:"exec-1",stdout:"ok",files:[]}}),{status:200,headers:{"content-type":"application/json"}});}});
+ await client.uploadFile({userId:"account-7",filename:"notes.txt",mimeType:"text/plain",data:"aGVsbG8="});
+ await client.listFiles({userId:"account-7",limit:12});
+ await client.executePython({userId:"account-7",code:"print(1+1)",input:{x:1}});
+ assert.equal(calls[0].url,"https://ai.barkalmo.co.ke/v1/files");
+ assert.equal(calls[1].url,"https://ai.barkalmo.co.ke/v1/files?limit=12");
+ assert.equal(calls[2].url,"https://ai.barkalmo.co.ke/v1/python/execute");
+ for(const call of calls){assert.equal(call.options.headers["x-barkalmo-app"],"ecosystem");assert.ok(call.options.headers["x-barkalmo-context"].split(".").length===2);assert.equal(call.options.headers.authorization,"Bearer app-key");}
+ assert.equal(JSON.parse(calls[2].options.body).code,"print(1+1)");
+});
