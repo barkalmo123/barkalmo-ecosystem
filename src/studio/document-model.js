@@ -1,4 +1,4 @@
-const LAYER_TYPES=new Set(["text","rect","circle","triangle","star","line","image"]);
+const LAYER_TYPES=new Set(["text","rect","circle","triangle","star","line","image","path"]);
 const FONT_FAMILIES=new Set(["Arial","Georgia","Verdana","Trebuchet MS","Courier New"]);
 const COLOR=/^#[0-9a-f]{6}$/i;
 const IMAGE=/^data:image\/webp;base64,[a-z0-9+/]+=*$/i;
@@ -40,6 +40,9 @@ export function validateCreativeDesignSnapshot(input){
   }else if(layer.type==="line"){
    if(!finite(layer.x2,-10000,10000)||!finite(layer.y2,-10000,10000)||!finite(layer.strokeWidth||5,1,100))fail("Line layer "+(index+1)+" has invalid geometry.");
    Object.assign(item,{x2:layer.x2,y2:layer.y2,strokeWidth:layer.strokeWidth||5});
+  }else if(layer.type==="path"){
+   if(!Array.isArray(layer.points)||layer.points.length<2||layer.points.length>100||layer.points.some(p=>!p||!finite(p.x,-10000,10000)||!finite(p.y,-10000,10000))||!finite(layer.strokeWidth||5,1,100)||layer.closed!==undefined&&typeof layer.closed!=="boolean")fail("Vector path "+(index+1)+" has invalid nodes or geometry.");
+   Object.assign(item,{points:layer.points.map(p=>({x:p.x,y:p.y})),closed:layer.closed===true,strokeWidth:layer.strokeWidth||5});
   }
   return item;
  });
