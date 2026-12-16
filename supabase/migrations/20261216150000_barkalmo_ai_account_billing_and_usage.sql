@@ -106,9 +106,16 @@ create table if not exists ai_billing_private.webhook_inbox (
   processed_at timestamptz,
   failed_at timestamptz,
   failure_code text,
+  next_attempt_at timestamptz,
+  locked_at timestamptz,
   primary key(scope,provider,event_id)
 );
 alter table ai_billing_private.subscription_checkouts enable row level security;
 alter table ai_billing_private.webhook_inbox enable row level security;
 revoke all on ai_billing_private.subscription_checkouts, ai_billing_private.webhook_inbox from anon,authenticated;
 grant select,insert,update,delete on ai_billing_private.subscription_checkouts, ai_billing_private.webhook_inbox to service_role;
+
+-- Webhook retries use bounded attempts, exponential backoff and stale-claim recovery.
+alter table ai_billing_private.webhook_inbox drop constraint if exists webhook_inbox_status_check;
+alter table ai_billing_private.webhook_inbox add constraint webhook_inbox_status_check check (status in ('received','processing','processed','failed'));
+create index if not exists ai_subscription_webhook_retry_queue on ai_billing_private.webhook_inbox(scope,next_attempt_at,received_at) where status in ('received','failed','processing');
