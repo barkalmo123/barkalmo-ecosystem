@@ -19,7 +19,7 @@ export function validateCreativeDesignSnapshot(input){
   if(!layer||typeof layer!=="object"||Array.isArray(layer)||!LAYER_TYPES.has(layer.type))fail("Design layer "+(index+1)+" has an unsupported type.");
   if(typeof layer.id!=="string"||!layer.id||layer.id.length>100)fail("Design layer "+(index+1)+" has an invalid identifier.");
   if(!finite(layer.x,-10000,10000)||!finite(layer.y,-10000,10000))fail("Design layer "+(index+1)+" has invalid coordinates.");
-  const item={id:layer.id,type:layer.type,x:layer.x,y:layer.y,name:text(layer.name||"",120)?(layer.name||""):layer.type,color:typeof layer.color==="string"&&COLOR.test(layer.color)?layer.color:"#172b4d",opacity:layer.opacity===undefined?1:layer.opacity};
+  const item={id:layer.id,type:layer.type,x:layer.x,y:layer.y,name:text(layer.name||"",120)?(layer.name||""):layer.type,color:typeof layer.color==="string"&&COLOR.test(layer.color)?layer.color:"#172b4d",opacity:layer.opacity===undefined?1:layer.opacity,visible:layer.visible!==false,locked:layer.locked===true};
   if(!finite(item.opacity,0,1))fail("Design layer "+(index+1)+" has invalid opacity.");
   if(layer.type==="text"){
    if(!text(layer.text,10000)||!finite(layer.fontSize,8,500)||!FONT_FAMILIES.has(layer.fontFamily)||!["left","center","right"].includes(layer.align||"left")||!["400","600","700"].includes(String(layer.fontWeight||"600")))fail("Text layer "+(index+1)+" contains unsupported formatting.");
