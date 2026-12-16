@@ -405,7 +405,7 @@ function renderImage(workspace) {
     if(file.size>12*1024*1024){workspace.querySelector("#image-empty").textContent="Image is larger than the 12 MB prototype limit.";return;}
     const url=URL.createObjectURL(file);
     const img=new Image();
-    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;state.imageName=file.name;source=img;state.rotation=0;state.filter="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-cloud-status").textContent="Image ready. Save a compressed snapshot to your Barkalmo account when signed in.";draw();};
+    img.onload=()=>{if(state.image)URL.revokeObjectURL(state.image);state.image=url;state.imageName=file.name;source=img;state.rotation=0;state.filter="none";for(const key of adjustmentKeys)adjustments[key]=key==="grayscale"?0:100;syncAdjustmentControls();workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-empty").hidden=true;canvas.hidden=false;workspace.querySelector("#download-image").disabled=false;workspace.querySelector("#image-cloud-save").disabled=false;workspace.querySelector("#image-filter").value="none";workspace.querySelector("#image-cloud-status").textContent="Image ready. Save a compressed snapshot to your Barkalmo account when signed in.";draw();};
     img.onerror=()=>{URL.revokeObjectURL(url);workspace.querySelector("#image-empty").textContent="This image could not be opened.";};
     img.src=url;
   });
