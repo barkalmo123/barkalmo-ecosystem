@@ -1,8 +1,7 @@
 const NUMBER=/^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i;
 export function parseSvgPathData(data){
  if(typeof data!=="string"||data.length>20000)throw new TypeError("SVG path data is missing or too large.");
- const tokens=data.match(/[a-zA-Z]|[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?/gi)||[];
- if(tokens.join("").replace(/[eE]/g,"")!==data.replace(/[\\s,]/g,"").replace(/[eE]/g,""))throw new TypeError("SVG path contains unsupported syntax.");
+ const pattern=/[a-zA-Z]|[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?/gi,tokens=[];let cursor=0;for(const match of data.matchAll(pattern)){if(!/^[\\s,]*$/.test(data.slice(cursor,match.index)))throw new TypeError("SVG path contains unsupported syntax.");tokens.push(match[0]);cursor=match.index+match[0].length;}if(!/^[\\s,]*$/.test(data.slice(cursor)))throw new TypeError("SVG path contains unsupported syntax.");
  const points=[];let i=0,command=null,x=0,y=0,start=null,closed=false;
  const isCommand=t=>/^[a-z]$/i.test(t),read=()=>{if(i>=tokens.length||isCommand(tokens[i])||!NUMBER.test(tokens[i]))throw new TypeError("SVG path command is incomplete.");const n=Number(tokens[i++]);if(!Number.isFinite(n)||Math.abs(n)>10000)throw new TypeError("SVG path coordinates exceed supported bounds.");return n;};
  while(i<tokens.length){if(isCommand(tokens[i]))command=tokens[i++];else if(!command)throw new TypeError("SVG path must start with a move command.");
