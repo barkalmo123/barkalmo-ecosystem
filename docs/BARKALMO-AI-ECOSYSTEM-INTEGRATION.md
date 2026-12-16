@@ -8,7 +8,7 @@ Barkalmo AI is a connected ecosystem module. The assistant experience is served 
 
 1. The user signs in through the shared Barkalmo account experience.
 2. The browser obtains a short-lived access token from the existing authenticated session.
-3. The browser submits a prompt to `POST /api/ai/chat` with explicit `consent: true`, `product: "assistant"`, the message and a bounded recent history.
+3. The browser submits a prompt to `POST /api/ai/chat` with explicit `consent: true`, `product: "barkalmo-ai"`, the message and a bounded recent history.
 4. The ecosystem gateway authenticates the session, checks `ai:assistant:use`, validates consent and request size, and derives the account ID from the verified identity—not from browser-supplied identity.
 5. The server-side shared AI client signs a short-lived account context and calls the independent engine's `POST /v1/chat` endpoint using app ID `ecosystem`.
 6. Provider/model metadata and a safe response are returned to the browser. Provider credentials and upstream error bodies are never exposed.
@@ -54,7 +54,7 @@ The chat dispatcher checks the configured service pricing key `ai.assistant-acce
 
 - The AI Engine remains independent; this integration does not merge its database into the Ecosystem database.
 - HR, payroll, identity, merchant and customer records are not automatically attached to prompts.
-- The browser sends only the prompt and the bounded conversation history shown in the assistant.
+- The browser sends the prompt and bounded conversation history for ordinary chat; project prompts and generated source files are sent only when the user explicitly chooses a project-generation capability. Barkalmo AI requests must not route through the separate Help Assistant catalogue responder.
 - Consent is required for every chat request.
 - Upstream failures return safe messages without provider diagnostics.
 - The shared AI client supports the same controlled app identity for later Code Studio, Careers and Community integrations; each product must use its own approved scope and capability checks.
@@ -92,6 +92,6 @@ The ecosystem AI file endpoint supports `POST /api/ai/files/download` with `{sto
 
 ## Project generation, ZIP exports and plan quotas
 
-`POST /api/ai/files` with `action: "generate-project"` accepts a project name/type and a file map, creates a compressed ZIP, stores it in the authenticated user's private AI workspace, and returns a project manifest plus preview metadata. The preview must be rendered by the client in an iframe with the supplied sandbox policy; generated code must never execute in the ecosystem origin. The server requires a trusted `resolveProjectLimits` callback and does not accept quota values from the browser. That callback must resolve the account's current subscription plan, enforce project/file/byte allowances and atomically reserve usage through the central usage-metering service. Explicitly configured `null` quotas may mean unlimited; missing or unset entitlements must deny the operation.
+`POST /api/ai/files` with `action: "generate-project-from-prompt"` accepts a project prompt and type, calls the independent AI Engine, validates the returned file map, creates a compressed ZIP, stores it in the authenticated user private AI workspace, and returns source files plus preview metadata. `action: "package-project"` packages edited source files into a new ZIP. The existing Barkalmo AI chat composer selects website, web application or platform generation and displays preview and export controls in the same conversation experience. This is distinct from the standalone Website Builder. The preview must be rendered by the client in an iframe with the supplied sandbox policy; generated code must never execute in the ecosystem origin. The server requires a trusted `resolveProjectLimits` callback and does not accept quota values from the browser. That callback must resolve the account's current subscription plan, enforce project/file/byte allowances and atomically reserve usage through the central usage-metering service. Explicitly configured `null` quotas may mean unlimited; missing or unset entitlements must deny the operation.
 
 Current transport boundaries are not yet removed: the gateway file route has a 22 MB request-body ceiling, the shared AI client currently accepts at most 21 MB of base64 upload data, and the download adapter currently has a 15 MB decoded-file ceiling. Large-file delivery therefore still requires resumable chunk upload/download sessions in the AI Engine companion service, followed by streamed archive assembly and authenticated range/chunk downloads in the Ecosystem API. Do not raise these limits independently of memory, storage, rate-limit and subscription enforcement.
