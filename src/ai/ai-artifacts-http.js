@@ -1,8 +1,9 @@
 import {generateAiArtifact} from "./ai-artifact-generator.js";
+import {createAiProjectArchive} from "./ai-project-archive.js";
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const parse=request=>{try{return JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return null;}};
-export function createAiArtifactsDispatch({client}={}){
+export function createAiArtifactsDispatch({client,resolveProjectLimits}={}){
  if(!client||typeof client.uploadFile!=="function"||typeof client.executePython!=="function")throw new TypeError("Shared Barkalmo AI artifact client is required.");
  return async function dispatch(route,request){
   const userId=request.identity?.subject;
@@ -13,6 +14,16 @@ export function createAiArtifactsDispatch({client}={}){
     if(request.method==="POST"&&request.pathname==="/api/ai/files/download"){const body=parse(request);if(!body||!text(body.storage_path))return reply(400,{error:{code:"INVALID_STORAGE_PATH",requestId:request.requestId}});const file=await client.downloadFile({userId,storagePath:body.storage_path});if(!text(file?.data))return reply(502,{error:{code:"INVALID_FILE_RESPONSE",requestId:request.requestId}});const bytes=Buffer.from(file.data,"base64");if(!bytes.length||bytes.length>15_000_000)return reply(413,{error:{code:"FILE_DOWNLOAD_LIMIT",requestId:request.requestId}});const downloadName=String(body.storage_path.split("/").pop()).replace(/[^A-Za-z0-9._-]/g,"_").slice(0,120)||"barkalmo-ai-file";return new Response(bytes,{status:200,headers:{"content-type":file.content_type||"application/octet-stream","content-disposition":"attachment; filename=\""+downloadName+"\"","cache-control":"no-store","x-content-type-options":"nosniff"}})}
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(request.method==="POST"&&request.pathname==="/api/ai/files"){
+     if(body.action==="generate-project"){
+      if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
+      if(typeof resolveProjectLimits!=="function")return reply(503,{error:{code:"AI_PLAN_ENTITLEMENTS_NOT_CONFIGURED",message:"Project generation is paused until trusted subscription entitlements are connected.",requestId:request.requestId}});
+      const entitlement=await resolveProjectLimits({userId,projectType:body.project_type||"web-application",requestedFiles:Object.keys(body.files||{}).length});
+      if(!entitlement||entitlement.allowed!==true)return reply(403,{error:{code:entitlement?.reason||"AI_PROJECT_QUOTA_EXCEEDED",message:"Your current Barkalmo AI plan does not allow this project generation or its requested size.",limit:entitlement?.limit??null,remaining:entitlement?.remaining??null,requestId:request.requestId}});
+      const archive=createAiProjectArchive({name:body.name,projectType:body.project_type||"web-application",files:body.files,limits:entitlement.limits||{}});
+      const stored=await client.uploadFile({userId,filename:archive.filename,mimeType:archive.mimeType,data:archive.data});
+      const previewSource=typeof body.files?.["index.html"]==="string"?body.files["index.html"]:null;
+      return reply(201,{data:{...stored,filename:archive.filename,mime_type:archive.mimeType,size_bytes:archive.sizeBytes,source_bytes:archive.sourceBytes,file_count:archive.fileCount,project_manifest:archive.manifest,preview:{available:Boolean(previewSource),entry_point:"index.html",rendering:"sandboxed-iframe-srcdoc",html:previewSource&&previewSource.length<=1_000_000?previewSource:null,requires_sandbox:"allow-scripts"}}});
+     }
      if(body.action==="generate"){
       if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",requestId:request.requestId}});
       const artifact=generateAiArtifact(body);
