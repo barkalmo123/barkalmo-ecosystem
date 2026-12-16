@@ -1,0 +1,2 @@
+# Isolated local evaluation only. Do not add this dependency to the production API.
+openmoderate[video]==1.1.8
