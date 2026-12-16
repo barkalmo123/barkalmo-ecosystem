@@ -25,7 +25,11 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
       subscription.currentPeriodStart,subscription.currentPeriodEnd,subscription.graceEndsAt,
       Boolean(subscription.cancelAtPeriodEnd),subscription.cancelledAt,subscription.paymentReference,
       subscription.pendingChange||null,subscription.version||1,idempotencyKey]);
-   return mapSubscription(q.rows[0]);
+   const saved=q.rows[0];
+   if(saved.plan_id!==subscription.planId||saved.billing_interval!==subscription.interval) {
+    const error=new Error("Subscription idempotency key was reused with different plan details.");error.code="SUBSCRIPTION_IDEMPOTENCY_CONFLICT";throw error;
+   }
+   return mapSubscription(saved);
   },
   async getForAccount({accountId,subscriptionId}) {
    const q=await pool.query("select * from ai_billing_private.account_subscriptions where account_id=$1::uuid and subscription_id=$2::uuid",[required(accountId,"accountId"),required(subscriptionId,"subscriptionId")]);
