@@ -42,6 +42,7 @@ async function resetConversation(){
 }
 $("clear-chat").addEventListener("click",async()=>{if($("send").disabled)return;$("clear-chat").disabled=true;try{await resetConversation();}catch(e){notice(e.message,"error");}finally{$("clear-chat").disabled=false;}});
 (async()=>{if(!window.barkalmoAuth?.isConfigured){$("connection").textContent="Account authentication is not configured." ;notice("Please contact the platform administrator.","error");$("send").disabled=true;return;}try{const token=await window.barkalmoAuth.getAccessToken();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fai-assistant%2F");return;}$("connection").textContent="Signed in · ready to connect";}catch{$("connection").textContent="Unable to verify account session";notice("Please sign in again to use Barkalmo AI.","error");$("send").disabled=true;}})();
+$("ai-capability").addEventListener("change",()=>{$("video-settings").hidden=$("ai-capability").value!=="video";});
 $("form").addEventListener("submit",async event=>{
  event.preventDefault();const prompt=$("prompt").value.trim();if(!prompt||!$("consent").checked)return;
  const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fai-assistant%2F");return;}
@@ -60,11 +61,11 @@ $("form").addEventListener("submit",async event=>{
    const download=document.createElement("button");download.type="button";download.textContent="Download generated image";download.addEventListener("click",()=>{const url=URL.createObjectURL(imageBlob),a=document.createElement("a");a.href=url;a.download=data.filename||"barkalmo-ai-image";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});result.append(download);
    history.push({role:"user",content:prompt},{role:"assistant",content:"Generated and saved an image to the private AI workspace."});add("assistant","Your image has been generated and saved. Preview and download are available below.");$("prompt").value="";notice("Image generated and stored securely · "+(data.provider||"Barkalmo AI"),"success");
   }else if(capability==="video"){
-   const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({action:"generate-video",prompt,duration:5,aspect_ratio:"16:9",consent:true}),cache:"no-store"});
+   const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({action:"generate-video",prompt,duration:Number($("video-duration").value||5),aspect_ratio:$("video-aspect").value||"16:9",consent:true}),cache:"no-store"});
    const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Video generation could not be queued.");
    let job=payload?.data||{};if(!job.job_token)throw new Error("fal did not return a valid video job token.");
    const result=$("project-result");result.hidden=false;result.replaceChildren();const heading=document.createElement("strong");heading.textContent="Your video is being generated";result.append(heading);
-   const note=document.createElement("p");note.className="result-note";note.textContent="fal queue · "+(job.model||"video model")+" · 5 seconds · 16:9. You can keep this page open while the job runs.";result.append(note);
+   const note=document.createElement("p");note.className="result-note";note.textContent="fal queue · "+(job.model||"video model")+" · " + $("video-duration").value + " seconds · " + $("video-aspect").value + ". You can keep this page open while the job runs.";result.append(note);
    let completed=null;
    for(;;){
     await new Promise(resolve=>setTimeout(resolve,3000));
