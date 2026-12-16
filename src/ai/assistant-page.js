@@ -1,6 +1,23 @@
 import "../auth/supabase-browser.js";
 const $=id=>document.getElementById(id),messages=$("messages"),history=[];
-const api="/api/ai/chat",conversationsApi="/api/ai/conversations";\nconst selectedFiles=()=>Array.from($("chat-files").files||[]);\n$("chat-files").addEventListener("change",()=>{const files=selectedFiles();$("attachment-list").textContent=files.map(f=>f.name+" ("+Math.ceil(f.size/1024)+" KB)").join(" · ");if(files.length>5)notice("Select no more than five files.","error");});\nasync function uploadChatFiles(token){const files=selectedFiles();if(files.length>5)throw new Error("Select no more than five files.");const refs=[];for(const file of files){if(file.size>5*1024*1024)throw new Error(file.name+" exceeds the 5 MB per-file limit.");const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];if(!allowed.includes(file.type)&&!(/\\.(txt|md|csv|json|pdf|docx)$/i.test(file.name)))throw new Error(file.name+" is not a supported analysis format.");const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.readAsDataURL(file);});const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({filename:file.name,mime_type:file.type||"application/octet-stream",data,consent:true}),cache:"no-store"});const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Could not upload "+file.name);const stored=payload?.data||{};const path=stored.storage_path||stored.path;if(!path)throw new Error("Private file storage did not return a file reference.");refs.push({storage_path:path,filename:file.name,mime_type:file.type||"application/octet-stream"});}return refs;}
+const api="/api/ai/chat",conversationsApi="/api/ai/conversations";
+const selectedFiles=()=>Array.from($("chat-files").files||[]);
+$("chat-files").addEventListener("change",()=>{const files=selectedFiles();$("attachment-list").textContent=files.map(f=>f.name+" ("+Math.ceil(f.size/1024)+" KB)").join(" · ");if(files.length>5)notice("Select no more than five files.","error");});
+async function uploadChatFiles(token){
+ const files=selectedFiles();if(files.length>5)throw new Error("Select no more than five files.");
+ const refs=[];
+ for(const file of files){
+  if(file.size>5*1024*1024)throw new Error(file.name+" exceeds the 5 MB per-file limit.");
+  const allowed=["text/plain","text/markdown","text/csv","application/json","application/pdf","application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+  if(!allowed.includes(file.type)&&!(/\.(txt|md|csv|json|pdf|docx)$/i.test(file.name)))throw new Error(file.name+" is not a supported analysis format.");
+  const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error("Could not read "+file.name));reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.readAsDataURL(file);});
+  const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({filename:file.name,mime_type:file.type||"application/octet-stream",data,consent:true}),cache:"no-store"});
+  const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Could not upload "+file.name);
+  const stored=payload?.data||{},path=stored.storage_path||stored.path;if(!path)throw new Error("Private file storage did not return a file reference.");
+  refs.push({storage_path:path,filename:file.name,mime_type:file.type||"application/octet-stream"});
+ }
+ return refs;
+}
 let conversationId=null;
 const greeting="Hello! I’m Barkalmo AI. What would you like help with today?";
 const notice=(value,kind="")=>{$("notice").textContent=value;$("notice").className="notice"+(kind?" "+kind:"");};
