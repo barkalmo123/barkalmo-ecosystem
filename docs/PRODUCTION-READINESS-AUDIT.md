@@ -4,6 +4,16 @@
 **Repository:** barkalmo123/barkalmo-ecosystem  
 **Rule:** Registry labels are not release evidence. A module is production-ready only after its own end-to-end acceptance gates pass.
 
+## Latest verification snapshot — 16 December 2026
+
+- Main commit audited: `6717c78ea53f5e06c351502bcd3f2a4c96e2980f`.
+- GitHub Actions: platform integration tests and complete test suite both passed. The complete suite reported **1,523 tests, 1,523 passed, 0 failed, 0 skipped**.
+- Ecosystem verification, unified digital-module smoke tests and shared-upload security checks also completed successfully.
+- This supersedes the older README statement that 40 legacy tests were failing; that statement should be refreshed in the README in a separate documentation change.
+- Render deployment for the same main commit is **build_failed** (deployment `dep-dch7t7s0916s73997gm0`). Passing CI does not mean the production service is running the latest commit. No production release is accepted from this evidence.
+- Creative Studio source review: `src/studio/main.js`, `src/studio/studio.css`, `test/creative-studio-canvas.test.js`, `contracts/creative-document.schema.json`, and `docs/CREATIVE-STUDIO-FOUNDATION.md`. The actual editor currently has CV/resume, application-letter, basic raster image and canvas workflows. The canvas supports a small shape/text/image layer set, basic reorder/opacity/alignment, undo/redo and PNG/SVG export. There is no evidence yet of professional raster masks/blend modes/adjustment layers, vector path editing, multipage publishing, motion timeline, advanced AI editing, a dedicated media library, collaboration or a dedicated Creative Studio entitlement/billing system. Do not describe it as Photoshop/Canva parity.
+- Creative Studio currently saves account snapshots through the Website Builder project/version API, including compressed image data URLs with strict size limits. This is not equivalent to a dedicated media asset service or full-resolution cloud asset library.
+
 ## Global release gates
 
 1. Build and test reproducibility; all required CI jobs pass, with known failures triaged and no unexplained skips.
@@ -77,9 +87,9 @@ Record all of the following for each module:
 
 ## Current known blockers to verify and resolve
 
-- Prior repository documentation reports 40 failing legacy tests; rerun current CI and classify every failure.
-- Cinema Studio migrations and provider/moderation gates were pending in the prior implementation review.
-- Latest Render API deployment failed because workspace pipeline minutes were exhausted. Verify current service health and deployment state before claiming release.
+- Latest GitHub CI is green, but CI is not a substitute for provider-backed end-to-end tests or production smoke tests.
+- Latest Render deployment for main commit `6717c78ea53f5e06c351502bcd3f2a4c96e2980f` is `build_failed`; determine the build failure and restore a verified deployment before release.
+- Cinema Studio migrations and provider/moderation gates were pending in the prior implementation review; no paid generation or production activation is authorized.
 - Registry contains foundation/connected/planned labels; do not promote them without evidence.
 - Do not upgrade Render, purchase services, trigger paid provider generations or initiate payments without explicit approval.
 - Preserve the existing repository, Render service, ecosystem Supabase project and separate HR database boundary.
