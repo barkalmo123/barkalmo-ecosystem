@@ -92,3 +92,13 @@ test("shared AI client calls authenticated image generation endpoint",async()=>{
  assert.equal(result.mime_type,"image/png");
  assert.equal(Buffer.from(result.data,"base64").toString(),"png");
 });
+
+test("shared AI client returns an authenticated streamed file response",async()=>{
+ let call;
+ const client=createSharedAiClient({env,fetchImpl:async(url,options)=>{call={url,options};return new Response("ZIPDATA",{status:200,headers:{"content-type":"application/zip"}});}});
+ const response=await client.downloadFileStream({userId:"account-4",storagePath:"private/account-4/project.zip"});
+ assert.equal(call.url,"https://ai.barkalmo.co.ke/v1/files/content?storage_path=private%2Faccount-4%2Fproject.zip");
+ assert.equal(call.options.method,"GET");
+ assert.equal(call.options.headers["x-barkalmo-app"],"ecosystem");
+ assert.equal(await response.text(),"ZIPDATA");
+});
