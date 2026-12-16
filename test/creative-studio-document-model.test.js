@@ -38,3 +38,12 @@ test("bounds the snapshot size and normalizes unknown selection",()=>{
  const large=base();large.layers[0].text="x".repeat(200001);
  assert.throws(()=>validateCreativeDesignSnapshot(large));
 });
+
+test("preserves layer visibility and lock state and rejects invalid flags",()=>{
+ const value=base();value.layers[0].visible=false;value.layers[0].locked=true;
+ const result=validateCreativeDesignSnapshot(value);
+ assert.equal(result.layers[0].visible,false);
+ assert.equal(result.layers[0].locked,true);
+ const invalid=base();invalid.layers[0].locked="yes";
+ assert.throws(()=>validateCreativeDesignSnapshot(invalid),{code:"INVALID_CREATIVE_DOCUMENT"});
+});
