@@ -36,7 +36,7 @@ export function parseSvgDesign(source,Parser=globalThis.DOMParser,canvas={width:
  const map=pts=>pts.map(p=>({x:offsetX+p.x*scale,y:offsetY+p.y*scale}));
  return nodes.map((node,index)=>{
   const type=node.localName,allowedAttrs=new Set(["x","y","width","height","cx","cy","r","rx","ry","x1","y1","x2","y2","points","d","fill","stroke","stroke-width"]);if(node.children.length||[...node.attributes].some(a=>!allowedAttrs.has(a.name)||/^on/i.test(a.name)))throw new TypeError("Nested groups, transforms, event handlers and CSS styling are not supported. Flatten the SVG before importing.");
-  const type=node.localName;let points=[],closed=false;
+  let points=[],closed=false;
   if(type==="rect"){const x=attrNumber(node,"x",0),y=attrNumber(node,"y",0),w=attrNumber(node,"width"),h=attrNumber(node,"height");if(w<=0||h<=0)throw new TypeError("SVG rectangle dimensions must be positive.");points=[{x,y},{x:x+w,y},{x:x+w,y:y+h},{x,y:y+h}];closed=true;}
   else if(type==="circle"||type==="ellipse"){const cx=attrNumber(node,"cx",0),cy=attrNumber(node,"cy",0),rx=type==="circle"?attrNumber(node,"r"):attrNumber(node,"rx"),ry=type==="circle"?rx:attrNumber(node,"ry");if(rx<=0||ry<=0)throw new TypeError("SVG ellipse radii must be positive.");points=Array.from({length:32},(_,i)=>({x:cx+Math.cos(i*Math.PI/16)*rx,y:cy+Math.sin(i*Math.PI/16)*ry}));closed=true;}
   else if(type==="line"){points=[{x:attrNumber(node,"x1",0),y:attrNumber(node,"y1",0)},{x:attrNumber(node,"x2"),y:attrNumber(node,"y2")}];}
