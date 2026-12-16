@@ -7,7 +7,7 @@ export function createAiChatDispatch({client,pool,helpResponder}={}){
   const accountId=request.identity?.subject||null;
   let payload;try{payload=JSON.parse(new TextDecoder().decode(request.body||new Uint8Array()));}catch{return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});}
   if(!text(payload.message)||payload.message.trim().length>8000)return reply(400,{error:{code:"INVALID_MESSAGE",requestId:request.requestId}});
-  const allowed=["assistant","code-studio","careers","community","admin","barkalmo-db"];if(!allowed.includes(payload.product))return reply(400,{error:{code:"INVALID_AI_PRODUCT_SCOPE",requestId:request.requestId}});
+  const allowed=["barkalmo-ai","assistant","code-studio","careers","community","admin","barkalmo-db"];if(!allowed.includes(payload.product))return reply(400,{error:{code:"INVALID_AI_PRODUCT_SCOPE",requestId:request.requestId}});
   if(payload.product==="assistant"){
    try{const result=await helpResponder({message:payload.message.trim()});return reply(200,{data:{...result,product:"assistant",provider:"ecosystem-knowledge",model:"catalogue-search",fallback_used:false,request_id:request.requestId||null}});}
    catch{return reply(503,{error:{code:"ECOSYSTEM_KNOWLEDGE_UNAVAILABLE",message:"The Barkalmo service directory is temporarily unavailable. Please contact Customer Care.",requestId:request.requestId}});}
