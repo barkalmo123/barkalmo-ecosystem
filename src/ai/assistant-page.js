@@ -41,7 +41,7 @@ $("form").addEventListener("submit",async event=>{
    const response=await fetch("/api/ai/python/execute",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({code:prompt,consent:true}),cache:"no-store"});
    const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Python execution failed.");
    const output=payload?.data??payload;const formatted=typeof output==="string"?output:JSON.stringify(output,null,2);
-   add("assistant","Python execution result:\\n"+formatted);history.push({role:"user",content:"[Python code executed]\\n"+prompt},{role:"assistant",content:"[Python result]\\n"+formatted});$("prompt").value="";notice("Python execution completed through the isolated Barkalmo AI execution service.","success");
+   add("assistant","Python execution result:\n"+formatted);history.push({role:"user",content:"[Python code executed]\n"+prompt},{role:"assistant",content:"[Python result]\n"+formatted});$("prompt").value="";notice("Python execution completed through the isolated Barkalmo AI execution service.","success");
   }else if(capability!=="chat"){
    const response=await fetch("/api/ai/files",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json",accept:"application/json"},body:JSON.stringify({action:"generate-project-from-prompt",consent:true,idempotency_key:crypto.randomUUID(),name:$("project-name").value||"Barkalmo AI Project",project_type:capability,prompt}),cache:"no-store"});
    const payload=await response.json().catch(()=>null);if(!response.ok)throw new Error(payload?.error?.message||payload?.error?.code||"Project generation failed.");
