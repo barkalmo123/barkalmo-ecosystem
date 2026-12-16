@@ -75,3 +75,14 @@ test("Python execution returns private generated-file references to the signed-i
  const data=(await response.json()).data;
  assert.equal(data.artifacts[0].storage_path,"private/account-1/report.pdf");
 });
+
+test("fal video generation is consent-gated and returns a queue job",async()=>{
+ const calls=[];const client={uploadFile:async()=>({}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),submitVideo:async args=>(calls.push(args),{provider:"fal",status:"IN_QUEUE",request_id:"request-1",job_token:"signed-job"}),getVideoJob:async args=>(calls.push(args),{status:"COMPLETED",provider:"fal",file:{storage_path:"private/account-1/video.mp4",filename:"video.mp4"}})};
+ const dispatch=createAiArtifactsDispatch({client});
+ let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic sunrise"}));
+ assert.equal(response.status,400);
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-video",prompt:"A cinematic sunrise",consent:true}));
+ assert.equal(response.status,202);assert.equal((await response.json()).data.provider,"fal");assert.equal(calls[0].userId,"account-1");
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"poll-video",job_token:"signed-job",consent:true}));
+ assert.equal(response.status,200);assert.equal((await response.json()).data.file.storage_path,"private/account-1/video.mp4");assert.equal(calls[1].userId,"account-1");
+});
