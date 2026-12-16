@@ -17,6 +17,7 @@ export function validateCreativeDesignSnapshot(input){
  if(!Array.isArray(layers)||layers.length>100)fail("The design layer list is invalid.");
  const clean=layers.map((layer,index)=>{
   if(!layer||typeof layer!=="object"||Array.isArray(layer)||!LAYER_TYPES.has(layer.type))fail("Design layer "+(index+1)+" has an unsupported type.");
+  if(layer.visible!==undefined&&typeof layer.visible!=="boolean"||layer.locked!==undefined&&typeof layer.locked!=="boolean")fail("Design layer "+(index+1)+" has invalid visibility or lock state.");
   if(typeof layer.id!=="string"||!layer.id||layer.id.length>100)fail("Design layer "+(index+1)+" has an invalid identifier.");
   if(!finite(layer.x,-10000,10000)||!finite(layer.y,-10000,10000))fail("Design layer "+(index+1)+" has invalid coordinates.");
   const item={id:layer.id,type:layer.type,x:layer.x,y:layer.y,name:text(layer.name||"",120)?(layer.name||""):layer.type,color:typeof layer.color==="string"&&COLOR.test(layer.color)?layer.color:"#172b4d",opacity:layer.opacity===undefined?1:layer.opacity,visible:layer.visible!==false,locked:layer.locked===true};
