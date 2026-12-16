@@ -451,6 +451,7 @@ function renderImage(workspace) {
     const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-save");
     if(!source){status.textContent="Choose an image before saving.";return;}
     button.disabled=true;status.textContent="Preparing a private, compressed image snapshot…";
+    const pendingSelection=cropRect;cropRect=null;draw();
     try{
       let scale=Math.min(1,1280/Math.max(canvas.width,canvas.height)),quality=.72,dataUrl="";
       for(let attempt=0;attempt<14;attempt++){
@@ -465,7 +466,7 @@ function renderImage(workspace) {
       const project=await saveStudioCloud("image",(state.imageName||"Edited image")+" · Barkalmo edit",{name:state.imageName||"Edited image",dataUrl,width:canvas.width,height:canvas.height,format:"image/webp"});
       status.textContent="Saved privately to your Barkalmo account · version "+project.currentVersion+".";
     }catch(error){status.textContent=error.message||"Cloud image save failed.";}
-    finally{button.disabled=!source;}
+    finally{cropRect=pendingSelection;draw();button.disabled=!source;}
   });
   workspace.querySelector("#image-cloud-open").addEventListener("click",async()=>{
     const status=workspace.querySelector("#image-cloud-status"),button=workspace.querySelector("#image-cloud-open");
@@ -486,7 +487,9 @@ function renderImage(workspace) {
   });
   workspace.querySelector("#download-image").addEventListener("click",()=>{
     if(!source)return;
+    const pendingSelection=cropRect;cropRect=null;draw();
     canvas.toBlob(blob=>{
+      cropRect=pendingSelection;draw();
       if(!blob)return;
       const url=URL.createObjectURL(blob);
       const a=document.createElement("a");a.href=url;a.download="barkalmo-edited-image.png";a.click();
