@@ -20,7 +20,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     (subscription_id,account_id,plan_id,billing_interval,status,current_period_start,current_period_end,
      grace_ends_at,cancel_at_period_end,cancelled_at,payment_reference,pending_change,version,idempotency_key)
     values($1::uuid,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-    on conflict(account_id,idempotency_key) do update set updated_at=ai_billing_private.account_subscriptions.updated_at
+    on conflict(account_id,idempotency_key) where idempotency_key is not null do update set updated_at=ai_billing_private.account_subscriptions.updated_at
     returning *`,[id,subscription.accountId,subscription.planId,subscription.interval,subscription.status,
       subscription.currentPeriodStart,subscription.currentPeriodEnd,subscription.graceEndsAt,
       Boolean(subscription.cancelAtPeriodEnd),subscription.cancelledAt,subscription.paymentReference,
