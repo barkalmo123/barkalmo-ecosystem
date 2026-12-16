@@ -3,6 +3,7 @@ import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 import {validateCreativeDesignSnapshot} from "./document-model.js";
 import {booleanPolygonPaths} from "./polygon-boolean.js";
+import {parseSvgDesign} from "./svg-import.js";
 const studioCloudApi=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const studioCloudState={};
 async function studioCloudToken(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){if(window.barkalmoAuth?.isConfigured){const u=new URL("/account.html",location.origin);u.searchParams.set("mode","signin");u.searchParams.set("returnTo",location.pathname);location.href=u.href;}throw new Error("Sign in to save Creative Studio work to your Barkalmo account.");}}
@@ -242,6 +243,8 @@ function renderCanvas(workspace){
    <button id="design-restore" class="studio-secondary">Restore saved design</button>
    <button id="design-export-png" class="studio-primary">Export PNG</button>
    <button id="design-export-svg" class="studio-secondary">Export SVG</button>
+   <button id="design-import-svg" class="studio-secondary">Import SVG as editable layers</button>
+   <input id="design-svg-file" type="file" accept=".svg,image/svg+xml" hidden>
    <p class="studio-note">Drag layers to position them. Use Pen tool to create paths, Finish path to close them, and Edit nodes to reshape individual points. SVG export preserves vector paths.</p>
   </aside>
   <section class="design-workarea">
@@ -303,6 +306,8 @@ function renderCanvas(workspace){
  const runBoolean=operation=>{const a=design.layers.find(l=>l.id===workspace.querySelector("#design-boolean-a").value),b=design.layers.find(l=>l.id===workspace.querySelector("#design-boolean-b").value),status=workspace.querySelector("#design-boolean-status");if(!a||!b||a.id===b.id){status.textContent="Choose two different closed paths.";return;}try{const points=booleanPolygonPaths(a.points,b.points,operation);if(points.length<3){status.textContent="The result is empty; the source paths were left unchanged.";return;}add({type:"path",name:"Boolean "+operation,x:points[0].x,y:points[0].y,points,closed:true,color:a.color||"#172b4d",strokeWidth:a.strokeWidth||5});status.textContent="Created a new "+operation+" path. Original paths remain editable.";workspace.querySelector("#design-node-tool").click();}catch(error){status.textContent=error.message||"This boolean operation could not be completed.";}}; 
  workspace.querySelector("#design-boolean-union").onclick=()=>runBoolean("union");workspace.querySelector("#design-boolean-subtract").onclick=()=>runBoolean("subtract");workspace.querySelector("#design-boolean-intersect").onclick=()=>runBoolean("intersect");
  finishButton.onclick=()=>{const path=selected();if(!path||path.type!=="path"||path.points.length<2)return;path.closed=path.points.length>=3;record();draw();renderLayers();setToolStatus();};
+ workspace.querySelector("#design-import-svg").onclick=()=>workspace.querySelector("#design-svg-file").click();
+ workspace.querySelector("#design-svg-file").onchange=async e=>{const file=e.target.files?.[0];e.target.value="";if(!file)return;if(file.size>1024*1024){alert("Choose an SVG file smaller than 1 MB.");return;}try{const source=await file.text(),layers=parseSvgDesign(source,undefined,{width:design.width,height:design.height});if(design.layers.length+layers.length>100)throw new Error("This document can contain at most 100 layers.");const next=validateCreativeDesignSnapshot({...cloneDesign(),layers:[...design.layers,...layers],selected:layers.at(-1)?.id||design.selected});design.layers=next.layers;design.selected=next.selected;record();sync();workspace.querySelector("#design-tool-status").textContent="Imported "+layers.length+" editable SVG vector layers.";}catch(error){alert(error.message||"This SVG could not be imported safely.");}};
  workspace.querySelector("#design-add-image").onclick=()=>workspace.querySelector("#design-image-file").click();
  workspace.querySelector("#design-image-file").onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>3*1024*1024)return alert("Choose a PNG, JPEG or WebP image up to 3 MB.");const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const scale=Math.min(1,900/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*scale)),h=Math.max(1,Math.round(img.height*scale)),compressed=document.createElement("canvas");compressed.width=w;compressed.height=h;compressed.getContext("2d").drawImage(img,0,0,w,h);const src=compressed.toDataURL("image/webp",0.68);add({type:"image",name:file.name,src,x:80,y:80,width:Math.min(520,w),height:Math.min(420,h)});};img.src=reader.result;};reader.readAsDataURL(file);};
  workspace.querySelector("#design-background").oninput=e=>{design.background=e.target.value;draw();};workspace.querySelector("#design-background").onchange=()=>record();
