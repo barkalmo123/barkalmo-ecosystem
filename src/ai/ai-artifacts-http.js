@@ -76,6 +76,15 @@ export function createAiArtifactsDispatch({client,resolveProjectLimits,metering}
      return reply(200,{data:await client.deleteFile({userId,storagePath:body.storage_path})});
     }
    }
+   if(route?.id==="ai-images"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/images/generate"&&request.method==="POST"){
+    const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
+    if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want Barkalmo AI to generate and save this image.",requestId:request.requestId}});
+    if(!text(body.prompt)||body.prompt.length>4000)return reply(400,{error:{code:"INVALID_IMAGE_GUIDANCE",requestId:request.requestId}});
+    if(typeof client.generateImage!=="function")return reply(503,{error:{code:"AI_IMAGE_GENERATION_NOT_CONFIGURED",requestId:request.requestId}});
+    const generated=await client.generateImage({userId,prompt:body.prompt});
+    const stored=await client.uploadFile({userId,filename:"barkalmo-ai-image-"+Date.now()+"."+({ "image/png":"png","image/jpeg":"jpg","image/webp":"webp"}[generated.mime_type]),mimeType:generated.mime_type,data:generated.data});
+    return reply(201,{data:{...stored,filename:stored.filename,mime_type:generated.mime_type,size_bytes:generated.size_bytes,provider:generated.provider,model:generated.model}});
+   }
    if(route?.id==="ai-python"&&route.productId==="barkalmo-ai"&&request.pathname==="/api/ai/python/execute"&&request.method==="POST"){
     const body=parse(request);if(!body)return reply(400,{error:{code:"INVALID_JSON",requestId:request.requestId}});
     if(body.consent!==true)return reply(400,{error:{code:"AI_CONSENT_REQUIRED",message:"Confirm that you want to run this code in the isolated Python execution service.",requestId:request.requestId}});
