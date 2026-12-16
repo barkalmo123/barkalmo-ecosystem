@@ -22,6 +22,7 @@ export function createPaystackSubscriptionWebhookVerifier({secretKey=process.env
     provider:"paystack",eventId:String(data.id||data.reference),type:payload.event==="charge.success"?"subscription.payment_succeeded":"subscription.payment_failed",
     occurredAt:occurredAt.toISOString(),providerReference:data.reference,subscriptionReference:data.reference,
     accountId:metadata.account_id,subscriptionId:metadata.subscription_id,planId:metadata.plan_id,interval:metadata.interval,
+    data:Object.freeze({accountId:metadata.account_id,subscriptionId:metadata.subscription_id,planId:metadata.plan_id,interval:metadata.interval}),
     amountMinor:Number.isSafeInteger(data.amount)?data.amount:null,currency:typeof data.currency==="string"?data.currency.toUpperCase():null
    });
   }
