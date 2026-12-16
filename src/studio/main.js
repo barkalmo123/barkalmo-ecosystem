@@ -1,6 +1,7 @@
 import "./studio.css";
 import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
+import {validateCreativeDesignSnapshot} from "./document-model.js";
 const studioCloudApi=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const studioCloudState={};
 async function studioCloudToken(){const token=await window.barkalmoAuth?.getAccessToken?.();if(!token){if(window.barkalmoAuth?.isConfigured){const u=new URL("/account.html",location.origin);u.searchParams.set("mode","signin");u.searchParams.set("returnTo",location.pathname);location.href=u.href;}throw new Error("Sign in to save Creative Studio work to your Barkalmo account.");}}
@@ -248,7 +249,7 @@ function renderCanvas(workspace){
  const canvas=workspace.querySelector("#design-canvas"),ctx=canvas.getContext("2d"),imageCache=new Map();
  const selected=()=>design.layers.find(x=>x.id===design.selected)||null;
  const record=()=>{design.history=design.history.slice(0,design.historyIndex+1);design.history.push(cloneDesign());if(design.history.length>40)design.history.shift();design.historyIndex=design.history.length-1;};
- const applySnapshot=s=>{design.width=s.width;design.height=s.height;design.background=s.background;design.layers=s.layers;design.selected=s.selected;sync();};
+ const applySnapshot=s=>{const document=validateCreativeDesignSnapshot(s);design.width=document.width;design.height=document.height;design.background=document.background;design.layers=document.layers;design.selected=document.selected;sync();};
  const sync=()=>{canvas.width=design.width;canvas.height=design.height;workspace.querySelector("#design-width").value=design.width;workspace.querySelector("#design-height").value=design.height;workspace.querySelector("#design-background").value=design.background;workspace.querySelector("#design-size-label").textContent=design.width+" × "+design.height+" px";draw();renderLayers();};
  const draw=()=>{
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle=design.background;ctx.fillRect(0,0,canvas.width,canvas.height);
