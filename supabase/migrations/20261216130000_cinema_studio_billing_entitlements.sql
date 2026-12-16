@@ -37,8 +37,8 @@ create index if not exists cinema_account_entitlements_plan_status_idx
 alter table public.cinema_account_entitlements enable row level security;
 drop policy if exists cinema_account_entitlements_owner_read on public.cinema_account_entitlements;
 create policy cinema_account_entitlements_owner_read
-  on public.cinema_account_entitlements for select
-  using (account_id = auth.uid());
+  on public.cinema_account_entitlements for select to authenticated
+  using (account_id = (select auth.uid()));
 
 insert into public.cinema_plan_entitlements
   (plan_key,enabled,max_video_seconds,monthly_credits,max_resolution,storage_limit_bytes,allow_long_form,price_amount,currency,billing_interval,policy)
