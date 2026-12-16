@@ -77,3 +77,9 @@ test("Python-generated files are exposed as private downloadable workspace artif
  assert.match(script,/\/api\/ai\/files\/content\?storage_path=/);
  assert.match(script,/Download /);
 });
+
+test("Barkalmo AI composer accepts image attachments for visual analysis",()=>{
+ assert.match(html,/image\/png/);
+ assert.match(script,/image\/png/);
+ assert.match(script,/3\*1024\*1024/);
+});
