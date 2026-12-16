@@ -79,7 +79,8 @@ export function createPaystackSubscriptionCheckoutAdapter({
       if (!customer || !text(customer.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
         fail("SUBSCRIPTION_CUSTOMER_EMAIL_REQUIRED", "A verified customer email is required for Paystack checkout.");
       }
-      await checkoutRepository.reserve({ reference, accountId, subscriptionId, planId, interval, amountMinor: quote.amountMinor, currency: quote.currency });
+      const reservation = await checkoutRepository.reserve({ reference, accountId, subscriptionId, planId, interval, amountMinor: quote.amountMinor, currency: quote.currency });
+      if (!reservation?.reserved) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout reference is already being initialized. Retry shortly.");
       const data = await request("/transaction/initialize", { body: {
         email: customer.email, amount: quote.amountMinor, currency: quote.currency,
         reference, callback_url: callbackUrl,
