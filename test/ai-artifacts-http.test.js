@@ -35,3 +35,13 @@ test("prompt-to-project generation releases a reserved quota when generation fai
  const response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-project-from-prompt",name:"Broken",project_type:"website",prompt:"Build a site",consent:true}));
  assert.equal(response.status,502);assert.equal(released.reservationId,"reservation-fail");
 });
+
+test("image generation requires consent and stores generated image in the signed user's workspace",async()=>{
+ let generated,uploaded;
+ const client={uploadFile:async args=>(uploaded=args,{storage_path:"private/image.png",filename:args.filename}),listFiles:async()=>[],deleteFile:async()=>({}),executePython:async()=>({}),generateImage:async args=>(generated=args,{data:Buffer.from("png").toString("base64"),mime_type:"image/png",size_bytes:3,provider:"test",model:"image-test"})};
+ const dispatch=createAiArtifactsDispatch({client});
+ let response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain landscape"}));
+ assert.equal(response.status,400);
+ response=await dispatch(route("ai-artifacts"),request("/api/ai/files","POST",{action:"generate-image",prompt:"A mountain landscape",consent:true}));
+ assert.equal(response.status,201);assert.equal(generated.userId,"account-1");assert.equal(uploaded.userId,"account-1");assert.equal(uploaded.mimeType,"image/png");assert.equal(Buffer.from(uploaded.data,"base64").toString(),"png");
+});
