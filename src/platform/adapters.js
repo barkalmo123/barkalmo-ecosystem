@@ -112,7 +112,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const sharedAiClient=createSharedAiClient({env,fetchImpl});
  const careersCv=createCareersCvService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,aiClient:sharedAiClient,fetchImpl});
  console.info("Independent Barkalmo AI connector initialized",{configured:sharedAiClient.configured,engineUrlConfigured:typeof env.BARKALMO_AI_ENGINE_URL==="string"&&env.BARKALMO_AI_ENGINE_URL.length>0,appId:env.BARKALMO_AI_APP_ID||null});
- const aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder()});
+ let aiChat;
  const aiAdmin=createAiAdminDispatch({client:sharedAiClient});
  const aiConversations=createAiConversationsDispatch({client:sharedAiClient});
  let aiArtifacts;
@@ -152,6 +152,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }catch(error){console.warn("Barkalmo AI plan metering disabled",{code:"AI_BILLING_CONFIGURATION_INVALID"});}
  }else console.warn("Barkalmo AI plan metering disabled",{code:"AI_PLAN_CATALOGUE_NOT_CONFIGURED"});
  aiArtifacts=createAiArtifactsDispatch({client:sharedAiClient,resolveProjectLimits:resolveAiProjectLimits,resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
+ aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
  const codeStudioRuntime=createCodeStudioRuntimeDispatch({env,fetchImpl});
  const cinemaProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_MODEL_ID||env.BARKALMO_CINEMA_FAL_MODEL_ID||"fal-ai/wan/v2.7/text-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_PROMPT_FIELD,duration:env.BARKALMO_CINEMA_FAL_DURATION_FIELD,aspectRatio:env.BARKALMO_CINEMA_FAL_ASPECT_RATIO_FIELD,referenceImage:env.BARKALMO_CINEMA_FAL_REFERENCE_IMAGE_FIELD,resolution:env.BARKALMO_CINEMA_FAL_RESOLUTION_FIELD,audio:env.BARKALMO_CINEMA_FAL_AUDIO_URL_FIELD,generateAudio:env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD,safetyChecker:env.BARKALMO_CINEMA_FAL_SAFETY_FIELD||"enable_safety_checker"}});
  const cinemaReferenceVideoProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_MODEL_ID||"fal-ai/wan/v2.7/reference-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_PROMPT_FIELD||"prompt",duration:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_DURATION_FIELD||"duration",aspectRatio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_ASPECT_RATIO_FIELD||"aspect_ratio",referenceImage:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_IMAGE_FIELD||"reference_image_urls",resolution:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_RESOLUTION_FIELD||"resolution",audio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_AUDIO_URL_FIELD||null,generateAudio:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_GENERATE_AUDIO_FIELD||env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD||null,safetyChecker:env.BARKALMO_CINEMA_FAL_VIDEO_REFERENCE_SAFETY_FIELD||"enable_safety_checker"}});
