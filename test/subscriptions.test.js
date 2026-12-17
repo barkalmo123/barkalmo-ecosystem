@@ -15,7 +15,7 @@ function setup() {
     async listForAccount({accountId,limit}) { return [...rows.values()].filter(s=>s.accountId===accountId).slice(0,limit).map(s=>({...s})); }
   };
   const planResolver={async resolve({planId}) { return {id:planId,products:{}}; }};
-  const paymentAdapter={async createCheckout(input) { return {provider:"adapter",reference:"checkout_"+input.subscriptionId}; }};
+  const paymentAdapter={async createCheckout(input) { return {provider:"adapter",reference:"checkout_"+input.subscriptionId,saveCardForRenewal:input.saveCardForRenewal,renewalConsentVersion:input.renewalConsentVersion}; }};
   let now=new Date("2026-01-01T00:00:00.000Z");
   const service=createSubscriptionService({repository,planResolver,paymentAdapter,clock:()=>now});
   return {service,rows,setNow:d=>{now=new Date(d);}};
@@ -64,4 +64,15 @@ test("suspends only after grace deadline",async()=>{
   await assert.rejects(()=>service.suspendAfterGrace({accountId:"acct_1",subscriptionId:started.subscription.id,now:"2026-01-09T00:00:00Z"}));
   const suspended=await service.suspendAfterGrace({accountId:"acct_1",subscriptionId:started.subscription.id,now:"2026-01-10T00:00:00Z"});
   assert.equal(suspended.status,"suspended");
+});
+
+test("passes explicit recurring-card consent to the trusted checkout adapter",async()=>{
+  const {service}=setup();
+  const result=await service.start({accountId:"acct_1",planId:"starter",interval:"month",idempotencyKey:"start-consent-1",saveCardForRenewal:true,renewalConsentVersion:"barkalmo-ai-recurring-v1"});
+  assert.equal(result.checkout.saveCardForRenewal,true);
+  assert.equal(result.checkout.renewalConsentVersion,"barkalmo-ai-recurring-v1");
+});
+test("rejects renewal opt-in without the current explicit consent version",async()=>{
+  const {service}=setup();
+  await assert.rejects(()=>service.start({accountId:"acct_1",planId:"starter",interval:"month",idempotencyKey:"start-consent-2",saveCardForRenewal:true}),/valid renewal consent/i);
 });
