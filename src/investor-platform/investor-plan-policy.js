@@ -17,7 +17,10 @@ export function validateInvestorPlanPolicy(policy={}){
  const maximumWithdrawalsPerWindow=int(policy.maximumWithdrawalsPerWindow??1,"maximumWithdrawalsPerWindow",{min:1,max:100});
  const maximumWithdrawalPerWindowMinor=int(policy.maximumWithdrawalPerWindowMinor??maximumContributionMinor,"maximumWithdrawalPerWindowMinor",{min:1});
  const withdrawalWindowDays=int(policy.withdrawalWindowDays??30,"withdrawalWindowDays",{min:1,max:366});
- return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,withdrawalCooldownDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
+ const loanToInvestmentBps=int(policy.loanToInvestmentBps??0,"loanToInvestmentBps",{max:50000});
+ const minimumQualifyingInvestmentMinor=int(policy.minimumQualifyingInvestmentMinor??minimumContributionMinor,"minimumQualifyingInvestmentMinor",{min:1});
+ const minimumInvestorDays=int(policy.minimumInvestorDays??0,"minimumInvestorDays",{max:3650});
+ return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,withdrawalCooldownDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,loanToInvestmentBps,minimumQualifyingInvestmentMinor,minimumInvestorDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
 }
 
 /** Decision only. It never transfers funds, releases a hold or changes an account balance. */
