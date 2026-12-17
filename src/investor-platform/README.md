@@ -62,3 +62,14 @@ The Investor Platform now exposes the next application layer:
 - Investor profile verification and reconciled investment evidence appear in the administrator review queue. Verified investment rows must be created only by trusted reconciliation or an approved partner adapter; this feature does not accept customer-entered balances or initiate deposits.
 
 The private schema migration `20261218110000_investor_credit_policy_and_loan_requests.sql` is required and is not applied by this code change. It depends on the previously prepared Investor Platform base migration. Do not enable the UI or endpoints against an unreviewed schema. No customer funds, loan approval, loan contract, disbursement, interest charge or repayment collection is enabled.
+
+## Time-based loan interest and account progress
+
+- Super Admin sets the annual loan interest rate in basis points and chooses an actual-days/365 or actual-days/360 convention. A positive rate is required before a borrowing policy can be activated.
+- The calculation is simple daily interest on the outstanding principal: principal × annual rate × elapsed calendar days ÷ day-count basis. It is proportional to both the amount borrowed and the time outstanding.
+- A repayment that changes principal starts a new accrual period on the reduced balance. Interest is not silently compounded.
+- The borrower sees the annual rate captured with the loan request. Any final loan agreement must explicitly confirm the rate, day-count convention, due date and repayment schedule.
+- The account-progress API reads verified contributions, active principal holds, loan balances, recorded interest, repayments and installment schedules. It estimates interest accrued since the last ledger accrual without posting it.
+- Reserved savings principal remains encumbered until the agreement due date. At the due date it can be applied against the outstanding loan under the agreement; any excess is released to savings. This repository change supplies calculation and data foundations only, not a live automatic debit or settlement worker.
+
+The credit-policy migration `20261218110000_investor_credit_policy_and_loan_requests.sql` and repayment-controls migration `20261218120000_investor_loan_repayment_controls.sql` remain unapplied until separately approved in dependency order. No live loan origination, payment collection, disbursement, repayment posting or scheduled notification delivery is enabled by these changes.
