@@ -70,7 +70,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
      const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
      if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
      const verifiedRenewal=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
-     if(!verifiedRenewal.verified||verifiedRenewal.amountMinor!==undefined) { if(!verifiedRenewal.verified)throw new Error("Recurring payment verification failed."); }
+     if(!verifiedRenewal.verified)throw new Error("Recurring payment verification failed.");
      const applied=await service.applyVerifiedPayment({accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,providerReference:verifiedRenewal.reference,paidAt:verifiedRenewal.paidAt});
      if(!applied)throw new Error("Verified recurring payment could not be applied.");
      await repositories.renewalRepository.markSucceeded({attemptId:attempt.attemptId,paidAt:verifiedRenewal.paidAt,providerTransactionId:verifiedRenewal.providerTransactionId});
@@ -88,6 +88,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(context.purpose==="barkalmo_subscription_renewal"){
      const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
      if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
+     const failedVerification=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     if(failedVerification.verified||failedVerification.status!=="failed")throw new Error("Recurring failure webhook did not match a server-verified failed transaction.");
      await repositories.renewalRepository.markFailed({attemptId:attempt.attemptId,attemptNumber:attempt.attemptNumber,failureCode:"PAYSTACK_CHARGE_FAILED"});
     }
     const current=await service.get({accountId:context.accountId,subscriptionId:context.subscriptionId});
