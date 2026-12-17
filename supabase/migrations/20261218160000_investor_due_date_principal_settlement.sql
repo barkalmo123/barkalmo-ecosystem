@@ -26,6 +26,10 @@ alter table investor_platform_private.investor_savings_ledger
 alter table investor_platform_private.investor_savings_ledger
  drop constraint if exists investor_savings_ledger_check;
 alter table investor_platform_private.investor_savings_ledger
+ drop constraint if exists investor_savings_ledger_entry_type_check;
+alter table investor_platform_private.investor_savings_ledger
+ add constraint investor_savings_ledger_entry_type_check check(entry_type in ('contribution','realized_interest','loan_overpayment_credit','withdrawal','principal_hold_release'));
+alter table investor_platform_private.investor_savings_ledger
  add constraint investor_savings_ledger_source_check
  check (
   (entry_type='loan_overpayment_credit' and source_repayment_id is not null and source_due_date_settlement_id is null)
