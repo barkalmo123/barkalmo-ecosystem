@@ -35,3 +35,16 @@ test("Investor Platform routes require central identity for private workspaces a
 test("Investor Platform gateway routes are registered without ambiguous overlaps",()=>{
  assert.deepEqual(validateEcosystemRoutes(),[]);
 });
+
+test("investor loan routes are central, authenticated and Super Admin scoped",()=>{
+ const account=investorPlatformRoutes.find(x=>x.id==="investor-loan-account");
+ const requests=investorPlatformRoutes.find(x=>x.id==="investor-loan-requests");
+ const policy=investorPlatformRoutes.find(x=>x.id==="investor-admin-loan-policy");
+ const review=investorPlatformRoutes.find(x=>x.id==="investor-admin-loan-review");
+ assert.equal(account.authenticationRequired,true);
+ assert.deepEqual(requests.methods,["GET","POST"]);
+ assert.deepEqual(policy.requiredCapabilities,["admin:products:manage"]);
+ assert.deepEqual(review.requiredCapabilities,["admin:products:manage"]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/loan-account"},"GET"),true);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/admin/investor/loan-policy"},"PUT"),true);
+});
