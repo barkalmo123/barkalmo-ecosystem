@@ -1,391 +1,250 @@
-const $ = s => document.querySelector(s);
-const aiMarkup = value => {
- let s=String(value??'').replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');
- if(!s.includes('\n'))s=s.replace(/\\n/g,'\n');
- const safe=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');
- s=safe(s);
- const code=[];s=s.replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g,(_,lang,v)=>{code.push('<pre class=\"ai-code\"><code>'+v.trim()+'</code></pre>');return 'CODEBLOCK'+(code.length-1)+'ENDCODE';});
- const fmt=x=>x.replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>');
- return s.split(/\n{2,}/).map(p=>{const m=/^CODEBLOCK(\d+)ENDCODE$/.exec(p.trim());if(m)return code[+m[1]];const a=p.split('\n');if(a.every(x=>/^\s*[-*•]\s+/.test(x)))return '<ul>'+a.map(x=>'<li>'+fmt(x.replace(/^\s*[-*•]\s+/,''))+'</li>').join('')+'</ul>';if(a.every(x=>/^\s*\d+[.)]\s+/.test(x)))return '<ol>'+a.map(x=>'<li>'+fmt(x.replace(/^\s*\d+[.)]\s+/,''))+'</li>').join('')+'</ol>';if(/^#{1,3}\s/.test(a[0])){const n=a[0].match(/^#+/)[0].length;return '<h'+(n+2)+'>'+fmt(a.shift().replace(/^#{1,3}\s*/,''))+'</h'+(n+2)+'><p>'+a.map(fmt).join('<br>')+'</p>';}return '<p>'+a.map(fmt).join('<br>')+'</p>';}).join('');
-};
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-let cfg, sbc, token = null, me = null, allJobs = [];
-const view = $("#view"), sheet = $("#sheet");
-
-const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 3600); };
-const CAREERS_API_PREFIX = location.pathname.startsWith("/digital/careers") ? "/digital/careers" : "";
-const CAREERS_PATH_PREFIX = location.pathname.startsWith("/digital/careers") ? "/digital/careers" : "";
-const careersPath = path => CAREERS_PATH_PREFIX + path;
-async function api(url, o = {}) {
-  const firstPartyPublicJobs = url === "/api/jobs" || /^\\/api\\/jobs\\/[0-9a-f-]{36}$/i.test(url);
-  const targetUrl = firstPartyPublicJobs ? url : (url.startsWith("/api/") ? CAREERS_API_PREFIX + url : url);
-  const h = { ...(o.headers || {}) };
-  if (token) h.Authorization = "Bearer " + token;
-  if (o.json) { h["Content-Type"] = "application/json"; o.body = JSON.stringify(o.json); }
-  const r = await fetch(targetUrl, { ...o, headers: h });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || "Request failed");
-  return d;
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lines=value=>Array.isArray(value)?value.join("\n"):String(value||"");
+const splitLines=value=>String(value||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,40);
+const state={jobs:[],updates:[],workspace:null,admin:null,profileVersion:0,profile:{},tab:"overview",matches:[],token:null,adminAccess:false};
+function storedToken(){
+ try{const raw=sessionStorage.getItem("barkalmo-auth-session");if(!raw)return null;const v=JSON.parse(raw);return v.access_token||v.currentSession?.access_token||v.session?.access_token||null;}catch{return null;}
 }
-const fmt = d => d ? new Date(d).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
-const LABEL = { submitted: "Submitted", under_review: "Under review", shortlisted: "Shortlisted", interview: "Called for interview", accepted: "Accepted", rejected: "Rejected", suspended: "Suspended" };
-const TONE = { accepted: "good", shortlisted: "good", interview: "warn", rejected: "bad", suspended: "bad" };
-const status = s => `<span class="badge ${TONE[s] || ""}">${LABEL[s] || esc(s)}</span>`;
-const chips = (a, c) => (a || []).map(x => `<span class="chip ${c}">${esc(x)}</span>`).join("");
-const rowsTxt = r => (r || []).map(x => `<li>${esc(x.filter(Boolean).join(" · "))}</li>`).join("") || "<li class='meta'>None added</li>";
-const timeline = h => `<ul class="timeline">${(h || []).map(x => `<li>${fmt(x.created_at)} · <b>${LABEL[x.status] || esc(x.status)}</b>${x.note ? ": " + esc(x.note) : ""}</li>`).join("")}</ul>`;
-const upskill = j => j.score != null && j.score < 100 ? `<div class="callout"><b>You meet ${j.matched.length} of ${j.qualifications.length} requirements.</b> Close the gap with a Barkalmo course and earn a certificate: <a href="${esc(cfg.courses_url)}" target="_blank" rel="noopener">enrol at barkalmo.co.ke</a>. A verified Barkalmo certificate qualifies you directly for an interview.</div>` : "";
-const track = (n, p = {}) => { try { window.gtag && gtag("event", n, p); } catch { } };
-const days = d => Math.ceil((new Date(d) - Date.now()) / 864e5);
-const jobLink = id => `${location.origin}${careersPath(`/jobs/${encodeURIComponent(id)}`)}`;
-const copyLink = async id => { try { await navigator.clipboard.writeText(jobLink(id)); toast("Link copied. Anyone with it can apply directly."); } catch { prompt("Copy this link", jobLink(id)); } };
-
-/* ---------- modal ---------- */
-function openSheet(html) { sheet.innerHTML = `<button class="x" aria-label="Close">×</button>${html}`; $("#modal").classList.add("on"); sheet.querySelector(".x").onclick = closeSheet; }
-function closeSheet() { $("#modal").classList.remove("on"); }
-$("#modal").addEventListener("click", e => { if (e.target.id === "modal") closeSheet(); });
-
-/* ---------- public page ---------- */
-function fillFilters() {
-  const uniq = k => [...new Set(allJobs.map(j => j[k]).filter(Boolean))].sort();
-  const opt = (el, vals) => { const cur = el.value; el.innerHTML = el.options[0].outerHTML + vals.map(v => `<option>${esc(v)}</option>`).join(""); el.value = cur; };
-  opt($("#fd"), uniq("department")); opt($("#ft"), uniq("employment_type")); opt($("#sd"), uniq("department"));
+function toast(message){const node=$("toast");node.textContent=message;node.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove("show"),3500);}
+async function api(path,options={}){
+ const headers={accept:"application/json"};
+ const token=options.token||storedToken()||state.token;
+ if(options.auth!==false){if(!token)throw new Error("Sign in with your Barkalmo account to continue.");headers.authorization="Bearer "+token;}
+ let body;
+ if(options.body!==undefined){headers["content-type"]="application/json";body=JSON.stringify(options.body);}
+ const response=await fetch(path,{method:options.method||"GET",headers,body,cache:"no-store"});
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(payload.error?.message||payload.error?.code||"Careers request failed ("+response.status+").");
+ return payload.data!==undefined?payload.data:payload;
 }
-function renderJobs() {
-  const q = $("#q").value.toLowerCase(), d = $("#fd").value, t = $("#ft").value;
-  const list = allJobs.filter(j => (!d || j.department === d) && (!t || j.employment_type === t) && `${j.title} ${j.department} ${j.description}`.toLowerCase().includes(q));
-  $("#count").textContent = allJobs.length ? `${allJobs.length} open role${allJobs.length > 1 ? "s" : ""} right now` : "";
-  $("#jobs").innerHTML = list.length ? list.map(j => {
-    const isNew = Date.now() - new Date(j.created_at) < 7 * 864e5, left = j.deadline ? days(j.deadline) : null;
-    const url = encodeURIComponent(jobLink(j.id)), text = encodeURIComponent(`${j.title} at Barkalmo`);
-    return `<article class="card"><div class="sp"><h3><a href="${careersPath(`/jobs/${encodeURIComponent(j.id)}`)}">${esc(j.title)}</a></h3><span class="badge">${esc(j.employment_type || "Role")}</span></div>
-    <div class="meta">${esc([j.department, j.location].filter(Boolean).join(" · "))}</div>
-    <div>${isNew ? '<span class="badge good">New</span> ' : ""}${left != null && left >= 0 && left <= 7 ? `<span class="badge warn">Closes in ${left} day${left === 1 ? "" : "s"}</span>` : ""}</div>
-    <p>${esc(j.description)}</p><div class="chips">${chips(j.qualifications, "")}</div>
-    <div class="actions" style="margin:0"><button class="btn" data-apply="${esc(j.id)}">Apply now</button></div>
-    <div class="share"><span class="meta">Share:</span><a href="https://wa.me/?text=${text}%20${url}" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.linkedin.com/sharing/share-offsite/?url=${url}" target="_blank" rel="noopener">LinkedIn</a><button data-copy="${esc(j.id)}">Copy link</button></div></article>`;
-  }).join("") : `<div class="empty">No open roles match your filters. Clear them, or turn on job alerts below to hear when a new role opens.</div>`;
-  document.querySelectorAll("[data-apply]").forEach(b => b.onclick = () => { track("apply_click", { job_id: b.dataset.apply }); openApply(allJobs.find(j => j.id === b.dataset.apply)); });
-  document.querySelectorAll("[data-copy]").forEach(b => b.onclick = () => copyLink(b.dataset.copy));
+function base64url(bytes){let binary="";for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+async function beginLogin(mode){
+ try{
+  const random=new Uint8Array(32);crypto.getRandomValues(random);const verifier=base64url(random);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));const challenge=base64url(new Uint8Array(digest));
+  const stateValue=base64url(crypto.getRandomValues(new Uint8Array(24)));
+  const redirectUri=location.origin+"/digital/careers/auth/barkalmo/callback";
+  sessionStorage.setItem("barkalmo-careers-sso",JSON.stringify({state:stateValue,verifier,redirectUri,mode:mode||"signin"}));
+  const account=new URL("/account.html",location.origin);
+  account.searchParams.set("client_id","careers");account.searchParams.set("redirect_uri",redirectUri);
+  account.searchParams.set("state",stateValue);account.searchParams.set("code_challenge",challenge);
+  if(mode==="create")account.searchParams.set("mode","create");
+  location.assign(account.href);
+ }catch(error){toast("Could not start Barkalmo sign-in: "+error.message);}
 }
-$("#q").oninput = renderJobs; $("#fd").onchange = $("#ft").onchange = renderJobs;
-$("#sub").onsubmit = async e => {
-  e.preventDefault();
-  try { await api("/api/subscribe", { method: "POST", json: { email: $("#se").value, department: $("#sd").value } }); toast("You are subscribed. We will email you when a new role opens."); track("job_alert_signup"); e.target.reset(); } catch (err) { toast(err.message); }
-};
-async function loadPublic() {
-  try { allJobs = (await api("/api/jobs")).jobs; fillFilters(); renderJobs(); } catch { $("#jobs").innerHTML = `<div class="empty">We could not load roles. Refresh the page to try again.</div>`; }
-  try {
-    const u = (await api("/api/updates")).updates;
-    $("#ups").innerHTML = u.length ? u.map(x => `<article class="card"><h3>${esc(x.title)}</h3><p>${esc(x.body)}</p><span class="meta">${fmt(x.created_at)}</span></article>`).join("") : `<div class="empty">No updates yet.</div>`;
-  } catch { }
+async function completeSsoCallback(){
+ const params=new URLSearchParams(location.search),code=params.get("code"),returnedState=params.get("state");
+ let pending=null;try{pending=JSON.parse(sessionStorage.getItem("barkalmo-careers-sso")||"null");}catch{}
+ if(!code&&!returnedState)return false;
+ if(!pending||!code||!returnedState||returnedState!==pending.state)throw new Error("The Careers sign-in response could not be verified. Please try again.");
+ const token=storedToken();if(!token)throw new Error("Your central Barkalmo session is missing. Sign in again.");
+ await api("/api/careers/sso/exchange",{method:"POST",token,body:{code,redirectUri:pending.redirectUri,codeVerifier:pending.verifier}});
+ sessionStorage.removeItem("barkalmo-careers-sso");state.token=token;
+ history.replaceState({},"", "/digital/careers/");
+ return true;
 }
-function renderAcct() {
-  $("#acct").innerHTML = me ? `<button class="btn gold sm" id="dash">${me.role === "applicant" ? "My portal" : "Recruitment portal"}</button>` : `<button class="btn line sm" id="login">Log in</button>`;
-  ($("#dash") || $("#login")).onclick = () => me ? openPortal() : openAuth();
+function showDialog(html){$("dialogContent").innerHTML=html;$("dialog").hidden=false;}
+function closeDialog(){$("dialog").hidden=true;$("dialogContent").innerHTML="";}
+function renderAccountButton(){
+ const token=storedToken()||state.token;
+ $("accountButton").textContent=token?"Open Careers workspace":"Barkalmo account";
+ $("heroAccount").textContent=token?"Open your workspace":"Sign in or create account";
 }
-
-/* ---------- direct application ---------- */
-function openJob(j) {
-  openSheet(`<h2>${esc(j.title)}</h2><p class="meta">${esc([j.department, j.location, j.employment_type].filter(Boolean).join(" · "))}</p><p>${esc(j.description)}</p>
-    <h3>Requirements</h3><div class="chips">${chips(j.qualifications, "")}</div><br>
-    ${j.status === "published" ? `<button class="btn" id="goApply">Apply now</button>` : `<p class="note">This vacancy is closed.</p>`}`);
-  if (j.status === "published") $("#goApply").onclick = () => openApply(j);
+function renderJobs(){
+ const query=$("jobSearch").value.trim().toLowerCase(),department=$("departmentFilter").value,type=$("typeFilter").value;
+ const filtered=state.jobs.filter(job=>{
+  const text=[job.title,job.department,job.location,job.description,(job.qualifications||[]).join(" ")].join(" ").toLowerCase();
+  return (!query||text.includes(query))&&(!department||job.department===department)&&(!type||job.employment_type===type);
+ });
+ $("roleCount").textContent=state.jobs.length;
+ $("jobsStatus").textContent=state.jobs.length?"":"There are no published opportunities at the moment. Please check again soon.";
+ if(!filtered.length){$("jobs").innerHTML='<div class="empty-card">No roles match those filters. Try another search or clear your filters.</div>';return;}
+ $("jobs").innerHTML=filtered.map(job=>{
+  const featured=job.featured===true||job.is_featured===true;
+  const deadline=job.deadline||job.closing_at;
+  const tags=[job.department,job.employment_type,job.location].filter(Boolean);
+  return '<article class="job-card"><div class="job-meta">'+(featured?'<span class="chip featured">Featured role</span>':"")+'<span class="chip">'+esc(job.employment_type||"Opportunity")+'</span></div><h3>'+esc(job.title)+'</h3><p>'+esc(job.description||"Explore this opportunity and review the listed role requirements.")+'</p><div class="job-meta">'+tags.filter(Boolean).map(x=>'<span class="chip">'+esc(x)+'</span>').join("")+'</div><div class="job-foot"><small>'+(deadline?"Closes "+esc(new Date(deadline).toLocaleDateString()):"Applications open")+'</small><button class="btn primary" data-apply="'+esc(job.id)+'">View & apply ↗</button></div></article>';
+ }).join("");
+ $("jobs").querySelectorAll("[data-apply]").forEach(button=>button.addEventListener("click",()=>applyFromPublic(button.dataset.apply)));
 }
-async function openApply(job) {
-  if (!me) { sessionStorage.setItem("pendingJob", job.id); return openAuth(!cfg.demo); }
-  let m, applied;
-  try { [m, applied] = await Promise.all([api("/api/matches"), api("/api/applications")]); } catch (e) { return toast(e.message); }
-  const j = m.jobs.find(x => x.id === job.id) || job;
-  if (applied.applications.some(a => a.job_id === j.id)) return openSheet(`<h2>${esc(j.title)}</h2><p>You have already applied for this role. Follow it under My applications.</p><button class="btn" id="mine">Open my applications</button>`), $("#mine").onclick = () => { closeSheet(); openPortal("apps"); };
-  openSheet(`<h2>Apply: ${esc(j.title)}</h2><p class="meta">${esc([j.department, j.location].filter(Boolean).join(" · "))}</p><p>${esc(j.description)}</p>
-    <h3>Requirements</h3><div class="chips">${m.has_cv ? chips(j.matched, "ok") + chips(j.missing, "no") : chips(j.qualifications, "")}</div>
-    ${m.has_cv && j.score != null ? `<p><b>Your CV matches ${j.score}% of the requirements.</b></p>` : ""}${m.has_cv ? upskill(j) : ""}
-    <form id="apf" class="form">${me.full_name ? "" : `<div class="full"><label>Full name</label><input name="name" required></div>`}
-    ${m.has_cv ? `<p class="full meta">We will use your saved CV${me.cv_name ? " (" + esc(me.cv_name) + ")" : ""} and profile. Update them in Profile & CV first if needed.</p>` : `<div class="full"><label>Upload your CV (PDF or DOCX, up to 4 MB)</label><input type="file" name="cv" accept=".pdf,.docx" required></div>`}
-    <p class="full meta">Your CV is read automatically and compared with the requirements. A recruiter makes every decision.</p>
-    <div class="full"><button class="btn">Submit application</button></div></form>`);
-  $("#apf").onsubmit = async e => {
-    e.preventDefault(); const btn = e.target.querySelector("button"); btn.disabled = true;
-    try {
-      const f = new FormData(e.target);
-      if (f.get("name")) me = (await api("/api/me", { method: "PUT", json: { full_name: f.get("name") } })).profile;
-      const file = f.get("cv");
-      if (file && file.size) { const fd = new FormData(); fd.append("cv", file); me = (await api("/api/cv", { method: "POST", body: fd })).profile; }
-      await api("/api/applications", { method: "POST", json: { job_id: j.id } });
-      toast("Application submitted. It is now under review."); track("apply_submit", { job_id: j.id }); closeSheet(); openPortal("apps");
-    } catch (err) { toast(err.message); btn.disabled = false; }
-  };
+function renderUpdates(){
+ if(!state.updates.length){$("updatesList").innerHTML='<div class="empty-card">No recruitment announcements have been published yet.</div>';return;}
+ $("updatesList").innerHTML=state.updates.map(item=>'<article class="update-card"><span class="date">'+esc(new Date(item.created_at).toLocaleDateString())+'</span><h3>'+esc(item.title)+'</h3><p>'+esc(item.body)+'</p></article>').join("");
 }
-
-/* ---------- auth ---------- */
-function openAuth(signup = false) {
-  if (cfg.demo) { openSheet(`<h2>Try the demo</h2><p class="meta">Demo mode uses sample data held in memory. Choose a portal to explore.</p><div class="actions"><button class="btn" id="dApp">Applicant portal</button><button class="btn gold" id="dAdm">Recruiter portal</button></div>`); $("#dApp").onclick = () => demoLogin("demo-applicant"); $("#dAdm").onclick = () => demoLogin("demo-admin"); return; }
-  openSheet(`<h2>${signup ? "Create your applicant account" : "Log in"}</h2><form id="af" class="form">
-    ${signup ? `<div class="full"><label>Full name</label><input id="an" required></div>` : ""}
-    <div class="full"><label>Email</label><input id="ae" type="email" required autocomplete="email"></div>
-    <div class="full"><label>Password</label><input id="ap" type="password" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"></div>
-    <div class="full"><button class="btn" style="width:100%">${signup ? "Create account" : "Log in"}</button></div>
-    <p class="full meta" id="am"></p><p class="full">${signup ? "Already registered?" : "New here?"} <a href="#" id="sw">${signup ? "Log in" : "Create an account"}</a></p></form>`);
-  $("#sw").onclick = e => { e.preventDefault(); openAuth(!signup); };
-  $("#af").onsubmit = async e => {
-    e.preventDefault(); $("#am").textContent = "Please wait…";
-    try {
-      const email = $("#ae").value.trim(), password = $("#ap").value;
-      const r = signup ? await sbc.auth.signUp({ email, password, options: { data: { full_name: $("#an").value.trim() } } }) : await sbc.auth.signInWithPassword({ email, password });
-      if (r.error) throw r.error;
-      if (!r.data.session) { $("#am").textContent = "Account created. Confirm your email, then log in."; return; }
-      token = r.data.session.access_token; closeSheet(); await enter();
-    } catch (err) { $("#am").textContent = err.message; }
-  };
+async function loadPublic(){
+ try{
+  const results=await Promise.all([api("/api/jobs",{auth:false}),api("/api/public/careers/updates",{auth:false})]);
+  state.jobs=results[0].jobs||results[0].data||[];state.updates=results[1]||[];
+  const departments=[...new Set(state.jobs.map(x=>x.department).filter(Boolean))].sort();
+  const types=[...new Set(state.jobs.map(x=>x.employment_type).filter(Boolean))].sort();
+  $("departmentFilter").innerHTML='<option value="">All departments</option>'+departments.map(x=>'<option>'+esc(x)+'</option>').join("");
+  $("alertDepartment").innerHTML='<option value="">All departments</option>'+departments.map(x=>'<option>'+esc(x)+'</option>').join("");
+  $("typeFilter").innerHTML='<option value="">All work types</option>'+types.map(x=>'<option>'+esc(x)+'</option>').join("");
+  renderJobs();renderUpdates();
+ }catch(error){$("jobs").innerHTML='<div class="empty-card">Careers opportunities could not be loaded. Please try again shortly.</div>';$("jobsStatus").textContent=error.message;$("updatesList").innerHTML='<div class="empty-card">Recruitment updates are temporarily unavailable.</div>';}
 }
-async function demoLogin(t) { token = t; sessionStorage.setItem("demo", t); closeSheet(); await enter(); }
-async function enter() {
-  try {
-    me = (await api("/api/me")).profile; renderAcct();
-    const pj = sessionStorage.getItem("pendingJob");
-    if (pj) { sessionStorage.removeItem("pendingJob"); const j = allJobs.find(x => x.id === pj) || (await api("/api/jobs/" + pj)).job; openPortal(); return openApply(j); }
-    openPortal();
-  } catch (e) { token = null; toast(e.message); }
+async function subscribeAlerts(event){
+ event.preventDefault();const status=$("alertStatus");status.textContent="Saving your preference…";
+ try{await api("/api/public/careers/alerts",{method:"POST",auth:false,body:{email:$("alertEmail").value,department:$("alertDepartment").value||null}});status.textContent="You are subscribed. We will email you when a matching vacancy is published.";$("alertForm").reset();}
+ catch(error){status.textContent=error.message;}
 }
-async function logout() { if (sbc) await sbc.auth.signOut(); sessionStorage.removeItem("demo"); token = null; me = null; $("#portal").classList.remove("on"); renderAcct(); }
-$("#out").onclick = logout; $("#close").onclick = () => $("#portal").classList.remove("on");
-$("#heroLogin").onclick = () => me ? openPortal() : openAuth(!cfg.demo);
-
-/* ---------- portal shell ---------- */
-const TABS = {
-  applicant: [["jobs", "Jobs for you"], ["profile", "Profile & CV"], ["apps", "My applications"], ["notes", "Notifications"]],
-  admin: [["ov", "Overview"], ["pipe", "Applications"], ["inbox", "Inbox"], ["ajobs", "Vacancies"], ["certs", "Certificates"], ["aups", "Updates"], ["team", "Team"]],
-  panel: [["pipe", "Applications"]]
-};
-const VIEWS = { inbox: vInbox, ov: vOverview, team: vTeam, jobs: vJobs, profile: vProfile, apps: vApps, notes: vNotes, pipe: vPipe, ajobs: vAJobs, certs: vCerts, aups: vAUps, ai: vAI };
-function openPortal(tab) {
-  $("#portal").classList.add("on"); $("#who").textContent = me.full_name || me.email || "Account";
-  const tabs = [...(TABS[me.role] || TABS.applicant), ...(!cfg.demo ? [["ai", "Barkalmo AI"]] : [])];
-  $("#nav").innerHTML = tabs.map(([k, l]) => `<button data-t="${k}">${l}</button>`).join("");
-  $("#nav").querySelectorAll("button").forEach(b => b.onclick = () => go(b.dataset.t));
-  go(tab || tabs[0][0]);
+function setTab(tab){
+ state.tab=tab;$("workspaceNav").querySelectorAll("button[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+ const titles={overview:"Candidate overview",profile:"Candidate profile",cv:"CV & documents",matches:"Role matches",applications:"My applications",notifications:"Notifications",recruiter:"Recruitment overview",vacancies:"Vacancy management",applicants:"Applications & pipeline",updatesAdmin:"Recruitment updates",inbox:"Recruitment inbox",handoffs:"HR hire handoffs",team:"Team & access"};
+ $("workspaceTitle").textContent=titles[tab]||"Careers workspace";
+ renderTab(tab);
 }
-async function go(t) {
-  $("#nav").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  view.innerHTML = `<p class="meta">Loading…</p>`;
-  try { await VIEWS[t](); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+function navButton(tab,label){return '<button type="button" data-tab="'+tab+'">'+label+'</button>';}
+function renderNav(){
+ const candidate=[["overview","Overview"],["profile","My profile"],["cv","CV & documents"],["matches","Role matches"],["applications","Applications"],["notifications","Notifications"]];
+ const recruiter=[["recruiter","Recruiter overview"],["vacancies","Vacancies"],["applicants","Applications & pipeline"],["updatesAdmin","Public updates"],["inbox","Notification inbox"],["handoffs","HR hire handoffs"],["team","Team & access"]];
+ $("workspaceNav").innerHTML='<div class="nav-label">CANDIDATE</div>'+candidate.map(x=>navButton(x[0],x[1])).join("")+(state.adminAccess?'<div class="nav-label">RECRUITMENT TEAM</div>'+recruiter.map(x=>navButton(x[0],x[1])).join(""):"");
+ $("workspaceNav").querySelectorAll("button[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 }
-
-let careersAIHistory = [];
-async function vAI() {
-  view.innerHTML = `<section class='ai-hero'><h2>Your Barkalmo career companion</h2><p>Get thoughtful support with CV writing, interview preparation, career decisions, applications and professional development.</p></section><section class='ai-chat-shell'><div id='career-ai-log' class='ai-chat-log' aria-live='polite'></div><form id='career-ai-form' class='ai-composer'><textarea id='career-ai-input' rows='3' maxlength='8000' required placeholder='Ask a career question…'></textarea><div class='ai-composer-foot'><span class='ai-disclaimer'>Barkalmo AI can make mistakes. Never share passwords or sensitive identity details.</span><button class='ai-send' type='submit'>Send message ↗</button></div></form></section>`;
-  const log=$('#career-ai-log'),form=$('#career-ai-form'),input=$('#career-ai-input');
-  const add=(who,text,kind)=>{const card=document.createElement('article');card.className='ai-message '+kind;const label=document.createElement('div');label.className='ai-who';label.textContent=who;const body=document.createElement('div');body.className='ai-rich';if(kind==='assistant')body.innerHTML=aiMarkup(text);else body.textContent=text;card.append(label,body);log.appendChild(card);log.scrollTop=log.scrollHeight;};
-  add('Barkalmo AI','Hello '+(me.full_name||'there')+'! I can help you prepare for your next career opportunity. What would you like to work on?','assistant');
-  form.onsubmit=async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;add('You',message,'user');input.value='';const send=form.querySelector('button');send.disabled=true;send.textContent='Thinking…';const wait=document.createElement('div');wait.className='ai-message assistant';wait.textContent='Barkalmo AI is preparing a response…';log.appendChild(wait);log.scrollTop=log.scrollHeight;
-    try{const r=await api('/api/ai/chat',{method:'POST',json:{message,history:careersAIHistory}});const answer=String(r.text||'No response received.');careersAIHistory=[...careersAIHistory,{role:'user',content:message},{role:'assistant',content:answer}].slice(-12);wait.remove();add('Barkalmo AI',answer,'assistant');}
-    catch(err){wait.remove();add('Connection notice',err.message||'The assistant is temporarily unavailable. Please try again.','assistant');}
-    finally{send.disabled=false;send.textContent='Send message ↗';input.focus();}
-  };
+async function loadWorkspace(){
+ state.token=storedToken()||state.token;if(!state.token)throw new Error("Sign in with your central Barkalmo account first.");
+ const data=await api("/api/careers/me/workspace");
+ state.workspace=data;state.profile=data.profile||{};state.profileVersion=data.profileVersion||0;
+ state.adminAccess=false;state.admin=null;
+ try{
+  const values=await Promise.all([api("/api/admin/careers/applications"),api("/api/admin/careers/vacancies")]);
+  state.admin={applications:values[0]||[],vacancies:values[1]||[]};state.adminAccess=true;
+ }catch(error){if(!/403|FORBIDDEN|Recruiter/i.test(error.message))console.warn("Careers recruiter view unavailable",error.message);}
+ renderNav();$("workspaceName").textContent=data.candidateName||state.profile.personal?.fullName||"Barkalmo account";$("workspaceRole").textContent=state.adminAccess?"Candidate · Recruitment access":"Candidate workspace";
 }
-/* ---------- applicant views ---------- */
-async function vJobs() {
-  const [m, a] = await Promise.all([api("/api/matches"), api("/api/applications")]);
-  const applied = new Set(a.applications.map(x => x.job_id));
-  view.innerHTML = `<h2>Jobs for you</h2>${m.has_cv ? `<p class="meta">Your CV is read automatically and compared with each vacancy. Roles are ranked by how many requirements you meet.</p>` : `<div class="note">Upload your CV under Profile & CV and we will show which roles match your qualifications. You can also apply to any role directly.</div>`}
-  <div class="grid">${m.jobs.map(j => `<article class="card"><div class="sp"><h3>${esc(j.title)}</h3>${j.score != null ? `<span class="badge ${j.score >= 100 ? "good" : j.score >= 60 ? "" : "warn"}">${j.score}% match</span>` : ""}</div>
-    <div class="meta">${esc([j.department, j.location, j.employment_type].filter(Boolean).join(" · "))}</div><p>${esc(j.description)}</p>
-    <div class="chips">${chips(j.matched, "ok")}${chips(j.missing, "no")}${j.score == null ? chips(j.qualifications, "") : ""}</div>${upskill(j)}
-    <button class="btn" data-j="${esc(j.id)}" ${applied.has(j.id) ? "disabled" : ""}>${applied.has(j.id) ? "Applied" : "Apply now"}</button></article>`).join("") || `<div class="empty">No open roles right now.</div>`}</div>`;
-  view.querySelectorAll("[data-j]").forEach(b => b.onclick = () => openApply(m.jobs.find(j => j.id === b.dataset.j)));
+async function openWorkspace(){
+ try{await loadWorkspace();$("workspace").hidden=false;setTab("overview");
+  const pending=sessionStorage.getItem("careers-pending-vacancy");if(pending){sessionStorage.removeItem("careers-pending-vacancy");await applyToVacancy(pending);}
+ }catch(error){toast(error.message);if(/Sign in/.test(error.message))beginLogin("signin");}
 }
-const SEC = { education: ["Qualification", "Institution", "Year"], experience: ["Role", "Employer", "Period"], referees: ["Name", "Contact", "Relationship"] };
-const rowH = (k, v = []) => `<div class="row">${SEC[k].map((l, i) => `<input placeholder="${l}" aria-label="${l}" value="${esc(v[i])}">`).join("")}<button type="button" class="x" aria-label="Remove row">×</button></div>`;
-const secH = (k, t, d) => `<fieldset><legend>${t}</legend><div class="rows" data-k="${k}">${(d && d.length ? d : [[]]).map(v => rowH(k, v)).join("")}</div><button type="button" class="btn ghost sm" data-add="${k}">Add row</button></fieldset>`;
-const collect = k => [...view.querySelectorAll(`.rows[data-k=${k}] .row`)].map(r => [...r.querySelectorAll("input")].map(i => i.value.trim())).filter(r => r.some(Boolean));
-const CERT = { verified: "Verified. You qualify directly for interviews and still go through the process.", pending: "Received. We are verifying it.", rejected: "Could not be verified. Check the number and upload again." };
-async function vProfile() {
-  const p = (await api("/api/me")).profile; me = p;
-  view.innerHTML = `<h2>Profile & CV</h2><form id="pf" class="panel"><div class="form">
-    <div><label>Full name</label><input name="full_name" value="${esc(p.full_name)}" required></div><div><label>Phone (used for SMS updates)</label><input name="phone" value="${esc(p.phone)}" placeholder="0712 345 678"></div>
-    <div><label>County</label><input name="county" value="${esc(p.county)}"></div><div><label>Email</label><input value="${esc(p.email)}" disabled></div></div><br>
-    ${secH("education", "Academic qualifications", p.education)}${secH("experience", "Work experience", p.experience)}${secH("referees", "Referees", p.referees)}
-    <label>Recommendations and achievements</label><textarea name="recommendations">${esc(p.recommendations)}</textarea><br><br>
-    <label>CV (PDF or DOCX, up to 4 MB). It is read automatically to match you to vacancies.</label><input type="file" id="cvf" accept=".pdf,.docx"><p class="meta">${p.has_cv ? "Saved CV: " + esc(p.cv_name) + ". Upload a new file to replace it." : "No CV yet. Use a text-based file, not a scan."}</p>
-    <button class="btn">Save profile</button></form>
-  <form id="cf" class="panel"><h3>Barkalmo certificate</h3><p class="meta">Completed a Barkalmo course? Add your certificate number and upload the certificate. A verified Barkalmo certificate qualifies you directly for an interview. You still go through the recruitment process.</p>
-    ${p.cert_status ? `<div class="callout"><b>${esc(p.cert_no)}${p.cert_course ? " · " + esc(p.cert_course) : ""}</b><br>${CERT[p.cert_status]}</div>` : ""}
-    <div class="form"><div><label>Certificate number</label><input name="cert_no" placeholder="BRK-2026-0000" required></div><div><label>Certificate file</label><input type="file" name="cert" accept=".pdf,.docx,.png,.jpg,.jpeg" required></div></div><br><button class="btn">Submit certificate</button></form>`;
-  view.onclick = e => {
-    const add = e.target.closest("[data-add]"), x = e.target.closest(".x");
-    if (add) view.querySelector(`.rows[data-k=${add.dataset.add}]`).insertAdjacentHTML("beforeend", rowH(add.dataset.add));
-    if (x && view.contains(x)) x.closest(".row").remove();
-  };
-  $("#pf").onsubmit = async e => {
-    e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector(".btn:last-child"); btn.disabled = true;
-    try {
-      await api("/api/me", { method: "PUT", json: { full_name: f.get("full_name"), phone: f.get("phone"), county: f.get("county"), recommendations: f.get("recommendations"), education: collect("education"), experience: collect("experience"), referees: collect("referees") } });
-      const file = $("#cvf").files[0];
-      if (file) { const fd = new FormData(); fd.append("cv", file); await api("/api/cv", { method: "POST", body: fd }); }
-      toast("Profile saved."); go("profile");
-    } catch (err) { toast(err.message); btn.disabled = false; }
-  };
-  $("#cf").onsubmit = async e => {
-    e.preventDefault(); const btn = e.target.querySelector(".btn"); btn.disabled = true;
-    try { const r = await api("/api/certificate", { method: "POST", body: new FormData(e.target) }); toast(r.cert_status === "verified" ? "Certificate verified." : "Certificate received."); go("profile"); }
-    catch (err) { toast(err.message); btn.disabled = false; }
-  };
+function readiness(){return state.workspace?.readiness||{readyForApplications:false,missingRequired:["Complete your profile"]};}
+function renderOverview(){
+ const r=readiness(),apps=state.workspace?.applications||[];
+ $("workspaceContent").innerHTML='<div class="metric-grid"><div class="metric"><b>'+esc(r.percentage??0)+'%</b><span>Profile readiness</span></div><div class="metric"><b>'+apps.length+'</b><span>Applications submitted</span></div><div class="metric"><b>'+(state.workspace?.openVacancies||[]).length+'</b><span>Open opportunities</span></div><div class="metric"><b>'+apps.filter(x=>["shortlisted","interview","assessment","offer_pending","offered"].includes(x.stage)).length+'</b><span>Active recruitment stages</span></div></div><div class="panel"><h3>Profile completion</h3><p>'+(r.readyForApplications?"Your profile meets the required application fields.":"Complete the required sections before submitting an application: "+(r.missingRequired||[]).map(esc).join(", "))+ '</p><div class="action-row"><button class="btn primary" data-go="profile">Review profile</button><button class="btn outline" data-go="cv">Upload or update CV</button></div></div><div class="panel"><h3>Recent applications</h3>'+(apps.slice(0,5).map(x=>'<p><b>'+esc(x.vacancyTitle||x.title)+'</b> · <span class="status-pill">'+esc(String(x.stage).replaceAll("_"," "))+'</span></p>').join("")||'<p>You have not applied for a vacancy yet.</p>')+'</div>';
+ $("workspaceContent").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>setTab(b.dataset.go));
 }
-async function vApps() {
-  const a = (await api("/api/applications")).applications;
-  view.innerHTML = `<h2>My applications</h2>${a.map(x => `<div class="panel"><div class="sp"><h3>${esc(x.job_title)}</h3>${status(x.status)}</div>
-    <p class="meta">Applied ${fmt(x.created_at)}${x.match_score != null ? " · CV match " + x.match_score + "%" : ""}${x.certified ? " · Barkalmo certified" : ""}</p>
-    ${x.status === "interview" ? `<div class="note"><b>${x.interview_type === "online" ? "Online" : "Physical"} interview</b> on ${fmt(x.interview_at)}<br>${x.interview_type === "online" ? "Meeting link: " + esc(x.interview_url) : "Location: " + esc(x.interview_location)}${x.interview_note ? "<br>Requirements: " + esc(x.interview_note) : ""}</div>` : ""}
-    ${x.status === "rejected" ? `<div class="callout">Build the skills for next time with a Barkalmo course and certificate: <a href="${esc(cfg.courses_url)}" target="_blank" rel="noopener">barkalmo.co.ke</a></div>` : ""}
-    <b class="meta">Progress</b>${timeline(x.history)}</div>`).join("") || `<div class="empty">You have not applied yet. Open Jobs for you to find a role.</div>`}`;
+function renderProfile(){
+ const p=state.profile||{},personal=p.personal||{},professional=p.professional||{};
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Candidate profile</h3><p>Keep your details current. Your profile is saved to your central Barkalmo account and reused across applications.</p><form id="profileForm" class="field-grid"><div class="field"><label>Full name</label><input name="fullName" required value="'+esc(personal.fullName||personal.name||"")+'"></div><div class="field"><label>Email address</label><input name="email" type="email" required value="'+esc(personal.email||"")+'"></div><div class="field"><label>Phone</label><input name="phone" value="'+esc(personal.phone||"")+'"></div><div class="field"><label>County / location</label><input name="county" value="'+esc(personal.county||"")+'"></div><div class="field wide"><label>Education</label><textarea name="education" required>'+esc(p.education||"")+'</textarea></div><div class="field wide"><label>Professional summary</label><textarea name="summary" required>'+esc(professional.summary||"")+'</textarea></div><div class="field wide"><label>Experience</label><textarea name="experience" required>'+esc(p.experience||"")+'</textarea></div><div class="field"><label>Skills (one per line)</label><textarea name="skills">'+esc(lines(p.skills))+'</textarea></div><div class="field"><label>Certifications & credentials</label><textarea name="certifications">'+esc(lines(p.certifications))+'</textarea></div><div class="field"><label>Languages</label><textarea name="languages">'+esc(lines(p.languages))+'</textarea></div><div class="field"><label>Portfolio / links</label><textarea name="portfolio">'+esc(lines(p.portfolio))+'</textarea></div><div class="field wide"><label>Interests</label><textarea name="hobbies">'+esc(lines(p.hobbies))+'</textarea></div><div class="field wide"><button class="btn primary" type="submit">Save candidate profile</button></div></form></div>';
+ $("profileForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const patch={personal:{fullName:f.get("fullName"),email:f.get("email"),phone:f.get("phone"),county:f.get("county")},education:f.get("education"),professional:{summary:f.get("summary")},experience:f.get("experience"),skills:splitLines(f.get("skills")),certifications:splitLines(f.get("certifications")),languages:splitLines(f.get("languages")),portfolio:splitLines(f.get("portfolio")),hobbies:splitLines(f.get("hobbies"))};try{const saved=await api("/api/careers/me/profile",{method:"PATCH",body:{expectedVersion:state.profileVersion,patch}});state.profile=saved.profile;state.profileVersion=saved.version;state.workspace.profile=saved.profile;state.workspace.profileVersion=saved.version;state.workspace.readiness={...state.workspace.readiness,readyForApplications:!!(patch.personal.fullName&&patch.personal.email&&patch.education&&patch.professional.summary&&patch.experience&&patch.skills.length),missingRequired:[]};toast("Candidate profile saved.");renderProfile();}catch(error){toast(error.message);}};
 }
-async function vNotes() {
-  const n = (await api("/api/notifications")).notifications;
-  view.innerHTML = `<h2>Notifications</h2>${n.map(x => `<div class="panel ${x.read ? "" : "unread"}"><div class="sp"><h3>${esc(x.subject)}</h3><span class="meta">${fmt(x.created_at)}</span></div><p>${esc(x.message)}</p>
-    <span class="meta">Email: ${esc(x.channels?.email || "n/a")} · SMS: ${esc(x.channels?.sms || "n/a")} · Portal: sent</span></div>`).join("") || `<div class="empty">No notifications yet. Updates on your applications appear here.</div>`}`;
-  api("/api/notifications/read", { method: "POST" }).catch(() => { });
+function renderCv(){
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Private CV upload & AI-assisted extraction</h3><p>Upload a PDF or DOCX file up to 8 MB. The file is stored privately, checked by malware scanning and processed only after your consent. Review extracted sections before saving.</p><form id="cvForm" class="field-grid"><div class="field wide"><label>Choose CV file</label><input id="cvFile" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required></div><div class="field wide"><label><input id="cvConsent" type="checkbox" required> I consent to private storage, security scanning and AI-assisted extraction of my CV. I will review extracted information before saving it.</label></div><div class="field wide"><button class="btn primary" type="submit">Upload, scan & extract</button></div></form><p id="cvStatus" class="muted-text" aria-live="polite"></p><div id="cvReview"></div><div id="cvFiles"></div></div>';
+ loadCvFiles();
+ $("cvForm").onsubmit=async e=>{e.preventDefault();const file=$("cvFile").files[0],status=$("cvStatus");if(!file||!$("cvConsent").checked)return;status.textContent="Creating secure upload…";
+  try{const type=file.type||(file.name.toLowerCase().endsWith(".pdf")?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+   const intent=await api("/api/careers/me/cv/upload-url",{method:"POST",body:{fileName:file.name,contentType:type,sizeBytes:file.size,consent:true}});
+   const uploaded=await fetch(intent.uploadUrl,{method:"PUT",headers:intent.headers,body:file});if(!uploaded.ok)throw new Error("Private storage rejected the upload ("+uploaded.status+").");
+   await api("/api/careers/me/cv/finalize",{method:"POST",body:{fileId:intent.fileId}});
+   status.textContent="Upload scanned successfully. Extracting profile details…";
+   const extracted=await api("/api/careers/me/cv/import",{method:"POST",body:{fileId:intent.fileId,consent:true}});
+   renderCvReview(extracted);status.textContent="Review the suggested details and choose what to save.";
+   await loadCvFiles();
+  }catch(error){status.textContent=error.message;}
+ };
 }
-
-/* ---------- staff views ---------- */
-let jobFilter = "all", stageFilter = "all";
-const flags = a => `${a.certified ? '<span class="badge good">Barkalmo certified</span> ' : ""}${a.auto_flag === "proposed" ? '<span class="badge good">Proposed</span> ' : a.auto_flag === "shortlist" ? '<span class="badge">Recommended</span> ' : a.auto_flag === "low" ? '<span class="badge bad">Below 50%</span> ' : ""}${a.ai_level === "high" ? '<span class="badge warn">AI signal: high</span>' : a.ai_level === "medium" ? '<span class="badge warn">AI signal: medium</span>' : ""}`;
-async function vPipe() {
-  const [{ applications: all }, { jobs }] = await Promise.all([api("/api/admin/applications"), api("/api/admin/jobs")]);
-  let apps = all.filter(a => jobFilter === "all" || a.job_id === jobFilter);
-  const list = apps.filter(a => stageFilter === "all" || a.stage === stageFilter).sort((x, y) => jobFilter === "all" ? 0 : (x.auto_rank ?? 99) - (y.auto_rank ?? 99));
-  const T = [["all", "All"], ["screening", "Screening"], ["selection", "Selection"], ["final", "Final decision"]], job = jobs.find(j => j.id === jobFilter);
-  const proposed = apps.find(a => a.auto_flag === "proposed"), rec = apps.filter(a => ["proposed", "shortlist"].includes(a.auto_flag));
-  view.innerHTML = `<h2>Applications</h2><div class="sp" style="align-items:center"><select id="jf" style="max-width:320px"><option value="all">All vacancies</option>${jobs.map(j => `<option value="${esc(j.id)}" ${j.id === jobFilter ? "selected" : ""}>${esc(j.title)} (${esc(j.status)})</option>`).join("")}</select></div><br>
-  ${job ? `<div class="panel"><h3>Automatic review</h3><p class="meta">Every application is reviewed on arrival. Applicants are ranked by CV match, with Barkalmo-certified applicants always recommended. Target shortlist: ${job.shortlist_count}. Recruiters and the panel make every final decision.</p>
-    <p>${proposed ? `<b>Proposed for the role:</b> ${esc(proposed.name || proposed.email)} (${proposed.match_score ?? "n/a"}% match${proposed.certified ? ", Barkalmo certified" : ""})` : "No applicant meets the bar for a proposal yet."} · <b>${rec.length}</b> recommended for interview</p>
-    <div class="actions" style="margin:0"><button class="btn sm" id="shl" ${rec.length ? "" : "disabled"}>Shortlist recommended</button><button class="btn ghost sm" id="rer">Re-run review</button></div></div>` : ""}
-  <div class="tabs">${T.map(([k, l]) => `<button data-s="${k}" class="${stageFilter === k ? "on" : ""}">${l} (${apps.filter(a => k === "all" || a.stage === k).length})</button>`).join("")}</div>
-  <div class="panel" style="overflow:auto"><table><thead><tr>${job ? "<th>#</th>" : ""}<th>Applicant</th><th>Role</th><th>CV match</th><th>Status</th><th></th></tr></thead><tbody>${list.map(a => `<tr>${job ? `<td>${a.auto_rank ?? ""}</td>` : ""}<td><b>${esc(a.name || a.email)}</b><div class="meta">${esc(a.county || "")}</div><div>${flags(a)}</div></td><td>${esc(a.job_title)}</td><td>${a.match_score != null ? a.match_score + "%" : "n/a"}</td><td>${status(a.status)}</td><td><button class="btn sm" data-r="${esc(a.id)}">Review</button></td></tr>`).join("") || `<tr><td colspan="6" class="meta">No applications here yet.</td></tr>`}</tbody></table></div>`;
-  $("#jf").onchange = e => { jobFilter = e.target.value; vPipe(); };
-  view.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { stageFilter = b.dataset.s; vPipe(); });
-  view.querySelectorAll("[data-r]").forEach(b => b.onclick = () => review(all.find(a => a.id === b.dataset.r)));
-  if (job) {
-    $("#rer").onclick = async () => { try { await api(`/api/admin/jobs/${job.id}/auto-review`, { method: "POST" }); toast("Review updated."); vPipe(); } catch (e) { toast(e.message); } };
-    $("#shl").onclick = async () => { try { const r = await api(`/api/admin/jobs/${job.id}/shortlist`, { method: "POST" }); toast(`${r.shortlisted} applicant(s) shortlisted and notified.`); vPipe(); } catch (e) { toast(e.message); } };
-  }
+async function loadCvFiles(){try{const files=await api("/api/careers/me/cv");$("cvFiles").innerHTML='<h3>Private CV documents</h3>'+(files.length?files.map(f=>'<p class="muted-text">'+esc(f.filename)+' · '+esc(String(f.status).replaceAll("_"," "))+'</p>').join(""):'<p class="muted-text">No CV files uploaded yet.</p>');}catch(error){$("cvFiles").innerHTML='<p class="muted-text">'+esc(error.message)+'</p>';}}
+function renderCvReview(extracted){
+ const root=$("cvReview");const sections=extracted.sections||{};root.innerHTML='<h3>Review extracted profile sections</h3><p class="muted-text">Nothing is saved until you confirm the selected sections.</p>'+Object.keys(sections).map(k=>'<label class="review-check"><input type="checkbox" checked data-section="'+esc(k)+'"><span><b>'+esc(k)+'</b><br>'+esc(typeof sections[k]==="string"?sections[k]:JSON.stringify(sections[k])).slice(0,500)+'</span></label>').join("")+'<button id="confirmCv" class="btn primary">Save selected sections</button>';
+ $("confirmCv").onclick=async()=>{const selected={};root.querySelectorAll("[data-section]:checked").forEach(x=>selected[x.dataset.section]=true);if(!Object.keys(selected).length){toast("Select at least one section.");return;}try{const saved=await api("/api/careers/me/cv/confirm",{method:"POST",body:{extractionId:extracted.extractionId,sections:selected,expectedVersion:state.profileVersion}});state.profile=saved.profile;state.profileVersion=saved.version;state.workspace.profile=saved.profile;state.workspace.profileVersion=saved.version;root.innerHTML='<p class="status-pill">Profile sections saved</p>';toast("CV details saved to your candidate profile.");}catch(error){toast(error.message);}};
 }
-function review(a) {
-  const admin = me.role === "admin", v = a.votes;
-  openSheet(`<h2>${esc(a.name || a.email)}</h2><p class="meta">${esc(a.job_title)} · ${esc(a.email || "")} · ${esc(a.phone || "")} · ${esc(a.county || "")}</p><div>${flags(a)}</div>
-  <p><b>CV match: ${a.match_score != null ? a.match_score + "%" : "n/a"}</b></p><div class="chips">${chips(a.matched, "ok")}${chips(a.missing, "no")}</div>
-  ${a.ai_level && a.ai_level !== "unknown" ? `<div class="callout"><b>AI-writing signal: ${esc(a.ai_level)}${a.ai_score != null ? " (" + a.ai_score + "/100)" : ""}.</b> ${esc((a.ai_reasons || []).join(" "))}<br><span class="meta">This is a heuristic and can be wrong, especially for non-native English writers. Use it to ask questions at interview, not to reject.</span></div>` : ""}
-  ${a.cert_status ? `<div class="callout"><b>Barkalmo certificate ${esc(a.cert_no)}${a.cert_course ? " · " + esc(a.cert_course) : ""}: ${esc(a.cert_status)}.</b> <button class="btn ghost sm" id="cf">Open file</button>${admin && a.cert_status === "pending" ? ` <button class="btn sm" id="cv1">Mark verified</button> <button class="btn ghost sm" id="cv0">Reject</button>` : ""}</div>` : ""}
-  <h3 style="margin-top:14px">Education</h3><ul>${rowsTxt(a.education)}</ul><h3>Experience</h3><ul>${rowsTxt(a.experience)}</ul><h3>Referees</h3><ul>${rowsTxt(a.referees)}</ul>
-  <h3>Recommendations</h3><p>${esc(a.recommendations) || "<span class='meta'>None</span>"}</p><button class="btn ghost sm" id="cv">Open CV</button>
-  <h3 style="margin-top:18px">Panel votes</h3><p class="meta">${v.approve} approve · ${v.decline} decline · ${v.reserve} reserve. Acceptance needs ${a.panel_threshold} approval${a.panel_threshold > 1 ? "s" : ""}.</p>
-  <div class="vote"><button class="btn ghost sm" data-v="approve">Approve</button><button class="btn ghost sm" data-v="decline">Decline</button><button class="btn ghost sm" data-v="reserve">Reserve</button></div>
-  <h3>History</h3>${timeline(a.history)}
-  ${admin ? `<hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><form id="rf" class="form"><div><label>Update stage</label><select name="status">${Object.entries(LABEL).filter(([k]) => k !== "submitted").map(([k, l]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-  <div id="iv" class="full form" style="display:none;padding:0"><div><label>Interview type</label><select name="interview_type"><option value="online">Online</option><option value="physical">Physical</option></select></div>
-  <div><label>Date and time</label><input type="datetime-local" name="interview_at"></div><div class="full"><label id="ivl">Meeting link</label><input name="where" placeholder="https://meet.google.com/…"></div>
-  <div class="full"><label>Short note on requirements (what to bring or prepare)</label><textarea name="interview_note" placeholder="Bring your ID, original certificates and a laptop."></textarea></div></div>
-  <div class="full"><label>Message to applicant (shown in their portal, email and SMS)</label><textarea name="message"></textarea></div>
-  <div class="full"><label>Internal notes (staff only)</label><textarea name="notes">${esc(a.notes)}</textarea></div><div class="full actions" style="margin:0"><button class="btn">Save and notify applicant</button><button type="button" class="btn ghost" id="delApp">Delete application</button></div></form>` : ""}`);
-  $("#cv").onclick = async () => { try { const r = await api("/api/admin/cv/" + a.id); r.url ? window.open(r.url, "_blank", "noopener") : alert(r.text); } catch (e) { toast(e.message); } };
-  if ($("#cf")) $("#cf").onclick = async () => { try { const r = await api("/api/admin/cert/" + a.applicant_id); r.url ? window.open(r.url, "_blank", "noopener") : alert(r.text); } catch (e) { toast(e.message); } };
-  for (const [id, st] of [["cv1", "verified"], ["cv0", "rejected"]]) if ($("#" + id)) $("#" + id).onclick = async () => { try { await api("/api/admin/cert/" + a.applicant_id, { method: "PATCH", json: { status: st } }); toast("Certificate " + st + "."); closeSheet(); vPipe(); } catch (e) { toast(e.message); } };
-  sheet.querySelectorAll("[data-v]").forEach(b => b.onclick = async () => { try { await api(`/api/admin/applications/${a.id}/vote`, { method: "POST", json: { vote: b.dataset.v } }); toast("Vote recorded."); closeSheet(); vPipe(); } catch (e) { toast(e.message); } });
-  if (admin) {
-    const f = $("#rf"), sync = () => { $("#iv").style.display = f.status.value === "interview" ? "grid" : "none"; $("#ivl").textContent = f.interview_type.value === "online" ? "Meeting link" : "Interview location"; f.where.placeholder = f.interview_type.value === "online" ? "https://meet.google.com/…" : "Venue, building and floor"; };
-    f.status.onchange = f.interview_type.onchange = sync; sync();
-    $("#delApp").onclick = async () => { if (!confirm("Delete this application permanently? To pause it instead, set the stage to Suspended.")) return; try { await api("/api/admin/applications/" + a.id, { method: "DELETE" }); toast("Application deleted."); closeSheet(); vPipe(); } catch (e) { toast(e.message); } };
-    f.onsubmit = async e => {
-      e.preventDefault();
-      const b = { status: f.status.value, message: f.message.value, notes: f.notes.value };
-      if (b.status === "interview") { b.interview_type = f.interview_type.value; b.interview_at = f.interview_at.value ? new Date(f.interview_at.value).toISOString() : ""; b[b.interview_type === "online" ? "interview_url" : "interview_location"] = f.where.value; b.interview_note = f.interview_note.value; }
-      try { await api("/api/admin/applications/" + a.id, { method: "PATCH", json: b }); toast("Saved. The applicant has been notified."); closeSheet(); vPipe(); } catch (err) { toast(err.message); }
-    };
-  }
+async function renderMatches(){
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Skills-based opportunity matching</h3><p>Matching highlights evidence found in your profile. It is advisory and never makes a hiring decision.</p><button id="refreshMatches" class="btn primary">Refresh role matches</button><div id="matchList" class="workspace-content">Loading matches…</div></div>';
+ const load=async()=>{try{const matches=await api("/api/careers/me/matches");state.matches=matches;$("matchList").innerHTML=matches.length?matches.map(m=>'<article class="workspace-card"><div class="row"><h3>'+esc(m.title)+'</h3><span class="status-pill">'+(m.percentage===null?"Profile needed":esc(m.percentage)+"% match")+'</span></div><p>'+esc(m.location||"")+' · '+esc(m.department||"")+'</p><p>Evidence found: '+esc((m.matchedEvidence||[]).map(x=>x.criterion).join(", ")||"None yet")+'</p><p>To strengthen: '+esc((m.gaps||[]).map(x=>x.criterion).join(", ")||"No listed gaps")+'</p><small class="muted-text">'+esc(m.scoringNote||"Indicative profile match only.")+'</small></article>').join(""):'<p class="muted-text">No published vacancies are currently available for matching.</p>';}catch(error){$("matchList").textContent=error.message;}};
+ $("refreshMatches").onclick=load;await load();
 }
-let editing = null;
-async function vAJobs() {
-  const jobs = (await api("/api/admin/jobs")).jobs, e0 = jobs.find(j => j.id === editing) || {};
-  const v = (k, d = "") => esc(e0[k] ?? d);
-  view.innerHTML = `<h2>Vacancies</h2><form id="jf" class="panel form"><h3 class="full">${editing ? "Edit vacancy" : "Post a vacancy"}</h3><div><label>Job title</label><input name="title" value="${v("title")}" required></div><div><label>Department</label><input name="department" value="${v("department")}"></div>
-  <div><label>Location</label><input name="location" value="${v("location", "Nairobi, Kenya")}"></div><div><label>Employment type</label><select name="employment_type">${["Full-time", "Part-time", "Contract", "Internship"].map(o => `<option ${e0.employment_type === o ? "selected" : ""}>${o}</option>`).join("")}</select></div>
-  <div><label>Application deadline</label><input type="date" name="deadline" value="${v("deadline")}"></div><div><label>Status</label><select name="status">${[["published", "Published"], ["draft", "Draft"], ["closed", "Closed"]].map(([k, l]) => `<option value="${k}" ${(e0.status || "published") === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
-  <div><label>Applicants to shortlist for interview</label><input type="number" name="shortlist_count" min="1" value="${v("shortlist_count", 5)}"></div><div><label>Panel approvals needed to accept</label><input type="number" name="panel_threshold" min="1" value="${v("panel_threshold", 1)}"></div>
-  <div class="full"><label>Description</label><textarea name="description" required>${v("description")}</textarea></div>
-  <div class="full"><label>Qualifications (one per line). CVs are matched against these automatically. Changing them re-scores existing applications.</label><textarea name="quals">${esc((e0.qualifications || []).join("\n"))}</textarea></div>
-  <div class="full actions" style="margin:0"><button class="btn">${editing ? "Save changes" : "Post vacancy"}</button>${editing ? '<button type="button" class="btn ghost" id="cancel">Cancel</button>' : ""}</div></form>
-  ${jobs.map(j => `<div class="panel sp"><div><h3>${esc(j.title)}</h3><span class="meta">${esc(j.department || "")} · ${esc(j.status)} · shortlist ${j.shortlist_count}</span></div>
-    <div class="actions" style="margin:0"><button class="btn ghost sm" data-e="${esc(j.id)}">Edit</button><button class="btn ghost sm" data-c="${esc(j.id)}">Copy apply link</button><button class="btn ghost sm" data-id="${esc(j.id)}" data-n="${j.status === "published" ? "closed" : "published"}">${j.status === "published" ? "Close" : "Publish"}</button><button class="btn ghost sm" data-d="${esc(j.id)}">Delete</button></div></div>`).join("")}`;
-  $("#jf").onsubmit = async e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.qualifications = f.quals.split("\n").map(s => s.trim()).filter(Boolean);
-    try { await api(editing ? "/api/admin/jobs/" + editing : "/api/admin/jobs", { method: editing ? "PUT" : "POST", json: f }); toast(editing ? "Vacancy updated." : "Vacancy posted."); editing = null; loadPublic(); vAJobs(); } catch (err) { toast(err.message); }
-  };
-  if ($("#cancel")) $("#cancel").onclick = () => { editing = null; vAJobs(); };
-  view.querySelectorAll("[data-e]").forEach(b => b.onclick = () => { editing = b.dataset.e; vAJobs(); scrollTo(0, 0); });
-  view.querySelectorAll("[data-c]").forEach(b => b.onclick = () => copyLink(b.dataset.c));
-  view.querySelectorAll("[data-id]").forEach(b => b.onclick = async () => { try { await api("/api/admin/jobs/" + b.dataset.id, { method: "PATCH", json: { status: b.dataset.n } }); loadPublic(); vAJobs(); } catch (e) { toast(e.message); } });
-  view.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => { if (!confirm("Delete this vacancy and all its applications? This cannot be undone. To keep the records, use Close instead.")) return; try { await api("/api/admin/jobs/" + b.dataset.d, { method: "DELETE" }); toast("Vacancy deleted."); loadPublic(); vAJobs(); } catch (e) { toast(e.message); } });
+function renderApplications(){
+ const apps=state.workspace?.applications||[];
+ $("workspaceContent").innerHTML=apps.length?apps.map(a=>'<article class="workspace-card"><div class="row"><h3>'+esc(a.vacancyTitle||a.title)+'</h3><span class="status-pill">'+esc(String(a.stage).replaceAll("_"," "))+'</span></div><p>Submitted '+esc(new Date(a.submittedAt).toLocaleDateString())+' · '+esc(a.department||"")+'</p>'+(a.candidateFeedback?'<p><b>Recruitment feedback:</b> '+esc(a.candidateFeedback)+'</p>':"")+(a.interviews||[]).map(i=>'<p><b>Interview:</b> '+esc(new Date(i.startsAt).toLocaleString())+' · '+esc(i.type)+' · '+esc(i.status)+(i.locationOrLink?" · "+esc(i.locationOrLink):"")+'</p>').join("")+(a.assessments||[]).map(x=>'<div class="panel"><b>Assessment: '+esc(x.title)+'</b><p>'+esc(x.instructions)+'</p><p>Due '+esc(new Date(x.dueAt).toLocaleString())+' · '+esc(x.status)+'</p>'+(x.candidateFeedback?'<p>'+esc(x.candidateFeedback)+'</p>':"")+(x.status==="assigned"?'<form data-assessment="'+esc(x.id)+'"><textarea name="responseText" required maxlength="12000" placeholder="Write your assessment response"></textarea><button class="btn primary" type="submit">Submit assessment</button></form>':"")+'</div>').join("")+(a.offers||[]).map(o=>'<div class="panel"><b>Employment offer</b><p>'+esc(o.salaryAmount===null?"Salary details in offer":o.currency+" "+o.salaryAmount)+' · '+esc(o.employmentType||"")+' · '+esc(o.status)+'</p><p>Expires '+esc(new Date(o.expiresAt).toLocaleString())+'</p>'+(o.status==="sent"?'<div class="action-row"><button class="btn primary" data-offer="'+esc(o.id)+'" data-response="accepted">Accept offer</button><button class="btn outline" data-offer="'+esc(o.id)+'" data-response="declined">Decline</button></div>':"")+'</div>').join("")+'<div class="action-row">'+(!["hired","rejected","withdrawn"].includes(a.stage)?'<button class="btn outline" data-withdraw="'+esc(a.id)+'" data-version="'+esc(a.version)+'">Withdraw application</button>':"")+'</div></article>').join(""):'<div class="empty-card">Your applications and recruitment milestones will appear here.</div>';
+ $("workspaceContent").querySelectorAll("form[data-assessment]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();try{await api("/api/careers/assessments/"+form.dataset.assessment+"/submission",{method:"POST",body:{responseText:new FormData(form).get("responseText")}});toast("Assessment response submitted.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("[data-offer]").forEach(b=>b.onclick=async()=>{if(!confirm("Confirm that you want to "+b.dataset.response+" this employment offer?"))return;try{await api("/api/careers/offers/"+b.dataset.offer+"/respond",{method:"POST",body:{response:b.dataset.response}});toast("Your offer response has been recorded.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("[data-withdraw]").forEach(b=>b.onclick=async()=>{if(!confirm("Withdraw this application?"))return;try{await api("/api/careers/applications/"+b.dataset.withdraw+"/withdraw",{method:"POST",body:{expectedVersion:Number(b.dataset.version)}});toast("Application withdrawn.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
 }
-async function vCerts() {
-  const c = (await api("/api/admin/certs")).certs;
-  view.innerHTML = `<h2>Barkalmo certificates</h2><p class="meta">Register every certificate Barkalmo issues. When an applicant enters a matching number and name, the certificate is verified automatically and they qualify directly for an interview.</p>
-  <form id="cf" class="panel form"><div><label>Certificate number</label><input name="cert_no" placeholder="BRK-2026-0000" required></div><div><label>Holder's full name</label><input name="holder_name" required></div>
-  <div><label>Course</label><input name="course"></div><div><label>Issued on</label><input type="date" name="issued_on"></div><div class="full"><button class="btn">Register certificate</button></div></form>
-  <div class="panel" style="overflow:auto"><table><thead><tr><th>Number</th><th>Holder</th><th>Course</th><th>Issued</th></tr></thead><tbody>${c.map(x => `<tr><td>${esc(x.cert_no)}</td><td>${esc(x.holder_name)}</td><td>${esc(x.course)}</td><td>${esc(x.issued_on || "")}</td></tr>`).join("") || `<tr><td colspan="4" class="meta">No certificates registered yet.</td></tr>`}</tbody></table></div>`;
-  $("#cf").onsubmit = async e => { e.preventDefault(); try { await api("/api/admin/certs", { method: "POST", json: Object.fromEntries(new FormData(e.target)) }); toast("Certificate registered."); vCerts(); } catch (err) { toast(err.message); } };
+async function renderNotifications(){
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Your Careers notifications</h3><p>Application stage changes, interview notices, assessments and offers appear here.</p><div id="noticeList">Loading…</div></div>';
+ try{const items=await api("/api/careers/me/notifications");$("noticeList").innerHTML=items.length?items.map(n=>'<article class="workspace-card"><div class="row"><b>'+esc(n.subject)+'</b><span class="status-pill">'+esc(n.status)+'</span></div><p>'+esc(n.text_body)+'</p><small class="muted-text">'+esc(new Date(n.created_at).toLocaleString())+'</small></article>').join(""):'<p class="muted-text">No notifications yet.</p>';}catch(error){$("noticeList").textContent=error.message;}
 }
-async function vAUps() {
-  const u = (await api("/api/admin/updates")).updates;
-  view.innerHTML = `<h2>Updates</h2><form id="uf" class="panel"><label>Title</label><input name="title" required><br><br><label>Message (shown on the public page)</label><textarea name="body" required></textarea><br><button class="btn">Publish update</button></form>
-  ${u.map(x => `<div class="panel"><div class="sp"><h3>${esc(x.title)}</h3><span class="badge ${x.published ? "good" : ""}">${x.published ? "Published" : "Hidden"}</span></div><p>${esc(x.body)}</p><span class="meta">${fmt(x.created_at)}</span>
-    <div class="actions" style="margin:10px 0 0"><button class="btn ghost sm" data-t="${esc(x.id)}" data-p="${x.published ? 0 : 1}">${x.published ? "Hide" : "Show"}</button><button class="btn ghost sm" data-x="${esc(x.id)}">Delete</button></div></div>`).join("")}`;
-  $("#uf").onsubmit = async e => { e.preventDefault(); try { await api("/api/admin/updates", { method: "POST", json: Object.fromEntries(new FormData(e.target)) }); toast("Update published."); loadPublic(); vAUps(); } catch (err) { toast(err.message); } };
-  view.querySelectorAll("[data-t]").forEach(b => b.onclick = async () => { try { await api("/api/admin/updates/" + b.dataset.t, { method: "PATCH", json: { published: b.dataset.p === "1" } }); loadPublic(); vAUps(); } catch (e) { toast(e.message); } });
-  view.querySelectorAll("[data-x]").forEach(b => b.onclick = async () => { if (!confirm("Delete this update?")) return; try { await api("/api/admin/updates/" + b.dataset.x, { method: "DELETE" }); loadPublic(); vAUps(); } catch (e) { toast(e.message); } });
+function renderRecruiterOverview(){
+ const a=state.admin?.applications||[],v=state.admin?.vacancies||[];
+ $("workspaceContent").innerHTML='<div class="metric-grid"><div class="metric"><b>'+a.length+'</b><span>Total applications</span></div><div class="metric"><b>'+a.filter(x=>["submitted","screening"].includes(x.stage)).length+'</b><span>Awaiting screening</span></div><div class="metric"><b>'+a.filter(x=>["shortlisted","interview","assessment"].includes(x.stage)).length+'</b><span>In selection</span></div><div class="metric"><b>'+v.filter(x=>x.status==="published").length+'</b><span>Published vacancies</span></div></div><div class="panel"><h3>Recruitment operations</h3><p>Manage applications, schedule interviews, assign assessments, issue offers and publish approved vacancy drafts. Vacancy creation and publication remain connected to approved HR workforce planning.</p><div class="action-row"><button class="btn primary" data-go="applicants">Review applications</button><button class="btn outline" data-go="vacancies">Manage vacancies</button><button class="btn outline" data-go="updatesAdmin">Publish recruitment update</button></div></div>';
+ $("workspaceContent").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>setTab(b.dataset.go));
 }
-async function vOverview() {
-  const [{ applications: a }, { jobs }] = await Promise.all([api("/api/admin/applications"), api("/api/admin/jobs")]);
-  const n = s => a.filter(x => x.status === s).length, upcoming = a.filter(x => x.status === "interview" && x.interview_at && new Date(x.interview_at) > Date.now()).sort((x, y) => new Date(x.interview_at) - new Date(y.interview_at)).slice(0, 6);
-  const S = [["Open vacancies", jobs.filter(j => j.status === "published").length], ["Applications", a.length], ["Under review", n("under_review")], ["Shortlisted", n("shortlisted")], ["Interviews called", n("interview")], ["Accepted", n("accepted")], ["Barkalmo certified", a.filter(x => x.certified).length], ["Pending certificates", a.filter(x => x.cert_status === "pending").length]];
-  view.innerHTML = `<h2>Overview</h2><div class="stats">${S.map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-  <div class="panel"><h3>Upcoming interviews</h3>${upcoming.map(x => `<p><b>${esc(x.name || x.email)}</b> · ${esc(x.job_title)}<br><span class="meta">${fmt(x.interview_at)} · ${x.interview_type === "online" ? "Online" : "Physical: " + esc(x.interview_location)}</span></p>`).join("") || `<p class="meta">No interviews scheduled.</p>`}</div>
-  <div class="panel"><h3>Needs attention</h3><p>${n("under_review")} application${n("under_review") === 1 ? "" : "s"} waiting for a decision. ${a.filter(x => x.cert_status === "pending").length} certificate${a.filter(x => x.cert_status === "pending").length === 1 ? "" : "s"} to verify.</p></div>`;
+async function renderVacancies(){
+ const vacancies=await api("/api/admin/careers/vacancies");state.admin.vacancies=vacancies;
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Vacancy management</h3><p>Vacancies are sourced from approved HR positions and requisitions. Edit draft content here; publishing is available only after HR approval and complete requirements.</p></div>'+(vacancies.map(v=>'<article class="workspace-card"><div class="row"><h3>'+esc(v.title)+'</h3><span class="status-pill '+(v.status==="draft"?"warning":"")+'">'+esc(v.status)+'</span></div><p>'+esc(v.department||"")+' · '+esc(v.location||"")+' · Version '+esc(v.version)+'</p><p>'+esc(v.description||"")+'</p>'+(v.status==="draft"?'<form data-vacancy="'+esc(v.id)+'" data-version="'+esc(v.version)+'" class="field-grid"><div class="field"><label>Title</label><input name="title" value="'+esc(v.title)+'" required></div><div class="field"><label>Department</label><input name="department" value="'+esc(v.department||"")+'"></div><div class="field wide"><label>Description</label><textarea name="description" required>'+esc(v.description||"")+'</textarea></div><div class="field wide"><button class="btn outline" type="submit">Save draft</button></div></form><form data-publish="'+esc(v.id)+'" class="field-grid"><div class="field"><label>Application closing date</label><input name="closingAt" type="datetime-local" required></div><div class="field"><button class="btn primary" type="submit">Publish approved vacancy</button></div></form>':'<div class="action-row"><button class="btn outline" data-feature="'+esc(v.id)+'" data-action="'+(v.featured?"unfeature":"feature")+'">'+(v.featured?"Remove featured placement":"Feature vacancy")+'</button></div>')+'</article>').join("")||'<div class="empty-card">No vacancies are available. Create and approve a requisition in Workforce Planning first.</div>');
+ $("workspaceContent").querySelectorAll("form[data-vacancy]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);try{await api("/api/admin/careers/vacancies/"+form.dataset.vacancy,{method:"PATCH",body:{expectedVersion:Number(form.dataset.version),patch:{title:f.get("title"),department:f.get("department"),description:f.get("description")}}});toast("Vacancy draft saved.");await loadWorkspace();setTab("vacancies");}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("form[data-publish]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();const value=new FormData(form).get("closingAt");try{await api("/api/admin/careers/vacancies/"+form.dataset.publish+"/publish",{method:"POST",body:{closingAt:new Date(value).toISOString()}});toast("Vacancy published.");await loadWorkspace();setTab("vacancies");}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("[data-feature]").forEach(b=>b.onclick=async()=>{const reason=prompt("Enter an audit reason for this placement change:");if(!reason)return;try{await api("/api/admin/careers/vacancies/"+b.dataset.feature+"/"+b.dataset.action,{method:"POST",body:{reason}});toast("Vacancy placement updated.");await renderVacancies();}catch(error){toast(error.message);}});
 }
-async function vInbox() {
-  const m = (await api("/api/admin/messages")).messages;
-  view.innerHTML = `<h2>Inbox</h2><p class="meta">Replies from applicants arrive here through Resend. Replies you send go out from your Barkalmo careers address.</p>
-  ${m.map(x => `<div class="panel ${x.read ? "" : "unread"}"><div class="sp"><h3>${esc(x.subject || "(no subject)")}</h3><span class="meta">${fmt(x.created_at)}</span></div>
-    <p class="meta">${esc(x.from_name || "")} &lt;${esc(x.from_email)}&gt;${x.applicant_id ? " · applicant" : ""}${x.replied_at ? " · replied" : ""}</p><p>${esc(String(x.body || "").slice(0, 280))}</p>
-    <button class="btn sm" data-m="${esc(x.id)}">Open and reply</button></div>`).join("") || `<div class="empty">No messages yet. Replies to your emails will show up here once the Resend webhook is connected.</div>`}`;
-  view.querySelectorAll("[data-m]").forEach(b => b.onclick = () => {
-    const x = m.find(i => i.id === b.dataset.m);
-    openSheet(`<h2>${esc(x.subject || "(no subject)")}</h2><p class="meta">From ${esc(x.from_name || "")} &lt;${esc(x.from_email)}&gt; · ${fmt(x.created_at)}</p><p style="white-space:pre-wrap">${esc(x.body)}</p>
-      <form id="rp"><label>Your reply</label><textarea name="text" required></textarea><br><br><button class="btn">Send reply</button></form>`);
-    if (!x.read) api("/api/admin/messages/" + x.id, { method: "PATCH", json: { read: true } }).catch(() => { });
-    $("#rp").onsubmit = async e => { e.preventDefault(); try { await api(`/api/admin/messages/${x.id}/reply`, { method: "POST", json: { text: e.target.text.value } }); toast("Reply sent."); closeSheet(); vInbox(); } catch (err) { toast(err.message); } };
-  });
+function renderRecruiterApplications(){
+ const apps=state.admin?.applications||[];
+ $("workspaceContent").innerHTML=apps.length?apps.map(a=>'<article class="workspace-card"><div class="row"><h3>'+esc(a.candidate_name||a.candidate_email||"Candidate")+'</h3><span class="status-pill">'+esc(a.stage)+'</span></div><p><b>'+esc(a.vacancy_title)+'</b> · '+esc(a.candidate_email||"")+'</p><p>Submitted '+esc(new Date(a.submitted_at).toLocaleString())+' · Profile match '+esc(a.candidateMatch?.percentage??"—")+'%</p><p>'+esc((a.candidateMatch?.matchedEvidence||[]).map(x=>x.criterion).join(", "))+'</p><div class="action-row"><button class="btn primary" data-review="'+esc(a.id)+'">Review & take action</button></div></article>').join(""):'<div class="empty-card">No applications have been received yet.</div>';
+ $("workspaceContent").querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>openRecruiterActions(apps.find(a=>a.id===b.dataset.review)));
 }
-async function vTeam() {
-  const t = (await api("/api/admin/staff")).staff;
-  view.innerHTML = `<h2>Team</h2><p class="meta">Recruiter admins have full control. Panel members can view applications and vote. The owner admin is set in the Netlify environment variables (ADMIN_EMAIL and ADMIN_PASSWORD).</p>
-  <form id="tf" class="panel form"><div><label>Email</label><input type="email" name="email" required></div><div><label>Full name</label><input name="full_name"></div>
-  <div><label>Role</label><select name="role"><option value="admin">Recruiter admin</option><option value="panel">Panel member</option></select></div><div><label>Temporary password (new accounts, 10+ characters)</label><input type="password" name="password" minlength="10" autocomplete="new-password"></div>
-  <div class="full"><button class="btn">Add team member</button></div></form>
-  <div class="panel" style="overflow:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead><tbody>${t.map(x => `<tr><td>${esc(x.full_name || "")}${x.owner ? ' <span class="badge good">Owner</span>' : ""}</td><td>${esc(x.email)}</td><td>${x.role === "admin" ? "Recruiter admin" : "Panel member"}</td>
-    <td>${x.owner || x.id === me.id ? "" : `<button class="btn ghost sm" data-r="${esc(x.id)}" data-to="${x.role === "admin" ? "panel" : "admin"}">Make ${x.role === "admin" ? "panel" : "admin"}</button> <button class="btn ghost sm" data-r="${esc(x.id)}" data-to="applicant">Remove access</button>`}</td></tr>`).join("")}</tbody></table></div>`;
-  $("#tf").onsubmit = async e => { e.preventDefault(); try { await api("/api/admin/staff", { method: "POST", json: Object.fromEntries(new FormData(e.target)) }); toast("Team member added."); vTeam(); } catch (err) { toast(err.message); } };
-  view.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => { try { await api("/api/admin/staff/" + b.dataset.r, { method: "PATCH", json: { role: b.dataset.to } }); toast("Role updated."); vTeam(); } catch (e) { toast(e.message); } });
+function openRecruiterActions(app){
+ if(!app)return;
+ const stages=["screening","shortlisted","interview","assessment","reference_check","offer_pending","rejected"];
+ showDialog('<h2>'+esc(app.candidate_name||app.candidate_email||"Candidate")+'</h2><p class="muted-text">'+esc(app.vacancy_title)+' · Current stage: '+esc(app.stage)+'</p><form id="stageForm"><label>Move recruitment stage</label><select name="stage">'+stages.map(x=>'<option value="'+x+'">'+x.replaceAll("_"," ")+'</option>').join("")+'</select><input name="note" placeholder="Internal decision note"><button class="btn primary">Save stage</button></form><form id="interviewForm"><h3>Schedule interview</h3><input name="startsAt" type="datetime-local" required><input name="durationMinutes" type="number" min="15" max="240" value="45" required><select name="type"><option value="video">Video</option><option value="phone">Phone</option><option value="onsite">On-site</option></select><input name="locationOrLink" placeholder="Meeting link or location"><textarea name="candidateMessage" placeholder="Message to candidate"></textarea><button class="btn outline">Schedule interview</button></form><form id="assessmentForm"><h3>Assign assessment</h3><input name="title" placeholder="Assessment title" required><textarea name="instructions" placeholder="Instructions" required></textarea><input name="dueAt" type="datetime-local" required><button class="btn outline">Assign assessment</button></form><form id="offerForm"><h3>Issue employment offer</h3><input name="salaryAmount" type="number" min="0" step="0.01" placeholder="Salary amount"><select name="currency"><option>KES</option><option>USD</option><option>EUR</option><option>GBP</option></select><input name="employmentType" placeholder="Employment type"><input name="startDate" type="date"><input name="expiresAt" type="datetime-local" required><textarea name="candidateMessage" placeholder="Offer message"></textarea><button class="btn primary">Issue offer</button></form><form id="feedbackForm"><h3>Candidate feedback</h3><textarea name="feedback" placeholder="Feedback for the candidate"></textarea><label><input type="checkbox" name="publish"> Publish this feedback to the candidate</label><button class="btn outline">Save feedback</button></form>');
+ const form=$("stageForm");form.onsubmit=async e=>{e.preventDefault();const f=new FormData(form);try{await api("/api/admin/careers/applications/"+app.id+"/stage",{method:"PATCH",body:{stage:f.get("stage"),expectedVersion:Number(app.version),note:f.get("note")}});toast("Application stage updated.");closeDialog();await loadWorkspace();setTab("applicants");}catch(error){toast(error.message);}};
+ $("interviewForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/admin/careers/applications/"+app.id+"/interviews",{method:"POST",body:{startsAt:new Date(f.get("startsAt")).toISOString(),durationMinutes:Number(f.get("durationMinutes")),type:f.get("type"),locationOrLink:f.get("locationOrLink"),candidateMessage:f.get("candidateMessage")}});toast("Interview scheduled.");closeDialog();}catch(error){toast(error.message);}};
+ $("assessmentForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/admin/careers/applications/"+app.id+"/assessments",{method:"POST",body:{title:f.get("title"),instructions:f.get("instructions"),dueAt:new Date(f.get("dueAt")).toISOString()}});toast("Assessment assigned.");closeDialog();}catch(error){toast(error.message);}};
+ $("offerForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/admin/careers/applications/"+app.id+"/offer",{method:"POST",body:{salaryAmount:f.get("salaryAmount")||null,currency:f.get("currency"),employmentType:f.get("employmentType"),startDate:f.get("startDate")||null,expiresAt:new Date(f.get("expiresAt")).toISOString(),candidateMessage:f.get("candidateMessage")}});toast("Employment offer issued.");closeDialog();}catch(error){toast(error.message);}};
+ $("feedbackForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/admin/careers/applications/"+app.id+"/feedback",{method:"POST",body:{feedback:f.get("feedback"),publish:f.get("publish")==="on"}});toast("Candidate feedback saved.");closeDialog();}catch(error){toast(error.message);}};
 }
-
-/* ---------- start ---------- */
-(async () => {
-  $("#yr").textContent = new Date().getFullYear();
-  cfg = await api("/api/config");
-  if (!cfg.demo) { sbc = supabase.createClient(cfg.url, cfg.anon); const s = (await sbc.auth.getSession()).data.session; if (s) token = s.access_token; }
-  else token = sessionStorage.getItem("demo");
-  if (token) try { me = (await api("/api/me")).profile; } catch { token = null; }
-  if (location.search.includes("unsubscribed=1")) toast("You have been unsubscribed from job alerts.");
-  renderAcct(); await loadPublic();
-  const m = location.pathname.match(/^\/jobs\/([\w-]+)/);
-  if (m) try { openJob((await api("/api/jobs/" + m[1])).job); } catch { toast("This vacancy was not found."); }
-})();
+async function renderAdminUpdates(){
+ const updates=await api("/api/admin/careers/updates");
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Publish recruitment update</h3><form id="updateForm" class="field-grid"><div class="field wide"><label>Headline</label><input name="title" required maxlength="160"></div><div class="field wide"><label>Update</label><textarea name="body" required maxlength="5000"></textarea></div><div class="field wide"><label><input type="checkbox" name="published" checked> Publish on the public Careers page</label></div><div class="field wide"><button class="btn primary">Save recruitment update</button></div></form></div>'+updates.map(u=>'<article class="workspace-card"><div class="row"><h3>'+esc(u.title)+'</h3><span class="status-pill">'+(u.published?"Published":"Draft")+'</span></div><p>'+esc(u.body)+'</p><div class="action-row"><button class="btn outline" data-toggle-update="'+esc(u.id)+'" data-published="'+u.published+'">'+(u.published?"Unpublish":"Publish")+'</button><button class="btn outline" data-delete-update="'+esc(u.id)+'">Delete</button></div></article>').join("");
+ $("updateForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/admin/careers/updates",{method:"POST",body:{title:f.get("title"),body:f.get("body"),published:f.get("published")==="on"}});toast("Recruitment update saved.");await renderAdminUpdates();}catch(error){toast(error.message);}};
+ $("workspaceContent").querySelectorAll("[data-toggle-update]").forEach(b=>b.onclick=async()=>{try{await api("/api/admin/careers/updates/"+b.dataset.toggleUpdate,{method:"PATCH",body:{published:b.dataset.published!=="true"}});await renderAdminUpdates();}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("[data-delete-update]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this recruitment update?"))return;try{await api("/api/admin/careers/updates/"+b.dataset.deleteUpdate,{method:"DELETE"});await renderAdminUpdates();}catch(error){toast(error.message);}});
+}
+async function renderInbox(){
+ const items=await api("/api/admin/careers/notifications");
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Recruitment notification inbox</h3><p>Delivery status for candidate and recruitment notifications generated by the central Careers workflow.</p></div>'+(items.map(n=>'<article class="workspace-card"><div class="row"><b>'+esc(n.subject)+'</b><span class="status-pill '+(n.status==="failed"?"warning":"")+'">'+esc(n.status)+'</span></div><p>'+esc(n.event_type)+' · '+esc(n.recipient_email)+'</p><small class="muted-text">'+esc(new Date(n.created_at).toLocaleString())+(n.sent_at?" · Sent "+esc(new Date(n.sent_at).toLocaleString()):"")+'</small></article>').join("")||'<div class="empty-card">No recruitment notifications have been queued yet.</div>');
+}
+async function renderHandoffs(){
+ const items=await api("/api/admin/careers/hire-handoffs");
+ $("workspaceContent").innerHTML='<div class="panel"><h3>HR hire handoffs</h3><p>Accepted offers create a handoff for HR routing. Workforce routing and onboarding remain controlled by the central HR workspace.</p><a class="btn outline" href="/digital/hr-workspace/">Open HR workspace</a></div>'+(items.map(x=>'<article class="workspace-card"><div class="row"><h3>'+esc(x.candidate_name||"Candidate")+'</h3><span class="status-pill">'+esc(x.status)+'</span></div><p>'+esc(x.vacancy_title)+' · '+esc(x.id)+'</p></article>').join("")||'<div class="empty-card">No accepted offers are waiting for HR handoff.</div>');
+}
+function renderTeam(){ $("workspaceContent").innerHTML='<div class="panel"><h3>Central team access</h3><p>Careers staff permissions are assigned through Barkalmo central roles. Manage accounts, invitations and recruitment capabilities in the central administration area; Careers does not create a second staff login.</p><a class="btn primary" href="/digital/admin-accounts/">Open account administration ↗</a><a class="btn outline" href="/digital/admin-permissions/">Review role permissions</a></div>'; }
+async function renderTab(tab){
+ try{
+  if(tab==="overview")return renderOverview();
+  if(tab==="profile")return renderProfile();
+  if(tab==="cv")return renderCv();
+  if(tab==="matches")return renderMatches();
+  if(tab==="applications")return renderApplications();
+  if(tab==="notifications")return renderNotifications();
+  if(tab==="recruiter")return renderRecruiterOverview();
+  if(tab==="vacancies")return renderVacancies();
+  if(tab==="applicants")return renderRecruiterApplications();
+  if(tab==="updatesAdmin")return renderAdminUpdates();
+  if(tab==="inbox")return renderInbox();
+  if(tab==="handoffs")return renderHandoffs();
+  if(tab==="team")return renderTeam();
+ }catch(error){$("workspaceContent").innerHTML='<div class="empty-card">'+esc(error.message)+'</div>';}
+}
+async function applyToVacancy(vacancyId){
+ const r=readiness();if(!r.readyForApplications){toast("Complete your candidate profile first: "+(r.missingRequired||[]).join(", "));setTab("profile");return;}
+ try{await api("/api/careers/applications",{method:"POST",body:{vacancyId,answers:{}}});toast("Your application has been submitted.");await loadWorkspace();setTab("applications");}
+ catch(error){toast(error.message);}
+}
+async function applyFromPublic(id){
+ if(!storedToken()){sessionStorage.setItem("careers-pending-vacancy",id);beginLogin("signin");return;}
+ await openWorkspace();if(readiness().readyForApplications)await applyToVacancy(id);else setTab("profile");
+}
+async function boot(){
+ $("year").textContent=new Date().getFullYear();
+ $("jobSearch").addEventListener("input",renderJobs);$("departmentFilter").addEventListener("change",renderJobs);$("typeFilter").addEventListener("change",renderJobs);
+ $("alertForm").addEventListener("submit",subscribeAlerts);
+ $("accountButton").onclick=()=>storedToken()?openWorkspace():beginLogin("signin");
+ $("heroAccount").onclick=()=>storedToken()?openWorkspace():beginLogin("signin");
+ $("closeWorkspace").onclick=()=>$("workspace").hidden=true;
+ $("refreshWorkspace").onclick=async()=>{try{await loadWorkspace();setTab(state.tab);toast("Careers workspace refreshed.");}catch(error){toast(error.message);}};
+ $("closeDialog").onclick=closeDialog;$("dialog").addEventListener("click",e=>{if(e.target===$("dialog"))closeDialog();});
+ try{const callback=await completeSsoCallback();if(callback){renderAccountButton();await loadPublic();await openWorkspace();return;}}catch(error){history.replaceState({},"","/digital/careers/");toast(error.message);}
+ renderAccountButton();await loadPublic();
+ if(storedToken()){state.token=storedToken();}
+}
+document.addEventListener("DOMContentLoaded",boot);

@@ -2,9 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("Careers public vacancy list and detail use the first-party central gateway",async()=>{
+test("Careers public client uses the central Barkalmo account SSO flow",async()=>{
  const app=await readFile(new URL("../products/careers/source/public/app.js",import.meta.url),"utf8");
- assert.match(app,/firstPartyPublicJobs = url === "\/api\/jobs"/);
- assert.match(app,/firstPartyPublicJobs \? url/);
- assert.match(app,/CAREERS_API_PREFIX \+ url/);
+ const html=await readFile(new URL("../products/careers/source/public/index.html",import.meta.url),"utf8");
+ assert.match(app,/client_id/);
+ assert.match(app,/redirectUri=location\.origin\+"\/digital\/careers\/auth\/barkalmo\/callback"/);
+ assert.match(app,/\/api\/careers\/sso\/exchange/);
+ assert.match(app,/barkalmo-auth-session/);
+ assert.match(app,/\/api\/careers\/me\/workspace/);
+ assert.doesNotMatch(app,/signInWithPassword|signUp\(|createClient\(/);
+ assert.doesNotMatch(html,/supabase-js|Log in or register/);
+});
+
+test("Careers client keeps candidate, recruiter and public workflows on central APIs",async()=>{
+ const app=await readFile(new URL("../products/careers/source/public/app.js",import.meta.url),"utf8");
+ for(const path of [
+  "/api/jobs","/api/public/careers/updates","/api/public/careers/alerts",
+  "/api/careers/me/profile","/api/careers/me/cv/upload-url","/api/careers/me/matches",
+  "/api/careers/applications","/api/careers/me/notifications",
+  "/api/admin/careers/applications","/api/admin/careers/vacancies",
+  "/api/admin/careers/updates","/api/admin/careers/hire-handoffs"
+ ])assert.ok(app.includes(path),"Missing Careers workflow: "+path);
 });
