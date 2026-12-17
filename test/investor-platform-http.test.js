@@ -68,3 +68,12 @@ test("Super Admin loan policy persists configured annual interest and day-count 
  assert.equal(write.params[10],360);
  assert.match(write.sql,/loan_interest_rate_bps/);
 });
+
+test("Super Admin cannot activate loan requests without a positive annual interest rate",async()=>{
+ const h=creditHarness();
+ const r=await h.dispatch({id:"investor-admin-loan-policy"},req("investor-admin-loan-policy","PUT",{planId:"investor-credit",currency:"KES",percentageBps:7000,minimumLoanMinor:1000,maximumLoanMinor:50000000,minimumQualifyingInvestmentMinor:10000,minimumInvestorDays:30,loanAnnualRateBps:0,loanDayCount:365,status:"active"}));
+ const payload=await r.json();
+ assert.equal(r.status,400);
+ assert.equal(payload.error.code,"LOAN_INTEREST_RATE_REQUIRED");
+ assert.equal(h.calls.some(call=>call.sql.includes("insert into investor_platform_private.investor_credit_policies")),false);
+});
