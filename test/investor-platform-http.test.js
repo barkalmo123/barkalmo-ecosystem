@@ -145,3 +145,27 @@ test("additional contribution evidence requires a verified investor and does not
  assert.ok(calls.some(x=>x.sql.includes("insert into investor_platform_private.investor_contribution_evidence")));
  assert.equal(calls.some(x=>x.sql.includes("insert into investor_platform_private.investor_investments")),false);
 });
+
+test("Super Admin reconciliation creates a separate verified investment for each confirmed contribution",async()=>{
+ const evidence={id,accountId:"acct-1",sourceReference:"MPESA-NEW-REF",evidenceReference:"receipt-reference-123",amountMinor:"25000",currency:"KES",status:"pending_reconciliation"};
+ const calls=[];
+ const client={query:async(sql,params=[])=>{calls.push({sql,params});
+  if(["begin","commit","rollback"].includes(sql))return{rows:[]};
+  if(sql.includes("from investor_platform_private.investor_contribution_evidence where id=$1 for update"))return{rows:[evidence]};
+  if(sql.includes("insert into investor_platform_private.investor_investments"))return{rows:[{id:"verified-investment-1"}]};
+  return{rows:[]};
+ },release(){}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>client};
+ const dispatch=createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities:["admin:products:manage"],roles:[{key:"super-admin"}]})});
+ const response=await dispatch({id:"investor-admin-contribution-evidence"},req("investor-admin-contribution-evidence","PATCH",{id,decision:"verified",verifiedSourceReference:"MPESA-NEW-REF"}));
+ const payload=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(payload.data.principalCredited,true);
+ assert.equal(payload.data.investmentId,"verified-investment-1");
+ const insert=calls.find(x=>x.sql.includes("insert into investor_platform_private.investor_investments"));
+ assert.ok(insert);
+ assert.match(insert.sql,/'reconciled_payment'/);
+ assert.match(insert.sql,/'verified'/);
+ assert.ok(calls.some(x=>x.sql.includes("update investor_platform_private.investor_contribution_evidence set status='verified'")));
+ assert.ok(calls.some(x=>x.sql==="commit"));
+});
