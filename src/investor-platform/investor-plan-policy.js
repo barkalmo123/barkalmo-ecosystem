@@ -17,10 +17,15 @@ export function validateInvestorPlanPolicy(policy={}){
  const maximumWithdrawalsPerWindow=int(policy.maximumWithdrawalsPerWindow??1,"maximumWithdrawalsPerWindow",{min:1,max:100});
  const maximumWithdrawalPerWindowMinor=int(policy.maximumWithdrawalPerWindowMinor??maximumContributionMinor,"maximumWithdrawalPerWindowMinor",{min:1});
  const withdrawalWindowDays=int(policy.withdrawalWindowDays??30,"withdrawalWindowDays",{min:1,max:366});
- const loanToInvestmentBps=int(policy.loanToInvestmentBps??0,"loanToInvestmentBps",{max:50000});
+ const legacyLoanToInvestmentBps=int(policy.loanToInvestmentBps??0,"loanToInvestmentBps",{max:50000});
+ const rawFormula=policy.loanLimitFormula??{type:"investment_percentage",percentageBps:legacyLoanToInvestmentBps};
+ if(!rawFormula||typeof rawFormula!=="object"||Array.isArray(rawFormula)||rawFormula.type!=="investment_percentage")throw fail("INVALID_LOAN_LIMIT_FORMULA","Loan limit formula type must be investment_percentage.");
+ const loanLimitFormula=Object.freeze({type:"investment_percentage",percentageBps:int(rawFormula.percentageBps??legacyLoanToInvestmentBps,"loanLimitFormula.percentageBps",{min:1,max:50000}),minimumLoanMinor:int(rawFormula.minimumLoanMinor??0,"loanLimitFormula.minimumLoanMinor"),maximumLoanMinor:int(rawFormula.maximumLoanMinor??Number.MAX_SAFE_INTEGER,"loanLimitFormula.maximumLoanMinor",{min:1})});
+ if(loanLimitFormula.minimumLoanMinor>loanLimitFormula.maximumLoanMinor)throw fail("INVALID_LOAN_LIMIT_FORMULA","The formula minimum cannot exceed its maximum.");
+ const loanToInvestmentBps=loanLimitFormula.percentageBps;
  const minimumQualifyingInvestmentMinor=int(policy.minimumQualifyingInvestmentMinor??minimumContributionMinor,"minimumQualifyingInvestmentMinor",{min:1});
  const minimumInvestorDays=int(policy.minimumInvestorDays??0,"minimumInvestorDays",{max:3650});
- return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,withdrawalCooldownDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,loanToInvestmentBps,minimumQualifyingInvestmentMinor,minimumInvestorDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
+ return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,withdrawalCooldownDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,loanToInvestmentBps,loanLimitFormula,minimumQualifyingInvestmentMinor,minimumInvestorDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
 }
 
 /** Decision only. It never transfers funds, releases a hold or changes an account balance. */
