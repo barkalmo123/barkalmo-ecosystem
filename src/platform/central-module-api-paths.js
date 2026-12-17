@@ -35,5 +35,9 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (["GET","PATCH","POST"].includes(verb) && (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
   if (["GET","POST","PATCH"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
   if (verb === "DELETE" && /^\/api\/admin\/careers\/updates\/[0-9a-f-]{36}$/i.test(path)) return true;
+  if (["GET"].includes(verb) && path === "/api/investor/public/opportunities") return true;
+  if (["GET","PUT"].includes(verb) && path === "/api/investor/profile") return true;
+  if (["GET","POST"].includes(verb) && ["/api/investor/applications","/api/investor/issuers","/api/investor/issuer-opportunities"].includes(path)) return true;
+  if (["GET","PATCH"].includes(verb) && path === "/api/admin/investor/review") return true;
   return false;
 }
