@@ -76,3 +76,48 @@ test("validates reconciliation dependencies and batch bounds", () => {
     checkoutRepository: repository, checkoutAdapter: adapter, subscriptionService: service, batchSize: 101
   }), /batchSize/i);
 });
+
+
+test("keeps a paid checkout retryable when reusable-card persistence fails", async () => {
+  const calls = [];
+  let persistAttempts = 0;
+  const repository = {
+    async listStale() { return [rows[0]]; },
+    async recordVerified(input) { calls.push(["paid", input]); },
+    async markInitializationFailed(input) { calls.push(["retired", input]); },
+    async markReconciliationPending(input) { calls.push(["pending", input]); }
+  };
+  const reconciler = createSubscriptionCheckoutReconciler({
+    checkoutRepository: repository,
+    checkoutAdapter: {
+      async verifyCheckout() {
+        calls.push(["verified"]);
+        return { verified: true, reference: rows[0].reference, paidAt: now.toISOString() };
+      }
+    },
+    subscriptionService: {
+      async applyVerifiedPayment(input) {
+        calls.push(["applied", input]);
+        return { id: input.subscriptionId };
+      }
+    },
+    onVerifiedPayment: async () => {
+      persistAttempts++;
+      if (persistAttempts === 1) throw new Error("authorization vault temporarily unavailable");
+    },
+    clock: () => now
+  });
+
+  const first = await reconciler.runOnce();
+  assert.deepEqual(first, { checked: 1, verified: 0, retired: 0, pending: 1, failed: 0 });
+  assert.equal(calls.some(call => call[0] === "paid"), false);
+  assert.ok(calls.some(call => call[0] === "pending"));
+
+  const second = await reconciler.runOnce();
+  assert.deepEqual(second, { checked: 1, verified: 1, retired: 0, pending: 0, failed: 0 });
+  assert.equal(persistAttempts, 2);
+  assert.equal(calls.filter(call => call[0] === "verified").length, 2);
+  assert.equal(calls.filter(call => call[0] === "applied").length, 2);
+  assert.equal(calls.filter(call => call[0] === "paid").length, 1);
+  assert.equal(calls.some(call => call[0] === "charge"), false);
+});
