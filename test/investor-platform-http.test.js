@@ -132,3 +132,16 @@ test("verified repayment posting accrues current simple interest before interest
  assert.match(update.sql,/last_interest_accrued_at=\$5/);
  assert.equal(update.params[3],accrual);
 });
+
+test("additional contribution evidence requires a verified investor and does not credit principal before reconciliation",async()=>{
+ const calls=[];
+ const pool={query:async(sql,params=[])=>{calls.push({sql,params});if(sql.includes("from investor_platform_private.investor_profiles"))return{rows:[{verificationStatus:"verified"}],rowCount:1};if(sql.includes("insert into investor_platform_private.investor_contribution_evidence"))return{rows:[{id,sourceReference:"MPESA-NEW-REF",amountMinor:25000,currency:"KES",status:"pending_reconciliation"}],rowCount:1};return{rows:[],rowCount:1};}};
+ const dispatch=createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities:[],roles:[]})});
+ const response=await dispatch({id:"investor-contribution-evidence"},req("investor-contribution-evidence","POST",{idempotencyKey:"contribution-request-123",sourceReference:"MPESA-NEW-REF",evidenceReference:"https://evidence.example/receipt-123",amountMinor:25000,currency:"KES"}));
+ const payload=await response.json();
+ assert.equal(response.status,201);
+ assert.equal(payload.data.principalCredited,false);
+ assert.match(payload.data.notice,/only after reconciliation/);
+ assert.ok(calls.some(x=>x.sql.includes("insert into investor_platform_private.investor_contribution_evidence")));
+ assert.equal(calls.some(x=>x.sql.includes("insert into investor_platform_private.investor_investments")),false);
+});
