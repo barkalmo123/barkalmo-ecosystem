@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {evaluateInvestorBorrowingEligibility} from "../src/investor-platform/borrower-eligibility.js";
+import {validateInvestorPlanPolicy} from "../src/investor-platform/investor-plan-policy.js";
 
 const base={
  requestedLoanMinor:50000,
@@ -44,4 +45,12 @@ test("minimum investor tenure is enforced",()=>{
 test("invalid percentages and statuses are rejected",()=>{
  assert.throws(()=>evaluateInvestorBorrowingEligibility({...base,loanToInvestmentBps:0}),{code:"INVALID_LOANTOINVESTMENTBPS"});
  assert.throws(()=>evaluateInvestorBorrowingEligibility({...base,investmentStatus:"pending"}),{code:"INVALID_INVESTMENT_STATUS"});
+});
+
+test("versioned plan policy controls the borrowing percentage and minimum investment",()=>{
+ const policy=validateInvestorPlanPolicy({planId:"investor-credit",currency:"KES",minimumContributionMinor:1000,maximumContributionMinor:1000000,loanToInvestmentBps:6000,minimumQualifyingInvestmentMinor:20000,minimumInvestorDays:45,status:"active"});
+ const result=evaluateInvestorBorrowingEligibility({...base,requestedLoanMinor:60000,policy});
+ assert.equal(result.maximumLoanMinor,60000);
+ assert.equal(result.eligible,true);
+ assert.equal(result.loanToInvestmentBps,6000);
 });
