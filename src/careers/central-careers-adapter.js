@@ -13,8 +13,8 @@ async function queueCareersNotification(client,{applicationId,eventKey,eventType
   left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id
   where a.id=$1::uuid and u.status='active' and u.verified_at is not null limit 1`,[applicationId]);
  const email=recipient.rows?.[0]?.email;if(!str(email))return false;
- await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
-  values($1,$2::uuid,$3,$4,$5,$6,$7) on conflict(event_key) do nothing`,
+ await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
+  values($1,$2::uuid,$3,$4,$5,$6,$7,'/digital/careers/') on conflict(event_key) do nothing`,
  [eventKey,applicationId,eventType,email,recipient.rows[0].display_name||null,subject,textBody.slice(0,5000)]);
  return true;
 }
