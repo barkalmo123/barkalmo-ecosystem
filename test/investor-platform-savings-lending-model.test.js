@@ -26,7 +26,7 @@ test("realized earnings are allocated by principal-days with exact conservation"
  const result=allocateRealizedEarnings({realizedNetEarningsMinor:101,participants:[{accountId:"a",principalMinor:1000,days:30},{accountId:"b",principalMinor:2000,days:30}]});
  assert.equal(result.totalAllocatedMinor,101);
  assert.equal(result.allocations.reduce((s,x)=>s+x.amountMinor,0),101);
- assert.deepEqual(result.allocations.map(x=>x.amountMinor),[33,68]);
+ assert.deepEqual(result.allocations.map(x=>x.amountMinor),[34,67]);
  assert.ok(result.allocations.every(x=>x.classification==="realized_allocation"));
 });
 test("earnings allocation rejects duplicate accounts",()=>{
