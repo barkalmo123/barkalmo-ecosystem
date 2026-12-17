@@ -1,6 +1,7 @@
 import { employeeOperationsRoutes } from "./employee-operations-routes.js";
 import { publicCompanyTeamRoutes } from "./public-company-team-routes.js";
 import { companySocialLinksRoutes } from "./company-social-links-routes.js";
+import { companyPartnersRoutes } from "./company-partners-routes.js";
 import { hrDepartmentRoutes } from "./hr-department-routes.js";
 import { departmentManagerRoutes } from "./department-manager-routes.js";
 import { workforcePlanningRoutes } from "./workforce-planning-routes.js";
@@ -61,7 +62,7 @@ import { communityGatewayRoutes } from "./community-routes.js";
 import { cinemaStudioRoutes } from "./cinema-studio-routes.js";
 
 export const ecosystemRoutes = Object.freeze([
-  ...publicCompanyTeamRoutes, ...companySocialLinksRoutes, ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...departmentManagerRoutes, ...workforcePlanningRoutes,
+  ...publicCompanyTeamRoutes, ...companySocialLinksRoutes, ...companyPartnersRoutes, ...employeeOperationsRoutes, ...hrDepartmentRoutes, ...departmentManagerRoutes, ...workforcePlanningRoutes,
   ...payrollVisibilityRoutes, ...payrollDisbursementRoutes, ...employeePaymentDestinationRoutes, ...employeePaymentDestinationVaultCallbackRoutes, ...employeePaymentDestinationVerificationRoutes, ...companyFinanceGatewayRoutes, ...companyDisbursementRoutes, ...careersGatewayRoutes, ...adminDashboardRoutes, ...adminWorkspaceRoutes, ...adminRolePermissionRoutes, ...adminAccountAdministrationRoutes, ...identityInvitationRoutes, ...auditSecurityRoutes, ...workspaceHomeRoutes, ...employeeOnboardingRoutes, ...employeeExitRoutes, ...hrDomainRoutes, ...customerCareRoutes, ...hybridCyberRoutes, ...websiteBuilderRoutes, ...lmsSchoolAdminRoutes, ...lmsSchoolTenantRoutes, ...lmsSchoolBillingRoutes, ...professionalServicesRoutes, ...academyRoutes, ...academyBillingRoutes, ...academyOperationsRoutes, ...academyEnrollmentOperationsRoutes, ...academyAssessmentRoutes, ...academyScheduleRoutes, ...academyFileRoutes, ...aiGatewayRoutes, ...aiSubscriptionRoutes, ...commerceCheckoutRoutes, ...commercePaymentAdminRoutes, ...merchantPaymentSettingsRoutes, ...merchantOnboardingRoutes, ...merchantFulfilmentRoutes, ...merchantProductReviewsRoutes, ...merchantCommerceRoutes, ...commerceCatalogueAdminRoutes, ...merchantPaymentReviewRoutes, ...customerCommerceRoutes, ...publicProductReviewsRoutes, ...servicePricingRoutes, ...paymentProviderSettingsRoutes, ...rideBookingRoutes, ...rideDriverRoutes, ...codeStudioRuntimeRoutes, ...integrationReadinessRoutes, ...communityGatewayRoutes, ...cinemaStudioRoutes
 ].map(route => Object.freeze({ ...route, methods: Object.freeze([...route.methods]), requiredCapabilities: Object.freeze([...route.requiredCapabilities]) })));
 
