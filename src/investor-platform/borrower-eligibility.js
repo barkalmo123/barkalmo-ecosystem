@@ -1,3 +1,4 @@
+import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const integer=(value,name,{min=0,max=Number.MAX_SAFE_INTEGER}={})=>{if(!Number.isSafeInteger(value)||value<min||value>max)throw fail("INVALID_"+name.toUpperCase(),name+" is outside the supported integer range.");return value;};
 
@@ -23,10 +24,11 @@ export function evaluateInvestorBorrowingEligibility({
  integer(requestedLoanMinor,"requestedLoanMinor",{min:1});
  integer(qualifyingInvestedPrincipalMinor,"qualifyingInvestedPrincipalMinor");
  if(policy){
-  if(typeof policy!=="object"||Array.isArray(policy))throw fail("INVALID_PLAN_POLICY","A validated plan policy is required.");
-  loanToInvestmentBps=policy.loanToInvestmentBps;
-  minimumInvestmentMinor=policy.minimumQualifyingInvestmentMinor;
-  minimumInvestorDays=policy.minimumInvestorDays;
+  const validated=validateInvestorPlanPolicy(policy);
+  loanToInvestmentBps=validated.loanToInvestmentBps;
+  minimumInvestmentMinor=validated.minimumQualifyingInvestmentMinor;
+  minimumInvestorDays=validated.minimumInvestorDays;
+  policy=validated;
  }
  integer(minimumInvestmentMinor,"minimumInvestmentMinor",{min:1});
  integer(loanToInvestmentBps,"loanToInvestmentBps",{min:1,max:50000});
@@ -36,6 +38,7 @@ export function evaluateInvestorBorrowingEligibility({
  const assessed=new Date(assessedAt);
  if(!assessedAt||Number.isNaN(assessed.getTime()))throw fail("INVALID_ASSESSED_AT","A valid assessment timestamp is required.");
  const blockers=[];
+ if(policy&&policy.status!=="active")blockers.push("PLAN_NOT_ACTIVE");
  if(investorStatus!=="verified")blockers.push("INVESTOR_NOT_VERIFIED");
  if(investmentStatus!=="active")blockers.push("INVESTMENT_NOT_ACTIVE");
  if(investmentVerified!==true)blockers.push("INVESTMENT_NOT_VERIFIED");
