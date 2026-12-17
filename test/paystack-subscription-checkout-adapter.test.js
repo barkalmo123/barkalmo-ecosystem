@@ -4,6 +4,8 @@ import { createPaystackSubscriptionCheckoutAdapter } from "../src/billing/paysta
 
 function fixture({ verifyStatus = "success", missingVerify = false, authorization = null } = {}) {
   const calls = [];
+  const resolverCalls = [];
+  let defaultAccountId = "central-account-1";
   const records = new Map();
   const currentBySubscription = new Map();
   const checkoutRepository = {
@@ -30,9 +32,9 @@ function fixture({ verifyStatus = "success", missingVerify = false, authorizatio
   };
   const adapter = createPaystackSubscriptionCheckoutAdapter({
     env: {
-      BARKALMO_PAYSTACK_SECRET_KEY: "sk_test_example",
       BARKALMO_AI_SUBSCRIPTION_CALLBACK_URL: "https://barkalmo.co.ke/ai/billing/callback"
     },
+    resolveCentralPaystackAccount: async ({currency,accountId}) => { resolverCalls.push({currency,accountId}); const selected=accountId||defaultAccountId; return {accountId:selected,displayName:"Barkalmo Main",credentials:{secretKey:"sk_test_"+selected}}; },
     quoteResolver: { async resolve() { return { planId: "starter", interval: "month", amountMinor: 1200, currency: "KES" }; } },
     customerResolver: { async resolve() { return { email: "customer@example.com" }; } },
     checkoutRepository,
@@ -58,7 +60,7 @@ function fixture({ verifyStatus = "success", missingVerify = false, authorizatio
       }}), { status: 200 });
     }
   });
-  return { adapter, calls, records, currentBySubscription };
+  return { adapter, calls, records, currentBySubscription, resolverCalls, setDefaultAccount(value){defaultAccountId=value;} };
 }
 
 const input = { accountId: "acct_1", subscriptionId: "sub_1", planId: "starter",
@@ -78,6 +80,17 @@ test("generates a server-owned Paystack reference from trusted quote and custome
   assert.equal(request.metadata.account_id, "acct_1");
 });
 
+test("pins checkout verification to the original central account after the default changes",async()=>{
+  const {adapter,calls,records,resolverCalls,setDefaultAccount}=fixture();
+  const created=await adapter.createCheckout(input);
+  assert.equal(records.get(created.reference).providerAccountId,"central-account-1");
+  setDefaultAccount("central-account-2");
+  const verified=await adapter.verifyCheckout({reference:created.reference,accountId:"acct_1",subscriptionId:"sub_1"});
+  assert.equal(verified.verified,true);
+  const verifyCall=calls.find(call=>call.options.method==="GET");
+  assert.equal(verifyCall.options.headers.authorization,"Bearer sk_test_central-account-1");
+  assert.deepEqual(resolverCalls.at(-1),{currency:"KES",accountId:"central-account-1"});
+});
 test("reuses the existing checkout for an idempotent subscription start", async () => {
   const { adapter, calls } = fixture();
   const first = await adapter.createCheckout(input);

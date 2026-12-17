@@ -4,7 +4,7 @@ import { createAiSubscriptionRenewalWorker } from "../src/billing/ai-subscriptio
 
 const now=new Date("2026-12-17T12:00:00.000Z");
 const candidate={accountId:"acct-1",subscriptionId:"sub-1",planId:"pro",interval:"month",periodEnd:"2026-12-17T11:00:00.000Z",authorizationId:"auth-1",envelope:{ciphertext:"x",iv:"y",tag:"z",keyVersion:1},card:{last4:"4242"},attempt:null};
-const attempt={attemptId:"attempt-1",accountId:"acct-1",subscriptionId:"sub-1",authorizationId:"auth-1",periodEnd:candidate.periodEnd,attemptNumber:1,amountMinor:1200,currency:"KES",reference:"bai-renewal-reference-1",status:"reserved",submittedAt:null,authorizationUrl:null};
+const attempt={attemptId:"attempt-1",accountId:"acct-1",subscriptionId:"sub-1",authorizationId:"auth-1",providerAccountId:"central-account-1",periodEnd:candidate.periodEnd,attemptNumber:1,amountMinor:1200,currency:"KES",reference:"bai-renewal-reference-1",status:"reserved",submittedAt:null,authorizationUrl:null};
 function setup({chargeResult={},verifyResult={verified:true,status:"success",reference:attempt.reference,paidAt:now.toISOString(),providerTransactionId:"tx-1"},submittedAt=null,chargeAllowed=true}={}){
  const calls=[];
  const repo={
