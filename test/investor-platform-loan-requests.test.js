@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createInvestorLoanRequest} from "../src/investor-platform/loan-requests.js";
+const policy={planId:"investor-credit",currency:"KES",minimumContributionMinor:1000,maximumContributionMinor:1000000,loanLimitFormula:{type:"investment_percentage",percentageBps:7000,minimumLoanMinor:1000,maximumLoanMinor:500000},minimumQualifyingInvestmentMinor:10000,minimumInvestorDays:30,status:"active",version:3};
+const base={accountId:"acct_1",requestId:"req_1",requestedLoanMinor:50000,purpose:"Purchase inventory for my small retail business",termDays:180,qualifyingInvestedPrincipalMinor:100000,investorStatus:"verified",investmentStatus:"active",investmentVerified:true,investorSince:"2027-01-01T00:00:00Z",policy,requestedAt:"2027-03-15T00:00:00Z"};
+test("eligible investor can submit a loan request for human credit review",()=>{const r=createInvestorLoanRequest(base);assert.equal(r.accepted,true);assert.equal(r.status,"pending_review");assert.equal(r.loanLimit.effectiveLoanLimitMinor,70000);assert.equal(r.loanApproved,false);assert.equal(r.fundsDisbursed,false);});
+test("non-investors are blocked from submitting loan requests",()=>{const r=createInvestorLoanRequest({...base,investorStatus:"pending"});assert.equal(r.accepted,false);assert.ok(r.blockers.includes("INVESTOR_NOT_VERIFIED"));});
+test("requests above formula-calculated limit are blocked",()=>{const r=createInvestorLoanRequest({...base,requestedLoanMinor:70001});assert.equal(r.accepted,false);assert.ok(r.blockers.includes("LOAN_TO_INVESTMENT_LIMIT_EXCEEDED"));});
+test("request requires a meaningful purpose and bounded term",()=>{assert.throws(()=>createInvestorLoanRequest({...base,purpose:"help"}),{code:"INVALID_LOAN_PURPOSE"});assert.throws(()=>createInvestorLoanRequest({...base,termDays:0}),{code:"INVALID_LOAN_TERM"});});
