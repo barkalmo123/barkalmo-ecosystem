@@ -27,7 +27,7 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
    and a.status='active' and a.verified_at is not null and a.email is not null`);
  for(const recipient of recipients.rows||[]){
   await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
-   values($1,$2::uuid,$3,$4,$5,$6,$7,'/careers/recruiter/') on conflict(event_key) do nothing`,
+   values($1,$2::uuid,$3,$4,$5,$6,$7,'/digital/careers/') on conflict(event_key) do nothing`,
   [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,recipient.display_name||null,subject,textBody.slice(0,5000)]);
  }
  return (recipients.rows||[]).length>0;
@@ -375,6 +375,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     if(applicationId){const a=await pool.query("select id from careers_private.applications where id=$1 and applicant_id=$2",[applicationId,accountId]);if(!a.rowCount)return fail(404,"APPLICATION_NOT_FOUND","The application was not found for this account.");}
     if(threadId){const t=await pool.query("select id from careers_private.messages where thread_id=$1 and candidate_account_id=$2 limit 1",[threadId,accountId]);if(!t.rowCount)return fail(404,"MESSAGE_THREAD_NOT_FOUND","The message thread was not found.");}
     const q=await pool.query("insert into careers_private.messages(thread_id,candidate_account_id,sender_account_id,sender_role,application_id,subject,body) values(coalesce($1::uuid,gen_random_uuid()),$2,$2,'candidate',$3,$4,$5) returning id,thread_id as \"threadId\",subject,body,sender_role as \"senderRole\",created_at as \"createdAt\"",[threadId,accountId,applicationId,subject,message]);
+    await queueRecruiterNotification(pool,{applicationId,eventKey:"careers-message:"+q.rows[0].id,eventType:"candidate_message",subject:"New candidate message: "+subject,textBody:message});
     return reply(201,{data:q.rows[0]});
    }
    const candidateMessageRead=/^\/api\/careers\/me\/messages\/([0-9a-f-]{36})\/read$/i.exec(path);
