@@ -13,7 +13,7 @@ import { createAiSubscriptionRenewalWorker } from "./ai-subscription-renewal-wor
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 
-export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
+export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch,resolveCentralPaystackAccount}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
  let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, checkoutReturnVerifier=null, cardVault=null, renewalWorker=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
@@ -39,7 +39,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   const customerResolver={async resolve({accountId}){const q=await pool.query("select email from auth.users where id=$1::uuid and email_confirmed_at is not null",[accountId]);return q.rows[0]?.email?{email:q.rows[0].email}:null;}};
   repositories=createPostgresSubscriptionRepositories({pool});
   if(text(env.BARKALMO_AI_CARD_AUTHORIZATION_KEY))cardVault=createAiCardAuthorizationVault({key:env.BARKALMO_AI_CARD_AUTHORIZATION_KEY,keyVersion:Number(env.BARKALMO_AI_CARD_AUTHORIZATION_KEY_VERSION||1)});
-  checkout=createPaystackSubscriptionCheckoutAdapter({env,fetchImpl,quoteResolver,customerResolver,checkoutRepository:repositories.checkoutRepository});
+  checkout=createPaystackSubscriptionCheckoutAdapter({env,fetchImpl,quoteResolver,customerResolver,resolveCentralPaystackAccount,checkoutRepository:repositories.checkoutRepository});
   service=createSubscriptionService({repository:repositories.subscriptionRepository,planResolver,paymentAdapter:checkout});
   const persistRenewalAuthorization=async verified=>{
    if(!verified?.saveCardForRenewal)return {status:"not_requested"};
@@ -50,13 +50,22 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    const idHex=signatureHash.slice(0,32).split("");idHex[12]="5";idHex[16]=((parseInt(idHex[16],16)&3)|8).toString(16);
    const authorizationId=idHex.join("").replace(/^(........)(....)(....)(....)(............)$/,"$1-$2-$3-$4-$5");
    const envelope=cardVault.seal({accountId:verified.accountId,authorizationId,value:{authorizationCode:auth.authorizationCode,email:verified.customerEmail}});
-   const saved=await repositories.checkoutRepository.saveCardAuthorization({authorizationId,accountId:verified.accountId,envelope,signatureHash,cardType:auth.cardType,last4:auth.last4,expMonth:auth.expMonth,expYear:auth.expYear,bank:auth.bank,countryCode:auth.countryCode});
+   const saved=await repositories.checkoutRepository.saveCardAuthorization({authorizationId,accountId:verified.accountId,providerAccountId:verified.providerAccountId,envelope,signatureHash,cardType:auth.cardType,last4:auth.last4,expMonth:auth.expMonth,expYear:auth.expYear,bank:auth.bank,countryCode:auth.countryCode});
    if(!saved?.authorizationId)return {status:"not_saved"};
    const consent=await repositories.checkoutRepository.enableRenewalConsent({accountId:verified.accountId,subscriptionId:verified.subscriptionId,authorizationId:saved.authorizationId,consentVersion:verified.renewalConsentVersion||"barkalmo-ai-recurring-v1"});
    return {status:"enabled",card:{authorizationId:saved.authorizationId,cardType:saved.cardType,last4:saved.last4,expMonth:saved.expMonth,expYear:saved.expYear},consent};
   };
   const graceDays=Number(env.BARKALMO_AI_SUBSCRIPTION_GRACE_DAYS);
-  const webhookVerifier=createPaystackSubscriptionWebhookVerifier({secretKey:env.BARKALMO_PAYSTACK_SECRET_KEY});
+  const resolveWebhookSecretKey=async({reference,currency})=>{
+   const checkoutRecord=await repositories.checkoutRepository.getByReference({reference});
+   const renewalRecord=checkoutRecord?null:await repositories.renewalRepository.getByReference({reference});
+   const providerAccountId=checkoutRecord?.providerAccountId||renewalRecord?.providerAccountId;
+   const paymentCurrency=checkoutRecord?.currency||renewalRecord?.currency||currency||"KES";
+   if(!text(providerAccountId))throw new Error("Original Paystack account reference is unavailable.");
+   const account=await resolveCentralPaystackAccount({currency:paymentCurrency,accountId:providerAccountId});
+   return account?.credentials?.secretKey;
+  };
+  const webhookVerifier=createPaystackSubscriptionWebhookVerifier({resolveSecretKey:resolveWebhookSecretKey});
   webhook=createSubscriptionWebhookService({
    verifiers:{paystack:webhookVerifier,mpesa:{verify:async()=>{throw new Error("M-Pesa subscription webhook normalization is not configured.");}}},
    inbox:repositories.inbox,
@@ -72,7 +81,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
      if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
      if(attempt.failureCode==="PERIOD_ALREADY_PAID")return;
      if(context.amountMinor!==attempt.amountMinor||context.currency!==attempt.currency)throw new Error("Signed renewal webhook amount or currency does not match the durable attempt.");
-     const verifiedRenewal=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     const verifiedRenewal=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd,providerAccountId:attempt.providerAccountId});
      if(!verifiedRenewal.verified)throw new Error("Recurring payment verification failed.");
      const applied=await service.applyVerifiedPayment({accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,providerReference:verifiedRenewal.reference,paidAt:verifiedRenewal.paidAt});
      if(!applied)throw new Error("Verified recurring payment could not be applied.");
@@ -92,7 +101,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
      const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
      if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
      if(context.amountMinor!==attempt.amountMinor||context.currency!==attempt.currency)throw new Error("Signed renewal failure amount or currency does not match the durable attempt.");
-     const failedVerification=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     const failedVerification=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd,providerAccountId:attempt.providerAccountId});
      if(failedVerification.verified||failedVerification.status!=="failed")throw new Error("Recurring failure webhook did not match a server-verified failed transaction.");
      await repositories.renewalRepository.markFailed({attemptId:attempt.attemptId,attemptNumber:attempt.attemptNumber,failureCode:"PAYSTACK_CHARGE_FAILED"});
     }
@@ -112,7 +121,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    subscriptionService:service,
    onVerifiedPayment:persistRenewalAuthorization
   });
-  const recurringAdapter=createPaystackRecurringRenewalAdapter({env,fetchImpl});
+  const recurringAdapter=createPaystackRecurringRenewalAdapter({env,fetchImpl,resolveCentralPaystackAccount});
   renewalWorker=createAiSubscriptionRenewalWorker({renewalRepository:repositories.renewalRepository,recurringAdapter,authorizationVault:cardVault,quoteResolver,subscriptionService:service,env,graceDays});
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
