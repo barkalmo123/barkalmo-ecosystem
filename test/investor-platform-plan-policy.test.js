@@ -31,3 +31,11 @@ test("withdrawal notice and rolling-window limits are evaluated independently",(
  assert.ok(result.blockers.includes("WITHDRAWAL_COOLDOWN"));
  assert.ok(result.blockers.includes("WITHDRAWAL_WINDOW_AMOUNT_LIMIT"));
 });
+
+test("validates versioned loan-to-investment percentage and borrower minimums",()=>{
+ const p=validateInvestorPlanPolicy(policy({loanToInvestmentBps:7500,minimumQualifyingInvestmentMinor:25000,minimumInvestorDays:60}));
+ assert.equal(p.loanToInvestmentBps,7500);
+ assert.equal(p.minimumQualifyingInvestmentMinor,25000);
+ assert.equal(p.minimumInvestorDays,60);
+ assert.throws(()=>validateInvestorPlanPolicy(policy({loanToInvestmentBps:50001})),{code:"INVALID_LOANTOINVESTMENTBPS"});
+});
