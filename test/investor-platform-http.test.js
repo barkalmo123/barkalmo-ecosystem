@@ -95,3 +95,12 @@ test("investor notification inbox is scoped to the signed-in account",async()=>{
  assert.match(h.calls[0].sql,/product_id='investor-platform'/);
  assert.equal(h.calls[0].params[0],"acct-1");
 });
+
+test("investor notification read action is account-scoped",async()=>{
+ const h=harness();
+ const r=await h.dispatch({id:"investor-notifications"},req("investor-notifications","PATCH",{notificationId:id}));
+ assert.equal(r.status,404);
+ assert.match(h.calls[0].sql,/notification_id=\$1 and account_id=\$2/);
+ assert.equal(h.calls[0].params[0],id);
+ assert.equal(h.calls[0].params[1],"acct-1");
+});
