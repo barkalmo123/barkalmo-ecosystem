@@ -2,6 +2,9 @@ const JOB_ID = "[0-9a-f-]{36}";
 export function isCentralModuleApiRoute(moduleRoute, method) {
   if (moduleRoute?.kind !== "api" || typeof moduleRoute.targetPath !== "string") return false;
   const path = moduleRoute.targetPath, verb = String(method || "").toUpperCase();
+  // Never fall back to the retired standalone Money Market upstream, including unknown API paths.
+  if (moduleRoute.prefix === "/digital/investor-platform") return true;
+  if (path.startsWith("/api/investor/") || path.startsWith("/api/admin/investor/")) return true;
   if (verb === "GET" && (path === "/api/public/careers/vacancies" || path === "/api/public/careers/updates" || path === "/api/public/careers/alerts/unsubscribe" || path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
   if (verb === "POST" && path === "/api/public/careers/alerts") return true;
   if (verb === "GET" && path === "/api/lms/schools/admin") return true;
@@ -35,5 +38,9 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (["GET","PATCH","POST"].includes(verb) && (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
   if (["GET","POST","PATCH"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
   if (verb === "DELETE" && /^\/api\/admin\/careers\/updates\/[0-9a-f-]{36}$/i.test(path)) return true;
+  if (["GET"].includes(verb) && path === "/api/investor/public/opportunities") return true;
+  if (["GET","PUT"].includes(verb) && path === "/api/investor/profile") return true;
+  if (["GET","POST"].includes(verb) && ["/api/investor/applications","/api/investor/issuers","/api/investor/issuer-opportunities"].includes(path)) return true;
+  if (["GET","PATCH"].includes(verb) && path === "/api/admin/investor/review") return true;
   return false;
 }

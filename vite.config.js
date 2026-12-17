@@ -121,6 +121,7 @@ export default defineConfig({
         "admin-ride-operations.html",
         "studio.html",
         "cinema-studio/index.html",
+        "digital/investor-platform/index.html",
         "services/cinema-studio/index.html",
         "services/hybrid-cyber/index.html",
         "src/auth/supabase-browser.js"
