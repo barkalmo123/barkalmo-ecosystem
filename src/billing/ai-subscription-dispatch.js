@@ -46,7 +46,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    onVerifiedPayment:async context=>{
     const verified=await checkout.verifyCheckout({reference:context.providerReference,accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(!verified.verified||verified.amountMinor!==context.amountMinor||verified.currency!==context.currency)throw new Error("Provider verification did not match the signed webhook.");
-    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt});
+    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
     const applied=await service.applyVerifiedPayment({accountId:context.accountId,subscriptionId:context.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
     if(!applied)throw new Error("Verified payment could not be applied to the subscription.");
    },
@@ -74,6 +74,13 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    if(body.action==="start") {
     if(!text(body.idempotencyKey)||!/^[A-Za-z0-9_-]{8,100}$/.test(body.idempotencyKey)||!text(body.planId)||body.planId==="free"||!["month","year"].includes(body.interval))return json(400,{error:{code:"INVALID_SUBSCRIPTION_REQUEST"}});
     const result=await service.start({accountId,planId:body.planId,interval:body.interval,idempotencyKey:body.idempotencyKey});
+    if(result.checkout?.paymentDetected) {
+     const verified=await checkout.verifyCheckout({reference:result.checkout.reference,accountId,subscriptionId:result.subscription.id});
+     if(!verified.verified)return json(202,{data:{subscription:result.subscription,checkout:result.checkout,verified:false}});
+     await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
+     const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:result.subscription.id,providerReference:verified.reference,paidAt:verified.paidAt});
+     return json(subscription?200:409,{data:{subscription,checkout:result.checkout,verified:true}});
+    }
     return json(201,{data:result});
    }
    if(body.action==="verify") {
