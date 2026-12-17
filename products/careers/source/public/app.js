@@ -43,7 +43,7 @@ function openJobDetails(id){
 function renderJobs(){
  const query=$("jobSearch").value.trim().toLowerCase(),department=$("departmentFilter").value,type=$("typeFilter").value;
  const filtered=state.jobs.filter(job=>{
-  const text=[job.title,job.department,job.location,job.description,(job.qualifications||[]).join(" ")].join(" ").toLowerCase();
+  const text=[job.title,job.department,job.location,job.description,JSON.stringify(job.requirements||job.qualifications||[])].join(" ").toLowerCase();
   return (!query||text.includes(query))&&(!department||job.department===department)&&(!type||job.employment_type===type);
  });
  $("roleCount").textContent=state.jobs.length;
@@ -64,7 +64,7 @@ function renderUpdates(){
 async function loadPublic(){
  try{
   const results=await Promise.all([api("/api/jobs",{auth:false}),api("/api/public/careers/updates",{auth:false})]);
-  state.jobs=results[0].jobs||results[0].data||[];state.updates=results[1]||[];
+  const jobData=results[0];state.jobs=Array.isArray(jobData)?jobData:(jobData.jobs||jobData.data||[]);state.updates=results[1]||[];
   const departments=[...new Set(state.jobs.map(x=>x.department).filter(Boolean))].sort();
   const types=[...new Set(state.jobs.map(x=>x.employment_type).filter(Boolean))].sort();
   $("departmentFilter").innerHTML='<option value="">All departments</option>'+departments.map(x=>'<option>'+esc(x)+'</option>').join("");
