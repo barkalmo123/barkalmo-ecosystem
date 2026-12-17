@@ -4,6 +4,7 @@ import {createInvestorLoanRequest} from "./loan-requests.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
+import {buildDueDateSettlementPreview} from "./due-date-settlement-preview.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
@@ -216,6 +217,16 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    await audit(actor,"admin.repayment_evidence."+decision.status,"repayment-evidence",q.rows[0].id,request.requestId);
    await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"repayment_evidence_status",eventId:request.requestId,title:"Repayment evidence reviewed",body:"Your repayment evidence is now "+decision.status.replaceAll("_"," ")+".",variables:{status:decision.status}});
    return reply(200,{data:{id:q.rows[0].id,status:decision.status,ledgerPostingEligible:decision.ledgerPostingEligible,ledgerPosted:false,moneyMovementPerformed:false}});
+  }
+
+
+  if(route.id==="investor-admin-due-date-settlements"){
+   if(request.method!=="GET")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
+   const access=await resolveAccess({accountId:actor});
+   if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   const q=await pool.query("select l.id as \"loanId\",l.account_id as \"accountId\",l.currency,l.agreement_due_at as \"agreementDueAt\",l.status,l.outstanding_principal_minor::text as \"outstandingPrincipalMinor\",l.outstanding_interest_minor::text as \"outstandingInterestMinor\",coalesce(sum(h.held_principal_minor),0)::text as \"heldPrincipalMinor\" from investor_platform_private.investor_loans l left join investor_platform_private.investor_principal_holds h on h.loan_id=l.id and h.status='active' where l.status in ('active','defaulted') and l.agreement_due_at is not null and l.agreement_due_at<=now()+interval '30 days' group by l.id order by l.agreement_due_at asc limit 200");
+   const previews=buildDueDateSettlementPreview({loans:q.rows||[]});
+   return reply(200,{data:{settlements:previews,asOf:new Date().toISOString(),notice:"Read-only settlement preview. Reserved principal remains held until a separately authorized settlement action; no ledger posting, balance change or money movement has occurred."}});
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
