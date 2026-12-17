@@ -143,3 +143,29 @@ test("rejects a checkout reference owned by another account", async () => {
     error => error.code === "SUBSCRIPTION_CHECKOUT_NOT_FOUND"
   );
 });
+
+test("retires an abandoned checkout and issues a fresh unique reference", async () => {
+  const { adapter, calls, records } = fixture({ verifyStatus: "abandoned" });
+  const first = await adapter.createCheckout(input);
+  const prior = records.get(first.reference);
+  prior.createdAt = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+  const recovered = await adapter.createCheckout(input);
+  assert.notEqual(recovered.reference, first.reference);
+  assert.equal(records.get(first.reference).status, "failed");
+  assert.equal(calls.filter(call => call.options.method === "POST").length, 2);
+});
+
+test("surfaces a payment found during recovery for server-side activation", async () => {
+  const { adapter, calls, records } = fixture({ verifyStatus: "success" });
+  const first = await adapter.createCheckout(input);
+  const prior = records.get(first.reference);
+  prior.status = "initializing";
+  prior.authorizationUrl = null;
+  prior.accessCode = null;
+  prior.createdAt = new Date(Date.now() - 6 * 60 * 1000).toISOString();
+  const recovered = await adapter.createCheckout(input);
+  assert.equal(recovered.paymentDetected, true);
+  assert.equal(recovered.reference, first.reference);
+  assert.equal(records.get(first.reference).status, "paid");
+  assert.equal(calls.filter(call => call.options.method === "POST").length, 1);
+});
