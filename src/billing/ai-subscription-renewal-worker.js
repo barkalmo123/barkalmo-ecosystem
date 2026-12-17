@@ -65,7 +65,17 @@ export function createAiSubscriptionRenewalWorker({
     try{
      await markPastDue(attempt);
      if(attempt.submittedAt){
-      const outcome=await verifyAndApply(attempt);
+      let outcome;
+      try{outcome=await verifyAndApply(attempt);}
+      catch(error){
+       if(error?.code!=="PAYSTACK_TRANSACTION_NOT_FOUND")throw error;
+       const envelope=await renewalRepository.getAuthorization({accountId:attempt.accountId,authorizationId:attempt.authorizationId});
+       if(!envelope)throw Object.assign(new Error("Reusable card authorization is unavailable."),{code:"CARD_AUTHORIZATION_UNAVAILABLE"});
+       const secret=authorizationVault.open({accountId:attempt.accountId,authorizationId:attempt.authorizationId,...envelope});
+       const retry=await recurringAdapter.charge({reference:attempt.reference,authorizationCode:secret.authorizationCode,email:secret.email,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+       if(retry.paused){await renewalRepository.releasePending({attemptId:attempt.attemptId,authorizationUrl:retry.authorizationUrl});pending++;continue;}
+       outcome=await verifyAndApply(attempt);
+      }
       if(outcome==="succeeded")succeeded++;else if(outcome==="failed")failed++;else pending++;
       continue;
      }
