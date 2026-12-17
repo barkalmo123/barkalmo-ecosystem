@@ -36,11 +36,11 @@ export function createLmsSchoolAccountBillingDispatch({pool,env=process.env,fetc
    }
    if(route.id==="lms-school-billing-plans"&&req.method==="POST"){
     const b=req.body||{},code=text(b.plan_code).toLowerCase(),name=text(b.name),description=text(b.description);
-    const monthly=Number(b.monthly_price_kes),annual=Number(b.annual_price_kes);
+    const hasMonthly=Object.hasOwn(b,"monthly_price_kes")&&b.monthly_price_kes!==null&&!(typeof b.monthly_price_kes==="string"&&b.monthly_price_kes.trim()==="")&&(typeof b.monthly_price_kes==="number"||typeof b.monthly_price_kes==="string");\n    const hasAnnual=Object.hasOwn(b,"annual_price_kes")&&b.annual_price_kes!==null&&!(typeof b.annual_price_kes==="string"&&b.annual_price_kes.trim()==="")&&(typeof b.annual_price_kes==="number"||typeof b.annual_price_kes==="string");\n    const monthly=Number(b.monthly_price_kes),annual=Number(b.annual_price_kes);
     const features=Array.isArray(b.features)?b.features.map(x=>text(x).slice(0,80)).filter(Boolean).slice(0,40):[];
     const quotas=b.quotas&&typeof b.quotas==="object"&&!Array.isArray(b.quotas)?b.quotas:{};
     if(!/^[a-z0-9][a-z0-9-]{1,39}$/.test(code)||name.length<2||name.length>100||
-       !Number.isFinite(monthly)||monthly<0||monthly>10000000||!Number.isFinite(annual)||annual<0||annual>10000000)
+       !hasMonthly||!hasAnnual||!Number.isFinite(monthly)||monthly<0||monthly>10000000||!Number.isFinite(annual)||annual<0||annual>10000000)
      return fail(400,"INVALID_PLAN","Provide a valid plan code, name and non-negative monthly/annual KES prices.");
     if(Object.keys(quotas).length>50||JSON.stringify(quotas).length>8000)return fail(400,"INVALID_QUOTAS","Plan quotas are too large.");
     for(const value of Object.values(quotas))if(value!==null&&(!Number.isSafeInteger(value)||value<0))return fail(400,"INVALID_QUOTAS","Plan quotas must be non-negative integers or null.");
