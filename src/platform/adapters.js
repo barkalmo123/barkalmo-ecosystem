@@ -141,6 +141,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const identityService=createAccountAdministrationService({repository:identityRepository,resolveAccess:access.resolveAccess,verifyProviderAssertion:async()=>null,idFactory:randomUUID,sealInvitationToken});
  const identityAdministration=createAccountAdministrationDispatch({service:identityService});
  const platform=Object.freeze({access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,authorize:access.authorize,identityService,communityAuthorization});
+ const investorPlatform=createInvestorPlatformDispatch({pool,resolveAccess:access.resolveAccess});
  const productDispatchers=await loadProductDispatchers({env,pool,platform});
  const builtInHrAdapter=await loadBuiltInHrDispatchers({env,platform,pool,existing:productDispatchers});
  const builtInHrDispatchers=builtInHrAdapter.dispatchers;
