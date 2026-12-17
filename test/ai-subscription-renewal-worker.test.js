@@ -77,7 +77,9 @@ test("marks verified failed renewals failed and starts grace without retrying an
 });
 test("requires a configured grace period before automatic charges can be enabled",()=>{
  assert.throws(()=>createAiSubscriptionRenewalWorker({
-  renewalRepository:{},recurringAdapter:{},authorizationVault:{},quoteResolver:{},subscriptionService:{},
+  renewalRepository:{listDueCandidates(){},reserveAttempt(){},claimAttempts(){},getAuthorization(){},markChargeInitiated(){},markSucceeded(){},markFailed(){},releasePending(){}},
+  recurringAdapter:{charge(){},verify(){}},authorizationVault:{open(){}},quoteResolver:{resolve(){}},
+  subscriptionService:{applyVerifiedPayment(){},get(){},markPastDue(){}},
   env:{BARKALMO_AI_RECURRING_CHARGES_ENABLED:"true"},graceDays:0
  }),/grace period/i);
 });
