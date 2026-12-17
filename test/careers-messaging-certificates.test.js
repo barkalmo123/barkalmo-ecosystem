@@ -60,7 +60,7 @@ test("recruiter panel votes are recorded once per reviewer and application",asyn
  const dispatch=createCentralCareersDispatcher({pool});
  const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+threadId+"/vote",body:json({vote:"support",note:"Strong role match."})}));
  const payload=await response.json();
- assert.equal(response.status,200);assert.equal(payload.data.vote,"support");assert.match(insertSql,/on conflict\\(application_id,reviewer_account_id\\) do update/);
+ assert.equal(response.status,200);assert.equal(payload.data.vote,"support");assert.match(insertSql,/on conflict\(application_id,reviewer_account_id\) do update/);
 });
 
 test("recruiter certificate register lists only Academy-verified candidate credentials",async()=>{
