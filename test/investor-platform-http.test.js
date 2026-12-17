@@ -16,7 +16,7 @@ test("due diligence records are created only through the central administrator r
 function creditHarness({verified=true,capabilities=["admin:products:manage"]}={}){
  const calls=[];
  const profile={accountId:"acct-1",profileStatus:"active",verificationStatus:verified?"verified":"pending",investorSince:"2026-01-01T00:00:00.000Z"};
- const policy={planId:"investor-credit",currency:"KES",minimumContributionMinor:"1000",maximumContributionMinor:"1000000000",percentageBps:"7000",minimumLoanMinor:"1000",maximumLoanMinor:"50000000",minimumQualifyingInvestmentMinor:"10000",minimumInvestorDays:"0",status:"active",version:2};
+ const policy={planId:"investor-credit",currency:"KES",minimumContributionMinor:"1000",maximumContributionMinor:"1000000000",percentageBps:"7000",minimumLoanMinor:"1000",maximumLoanMinor:"50000000",minimumQualifyingInvestmentMinor:"10000",minimumInvestorDays:"0",loanAnnualRateBps:"1200",loanDayCount:"365",status:"active",version:2};
  const pool={query:async(sql,params=[])=>{calls.push({sql,params});
   if(sql.includes("from investor_platform_private.investor_profiles"))return {rows:[profile],rowCount:1};
   if(sql.includes("from investor_platform_private.investor_credit_policies"))return {rows:[policy],rowCount:1};
@@ -45,4 +45,35 @@ test("Super Admin loan policy endpoints require central product-management capab
 });
 test("Super Admin can review loan applications without triggering disbursement",async()=>{
  const h=creditHarness();const r=await h.dispatch({id:"investor-admin-loan-review"},req("investor-admin-loan-review","PATCH",{id,status:"accepted_for_credit_review"}));const payload=await r.json();assert.equal(r.status,200);assert.equal(payload.data.loanApproved,false);assert.equal(payload.data.fundsDisbursed,false);
+});
+
+test("investor account progress reads verified contributions, holds, loans and repayment schedules",async()=>{
+ const h=harness();
+ const r=await h.dispatch({id:"investor-account-progress"},req("investor-account-progress"));
+ const payload=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(payload.data.classification,"read_only_account_progress");
+ assert.equal(payload.data.investment.availableForFurtherInvestmentMinor,0);
+ assert.equal(payload.data.notice.includes("No funds are moved"),true);
+ assert.ok(h.calls.length>=6);
+ assert.ok(h.calls.every(call=>call.params[0]==="acct-1"));
+});
+test("Super Admin loan policy persists configured annual interest and day-count basis",async()=>{
+ const h=creditHarness();
+ const r=await h.dispatch({id:"investor-admin-loan-policy"},req("investor-admin-loan-policy","PUT",{planId:"investor-credit",currency:"KES",percentageBps:7000,minimumLoanMinor:1000,maximumLoanMinor:50000000,minimumQualifyingInvestmentMinor:10000,minimumInvestorDays:30,loanAnnualRateBps:1450,loanDayCount:360,status:"active"}));
+ assert.equal(r.status,200);
+ const write=h.calls.find(call=>call.sql.includes("insert into investor_platform_private.investor_credit_policies"));
+ assert.ok(write);
+ assert.equal(write.params[9],1450);
+ assert.equal(write.params[10],360);
+ assert.match(write.sql,/loan_interest_rate_bps/);
+});
+
+test("Super Admin cannot activate loan requests without a positive annual interest rate",async()=>{
+ const h=creditHarness();
+ const r=await h.dispatch({id:"investor-admin-loan-policy"},req("investor-admin-loan-policy","PUT",{planId:"investor-credit",currency:"KES",percentageBps:7000,minimumLoanMinor:1000,maximumLoanMinor:50000000,minimumQualifyingInvestmentMinor:10000,minimumInvestorDays:30,loanAnnualRateBps:0,loanDayCount:365,status:"active"}));
+ const payload=await r.json();
+ assert.equal(r.status,400);
+ assert.equal(payload.error.code,"LOAN_INTEREST_RATE_REQUIRED");
+ assert.equal(h.calls.some(call=>call.sql.includes("insert into investor_platform_private.investor_credit_policies")),false);
 });

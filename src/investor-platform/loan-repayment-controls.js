@@ -69,3 +69,11 @@ export function allocateLoanRepayment({receivedAmountMinor,outstandingAmountMino
  const applied=Math.min(received,outstanding),savingsCredit=excess>0?excess:0,remaining=outstanding-applied;
  return Object.freeze({receivedAmountMinor:received,appliedToLoanMinor:applied,savingsCreditMinor:savingsCredit,remainingLoanMinor:remaining,loanSettled:remaining===0,principalHoldReleaseEligible:remaining===0,overpaymentConsentCaptured:excess>0&&overpaymentToSavingsConsent,classification:"repayment_allocation_instruction_not_payment_execution"});
 }
+
+/** Calculates simple interest from exact agreement timestamps, rounded down to full elapsed days. */
+export function calculateLoanInterestForPeriod({outstandingPrincipalMinor,annualRateBps,fromDate,toDate,dayCount=365}={}){
+ const from=new Date(fromDate),to=new Date(toDate);
+ if(!fromDate||!toDate||Number.isNaN(from.getTime())||Number.isNaN(to.getTime())||to<from)throw fail("INVALID_INTEREST_PERIOD","A valid non-negative interest period is required.");
+ const elapsedDays=Math.floor((Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate())-Date.UTC(from.getUTCFullYear(),from.getUTCMonth(),from.getUTCDate()))/86400000);
+ return calculateTimeBasedLoanInterest({outstandingPrincipalMinor,annualRateBps,elapsedDays,dayCount});
+}

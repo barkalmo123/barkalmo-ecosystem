@@ -36,6 +36,8 @@ create table if not exists investor_platform_private.investor_credit_policies (
   loan_percentage_bps integer not null check (loan_percentage_bps between 1 and 50000),
   minimum_loan_minor bigint not null default 0 check (minimum_loan_minor >= 0),
   maximum_loan_minor bigint not null check (maximum_loan_minor > 0),
+  loan_interest_rate_bps integer not null default 0 check (loan_interest_rate_bps between 0 and 100000),
+  loan_interest_day_count integer not null default 365 check (loan_interest_day_count between 1 and 366),
   minimum_qualifying_investment_minor bigint not null check (minimum_qualifying_investment_minor > 0),
   minimum_investor_days integer not null default 0 check (minimum_investor_days between 0 and 3650),
   status text not null default 'draft' check (status in ('draft','active')),
@@ -57,6 +59,8 @@ create table if not exists investor_platform_private.investor_loan_applications 
   term_days integer not null check (term_days between 1 and 3650),
   loan_limit_minor_at_request bigint not null check (loan_limit_minor_at_request >= requested_amount_minor),
   policy_version integer not null check (policy_version > 0),
+  loan_interest_rate_bps_at_request integer not null default 0 check (loan_interest_rate_bps_at_request between 0 and 100000),
+  loan_interest_day_count_at_request integer not null default 365 check (loan_interest_day_count_at_request between 1 and 366),
   eligibility_snapshot jsonb not null check (jsonb_typeof(eligibility_snapshot)='object'),
   status text not null default 'pending_review'
     check (status in ('pending_review','in_review','information_requested','accepted_for_credit_review','declined')),

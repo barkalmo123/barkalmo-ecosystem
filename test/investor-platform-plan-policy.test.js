@@ -39,3 +39,11 @@ test("validates versioned loan-to-investment percentage and borrower minimums",(
  assert.equal(p.minimumInvestorDays,60);
  assert.throws(()=>validateInvestorPlanPolicy(policy({loanToInvestmentBps:50001})),{code:"INVALID_LOANTOINVESTMENTBPS"});
 });
+
+test("validates Super Admin loan interest rate and day-count basis",()=>{
+ const p=validateInvestorPlanPolicy(policy({loanAnnualRateBps:1250,loanDayCount:360}));
+ assert.equal(p.loanAnnualRateBps,1250);
+ assert.equal(p.loanDayCount,360);
+ assert.throws(()=>validateInvestorPlanPolicy(policy({loanAnnualRateBps:100001})),{code:"INVALID_LOANANNUALRATEBPS"});
+ assert.throws(()=>validateInvestorPlanPolicy(policy({loanDayCount:0})),{code:"INVALID_LOANDAYCOUNT"});
+});
