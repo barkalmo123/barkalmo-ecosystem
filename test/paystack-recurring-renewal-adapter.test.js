@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPaystackRecurringRenewalAdapter } from "../src/billing/paystack-recurring-renewal-adapter.js";
 
-const input={reference:"bai-renewal-12345678",authorizationCode:"AUTH_SECRET",email:"original@example.com",amountMinor:1200,currency:"KES",accountId:"acct-1",subscriptionId:"sub-1",attemptId:"attempt-1",periodEnd:"2026-12-17T11:00:00.000Z"};
+const input={reference:"bai-renewal-12345678",authorizationCode:"AUTH_SECRET",email:"original@example.com",amountMinor:1200,currency:"KES",accountId:"acct-1",subscriptionId:"sub-1",attemptId:"attempt-1",periodEnd:"2026-12-17T11:00:00.000Z",providerAccountId:"central-account-1"};
 function adapter({status="success",paused=false,wrongMetadata=false}={}){
  const calls=[];
  const instance=createPaystackRecurringRenewalAdapter({
-  env:{BARKALMO_PAYSTACK_SECRET_KEY:"sk_test_x",BARKALMO_AI_SUBSCRIPTION_CALLBACK_URL:"https://barkalmo.co.ke/ai/billing/callback"},
+  env:{BARKALMO_AI_SUBSCRIPTION_CALLBACK_URL:"https://barkalmo.co.ke/ai/billing/callback"},
+  resolveCentralPaystackAccount:async({currency,accountId})=>({accountId:accountId||"central-account-1",currency,credentials:{secretKey:"sk_test_central-account-1"}}),
   fetchImpl:async(url,options)=>{
    calls.push({url,options});
    if(options.method==="GET"){
@@ -31,6 +32,7 @@ test("charges only using the supplied durable server reference and trusted metad
  assert.equal(body.reference,input.reference);
  assert.equal(body.metadata.purpose,"barkalmo_subscription_renewal");
  assert.equal(body.metadata.renewal_attempt_id,"attempt-1");
+ assert.equal(calls[0].options.headers.authorization,"Bearer sk_test_central-account-1");
 });
 test("surfaces a hosted 2FA challenge without treating it as paid",async()=>{
  const {instance}=adapter({paused:true});

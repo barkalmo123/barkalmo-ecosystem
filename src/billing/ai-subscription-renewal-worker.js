@@ -24,7 +24,7 @@ export function createAiSubscriptionRenewalWorker({
  async function verifyAndApply(attempt){
   const verified=await recurringAdapter.verify({
    reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,
-   accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd
+   accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd,providerAccountId:attempt.providerAccountId
   });
   if(verified.verified){
    const applied=await subscriptionService.applyVerifiedPayment({accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
@@ -63,6 +63,7 @@ export function createAiSubscriptionRenewalWorker({
    let succeeded=0,failed=0,pending=0;
    for(const attempt of claimed){
     try{
+     if(!text(attempt.providerAccountId)){await renewalRepository.releasePending({attemptId:attempt.attemptId,authorizationUrl:attempt.authorizationUrl||null});pending++;continue;}
      await markPastDue(attempt);
      if(attempt.submittedAt){
       let outcome;
@@ -72,7 +73,7 @@ export function createAiSubscriptionRenewalWorker({
        const envelope=await renewalRepository.getAuthorization({accountId:attempt.accountId,authorizationId:attempt.authorizationId});
        if(!envelope)throw Object.assign(new Error("Reusable card authorization is unavailable."),{code:"CARD_AUTHORIZATION_UNAVAILABLE"});
        const secret=authorizationVault.open({accountId:attempt.accountId,authorizationId:attempt.authorizationId,...envelope});
-       const retry=await recurringAdapter.charge({reference:attempt.reference,authorizationCode:secret.authorizationCode,email:secret.email,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+       const retry=await recurringAdapter.charge({reference:attempt.reference,authorizationCode:secret.authorizationCode,email:secret.email,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd,providerAccountId:attempt.providerAccountId});
        if(retry.paused){await renewalRepository.releasePending({attemptId:attempt.attemptId,authorizationUrl:retry.authorizationUrl});pending++;continue;}
        outcome=await verifyAndApply(attempt);
       }
@@ -87,7 +88,7 @@ export function createAiSubscriptionRenewalWorker({
      const charge=await recurringAdapter.charge({
       reference:attempt.reference,authorizationCode:secret.authorizationCode,email:secret.email,
       amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,
-      subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd
+      subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd,providerAccountId:attempt.providerAccountId
      });
      if(charge.paused){
       await renewalRepository.releasePending({attemptId:attempt.attemptId,authorizationUrl:charge.authorizationUrl});

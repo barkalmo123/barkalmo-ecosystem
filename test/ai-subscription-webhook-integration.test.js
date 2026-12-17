@@ -27,7 +27,7 @@ test("verified Paystack subscription event satisfies inbox processor contract", 
     }
   }));
   const signature = createHmac("sha512", secretKey).update(rawBody).digest("hex");
-  const verifier = createPaystackSubscriptionWebhookVerifier({ secretKey });
+  const verifier = createPaystackSubscriptionWebhookVerifier({ resolveSecretKey:async()=>secretKey });
   const processed = [];
   const inbox = {
     async insertIfAbsent() { return { inserted: true }; },
@@ -68,7 +68,7 @@ test("routes signed recurring renewal webhook context without losing renewal pur
  const secretKey="test_secret",accountId="00000000-0000-4000-8000-000000000001",subscriptionId="00000000-0000-4000-8000-000000000002";
  const rawBody=Buffer.from(JSON.stringify({event:"charge.success",data:{id:989,reference:"bai-renewal-ref123",status:"success",amount:1200,currency:"KES",paid_at:"2026-12-17T12:00:00Z",metadata:{purpose:"barkalmo_subscription_renewal",account_id:accountId,subscription_id:subscriptionId,renewal_attempt_id:"00000000-0000-4000-8000-000000000003",period_end:"2026-12-17T11:00:00.000Z"}}}));
  const signature=createHmac("sha512",secretKey).update(rawBody).digest("hex");
- const verifier=createPaystackSubscriptionWebhookVerifier({secretKey});
+ const verifier=createPaystackSubscriptionWebhookVerifier({resolveSecretKey:async()=>secretKey});
  let context;
  const service=createSubscriptionWebhookService({
   verifiers:{paystack:verifier,mpesa:verifier},
