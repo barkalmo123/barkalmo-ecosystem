@@ -94,6 +94,24 @@ async function loadBilling(){
  catch(error){billingStatus(error.message);$("billing-subscriptions").textContent="Unable to load subscriptions.";$("billing-methods").textContent="Unable to load saved cards.";$("billing-attempts").textContent="Unable to load renewal attempts.";}
  finally{$("billing-refresh").disabled=false;}
 }
+async function verifyCheckoutReturn(){
+ const params=new URLSearchParams(location.search);
+ const reference=params.get("reference")||params.get("trxref");
+ if(!reference)return;
+ billingStatus("Confirming your Paystack payment securely…");
+ try{
+  const result=await billingAction({action:"verify_reference",reference});
+  if(!result.verified){
+   billingStatus("Paystack has not confirmed this payment yet ("+(result.status||"pending")+"). Your subscription has not been activated. Refresh this page to check again.");
+   return;
+  }
+  params.delete("reference");params.delete("trxref");
+  const query=params.toString();
+  history.replaceState(null,"",location.pathname+(query?"?"+query:"")+location.hash);
+  billingStatus("Payment verified and your Barkalmo AI subscription is active.");
+  await loadBilling();
+ }catch(error){billingStatus("We could not confirm this payment yet: "+error.message+". Your payment has not been assumed successful; refresh this page to retry verification.");}
+}
 $("billing-refresh").addEventListener("click",loadBilling);
 $("billing-start").addEventListener("click",async()=>{
  const planId=$("billing-plan").value,interval=$("billing-interval").value,autoRenewConsent=$("billing-auto-renew").checked;
@@ -119,7 +137,7 @@ async function resetConversation(){
  conversationId=null;history.splice(0,history.length);messages.replaceChildren();add("assistant",greeting);notice("Conversation cleared. Saved history, if any, was deleted from your account.");
 }
 $("clear-chat").addEventListener("click",async()=>{if($("send").disabled)return;$("clear-chat").disabled=true;try{await resetConversation();}catch(e){notice(e.message,"error");}finally{$("clear-chat").disabled=false;}});
-(async()=>{if(!window.barkalmoAuth?.isConfigured){$("connection").textContent="Account authentication is not configured." ;notice("Please contact the platform administrator.","error");$("send").disabled=true;return;}try{const token=await window.barkalmoAuth.getAccessToken();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fai-assistant%2F");return;}$("connection").textContent="Signed in · ready to connect";void loadBilling();}catch{$("connection").textContent="Unable to verify account session";notice("Please sign in again to use Barkalmo AI.","error");$("send").disabled=true;}})();
+(async()=>{if(!window.barkalmoAuth?.isConfigured){$("connection").textContent="Account authentication is not configured." ;notice("Please contact the platform administrator.","error");$("send").disabled=true;return;}try{const token=await window.barkalmoAuth.getAccessToken();if(!token){location.replace("/account.html?mode=signin&returnTo=%2Fai-assistant%2F");return;}$("connection").textContent="Signed in · ready to connect";void loadBilling().then(verifyCheckoutReturn);}catch{$("connection").textContent="Unable to verify account session";notice("Please sign in again to use Barkalmo AI.","error");$("send").disabled=true;}})();
 $("ai-capability").addEventListener("change",()=>{$("video-settings").hidden=$("ai-capability").value!=="video";});
 $("form").addEventListener("submit",async event=>{
  event.preventDefault();const prompt=$("prompt").value.trim();if(!prompt||!$("consent").checked)return;

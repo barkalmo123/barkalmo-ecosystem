@@ -7,6 +7,7 @@ The existing Barkalmo AI account subscription domain is now connected to authent
 - `GET /api/ai/subscriptions` lists the authenticated account's subscriptions.
 - `POST /api/ai/subscriptions` accepts `{ "action":"start", "planId":"...", "interval":"month|year", "idempotencyKey":"..." }` to create a pending subscription and Paystack checkout.
 - The same endpoint accepts `{ "action":"verify", "subscriptionId":"...", "reference":"..." }` to verify the transaction server-to-server and activate only after exact reference, account metadata, plan, amount and currency checks.
+- The same endpoint accepts `{ "action":"verify_reference", "reference":"..." }` for an authenticated Paystack return. The server resolves the subscription only from the account-owned checkout reservation, verifies the reference with Paystack, checks the reserved plan/interval/amount/currency, and activates only after successful server-side verification. A browser redirect or query parameter alone never activates a subscription.
 - The same endpoint accepts `{ "action":"cancel", "subscriptionId":"...", "atPeriodEnd":true|false }` and `{ "action":"change_plan", ... }`.
 - Paystack signed events are accepted at `POST /webhooks/paystack/barkalmo-ai-subscriptions`. The raw request bytes are verified with HMAC-SHA512 before the durable webhook inbox accepts an event. A webhook is not trusted as proof of payment by itself; the handler verifies the transaction against Paystack before activating the subscription.
 
