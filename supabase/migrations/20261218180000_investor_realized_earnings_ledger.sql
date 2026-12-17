@@ -4,7 +4,7 @@ alter table investor_platform_private.investor_platform_audit_events
   drop constraint if exists investor_platform_audit_events_entity_type_check;
 alter table investor_platform_private.investor_platform_audit_events
   add constraint investor_platform_audit_events_entity_type_check
-  check (entity_type in ('issuer','opportunity','application','document','due-diligence','earnings-batch'));
+  check (entity_type in ('issuer','opportunity','application','document','due-diligence','investor','policy','loan-application','contribution-evidence','repayment-evidence','due-date-settlement','earnings-batch'));
 
 create table if not exists investor_platform_private.investor_earnings_policies (
   policy_key text primary key default 'default' check (policy_key='default'),
