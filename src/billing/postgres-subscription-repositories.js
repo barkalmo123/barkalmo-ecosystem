@@ -52,7 +52,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
  const checkoutRepository=Object.freeze({
   async getByReference({reference}) {
    const q=await pool.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1",[required(reference,"reference")]);
-   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
+   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,customerEmail:r.customer_email,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
   },
   async listStale({olderThan,limit=25}) {
    const q=await pool.query(`select provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,created_at,updated_at
@@ -61,7 +61,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     order by updated_at asc,provider_reference asc limit $2`,[olderThan,limit]);
    return q.rows.map(r=>({reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at)}));
   },
-  async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency}) {
+  async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail}) {
    const client=await pool.connect();
    try {
     await client.query("begin");
@@ -80,9 +80,9 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     }
     await client.query("update ai_billing_private.account_subscriptions set payment_reference=$3,updated_at=now() where account_id=$1::uuid and subscription_id=$2::uuid",[accountId,subscriptionId,reference]);
     await client.query(`insert into ai_billing_private.subscription_checkouts
-     (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status)
-     values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing')`,
-     [reference,accountId,subscriptionId,planId,interval,amountMinor,currency]);
+     (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,customer_email)
+     values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing',$8)`,
+     [reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail]);
     await client.query("commit");
     return {reserved:true,reference};
    } catch(error) {
@@ -101,6 +101,34 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     where provider_reference=$1 and account_id=$4::uuid and subscription_id=$5::uuid and status in ('initializing','initialized') returning provider_reference`,
     [data.reference,data.authorizationUrl,data.accessCode,data.accountId,data.subscriptionId]);
    if(q.rowCount!==1)throw new Error("Checkout reservation could not be finalized.");
+  },
+  async saveCardAuthorization({authorizationId,accountId,envelope,signatureHash,cardType,last4,expMonth,expYear,bank,countryCode}) {
+   const q=await pool.query("insert into ai_billing_private.card_authorizations (authorization_id,account_id,provider,authorization_ciphertext,authorization_iv,authorization_tag,key_version,signature_hash,card_type,last4,exp_month,exp_year,bank,country_code,reusable,status) values($1::uuid,$2::uuid,'paystack',$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,true,'active') on conflict(account_id,signature_hash) do update set updated_at=now(),status='active' returning authorization_id,account_id,card_type,last4,exp_month,exp_year,bank,country_code,reusable,status,created_at",[authorizationId,accountId,envelope.ciphertext,envelope.iv,envelope.tag,envelope.keyVersion,signatureHash,cardType||null,last4||null,expMonth||null,expYear||null,bank||null,countryCode||null]);
+   const r=q.rows[0];return r&&{authorizationId:r.authorization_id,accountId:r.account_id,cardType:r.card_type,last4:r.last4,expMonth:r.exp_month,expYear:r.exp_year,bank:r.bank,countryCode:r.country_code,reusable:r.reusable,status:r.status,createdAt:date(r.created_at)};
+  },
+  async listCardAuthorizations({accountId}) {
+   const q=await pool.query("select authorization_id,account_id,card_type,last4,exp_month,exp_year,bank,country_code,reusable,status,created_at from ai_billing_private.card_authorizations where account_id=$1::uuid and status='active' order by created_at desc",[required(accountId,'accountId')]);
+   return q.rows.map(r=>({authorizationId:r.authorization_id,accountId:r.account_id,cardType:r.card_type,last4:r.last4,expMonth:r.exp_month,expYear:r.exp_year,bank:r.bank,countryCode:r.country_code,reusable:r.reusable,status:r.status,createdAt:date(r.created_at)}));
+  },
+  async enableRenewalConsent({accountId,subscriptionId,authorizationId,consentVersion}) {
+   const client=await pool.connect();
+   try {
+    await client.query('begin');
+    const sub=await client.query("select status from ai_billing_private.account_subscriptions where account_id=$1::uuid and subscription_id=$2::uuid for update",[accountId,subscriptionId]);
+    if(!sub.rowCount||sub.rows[0].status!=='active')throw Object.assign(new Error('An active subscription is required.'),{code:'ACTIVE_SUBSCRIPTION_REQUIRED'});
+    const auth=await client.query("select authorization_id from ai_billing_private.card_authorizations where account_id=$1::uuid and authorization_id=$2::uuid and status='active' and reusable=true for update",[accountId,authorizationId]);
+    if(!auth.rowCount)throw Object.assign(new Error('A reusable saved card is required.'),{code:'REUSABLE_CARD_REQUIRED'});
+    const q=await client.query("insert into ai_billing_private.recurring_renewal_consents(subscription_id,account_id,authorization_id,consent_version,consented_at,revoked_at,status) values($1::uuid,$2::uuid,$3::uuid,$4,now(),null,'active') on conflict(subscription_id) do update set authorization_id=excluded.authorization_id,consent_version=excluded.consent_version,consented_at=now(),revoked_at=null,status='active',updated_at=now() returning subscription_id,authorization_id,consent_version,consented_at,status",[subscriptionId,accountId,authorizationId,consentVersion]);
+    await client.query('commit');const r=q.rows[0];return {subscriptionId:r.subscription_id,authorizationId:r.authorization_id,consentVersion:r.consent_version,consentedAt:date(r.consented_at),status:r.status};
+   } catch(error){try{await client.query('rollback');}catch{}throw error;} finally{client.release();}
+  },
+  async revokeRenewalConsent({accountId,subscriptionId}) {
+   const q=await pool.query("update ai_billing_private.recurring_renewal_consents set status='revoked',revoked_at=now(),updated_at=now() where account_id=$1::uuid and subscription_id=$2::uuid and status='active' returning subscription_id,revoked_at,status",[accountId,subscriptionId]);
+   const r=q.rows[0];return r?{subscriptionId:r.subscription_id,revokedAt:date(r.revoked_at),status:r.status}:null;
+  },
+  async getRenewalConsent({accountId,subscriptionId}) {
+   const q=await pool.query('select subscription_id,authorization_id,consent_version,consented_at,revoked_at,status from ai_billing_private.recurring_renewal_consents where account_id=$1::uuid and subscription_id=$2::uuid',[accountId,subscriptionId]);
+   const r=q.rows[0];return r&&{subscriptionId:r.subscription_id,authorizationId:r.authorization_id,consentVersion:r.consent_version,consentedAt:date(r.consented_at),revokedAt:r.revoked_at?date(r.revoked_at):null,status:r.status};
   },
   async recordVerified({reference,paidAt,providerTransactionId}) {
    await pool.query("update ai_billing_private.subscription_checkouts set status='paid',paid_at=$2,provider_transaction_id=$3,updated_at=now() where provider_reference=$1 and status<>'paid'",[reference,paidAt,providerTransactionId||null]);
