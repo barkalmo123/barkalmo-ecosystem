@@ -12,11 +12,12 @@ export function validateInvestorPlanPolicy(policy={}){
  const annualRateBps=int(policy.annualRateBps??0,"annualRateBps",{max:100000});
  const minimumTermDays=int(policy.minimumTermDays??0,"minimumTermDays",{max:3650});
  const withdrawalNoticeDays=int(policy.withdrawalNoticeDays??0,"withdrawalNoticeDays",{max:3650});
+ const withdrawalCooldownDays=int(policy.withdrawalCooldownDays??0,"withdrawalCooldownDays",{max:3650});
  const maximumWithdrawalPerRequestMinor=int(policy.maximumWithdrawalPerRequestMinor??maximumContributionMinor,"maximumWithdrawalPerRequestMinor",{min:1});
  const maximumWithdrawalsPerWindow=int(policy.maximumWithdrawalsPerWindow??1,"maximumWithdrawalsPerWindow",{min:1,max:100});
  const maximumWithdrawalPerWindowMinor=int(policy.maximumWithdrawalPerWindowMinor??maximumContributionMinor,"maximumWithdrawalPerWindowMinor",{min:1});
  const withdrawalWindowDays=int(policy.withdrawalWindowDays??30,"withdrawalWindowDays",{min:1,max:366});
- return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
+ return Object.freeze({planId:policy.planId.trim(),currency:policy.currency,minimumContributionMinor,maximumContributionMinor,annualRateBps,minimumTermDays,withdrawalNoticeDays,withdrawalCooldownDays,maximumWithdrawalPerRequestMinor,maximumWithdrawalsPerWindow,maximumWithdrawalPerWindowMinor,withdrawalWindowDays,withdrawalsEnabled:policy.withdrawalsEnabled===true,version:int(policy.version??1,"version",{min:1}),status:policy.status==="active"?"active":"draft"});
 }
 
 /** Decision only. It never transfers funds, releases a hold or changes an account balance. */
@@ -30,7 +31,7 @@ export function evaluateWithdrawalEligibility({requestedMinor,availableMinor,pol
  if(requestedMinor>availableMinor)blockers.push("INSUFFICIENT_AVAILABLE_BALANCE");
  if(requestedMinor>p.maximumWithdrawalPerRequestMinor)blockers.push("PER_REQUEST_LIMIT_EXCEEDED");
  if(now.getTime()<started.getTime()+p.minimumTermDays*86400000)blockers.push("MINIMUM_TERM_NOT_MET");
- if(lastWithdrawalAt){const last=date(lastWithdrawalAt,"lastWithdrawalAt");if(now.getTime()<last.getTime()+p.withdrawalNoticeDays*86400000)blockers.push("WITHDRAWAL_NOTICE_PERIOD");}
+ if(lastWithdrawalAt){const last=date(lastWithdrawalAt,"lastWithdrawalAt");if(now.getTime()<last.getTime()+p.withdrawalCooldownDays*86400000)blockers.push("WITHDRAWAL_COOLDOWN");}
  if(withdrawalsInWindow>=p.maximumWithdrawalsPerWindow)blockers.push("WITHDRAWAL_FREQUENCY_LIMIT");
  if(amountWithdrawnInWindowMinor+requestedMinor>p.maximumWithdrawalPerWindowMinor)blockers.push("WITHDRAWAL_WINDOW_AMOUNT_LIMIT");
  return Object.freeze({eligible:blockers.length===0,decision:blockers.length===0?"eligible_for_authorized_review":"blocked",blockers:Object.freeze(blockers),requestedMinor,availableMinor,policyVersion:p.version,classification:"eligibility_only",fundsMoved:false});
