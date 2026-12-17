@@ -7,6 +7,7 @@ import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "
 import {buildDueDateSettlementPreview} from "./due-date-settlement-preview.js";
 import {buildDueDatePrincipalSettlement} from "./due-date-principal-settlement.js";
 import {buildVerifiedRepaymentLedgerPosting} from "./repayment-ledger-posting.js";
+import {buildRealizedEarningsAllocation} from "./realized-earnings-allocation.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
