@@ -24,7 +24,7 @@ export function createSubscriptionWebhookService({verifiers,inbox,subscriptionRe
   if(!event.subscriptionReference) fail("SUBSCRIPTION_REFERENCE_MISSING","Subscription reference is required.");
   const subscription=await subscriptionResolver({provider,subscriptionReference:event.subscriptionReference,providerReference:event.providerReference});
   if(!subscription||typeof subscription.accountId!=="string"||typeof subscription.subscriptionId!=="string") fail("SUBSCRIPTION_NOT_FOUND","Subscription could not be resolved.");
-  const context=Object.freeze({accountId:subscription.accountId,subscriptionId:subscription.subscriptionId,provider,eventId:event.eventId,providerReference:event.providerReference,amountMinor:event.amountMinor,currency:event.currency,occurredAt:event.occurredAt});
+  const context=Object.freeze({accountId:subscription.accountId,subscriptionId:subscription.subscriptionId,provider,purpose:event.purpose||"barkalmo_subscription",eventId:event.eventId,providerReference:event.providerReference,amountMinor:event.amountMinor,currency:event.currency,occurredAt:event.occurredAt});
   if(event.type==="subscription.payment_succeeded") await onVerifiedPayment(context);
   else if(event.type==="subscription.payment_failed") await onPaymentFailure(context);
   else fail("UNSUPPORTED_EVENT_ACTION","Refund events are retained for reconciliation and require a separately approved refund workflow.");
@@ -41,7 +41,7 @@ export function createSubscriptionWebhookService({verifiers,inbox,subscriptionRe
    const occurredAt=new Date(event.occurredAt);
    if(!Number.isFinite(occurredAt.getTime())) fail("INVALID_EVENT_DATE","Verified event timestamp is invalid.");
    const safeEvent=Object.freeze({
-    provider,eventId:event.eventId,type:event.type,occurredAt:occurredAt.toISOString(),
+    provider,purpose:event.purpose==="barkalmo_subscription_renewal"?"barkalmo_subscription_renewal":"barkalmo_subscription",eventId:event.eventId,type:event.type,occurredAt:occurredAt.toISOString(),
     providerReference:typeof event.providerReference==="string"?event.providerReference:null,
     subscriptionReference:typeof event.subscriptionReference==="string"?event.subscriptionReference:null,
     amountMinor:Number.isSafeInteger(event.amountMinor)&&event.amountMinor>=0?event.amountMinor:null,
