@@ -120,7 +120,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    return reply(201,{data:{request:q.rows[0],notice:"Your request is submitted for credit review. This is not a loan approval, offer or disbursement."}});
   }
   if(route.id==="investor-admin-loan-review"){
-   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
    if(request.method==="GET"){
     const q=await pool.query("select l.id,l.account_id as \"accountId\",l.requested_amount_minor as \"requestedAmountMinor\",l.currency,l.purpose,l.term_days as \"termDays\",l.loan_limit_minor_at_request as \"loanLimitMinor\",l.status,l.created_at as \"createdAt\" from investor_platform_private.investor_loan_applications l order by l.created_at desc limit 200");
     return reply(200,{data:{loanRequests:q.rows||[]}});
