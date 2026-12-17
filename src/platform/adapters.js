@@ -53,6 +53,7 @@ import {createAcademyScheduleDispatch} from "../academy/academy-schedule-http.js
 import {createAcademyFileDispatch} from "../academy/academy-file-http.js";
 import {createServicePricingDispatch} from "../billing/service-pricing-http.js";
 import {createPaymentProviderSettingsDispatch} from "../billing/payment-provider-settings-http.js";
+import {createCentralPaystackAccountResolver} from "../billing/central-paystack-account.js";
 import {createRideBookingDispatch} from "../ride/ride-booking-http.js";
 import {createRideDriverDispatch} from "../ride/ride-driver-http.js";
 import {createOsrmRouteProvider} from "../ride/osrm-route-provider.js";
@@ -207,7 +208,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess,recordDepartmentServicePayment:builtInHrAdapter.services?.recordDepartmentServicePayment});
+ const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
+ const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess,resolveCentralPaystackAccount,recordDepartmentServicePayment:builtInHrAdapter.services?.recordDepartmentServicePayment});
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
