@@ -26,6 +26,9 @@ import { startCommerceNotificationLoop } from "../commerce/commerce-notification
 import { createResendCommerceNotificationSender } from "../commerce/resend-commerce-notification-sender.js";
 import { createCommerceChannelDeliveryWorker } from "../commerce/commerce-channel-delivery-worker.js";
 import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-delivery-loop.js";
+import { createSharedNotificationWorker } from "../notifications/shared-notification-worker.js";
+import { createResendSharedNotificationSender } from "../notifications/resend-shared-notification-sender.js";
+import { startSharedNotificationLoop } from "../notifications/shared-notification-loop.js";
 import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
@@ -93,6 +96,7 @@ try {
  let careersNotificationLoop=null;
  let commerceNotificationLoop=null;
  let commerceChannelDeliveryLoop=null;
+ let sharedNotificationLoop=null;
  const careersNotificationEnv=["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
  const missingCareersNotificationEnv=careersNotificationEnv.filter(key=>!process.env[key]);
  if(missingCareersNotificationEnv.length===0){
@@ -112,6 +116,16 @@ try {
    console.info("Commerce order notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
   }catch(error){console.error("Commerce notification polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});}
  }else console.warn("Commerce notification polling disabled; missing configuration keys",{missing:missingCommerceNotificationEnv});
+ const sharedNotificationEnv=["RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
+ const missingSharedNotificationEnv=sharedNotificationEnv.filter(key=>!process.env[key]);
+ if(missingSharedNotificationEnv.length===0){
+  try{
+   const sharedWorker=createSharedNotificationWorker({pool,sender:createResendSharedNotificationSender()});
+   const configuredInterval=Number(process.env.BARKALMO_SHARED_NOTIFICATION_INTERVAL_MS||30000);
+   sharedNotificationLoop=startSharedNotificationLoop({worker:sharedWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   console.info("Shared Barkalmo notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+  }catch(error){console.error("Shared notification polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});}
+ }else console.warn("Shared notification polling disabled; missing configuration keys",{missing:missingSharedNotificationEnv});
  const invitationWorkerEnv=["BARKALMO_INVITATION_ENCRYPTION_KEY","RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
  const missingInvitationWorkerEnv=invitationWorkerEnv.filter(key=>!process.env[key]);
  let invitationDeliveryLoop=null;
@@ -235,6 +249,6 @@ try {
  const port=Number(process.env.PORT||10000);if(!Number.isInteger(port)||port<1||port>65535)throw new Error("PORT is invalid.");
  server.on("error",error=>{console.error("Ecosystem API server bind failed",{code:typeof error?.code==="string"?error.code:"UNKNOWN"});process.exit(1);});
  server.listen(port,"0.0.0.0",()=>console.info("Barkalmo Ecosystem API listening",{port}));
- let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await cinemaGenerationLoop?.stop();adapters.cinemaStorageRuntime?.close?.();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
+ let closing=false;async function shutdown(){if(closing)return;closing=true;server.close(async()=>{try{await invitationDeliveryLoop?.stop();await careersNotificationLoop?.stop();await commerceNotificationLoop?.stop();await commerceChannelDeliveryLoop?.stop();await sharedNotificationLoop?.stop();await cinemaGenerationLoop?.stop();adapters.cinemaStorageRuntime?.close?.();await pool.end();}finally{process.exit(0);}});setTimeout(()=>process.exit(1),10000).unref();}
  process.on("SIGTERM",shutdown);process.on("SIGINT",shutdown);
 } catch(error) { await pool.end().catch(()=>{}); throw error; }
