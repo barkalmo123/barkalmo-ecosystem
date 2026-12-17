@@ -18,6 +18,7 @@ export function createInvestorLoanRequest({
  return Object.freeze({
   accepted:true,requestId,accountId,requestedLoanMinor,termDays,purpose:purpose.trim(),
   currency:policy.currency,policyId:policy.planId,policyVersion:policy.version,
+  loanAnnualRateBps:policy.loanAnnualRateBps??0,loanDayCount:policy.loanDayCount??365,
   loanLimit:eligibility.loanLimit,decision:"submitted_for_credit_review",
   status:"pending_review",submittedAt:new Date(requestedAt).toISOString(),
   loanApproved:false,fundsDisbursed:false,requiresHumanCreditDecision:true,
