@@ -106,7 +106,7 @@ const routeDispatcherIds = Object.freeze({
   "community-files-read":"communityCentral",
   "community-file-upload":"communityCentral",
   "community-file-delete":"communityCentral",
-  "careers-public-vacancies":"careers","careers-public-jobs-compat":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
+  "careers-public-vacancies":"careers","careers-public-updates":"careers","careers-public-alerts":"careers","careers-public-jobs-compat":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard","admin-workspace-bootstrap":"adminWorkspace","workspace-home":"workspaceHome",
   "ai-chat":"aiChat","ai-subscriptions":"aiSubscriptions","ai-subscription-paystack-webhook":"aiSubscriptions","ai-admin":"aiAdmin","ai-conversations":"aiConversations","ai-artifacts":"aiArtifacts","ai-python":"aiArtifacts","code-studio-runtime-jobs":"codeStudioRuntime",
   "admin-role-permissions":"adminRolePermissions","admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
