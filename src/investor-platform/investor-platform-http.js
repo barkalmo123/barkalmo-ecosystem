@@ -359,6 +359,6 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
- }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=raw==="SETTLEMENT_NOT_FOUND"?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
+ }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH","CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED","SOURCE_REFERENCE_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=["SETTLEMENT_NOT_FOUND","CONTRIBUTION_EVIDENCE_NOT_FOUND"].includes(raw)?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
  };
 }
