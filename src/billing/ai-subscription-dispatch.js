@@ -6,13 +6,15 @@ import { createPostgresSubscriptionRepositories } from "./postgres-subscription-
 import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
 import { createHash } from "node:crypto";
 import { createAiCardAuthorizationVault } from "./ai-card-authorization-vault.js";
+import { createPaystackRecurringRenewalAdapter } from "./paystack-recurring-renewal-adapter.js";
+import { createAiSubscriptionRenewalWorker } from "./ai-subscription-renewal-worker.js";
 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 
 export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
- let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, cardVault=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
+ let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, cardVault=null, renewalWorker=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
   if(!text(env.BARKALMO_AI_PLAN_CATALOGUE_JSON))throw new Error("Plan catalogue unavailable.");
   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
@@ -81,6 +83,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    subscriptionService:service,
    onVerifiedPayment:persistRenewalAuthorization
   });
+  const recurringAdapter=env.BARKALMO_AI_RECURRING_CHARGES_ENABLED==="true"?createPaystackRecurringRenewalAdapter({env,fetchImpl}):null;
+  renewalWorker=createAiSubscriptionRenewalWorker({renewalRepository:repositories.renewalRepository,recurringAdapter,authorizationVault:cardVault,quoteResolver,subscriptionService:service,env,graceDays});
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
  const dispatch=async function dispatch(route,request) {
@@ -119,6 +123,10 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     const autoRenewal=subscription?await persistRenewalAuthorization(verified):{status:"not_enabled"};
     return json(subscription?200:409,{data:{subscription,verified:true,autoRenewal}});
    }
+   if(body.action==="list_renewal_attempts") {
+    const items=await repositories.renewalRepository.listForAccount({accountId,limit:50});
+    return json(200,{data:items});
+   }
    if(body.action==="list_payment_methods") {
     const cards=await repositories.checkoutRepository.listCardAuthorizations({accountId});
     const consents=[];for(const sub of await service.list({accountId,limit:50})){const consent=await repositories.checkoutRepository.getRenewalConsent({accountId,subscriptionId:sub.id});if(consent)consents.push(consent);}
@@ -148,5 +156,6 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
  };
  dispatch.retryWebhooks=async ({limit=25}={})=>webhook?webhook.retryFailed({limit}):({claimed:0,processed:0,failed:0,unavailable});
  dispatch.reconcileCheckouts=async ({limit=25}={})=>checkoutReconciler?checkoutReconciler.runOnce({limit}):({checked:0,verified:0,retired:0,pending:0,failed:0,unavailable});
+ dispatch.runRenewals=async ({limit=25}={})=>renewalWorker?renewalWorker.runOnce({limit}):({enabled:false,unavailable});
  return dispatch;
 }
