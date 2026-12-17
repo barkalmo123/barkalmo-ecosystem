@@ -20,7 +20,7 @@ function setup({caps=[],paystackEnabled=true,fetchImpl=async()=>new Response(JSO
   if(sql.includes("insert into academy_private.billing_payments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444"}]};
   return {rowCount:1,rows:[]};
  },connect:async()=>client};
- const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:caps}),env:{PAYSTACK_SECRET_KEY:secret,BARKALMO_PUBLIC_APP_URL:"https://academy.example.test"},fetchImpl});
+ const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:caps}),resolveCentralPaystackAccount:async({accountId}={})=>({accountId:accountId||"central-academy-test",credentials:{secretKey:secret}}),env:{PAYSTACK_SECRET_KEY:secret,BARKALMO_PUBLIC_APP_URL:"https://academy.example.test"},fetchImpl});
  return {dispatch,calls};
 }
 test("learner billing combines all course and activation fee items",async()=>{
@@ -62,7 +62,7 @@ test("signed Paystack success allocates an instalment activation-fee-first and u
  const allocations=[],statements=[];
  const client={query:async(sql,values=[])=>{statements.push({sql,values});if(sql==="begin"||sql==="commit"||sql==="rollback")return {rowCount:0,rows:[]};if(sql.includes("select * from academy_private.billing_payments"))return {rowCount:1,rows:[{id:"44444444-4444-4444-8444-444444444444",billing_account_id:account,learner_account_id:actor,reference:"BKAACADREF",amount:"100.00",currency:"KES",status:"pending"}]};if(sql.includes("select i.id,i.amount-coalesce"))return {rowCount:2,rows:[{id:"55555555-5555-4555-8555-555555555555",remaining:"20.00",item_type:"activation_fee"},{id:"66666666-6666-4666-8666-666666666666",remaining:"80.00",item_type:"course_fee"}]};if(sql.includes("insert into academy_private.billing_allocations")){allocations.push(values);return {rowCount:1,rows:[]};}return {rowCount:1,rows:[]};},release(){}};
  const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
- const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:secret}});
+ const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:[]}),resolveCentralPaystackAccount:async({accountId}={})=>({accountId:accountId||"central-academy-test",credentials:{secretKey:secret}}),env:{PAYSTACK_SECRET_KEY:secret}});
  const body=JSON.stringify({event:"charge.success",data:{status:"success",reference:"BKAACADREF",amount:10000,currency:"KES",id:123,channel:"card",paid_at:"2026-11-27T10:00:00.000Z"}});
  const signature=createHmac("sha512",secret).update(body).digest("hex");
  const r=await dispatch({id:"academy-paystack-webhook"},{identity:null,pathname:"/api/webhooks/paystack/academy",method:"POST",body:new TextEncoder().encode(body),headers:new Headers({"x-paystack-signature":signature})});
@@ -80,7 +80,7 @@ test("Academy activation fee changes write a before-and-after central pricing au
  const statements=[];
  const client={query:async(sql,values=[])=>{statements.push({sql,values});if(sql.includes("select service_key,pricing_mode"))return {rowCount:1,rows:[{service_key:"academy.activation",pricing_mode:"unset",amount:null,currency:"KES",billing_unit:"per learner",active:true,version:1}]};if(sql.includes("returning service_key,pricing_mode"))return {rowCount:1,rows:[{service_key:"academy.activation",pricing_mode:"fixed",amount:500,currency:"KES",billing_unit:"per learner",active:true,version:2,updatedAt:"2026-11-27T10:00:00.000Z"}]};return {rowCount:1,rows:[]};},release(){}};
  const pool={query:async()=>({rowCount:0,rows:[]}),connect:async()=>client};
- const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage"]}),env:{PAYSTACK_SECRET_KEY:secret}});
+ const dispatch=createAcademyBillingDispatch({pool,resolveAccess:async()=>({capabilities:["admin:academy:courses:manage"]}),resolveCentralPaystackAccount:async({accountId}={})=>({accountId:accountId||"central-academy-test",credentials:{secretKey:secret}}),env:{PAYSTACK_SECRET_KEY:secret}});
  const response=await dispatch({id:"academy-admin-billing-settings"},req("/api/admin/academy/billing-settings","PATCH",{activationFeeAmount:500}));
  const body=await response.json();assert.equal(response.status,200);assert.equal(body.data.activationFeeAmount,500);
  const audit=statements.find(x=>x.sql.includes("insert into billing_private.service_pricing_audit"));
