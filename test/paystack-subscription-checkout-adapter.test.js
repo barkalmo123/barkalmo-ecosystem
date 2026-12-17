@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createPaystackSubscriptionCheckoutAdapter } from "../src/billing/paystack-subscription-checkout-adapter.js";
 
-function fixture({ verifyStatus = "success", missingVerify = false } = {}) {
+function fixture({ verifyStatus = "success", missingVerify = false, authorization = null } = {}) {
   const calls = [];
   const records = new Map();
   const currentBySubscription = new Map();
@@ -46,7 +46,8 @@ function fixture({ verifyStatus = "success", missingVerify = false } = {}) {
           reference, status: verifyStatus, amount: 1200, currency: "KES",
           paid_at: "2026-12-16T10:00:00.000Z",
           metadata: { purpose: "barkalmo_subscription", account_id: "acct_1",
-            subscription_id: "sub_1", plan_id: "starter", interval: "month" }
+            subscription_id: "sub_1", plan_id: "starter", interval: "month" },
+          ...(authorization ? { authorization } : {})
         };
         return new Response(JSON.stringify({ status: true, data }), { status: 200 });
       }
@@ -168,4 +169,20 @@ test("surfaces a payment found during recovery for server-side activation", asyn
   assert.equal(recovered.reference, first.reference);
   assert.equal(records.get(first.reference).status, "initializing");
   assert.equal(calls.filter(call => call.options.method === "POST").length, 1);
+});
+
+test("returns reusable card authorization only from the verified provider transaction and preserves original email", async () => {
+  const { adapter } = fixture({ authorization: {
+    authorization_code: "AUTH_test_123", reusable: true, channel: "card",
+    signature: "SIG_unique_1", card_type: "visa", last4: "4242",
+    exp_month: "08", exp_year: "2030", bank: "Test Bank", country_code: "KE"
+  } });
+  const created = await adapter.createCheckout({ ...input, saveCardForRenewal: true, renewalConsentVersion: "barkalmo-ai-recurring-v1" });
+  const verified = await adapter.verifyCheckout({ reference: created.reference, accountId: "acct_1", subscriptionId: "sub_1" });
+  assert.equal(verified.authorization.authorizationCode, "AUTH_test_123");
+  assert.equal(verified.authorization.reusable, true);
+  assert.equal(verified.authorization.channel, "card");
+  assert.equal(verified.customerEmail, "customer@example.com");
+  assert.equal(verified.saveCardForRenewal, true);
+  assert.equal(verified.renewalConsentVersion, "barkalmo-ai-recurring-v1");
 });

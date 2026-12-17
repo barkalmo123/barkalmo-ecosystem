@@ -54,7 +54,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
   }
 
   return Object.freeze({
-    async createCheckout({ accountId, subscriptionId, planId, interval, idempotencyKey }) {
+    async createCheckout({ accountId, subscriptionId, planId, interval, idempotencyKey, saveCardForRenewal = false, renewalConsentVersion = null }) {
       if (![accountId, subscriptionId, planId, idempotencyKey].every(text) ||
           !["month", "year"].includes(interval)) {
         fail("INVALID_SUBSCRIPTION_CHECKOUT", "A valid account, subscription, plan, interval and idempotency key are required.");
@@ -73,7 +73,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
       const candidateReference = "bai-" + randomUUID().replaceAll("-", "");
       const reservation = await checkoutRepository.reserve({
         reference: candidateReference, accountId, subscriptionId, planId, interval,
-        amountMinor: quote.amountMinor, currency: quote.currency
+        amountMinor: quote.amountMinor, currency: quote.currency, customerEmail: customer.email, saveCardForRenewal, renewalConsentVersion
       });
       if (!reservation?.reserved) {
         const prior = reservation?.prior;
@@ -155,7 +155,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
       return Object.freeze({
         verified: true, status: "success", provider: "paystack", reference: safeRef,
         accountId, subscriptionId, planId: checkout.planId, interval: checkout.interval,
-        amountMinor: checkout.amountMinor, currency: checkout.currency, providerTransactionId: data.id == null ? null : String(data.id), paidAt: paidAt.toISOString()
+        amountMinor: checkout.amountMinor, currency: checkout.currency, providerTransactionId: data.id == null ? null : String(data.id), paidAt: paidAt.toISOString(), customerEmail: checkout.customerEmail || null, saveCardForRenewal: checkout.saveCardForRenewal === true, renewalConsentVersion: checkout.renewalConsentVersion || null, authorization: data.authorization && typeof data.authorization === "object" ? Object.freeze({ authorizationCode: data.authorization.authorization_code, reusable: data.authorization.reusable === true, channel: data.authorization.channel || null, signature: data.authorization.signature || null, cardType: data.authorization.card_type || data.authorization.brand || null, last4: data.authorization.last4 || null, expMonth: data.authorization.exp_month || null, expYear: data.authorization.exp_year || null, bank: data.authorization.bank || null, countryCode: data.authorization.country_code || null }) : null
       });
     }
   });

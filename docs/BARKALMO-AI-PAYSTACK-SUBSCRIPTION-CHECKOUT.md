@@ -50,3 +50,19 @@ The webhook inbox is durable and duplicate-safe, but this branch does not yet in
 ## Scheduled lifecycle enforcement worker
 
 A separate, idempotent worker is now available at `src/workers/ai-subscription-lifecycle-worker.js`. Run it as a dedicated background worker process using the same private `BARKALMO_DATABASE_URL` and TLS CA configuration as the API. It polls every 60 seconds by default; `BARKALMO_AI_SUBSCRIPTION_LIFECYCLE_INTERVAL_MS` may be set from 10,000 to 3,600,000 ms. Each tick also retries eligible webhook inbox events and reconciles up to 25 stale subscription checkouts by verifying existing Paystack references only. The worker uses row-level `FOR UPDATE SKIP LOCKED` batching so multiple instances do not process the same subscription simultaneously. It cancels active subscriptions whose period ended with `cancel_at_period_end`, expires other active subscriptions at period end, and suspends past-due/grace subscriptions after `grace_ends_at`. It never charges a payment method, changes plan prices, or performs a refund. Pending plan changes and recurring charge collection remain unimplemented. The worker must be explicitly deployed/enabled as a background process; adding the code does not start it in production.
+
+
+## Opt-in recurring card authorization
+
+Barkalmo AI can capture a reusable Paystack card authorization only when the customer explicitly opts in on the initial subscription-start request:
+
+- `autoRenewConsent: true`
+- `renewalConsentVersion: "barkalmo-ai-recurring-v1"`
+
+The consent applies only to a Paystack card authorization returned by a verified successful transaction with `authorization.reusable === true` and `authorization.channel === "card"`. Mobile money is not reusable and does not enable automatic renewal. The exact original Paystack transaction email is encrypted with the authorization code; both are stored in the dedicated card authorization vault using AES-256-GCM with account/card-bound additional authenticated data. Only a SHA-256 hash of Paystack's card signature is used for deduplication. The authorization code, original email and signature are never returned to the browser.
+
+Configure `BARKALMO_AI_CARD_AUTHORIZATION_KEY` as a base64-encoded 32-byte key and optionally `BARKALMO_AI_CARD_AUTHORIZATION_KEY_VERSION` (default `1`). Without the key, checkout and one-time subscription activation remain available, but reusable card details are not retained and automatic renewal is not enabled.
+
+The authenticated subscription route supports `action: "list_payment_methods"` to return masked saved-card metadata and consent status, and `action: "disable_auto_renew"` with a subscription ID to revoke consent. Cancellation and plan changes also revoke automatic-renewal consent. A new explicit opt-in is required afterward.
+
+**Important:** This stage stores card authorizations and auditable consent only. It does not charge cards automatically. The recurring charge scheduler, idempotent charge ledger, Paystack 2FA challenge handling and verified renewal-period extension must be implemented and reviewed separately before automatic charges can be enabled. The migration is additive and has not been applied.

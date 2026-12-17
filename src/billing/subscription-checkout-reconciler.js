@@ -3,7 +3,7 @@
  * It only verifies existing provider references; it never initializes or charges a transaction.
  */
 export function createSubscriptionCheckoutReconciler({
-  checkoutRepository, checkoutAdapter, subscriptionService,
+  checkoutRepository, checkoutAdapter, subscriptionService, onVerifiedPayment = async () => {},
   clock = () => new Date(), staleAfterMs = 5 * 60 * 1000, batchSize = 25
 } = {}) {
   if (!checkoutRepository || typeof checkoutRepository.listStale !== "function" ||
@@ -50,6 +50,7 @@ export function createSubscriptionCheckoutReconciler({
               paidAt: result.paidAt
             });
             if (!applied) throw Object.assign(new Error("Verified payment could not be applied."), { code: "SUBSCRIPTION_PAYMENT_APPLY_FAILED" });
+            try { await onVerifiedPayment(result); } catch { /* Subscription activation remains authoritative; authorization storage can be retried separately. */ }
             await checkoutRepository.recordVerified({
               reference: result.reference,
               paidAt: result.paidAt,
