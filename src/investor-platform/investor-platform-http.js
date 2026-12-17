@@ -2,7 +2,7 @@ import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
 import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
 import {createInvestorLoanRequest} from "./loan-requests.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
-import {calculateTimeBasedLoanInterest} from "./loan-repayment-controls.js";
+import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
@@ -91,14 +91,13 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    if(held>principal)return reply(503,{error:{code:"INVESTOR_HOLD_RECONCILIATION_REQUIRED",requestId:request.requestId}});
    const now=new Date();
    const loanViews=loans.map(loan=>{
-    const last=new Date(loan.lastInterestAccruedAt||loan.openedAt);
-    const elapsedDays=Math.max(0,Math.floor((now.getTime()-last.getTime())/86400000));
-    const accrued=calculateTimeBasedLoanInterest({outstandingPrincipalMinor:safeMinor(loan.outstandingPrincipalMinor),annualRateBps:safeMinor(loan.annualInterestRateBps),elapsedDays,dayCount:safeMinor(loan.dayCountBasis)||365});
+    const last=loan.lastInterestAccruedAt||loan.openedAt;
+    const accrued=calculateLoanInterestForPeriod({outstandingPrincipalMinor:safeMinor(loan.outstandingPrincipalMinor),annualRateBps:safeMinor(loan.annualInterestRateBps),fromDate:last,toDate:now.toISOString(),dayCount:safeMinor(loan.dayCountBasis)||365});
     return {id:loan.id,currency:loan.currency,originalPrincipalMinor:safeMinor(loan.originalPrincipalMinor),outstandingPrincipalMinor:safeMinor(loan.outstandingPrincipalMinor),outstandingInterestMinor:safeMinor(loan.outstandingInterestMinor),annualInterestRateBps:safeMinor(loan.annualInterestRateBps),dayCountBasis:safeMinor(loan.dayCountBasis)||365,agreementDueAt:loan.agreementDueAt,lastInterestAccruedAt:loan.lastInterestAccruedAt,totalInterestAccruedMinor:safeMinor(loan.totalInterestAccruedMinor),projectedInterestSinceLastAccrualMinor:accrued.interestMinor,projectedInterestThroughNowMinor:safeMinor(loan.outstandingInterestMinor)+accrued.interestMinor,status:loan.status,principalHoldMinor:holds.filter(h=>h.loanId===loan.id).reduce((n,h)=>n+safeMinor(h.heldPrincipalMinor),0),holdUntil:holds.find(h=>h.loanId===loan.id)?.holdUntil||loan.agreementDueAt||null,principalSettlementDue:Boolean(loan.agreementDueAt&&new Date(loan.agreementDueAt)<=now)};
    });
    const schedule=installments.map(item=>({repaymentId:item.id,loanId:item.loanId,dueAt:item.dueAt,amountDueMinor:safeMinor(item.totalDueMinor),principalPaidMinor:item.status==="paid"?safeMinor(item.principalDueMinor):0,interestPaidMinor:item.status==="paid"?safeMinor(item.interestDueMinor):0,status:item.status}));
    const history=repaymentRows.map(item=>({repaymentId:item.id,loanId:item.loanId,dueAt:item.recordedAt,amountDueMinor:safeMinor(item.appliedToPrincipalMinor)+safeMinor(item.appliedToInterestMinor),principalPaidMinor:safeMinor(item.appliedToPrincipalMinor),interestPaidMinor:safeMinor(item.appliedToInterestMinor),status:"paid"}));
-   const summary=buildInvestorAccountProgress({currency:investments[0]?.currency||loans[0]?.currency||"KES",investmentPrincipalMinor:principal,realizedInterestAllocatedMinor:safeMinor(savingsQ.rows[0]?.realized),investmentEvents:investments.map(item=>({eventId:item.id,occurredAt:item.createdAt,amountMinor:safeMinor(item.principalMinor),status:"verified",label:"Verified contribution"})),loans:loanViews,repayments:[...schedule,...history],asOf:now.toISOString()});
+   const summary=buildInvestorAccountProgress({currency:investments[0]?.currency||loans[0]?.currency||"KES",investmentPrincipalMinor:principal,realizedInterestAllocatedMinor:safeMinor(savingsQ.rows[0]?.realized),investmentEvents:investments.map(item=>({eventId:item.id,occurredAt:item.createdAt,amountMinor:safeMinor(item.principalMinor),status:"verified",label:"Verified contribution"})),loans:loanViews,repayments:schedule,asOf:now.toISOString()});
    return reply(200,{data:{...summary,investment:{...summary.investment,activePrincipalHoldsMinor:held,availableForFurtherInvestmentMinor:principal-held,contributions:investments.map(item=>({id:item.id,sourceReference:item.sourceReference,amountMinor:safeMinor(item.principalMinor),currency:item.currency,recordedAt:item.createdAt}))},borrowing:{...summary.borrowing,loans:loanViews},repayment:{...summary.repayment,installments:schedule,history},notice:"Projected loan interest is an estimate only and is not posted to the loan ledger. Principal holds remain reserved until the agreement due date. No funds are moved by this view."}});
   }
   if(route.id==="investor-loan-account"){
