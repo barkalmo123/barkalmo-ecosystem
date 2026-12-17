@@ -48,3 +48,10 @@ test("investor loan routes are central, authenticated and Super Admin scoped",()
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/loan-account"},"GET"),true);
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/admin/investor/loan-policy"},"PUT"),true);
 });
+
+test("investor account progress is an authenticated central API route",()=>{
+ const progress=investorPlatformRoutes.find(x=>x.id==="investor-account-progress");
+ assert.equal(progress.authenticationRequired,true);
+ assert.deepEqual(progress.methods,["GET"]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/account-progress"},"GET"),true);
+});
