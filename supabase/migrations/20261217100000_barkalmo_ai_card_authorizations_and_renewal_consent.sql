@@ -1,7 +1,10 @@
 -- Secure reusable card authorization storage and explicit recurring-renewal consent.
 -- This migration is additive; it does not enable automatic charges or store raw card data.
 alter table ai_billing_private.subscription_checkouts
-  add column if not exists customer_email text;
+  add column if not exists customer_email text,
+  add column if not exists save_card_for_renewal boolean not null default false,
+  add column if not exists renewal_consent_version text,
+  add column if not exists renewal_consent_at timestamptz;
 
 create table if not exists ai_billing_private.card_authorizations (
   authorization_id uuid primary key default gen_random_uuid(),
