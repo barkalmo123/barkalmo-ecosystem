@@ -104,3 +104,31 @@ test("investor notification read action is account-scoped",async()=>{
  assert.equal(h.calls[0].params[0],id);
  assert.equal(h.calls[0].params[1],"acct-1");
 });
+
+
+test("verified repayment posting accrues current simple interest before interest-first allocation",async()=>{
+ const evidence={id,loanId:id,accountId:"acct-1",status:"verified",externalReference:"MPESA-REF-12345",verifiedExternalReference:"MPESA-REF-12345",receivedAmountMinor:"500",currency:"KES",overpaymentConsent:false,ledgerPostedAt:null};
+ const now=new Date(),from=new Date(now);from.setUTCDate(from.getUTCDate()-2);
+ const loan={id,accountId:"acct-1",currency:"KES",outstandingPrincipalMinor:"100000",outstandingInterestMinor:"100",annualInterestRateBps:3650,dayCountBasis:365,lastInterestAccruedAt:from.toISOString(),totalInterestAccruedMinor:"100",status:"active"};
+ const calls=[];
+ const client={query:async(sql,params=[])=>{calls.push({sql,params});
+  if(sql==="begin"||sql==="commit"||sql==="rollback")return{rows:[]};
+  if(sql.includes("from investor_platform_private.investor_repayment_evidence where id=$1 for update"))return{rows:[evidence]};
+  if(sql.includes("from investor_platform_private.investor_loans where id=$1 and account_id=$2 for update"))return{rows:[loan]};
+  if(sql.includes("insert into investor_platform_private.investor_loan_repayments"))return{rows:[{id:"repayment-1"}]};
+  return{rows:[]};
+ },release(){}};
+ const pool={query:async()=>({rows:[]}),connect:async()=>client};
+ const dispatch=createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities:["admin:products:manage"],roles:[{key:"super-admin"}]})});
+ const response=await dispatch({id:"investor-admin-repayment-evidence"},req("investor-admin-repayment-evidence","PATCH",{action:"post_ledger",id}));
+ const payload=await response.json();
+ assert.equal(response.status,200);
+ const accrual=Math.round(100000*3650*2/(365*10000));
+ assert.equal(payload.data.appliedToInterestMinor,100+accrual);
+ assert.equal(payload.data.appliedToPrincipalMinor,500-(100+accrual));
+ const update=calls.find(x=>x.sql.includes("update investor_platform_private.investor_loans set outstanding_principal_minor"));
+ assert.ok(update);
+ assert.match(update.sql,/total_interest_accrued_minor=total_interest_accrued_minor\+\$4/);
+ assert.match(update.sql,/last_interest_accrued_at=\$5/);
+ assert.equal(update.params[3],accrual);
+});
