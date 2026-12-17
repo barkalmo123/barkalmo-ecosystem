@@ -15,7 +15,8 @@ test("reconciles stale Paystack checkouts without creating new provider charges"
   const repository = {
     async listStale(input) { calls.push(["list", input]); return rows; },
     async recordVerified(input) { calls.push(["paid", input]); },
-    async markInitializationFailed(input) { calls.push(["retired", input]); }
+    async markInitializationFailed(input) { calls.push(["retired", input]); },
+    async markReconciliationPending(input) { calls.push(["pending", input]); }
   };
   const adapter = {
     async verifyCheckout({ reference }) {
@@ -41,6 +42,7 @@ test("reconciles stale Paystack checkouts without creating new provider charges"
   assert.ok(calls.findIndex(call => call[0] === "applied") < calls.findIndex(call => call[0] === "paid"));
   assert.equal(calls.filter(call => call[0] === "verify").length, 4);
   assert.equal(calls.some(call => call[0] === "charge"), false);
+  assert.ok(calls.some(call => call[0] === "pending" && call[1].reference === rows[2].reference));
   assert.deepEqual(calls[0], ["list", { olderThan: "2026-12-17T11:55:00.000Z", limit: 10 }]);
 });
 
@@ -49,7 +51,8 @@ test("retains checkout when subscription activation fails so reconciliation can 
   const repository = {
     async listStale() { return [rows[0]]; },
     async recordVerified(input) { calls.push(["paid", input]); },
-    async markInitializationFailed(input) { calls.push(["retired", input]); }
+    async markInitializationFailed(input) { calls.push(["retired", input]); },
+    async markReconciliationPending(input) { calls.push(["pending", input]); }
   };
   const reconciler = createSubscriptionCheckoutReconciler({
     checkoutRepository: repository,
@@ -65,7 +68,7 @@ test("retains checkout when subscription activation fails so reconciliation can 
 
 test("validates reconciliation dependencies and batch bounds", () => {
   assert.throws(() => createSubscriptionCheckoutReconciler(), /repository/i);
-  const repository = { listStale() {}, markInitializationFailed() {}, recordVerified() {} };
+  const repository = { listStale() {}, markInitializationFailed() {}, markReconciliationPending() {}, recordVerified() {} };
   const adapter = { verifyCheckout() {} };
   const service = { applyVerifiedPayment() {} };
   assert.throws(() => createSubscriptionCheckoutReconciler({
