@@ -38,10 +38,14 @@ export function allocateRealizedEarnings({realizedNetEarningsMinor,participants}
  const normalized=participants.map((p,i)=>({accountId:typeof p?.accountId==="string"?p.accountId.trim():"",principalMinor:positiveInt(p?.principalMinor,"principalMinor"),days:positiveInt(p?.days,"days"),index:i}));
  if(normalized.some(p=>!p.accountId)||new Set(normalized.map(p=>p.accountId)).size!==normalized.length)throw fail("INVALID_ACCOUNT","Participant account IDs must be non-empty and unique.");
  const totalWeight=normalized.reduce((s,p)=>s+BigInt(p.principalMinor)*BigInt(p.days),0n);
- let allocated=0;
- const allocations=normalized.map((p,i)=>{
-  const amount=i===normalized.length-1?realizedNetEarningsMinor-allocated:Number(BigInt(realizedNetEarningsMinor)*BigInt(p.principalMinor)*BigInt(p.days)/totalWeight);
-  allocated+=amount;return Object.freeze({accountId:p.accountId,amountMinor:amount,classification:"realized_allocation"});
+ const shares=normalized.map(p=>{
+  const numerator=BigInt(realizedNetEarningsMinor)*BigInt(p.principalMinor)*BigInt(p.days);
+  return {accountId:p.accountId,amountMinor:Number(numerator/totalWeight),remainder:numerator%totalWeight,index:p.index};
  });
- return Object.freeze({realizedNetEarningsMinor,allocations:Object.freeze(allocations),totalAllocatedMinor:allocated});
+ let remaining=realizedNetEarningsMinor-shares.reduce((sum,p)=>sum+p.amountMinor,0);
+ const priority=[...shares].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:(a.remainder>b.remainder?-1:1));
+ for(let i=0;i<remaining;i++)priority[i].amountMinor++;
+ const allocations=shares.sort((a,b)=>a.index-b.index).map(p=>Object.freeze({accountId:p.accountId,amountMinor:p.amountMinor,classification:"realized_allocation"}));
+ const totalAllocatedMinor=allocations.reduce((sum,p)=>sum+p.amountMinor,0);
+ return Object.freeze({realizedNetEarningsMinor,allocations:Object.freeze(allocations),totalAllocatedMinor});
 }
