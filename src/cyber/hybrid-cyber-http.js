@@ -61,7 +61,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,resolveCentralPays
    }
    if(route.id==="hybrid-cyber-payment-initialize"&&req.method==="POST"){
     const b=bodyOf(req.body);if(!b||!UUID.test(b.requestId)||(!actor&&!text(b.guestTrackingToken)))return fail(400,"PAYMENT_REQUEST_REQUIRED","Provide the request and its private guest tracking token where applicable.");
-    const phone=String(b.phone||"").replace(/[\\s()-]/g,"");const normalizedPhone=/^0[17]\\d{8}$/.test(phone)?"+254"+phone.slice(1):/^254[17]\\d{8}$/.test(phone)?"+"+phone:/^\\+254[17]\\d{8}$/.test(phone)?phone:null;
+    const phone=String(b.phone||"").replace(/[\s()-]/g,"");const normalizedPhone=/^0[17]\d{8}$/.test(phone)?"+254"+phone.slice(1):/^254[17]\d{8}$/.test(phone)?"+"+phone:/^\\+254[17]\d{8}$/.test(phone)?phone:null;
     if(!normalizedPhone)return fail(400,"MPESA_PHONE_INVALID","Enter a valid Kenyan Safaricom number, for example 0712345678.");
     const owned=await pool.query("select r.id,r.reference,r.customer_account_id,r.guest_email,r.guest_token_hash,r.payment_status,r.payment_amount,r.payment_currency,o.fulfilment_type,o.name as option_name from cyber_private.service_requests r join cyber_private.service_options o on o.id=r.service_option_id where r.id=$1",[b.requestId]);
     if(!owned.rowCount)return fail(404,"REQUEST_NOT_FOUND","Cyber service request not found.");
