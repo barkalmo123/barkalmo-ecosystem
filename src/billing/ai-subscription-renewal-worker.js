@@ -82,7 +82,8 @@ export function createAiSubscriptionRenewalWorker({
      const envelope=await renewalRepository.getAuthorization({accountId:attempt.accountId,authorizationId:attempt.authorizationId});
      if(!envelope)throw Object.assign(new Error("Reusable card authorization is unavailable."),{code:"CARD_AUTHORIZATION_UNAVAILABLE"});
      const secret=authorizationVault.open({accountId:attempt.accountId,authorizationId:attempt.authorizationId,...envelope});
-     await renewalRepository.markChargeInitiated({attemptId:attempt.attemptId});
+     const initiated=await renewalRepository.markChargeInitiated({attemptId:attempt.attemptId});
+     if(!initiated){pending++;continue;}
      const charge=await recurringAdapter.charge({
       reference:attempt.reference,authorizationCode:secret.authorizationCode,email:secret.email,
       amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,
