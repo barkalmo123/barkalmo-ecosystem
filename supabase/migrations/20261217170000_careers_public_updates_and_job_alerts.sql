@@ -29,7 +29,7 @@ create index if not exists careers_job_alert_subscriptions_active_idx
 alter table careers_private.notification_outbox alter column application_id drop not null;
 alter table careers_private.notification_outbox drop constraint if exists notification_outbox_event_type_check;
 alter table careers_private.notification_outbox add constraint notification_outbox_event_type_check
- check(event_type in ('interview_scheduled','interview_rescheduled','interview_cancelled','assessment_assigned','offer_issued','offer_accepted','offer_declined','application_submitted','application_stage_changed','job_alert'));
+ check(event_type in ('interview_scheduled','interview_rescheduled','interview_cancelled','assessment_assigned','offer_issued','offer_accepted','offer_declined','application_submitted','application_stage_changed','job_alert','candidate_message','recruiter_message'));
 
 alter table careers_private.public_updates enable row level security;
 alter table careers_private.public_updates force row level security;
@@ -44,3 +44,30 @@ create policy careers_job_alert_subscriptions_backend_all on careers_private.job
 
 comment on table careers_private.public_updates is 'Recruitment announcements displayed on the public Barkalmo Careers page.';
 comment on table careers_private.job_alert_subscriptions is 'Opt-in public Careers vacancy alerts. Unsubscribe tokens are unguessable UUIDs.';
+
+create table if not exists careers_private.messages (
+ id uuid primary key default gen_random_uuid(),
+ thread_id uuid not null default gen_random_uuid(),
+ candidate_account_id text not null,
+ sender_account_id text not null,
+ sender_role text not null check(sender_role in ('candidate','recruiter')),
+ application_id uuid references careers_private.applications(id) on delete set null,
+ subject text not null check(length(trim(subject)) between 3 and 160),
+ body text not null check(length(trim(body)) between 3 and 5000),
+ read_at timestamptz,
+ created_at timestamptz not null default now()
+);
+create index if not exists careers_messages_candidate_created_idx
+ on careers_private.messages(candidate_account_id,created_at desc);
+create index if not exists careers_messages_thread_created_idx
+ on careers_private.messages(thread_id,created_at asc);
+create index if not exists careers_messages_unread_idx
+ on careers_private.messages(sender_role,read_at,created_at desc);
+
+alter table careers_private.messages enable row level security;
+alter table careers_private.messages force row level security;
+revoke all on careers_private.messages from public,anon,authenticated;
+grant select,insert,update,delete on careers_private.messages to barkalmo_backend;
+create policy careers_messages_backend_all on careers_private.messages
+ for all to barkalmo_backend using(true) with check(true);
+comment on table careers_private.messages is 'Central candidate and recruitment-team message threads for Barkalmo Careers.';
