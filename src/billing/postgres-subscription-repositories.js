@@ -84,7 +84,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    } finally {client.release();}
   },
   async markInitializationFailed({reference}) {
-   await pool.query("update ai_billing_private.subscription_checkouts set status='failed',updated_at=now() where provider_reference=$1 and status='initializing'",[required(reference,"reference")]);
+   await pool.query("update ai_billing_private.subscription_checkouts set status='failed',updated_at=now() where provider_reference=$1 and status in ('initializing','initialized')",[required(reference,"reference")]);
   },
   async recordInitialized(data) {
    const q=await pool.query(`update ai_billing_private.subscription_checkouts set authorization_url=$2,access_code=$3,status='initialized',updated_at=now()
