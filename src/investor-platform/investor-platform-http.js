@@ -82,6 +82,92 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
 
+
+  if(route.id==="investor-admin-earnings"){
+   const access=await resolveAccess({accountId:actor});
+   if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const [policy,batches]=await Promise.all([
+     pool.query("select policy_key as \"policyKey\",currency,distribution_share_bps as \"distributionShareBps\",minimum_distribution_minor::text as \"minimumDistributionMinor\",status,version,updated_at as \"updatedAt\" from investor_platform_private.investor_earnings_policies where policy_key='default'"),
+     pool.query("select id,batch_key as \"batchKey\",currency,period_start as \"periodStart\",period_end as \"periodEnd\",gross_realized_interest_minor::text as \"grossRealizedInterestMinor\",distribution_share_bps as \"distributionShareBps\",distributable_minor::text as \"distributableMinor\",policy_version as \"policyVersion\",status,created_by_account_id as \"createdByAccountId\",approved_by_account_id as \"approvedByAccountId\",created_at as \"createdAt\",approved_at as \"approvedAt\",posted_at as \"postedAt\" from investor_platform_private.investor_earnings_batches order by created_at desc limit 100")
+    ]);
+    return reply(200,{data:{policy:policy.rows[0]||null,batches:batches.rows||[],notice:"Only verified borrower repayments already posted to the loan ledger are eligible. Projections and accrued-but-unpaid interest are excluded. Allocations are internal ledger credits, not cash payouts."}});
+   }
+   if(request.method==="PUT"){
+    const b=await body(request.body);
+    const currency=str(b.currency||"KES").toUpperCase(),share=Number(b.distributionShareBps),minimum=Number(b.minimumDistributionMinor??1),status=b.status;
+    if(!/^[A-Z]{3}$/.test(currency)||!Number.isInteger(share)||share<0||share>10000||!Number.isSafeInteger(minimum)||minimum<1||!["inactive","active","suspended"].includes(status))return reply(400,{error:{code:"INVALID_EARNINGS_POLICY",requestId:request.requestId}});
+    const q=await pool.query("insert into investor_platform_private.investor_earnings_policies(policy_key,currency,distribution_share_bps,minimum_distribution_minor,status,version,updated_by_account_id) values('default',$1,$2,$3,$4,1,$5) on conflict(policy_key) do update set currency=excluded.currency,distribution_share_bps=excluded.distribution_share_bps,minimum_distribution_minor=excluded.minimum_distribution_minor,status=excluded.status,version=investor_platform_private.investor_earnings_policies.version+1,updated_by_account_id=excluded.updated_by_account_id,updated_at=now() where investor_platform_private.investor_earnings_policies.version=$6 returning policy_key as \"policyKey\",currency,distribution_share_bps as \"distributionShareBps\",minimum_distribution_minor::text as \"minimumDistributionMinor\",status,version,updated_at as \"updatedAt\"",[currency,share,minimum,status,actor,Number(b.expectedVersion??0)]);
+    if(!q.rowCount)return reply(409,{error:{code:"POLICY_VERSION_CONFLICT",message:"Refresh the policy before saving changes.",requestId:request.requestId}});
+    await audit(actor,"admin.investor_earnings_policy.updated","earnings-batch",null,request.requestId);
+    return reply(200,{data:{policy:q.rows[0],activationDoesNotTriggerDistribution:true}});
+   }
+   if(request.method==="POST"){
+    const b=await body(request.body);
+    if(!str(b.batchKey)||str(b.batchKey).length<8||str(b.batchKey).length>180||!Array.isArray(b.repaymentIds)||!b.repaymentIds.length||b.repaymentIds.length>500||b.repaymentIds.some(id=>!idPattern.test(str(id))))return reply(400,{error:{code:"INVALID_EARNINGS_BATCH",requestId:request.requestId}});
+    const periodStart=new Date(b.periodStart),periodEnd=new Date(b.periodEnd);
+    if(!Number.isFinite(periodStart.getTime())||!Number.isFinite(periodEnd.getTime())||periodEnd<=periodStart)return reply(400,{error:{code:"INVALID_EARNINGS_PERIOD",requestId:request.requestId}});
+    if(typeof pool.connect!=="function")return reply(503,{error:{code:"TRANSACTIONAL_DATABASE_UNAVAILABLE",requestId:request.requestId}});
+    const client=await pool.connect();let created;
+    try{
+     await client.query("begin");
+     const pq=await client.query("select currency,distribution_share_bps as \"distributionShareBps\",minimum_distribution_minor::text as \"minimumDistributionMinor\",status,version from investor_platform_private.investor_earnings_policies where policy_key='default' for update");
+     const policy=pq.rows[0];if(!policy||policy.status!=="active"||Number(policy.distributionShareBps)<=0)throw Object.assign(new Error("Earnings distribution policy is not active with a positive share"),{code:"EARNINGS_POLICY_INACTIVE"});
+     const rq=await client.query("select r.id,r.recorded_at as \"recordedAt\",r.applied_to_interest_minor::text as \"appliedToInterestMinor\",r.currency from investor_platform_private.investor_loan_repayments r join investor_platform_private.investor_repayment_evidence e on e.id=r.source_evidence_id where r.id=any($1::uuid[]) and e.status='verified' and e.ledger_posted_at is not null and r.currency=$2",[b.repaymentIds,policy.currency]);
+     if(rq.rowCount!==b.repaymentIds.length)throw Object.assign(new Error("Every selected source must be a unique, verified repayment already posted to the ledger and match the policy currency"),{code:"INVALID_REALIZED_SOURCES"});
+     const iq=await client.query("select account_id as \"accountId\",principal_minor::text as \"principalMinor\",currency,verification_status as \"verificationStatus\",verified_at as \"verifiedAt\",created_at as \"createdAt\" from investor_platform_private.investor_investments where currency=$1 and verification_status='verified' and coalesce(verified_at,created_at)<$2",[policy.currency,periodEnd.toISOString()]);
+     const allocation=buildRealizedEarningsAllocation({periodStart:periodStart.toISOString(),periodEnd:periodEnd.toISOString(),currency:policy.currency,distributionShareBps:Number(policy.distributionShareBps),repayments:rq.rows.map(r=>({...r,appliedToInterestMinor:Number(r.appliedToInterestMinor)})),investments:iq.rows.map(i=>({...i,principalMinor:Number(i.principalMinor)}))});
+     if(allocation.distributableMinor<Number(policy.minimumDistributionMinor))throw Object.assign(new Error("Calculated distribution is below the policy minimum"),{code:"BELOW_MINIMUM_DISTRIBUTION"});
+     const bq=await client.query("insert into investor_platform_private.investor_earnings_batches(batch_key,currency,period_start,period_end,gross_realized_interest_minor,distribution_share_bps,distributable_minor,policy_version,status,created_by_account_id) values($1,$2,$3,$4,$5,$6,$7,$8,'draft',$9) returning id,batch_key as \"batchKey\",status,gross_realized_interest_minor::text as \"grossRealizedInterestMinor\",distributable_minor::text as \"distributableMinor\"",[str(b.batchKey),allocation.currency,allocation.periodStart,allocation.periodEnd,allocation.grossRealizedInterestMinor,allocation.distributionShareBps,allocation.distributableMinor,policy.version,actor]);
+     const batch=bq.rows[0];
+     for(const id of allocation.sourceRepaymentIds)await client.query("insert into investor_platform_private.investor_earnings_batch_sources(batch_id,repayment_id,realized_interest_minor) select $1,id,applied_to_interest_minor from investor_platform_private.investor_loan_repayments where id=$2",[batch.id,id]);
+     for(const item of allocation.allocations)await client.query("insert into investor_platform_private.investor_earnings_allocations(batch_id,account_id,currency,principal_days,amount_minor) values($1,$2,$3,$4,$5)",[batch.id,item.accountId,allocation.currency,item.principalDays,item.amountMinor]);
+     await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'admin.investor_earnings_batch.created','earnings-batch',$2,$3)",[actor,batch.id,request.requestId||null]);
+     await client.query("commit");created={...batch,currency:allocation.currency,allocationCount:allocation.allocations.length,totalAllocatedMinor:allocation.totalAllocatedMinor,sourceRepaymentCount:allocation.sourceRepaymentIds.length,status:"draft"};
+    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
+    return reply(201,{data:{batch:created,approvalRequired:true,creatorCannotApprove:true,externalMoneyMovement:false}});
+   }
+   if(request.method==="PATCH"){
+    const b=await body(request.body);
+    if(!idPattern.test(str(b.id))||!["submit","approve","reject","post"].includes(b.action))return reply(400,{error:{code:"INVALID_EARNINGS_BATCH_ACTION",requestId:request.requestId}});
+    if(typeof pool.connect!=="function")return reply(503,{error:{code:"TRANSACTIONAL_DATABASE_UNAVAILABLE",requestId:request.requestId}});
+    const client=await pool.connect();let response,notifications=[];
+    try{
+     await client.query("begin");
+     const q=await client.query("select id,batch_key as \"batchKey\",currency,status,created_by_account_id as \"createdByAccountId\",approved_by_account_id as \"approvedByAccountId\",distributable_minor::text as \"distributableMinor\" from investor_platform_private.investor_earnings_batches where id=$1 for update",[b.id]);
+     const batch=q.rows[0];if(!batch)throw Object.assign(new Error("Earnings batch not found"),{code:"EARNINGS_BATCH_NOT_FOUND"});
+     if(b.action==="submit"){
+      if(batch.status!=="draft"||batch.createdByAccountId!==actor)throw Object.assign(new Error("Only the batch creator can submit a draft batch"),{code:"INVALID_EARNINGS_BATCH_STATE"});
+      await client.query("update investor_platform_private.investor_earnings_batches set status='pending_approval' where id=$1",[batch.id]);
+      await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'admin.investor_earnings_batch.submitted','earnings-batch',$2,$3)",[actor,batch.id,request.requestId||null]);
+      response={id:batch.id,status:"pending_approval"};
+     }else if(b.action==="approve"||b.action==="reject"){
+      if(batch.status!=="pending_approval"||batch.createdByAccountId===actor)throw Object.assign(new Error("A different Super Admin must review this submitted batch"),{code:"DUAL_APPROVAL_REQUIRED"});
+      const status=b.action==="approve"?"approved":"rejected";
+      await client.query("update investor_platform_private.investor_earnings_batches set status=$2,approved_by_account_id=$3,approved_at=now() where id=$1",[batch.id,status,actor]);
+      await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,$2,'earnings-batch',$3,$4)",[actor,"admin.investor_earnings_batch."+status,batch.id,request.requestId||null]);
+      response={id:batch.id,status,approvedByAccountId:actor};
+     }else{
+      if(batch.status!=="approved"||batch.approvedByAccountId===actor)throw Object.assign(new Error("Only an approved batch may be posted by an administrator other than the approver"),{code:"EARNINGS_BATCH_NOT_POSTABLE"});
+      const aq=await client.query("select id,account_id as \"accountId\",currency,amount_minor::text as \"amountMinor\" from investor_platform_private.investor_earnings_allocations where batch_id=$1 order by account_id for update",[batch.id]);
+      for(const item of aq.rows){
+       if(Number(item.amountMinor)<=0)continue;
+       const ledger=await client.query("insert into investor_platform_private.investor_savings_ledger(account_id,currency,entry_type,amount_minor,idempotency_key,source_earnings_allocation_id) values($1,$2,'realized_interest',$3,$4,$5) on conflict(idempotency_key) do nothing returning id",[item.accountId,item.currency,item.amountMinor,"earnings:"+batch.id+":"+item.id,item.id]);
+       if(ledger.rowCount!==1)throw Object.assign(new Error("An earnings allocation ledger entry already exists; batch posting halted for review"),{code:"EARNINGS_LEDGER_IDEMPOTENCY_CONFLICT"});
+       await client.query("update investor_platform_private.investor_earnings_allocations set savings_ledger_id=$2 where id=$1",[item.id,ledger.rows[0].id]);
+       notifications.push({accountId:item.accountId,allocationId:item.id,amountMinor:Number(item.amountMinor),currency:item.currency});
+      }
+      await client.query("update investor_platform_private.investor_earnings_batches set status='posted',posted_by_account_id=$2,posted_at=now() where id=$1",[batch.id,actor]);
+      await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'admin.investor_earnings_batch.posted','earnings-batch',$2,$3)",[actor,batch.id,request.requestId||null]);
+      response={id:batch.id,status:"posted",allocationCount:notifications.length,totalPostedMinor:notifications.reduce((s,n)=>s+n.amountMinor,0),externalMoneyMovement:false};
+     }
+     await client.query("commit");
+    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
+    for(const n of notifications)await notify({accountId:n.accountId,productId:"investor-platform",eventType:"investor_realized_interest_credited",eventId:n.allocationId,title:"Realized interest credited",body:"Verified borrower interest has been allocated to your investor savings ledger.",variables:{amountMinor:n.amountMinor,currency:n.currency}});
+    return reply(200,{data:response});
+   }
+  }
+
   if(route.id==="investor-notifications"){
    if(request.method==="GET"){
     const q=await pool.query("select notification_id as id,event_type as \"eventType\",title,body,created_at as \"createdAt\",read_at as \"readAt\" from identity_private.notifications where account_id=$1 and product_id='investor-platform' order by created_at desc limit 50",[actor]);
