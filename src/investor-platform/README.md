@@ -88,3 +88,12 @@ approved and applied before the inbox or outbox is available. SMS, WhatsApp and
 push delivery remain disabled for this Investor Platform path until their
 consent/preferences and channel adapters are configured. No notification worker
 is started until the outbox table exists.
+
+
+## Repayment evidence and reconciliation
+
+- Borrowers can submit a payment reference and traceable evidence pointer; submissions remain pending until a Super Admin independently reconciles the provider/bank transaction.
+- References and idempotency keys are unique; a transaction reference cannot be claimed twice in the same currency.
+- Reconciliation allocation pays accrued interest first, then principal. An amount above total debt is rejected unless the investor explicitly consented to crediting the excess to savings.
+- A verified evidence decision makes a later, separately controlled ledger posting eligible. It does not itself post the repayment ledger, release principal holds, initiate a payment, or move funds.
+- Evidence migration 20261218140000_investor_repayment_evidence.sql is unapplied and must be approved separately after the prior investor and notification migrations.
