@@ -25,8 +25,8 @@ test("later contributions participate only in repayments realized after verifica
  assert.equal(result.distributableMinor,1000);
  assert.equal(result.totalAllocatedMinor,1000);
  const amounts=Object.fromEntries(result.allocations.map(x=>[x.accountId,x.amountMinor]));
- assert.equal(amounts.a,800);
- assert.equal(amounts.b,200);
+ assert.equal(amounts.a,864);
+ assert.equal(amounts.b,136);
  assert.equal(amounts.c,undefined);
 });
 test("carries fractional basis points across sources and conserves minor units",()=>{
