@@ -52,16 +52,16 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
  const checkoutRepository=Object.freeze({
   async getByReference({reference}) {
    const q=await pool.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1",[required(reference,"reference")]);
-   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,customerEmail:r.customer_email,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
+   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,customerEmail:r.customer_email,saveCardForRenewal:r.save_card_for_renewal===true,renewalConsentVersion:r.renewal_consent_version||null,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
   },
   async listStale({olderThan,limit=25}) {
    const q=await pool.query(`select provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,created_at,updated_at
     from ai_billing_private.subscription_checkouts
     where status in ('initializing','initialized') and updated_at <= $1::timestamptz
     order by updated_at asc,provider_reference asc limit $2`,[olderThan,limit]);
-   return q.rows.map(r=>({reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at)}));
+   return q.rows.map(r=>({reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),customerEmail:r.customer_email,saveCardForRenewal:r.save_card_for_renewal===true,renewalConsentVersion:r.renewal_consent_version||null}));
   },
-  async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail}) {
+  async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail,saveCardForRenewal=false,renewalConsentVersion=null}) {
    const client=await pool.connect();
    try {
     await client.query("begin");
@@ -80,9 +80,9 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     }
     await client.query("update ai_billing_private.account_subscriptions set payment_reference=$3,updated_at=now() where account_id=$1::uuid and subscription_id=$2::uuid",[accountId,subscriptionId,reference]);
     await client.query(`insert into ai_billing_private.subscription_checkouts
-     (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,customer_email)
-     values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing',$8)`,
-     [reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail]);
+     (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,customer_email,save_card_for_renewal,renewal_consent_version,renewal_consent_at)
+     values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing',$8,$9,$10,case when $9 then now() else null end)`,
+     [reference,accountId,subscriptionId,planId,interval,amountMinor,currency,customerEmail,saveCardForRenewal,saveCardForRenewal?renewalConsentVersion:null]);
     await client.query("commit");
     return {reserved:true,reference};
    } catch(error) {
