@@ -8,9 +8,10 @@ const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const opportunityFields='o.id,o.issuer_id as "issuerId",i.legal_name as "issuerName",o.title,o.summary,o.opportunity_type as "opportunityType",o.country_code as "countryCode",o.currency,o.risk_level as "riskLevel",o.risk_disclosure as "riskDisclosure",o.eligibility_summary as "eligibilitySummary",o.status,o.published_at as "publishedAt",o.closes_at as "closesAt"';
-export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
+export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotification}={}){
  if(!pool?.query||typeof resolveAccess!=="function")throw new TypeError("Central database and access resolver are required.");
  const audit=async(actor,event,entityType,entityId,requestId)=>pool.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,$2,$3,$4,$5)",[actor,event,entityType,entityId,requestId||null]);
+ const notify=async(payload)=>{if(typeof publishNotification==="function"){try{await publishNotification(payload);}catch{}}};
  return async(route,request)=>{const actor=request.identity?.subject;if(route.id!=="investor-public-opportunities"&&!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
  try{
   if(route.id==="investor-public-opportunities"){
@@ -55,8 +56,8 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    if(b.entityType==="issuer"){if(!["in_review","verified","rejected","suspended"].includes(b.status))return reply(400,{error:{code:"INVALID_ISSUER_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.issuer_organizations set verification_status=$2,updated_at=now() where id=$1 returning id",[b.id,b.status]);}
    else if(b.entityType==="opportunity"){if(!["in_review","approved","published","suspended","closed","rejected"].includes(b.status))return reply(400,{error:{code:"INVALID_OPPORTUNITY_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.opportunities o set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),published_at=case when $2='published' then coalesce(published_at,now()) else published_at end,updated_at=now() where id=$1 and ($2<>'published' or exists(select 1 from investor_platform_private.issuer_organizations i where i.id=o.issuer_id and i.verification_status='verified') and exists(select 1 from investor_platform_private.due_diligence_reviews d where d.opportunity_id=o.id and d.review_status='passed')) returning id",[b.id,b.status,actor]);}
    else if(b.entityType==="application"){if(!["under_review","information_requested","accepted_for_discussion","declined"].includes(b.status))return reply(400,{error:{code:"INVALID_APPLICATION_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.opportunity_applications set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),updated_at=now() where id=$1 returning id",[b.id,b.status,actor]);}
-   else if(b.entityType==="investor-profile"){if(!["verified","rejected"].includes(b.status))return reply(400,{error:{code:"INVALID_INVESTOR_PROFILE_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.investor_profiles set verification_status=$2,verified_at=case when $2='verified' then now() else null end,updated_at=now() where account_id=$1 returning account_id as id",[b.id,b.status]);}
-   else if(b.entityType==="investment"){if(!["verified","rejected"].includes(b.status))return reply(400,{error:{code:"INVALID_INVESTMENT_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.investor_investments set verification_status=$2,verified_by_account_id=$3,verified_at=case when $2='verified' then now() else null end,updated_at=now() where id=$1 returning id",[b.id,b.status,actor]);}
+   else if(b.entityType==="investor-profile"){if(!["verified","rejected"].includes(b.status))return reply(400,{error:{code:"INVALID_INVESTOR_PROFILE_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.investor_profiles set verification_status=$2,verified_at=case when $2='verified' then now() else null end,updated_at=now() where account_id=$1 returning account_id as id",[b.id,b.status]);if(q.rowCount)await notify({accountId:b.id,productId:"investor-platform",eventType:"investor_profile_status",eventId:request.requestId,title:"Investor profile status updated",body:"Your investor profile verification status is now "+b.status.replaceAll("_"," ")+".",variables:{status:b.status}});}
+   else if(b.entityType==="investment"){if(!["verified","rejected"].includes(b.status))return reply(400,{error:{code:"INVALID_INVESTMENT_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.investor_investments set verification_status=$2,verified_by_account_id=$3,verified_at=case when $2='verified' then now() else null end,updated_at=now() where id=$1 returning id,account_id as \"accountId\"",[b.id,b.status,actor]);if(q.rowCount)await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"investment_recorded",eventId:request.requestId,title:"Investment verification updated",body:"Your investment record has been "+b.status+".",variables:{status:b.status,investmentReference:b.id}});}
    else {if(!["pending","in_review","passed","failed","follow_up_required"].includes(b.status)||((b.opportunityId&&!idPattern.test(str(b.opportunityId)))||(b.issuerId&&!idPattern.test(str(b.issuerId))))||(!b.opportunityId&&!b.issuerId)||!obj(b.findings||{}))return reply(400,{error:{code:"INVALID_DUE_DILIGENCE_REVIEW",requestId:request.requestId}});q=await pool.query("insert into investor_platform_private.due_diligence_reviews(issuer_id,opportunity_id,reviewer_account_id,review_status,findings,reviewed_at) values($1,$2,$3,$4,$5::jsonb,case when $4 in ('passed','failed','follow_up_required') then now() else null end) returning id",[b.issuerId||null,b.opportunityId||null,actor,b.status,JSON.stringify(b.findings||{})]);}
    if(!q.rowCount)return reply(409,{error:{code:"REVIEW_PREREQUISITE_FAILED_OR_NOT_FOUND",requestId:request.requestId}});await audit(actor,"admin.review."+b.status,b.entityType,q.rows[0].id||reviewEntityId,request.requestId);return reply(200,{data:{updated:true,id:q.rows[0].id||reviewEntityId,status:b.status}});
   }
@@ -76,6 +77,18 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    return reply(200,{data:{policy:q.rows[0]}});
   }
 
+
+  if(route.id==="investor-notifications"){
+   if(request.method==="GET"){
+    const q=await pool.query("select notification_id as id,event_type as \"eventType\",title,body,created_at as \"createdAt\",read_at as \"readAt\" from identity_private.notifications where account_id=$1 and product_id='investor-platform' order by created_at desc limit 50",[actor]);
+    return reply(200,{data:{notifications:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.notificationId)))return reply(400,{error:{code:"INVALID_NOTIFICATION_ID",requestId:request.requestId}});
+   const q=await pool.query("update identity_private.notifications set read_at=coalesce(read_at,now()) where notification_id=$1 and account_id=$2 and product_id='investor-platform' returning notification_id as id,read_at as \"readAt\"",[b.notificationId,actor]);
+   if(!q.rowCount)return reply(404,{error:{code:"NOTIFICATION_NOT_FOUND",requestId:request.requestId}});
+   return reply(200,{data:{updated:true,notification:q.rows[0]}});
+  }
   if(route.id==="investor-account-progress"){
    const [investmentsQ,loansQ,holdsQ,installmentsQ,repaymentsQ,savingsQ]=await Promise.all([
     pool.query("select id,source_reference as \"sourceReference\",currency,principal_minor as \"principalMinor\",created_at as \"createdAt\" from investor_platform_private.investor_investments where account_id=$1 and verification_status='verified' order by created_at asc",[actor]),
@@ -151,6 +164,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    const q=await pool.query("insert into investor_platform_private.investor_loan_applications(account_id,request_id,requested_amount_minor,currency,purpose,term_days,loan_limit_minor_at_request,policy_version,loan_interest_rate_bps_at_request,loan_interest_day_count_at_request,eligibility_snapshot,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,'pending_review') on conflict(account_id,request_id) do nothing returning id,requested_amount_minor as \"requestedAmountMinor\",currency,purpose,term_days as \"termDays\",status,created_at as \"createdAt\"",[actor,request.requestId,amount,policy.currency,purpose,term,result.loanLimit.effectiveLoanLimitMinor,policy.version,policy.loanAnnualRateBps,policy.loanDayCount,JSON.stringify({loanLimit:result.loanLimit,qualifyingInvestedPrincipalMinor:principal,policyVersion:policy.version,loanAnnualRateBps:policy.loanAnnualRateBps,loanDayCount:policy.loanDayCount})]);
    if(!q.rowCount)return reply(409,{error:{code:"DUPLICATE_LOAN_REQUEST",requestId:request.requestId}});
    await audit(actor,"investor.loan_request.submitted","loan-application",q.rows[0].id,request.requestId);
+   await notify({accountId:actor,productId:"investor-platform",eventType:"loan_application_status",eventId:request.requestId,title:"Loan request received",body:"Your loan request has been received and is pending credit review.",variables:{status:"pending_review",amountMinor:amount,currency:policy.currency}});
    return reply(201,{data:{request:q.rows[0],notice:"Your request is submitted for credit review. This is not a loan approval, offer or disbursement."}});
   }
   if(route.id==="investor-admin-loan-review"){
@@ -161,9 +175,10 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    }
    const b=await body(request.body);
    if(!idPattern.test(str(b.id))||!["in_review","information_requested","accepted_for_credit_review","declined"].includes(b.status))return reply(400,{error:{code:"INVALID_LOAN_REVIEW_ACTION",requestId:request.requestId}});
-   const q=await pool.query("update investor_platform_private.investor_loan_applications set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),updated_at=now() where id=$1 and status in ('pending_review','in_review','information_requested') returning id,status",[b.id,b.status,actor]);
+   const q=await pool.query("update investor_platform_private.investor_loan_applications set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),updated_at=now() where id=$1 and status in ('pending_review','in_review','information_requested') returning id,status,account_id as \"accountId\"",[b.id,b.status,actor]);
    if(!q.rowCount)return reply(409,{error:{code:"LOAN_APPLICATION_NOT_REVIEWABLE",requestId:request.requestId}});
    await audit(actor,"admin.loan_request."+b.status,"loan-application",q.rows[0].id,request.requestId);
+   await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"loan_application_status",eventId:request.requestId,title:"Loan request status updated",body:"Your loan request status is now "+q.rows[0].status.replaceAll("_"," ")+".",variables:{status:q.rows[0].status}});
    return reply(200,{data:{updated:true,id:q.rows[0].id,status:q.rows[0].status,loanApproved:false,fundsDisbursed:false}});
   }
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
