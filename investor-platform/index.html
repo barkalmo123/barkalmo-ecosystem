@@ -37,5 +37,5 @@ async function loadPrivate(){const token=await window.barkalmoAuth?.getAccessTok
 $("#profile-open").addEventListener("click",async()=>{try{await api("/api/investor/profile","PUT",{});message("Investor workspace profile is ready.");await loadPrivate();}catch(e){message(e.message,true);}});
 $("#issuer-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),data=Object.fromEntries(f.entries());try{await api("/api/investor/issuers","POST",data);e.currentTarget.reset();message("Issuer profile submitted for verification.");await loadPrivate();}catch(err){message(err.message,true);}});
 $("#opportunity-form").addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget),data=Object.fromEntries(f.entries());try{await api("/api/investor/issuer-opportunities","POST",data);e.currentTarget.reset();message("Opportunity submitted for review. It is not public until approved.");await loadPrivate();}catch(err){message(err.message,true);}});
-await loadOpportunities();await loadPrivate();window.barkalmoAuth?.onAuthStateChange?.(()=>loadPrivate());
+void (async()=>{await loadOpportunities();await loadPrivate();window.barkalmoAuth?.onAuthStateChange?.(()=>loadPrivate());})();
 </script></body></html>
