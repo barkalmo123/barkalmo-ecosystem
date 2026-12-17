@@ -1,3 +1,6 @@
+import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
+import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
+import {createInvestorLoanRequest} from "./loan-requests.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
@@ -50,6 +53,79 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    else if(b.entityType==="application"){if(!["under_review","information_requested","accepted_for_discussion","declined"].includes(b.status))return reply(400,{error:{code:"INVALID_APPLICATION_STATUS",requestId:request.requestId}});q=await pool.query("update investor_platform_private.opportunity_applications set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),updated_at=now() where id=$1 returning id",[b.id,b.status,actor]);}
    else {if(!["pending","in_review","passed","failed","follow_up_required"].includes(b.status)||((b.opportunityId&&!idPattern.test(str(b.opportunityId)))||(b.issuerId&&!idPattern.test(str(b.issuerId))))||(!b.opportunityId&&!b.issuerId)||!obj(b.findings||{}))return reply(400,{error:{code:"INVALID_DUE_DILIGENCE_REVIEW",requestId:request.requestId}});q=await pool.query("insert into investor_platform_private.due_diligence_reviews(issuer_id,opportunity_id,reviewer_account_id,review_status,findings,reviewed_at) values($1,$2,$3,$4,$5::jsonb,case when $4 in ('passed','failed','follow_up_required') then now() else null end) returning id",[b.issuerId||null,b.opportunityId||null,actor,b.status,JSON.stringify(b.findings||{})]);}
    if(!q.rowCount)return reply(409,{error:{code:"REVIEW_PREREQUISITE_FAILED_OR_NOT_FOUND",requestId:request.requestId}});await audit(actor,"admin.review."+b.status,b.entityType,q.rows[0].id||reviewEntityId,request.requestId);return reply(200,{data:{updated:true,id:q.rows[0].id||reviewEntityId,status:b.status}});
+  }
+
+  if(route.id==="investor-admin-loan-policy"){
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const q=await pool.query("select plan_id as \"planId\",currency,minimum_contribution_minor as \"minimumContributionMinor\",maximum_contribution_minor as \"maximumContributionMinor\",loan_percentage_bps as \"loanToInvestmentBps\",minimum_loan_minor as \"minimumLoanMinor\",maximum_loan_minor as \"maximumLoanMinor\",minimum_qualifying_investment_minor as \"minimumQualifyingInvestmentMinor\",minimum_investor_days as \"minimumInvestorDays\",status,version,updated_at as \"updatedAt\" from investor_platform_private.investor_credit_policies where policy_key='default'");
+    return reply(200,{data:{policy:q.rows[0]||null}});
+   }
+   const b=await body(request.body);
+   let p;
+   try{p=validateInvestorPlanPolicy({planId:str(b.planId)||"investor-credit",currency:str(b.currency||"KES"),minimumContributionMinor:Number(b.minimumContributionMinor??100),maximumContributionMinor:Number(b.maximumContributionMinor??100000000000),loanLimitFormula:{type:"investment_percentage",percentageBps:Number(b.percentageBps),minimumLoanMinor:Number(b.minimumLoanMinor??0),maximumLoanMinor:Number(b.maximumLoanMinor??Number.MAX_SAFE_INTEGER)},minimumQualifyingInvestmentMinor:Number(b.minimumQualifyingInvestmentMinor??100),minimumInvestorDays:Number(b.minimumInvestorDays??0),status:b.status==="active"?"active":"draft",version:Number(b.version??1)});}catch(error){return reply(400,{error:{code:error.code||"INVALID_LOAN_POLICY",message:error.message,requestId:request.requestId}});}
+   const q=await pool.query("insert into investor_platform_private.investor_credit_policies(policy_key,plan_id,currency,minimum_contribution_minor,maximum_contribution_minor,loan_percentage_bps,minimum_loan_minor,maximum_loan_minor,minimum_qualifying_investment_minor,minimum_investor_days,status,version,updated_by_account_id) values('default',$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,$11) on conflict(policy_key) do update set plan_id=excluded.plan_id,currency=excluded.currency,minimum_contribution_minor=excluded.minimum_contribution_minor,maximum_contribution_minor=excluded.maximum_contribution_minor,loan_percentage_bps=excluded.loan_percentage_bps,minimum_loan_minor=excluded.minimum_loan_minor,maximum_loan_minor=excluded.maximum_loan_minor,minimum_qualifying_investment_minor=excluded.minimum_qualifying_investment_minor,minimum_investor_days=excluded.minimum_investor_days,status=excluded.status,version=investor_platform_private.investor_credit_policies.version+1,updated_by_account_id=excluded.updated_by_account_id,updated_at=now() returning plan_id as \"planId\",currency,loan_percentage_bps as \"percentageBps\",minimum_loan_minor as \"minimumLoanMinor\",maximum_loan_minor as \"maximumLoanMinor\",minimum_qualifying_investment_minor as \"minimumQualifyingInvestmentMinor\",minimum_investor_days as \"minimumInvestorDays\",status,version,updated_at as \"updatedAt\"",[p.planId,p.currency,p.minimumContributionMinor,p.maximumContributionMinor,p.loanLimitFormula.percentageBps,p.loanLimitFormula.minimumLoanMinor,p.loanLimitFormula.maximumLoanMinor,p.minimumQualifyingInvestmentMinor,p.minimumInvestorDays,p.status,actor]);
+   await audit(actor,"admin.loan_policy.updated","policy",null,request.requestId);
+   return reply(200,{data:{policy:q.rows[0]}});
+  }
+  if(route.id==="investor-loan-account"){
+   const [profileQ,policyQ]=await Promise.all([
+    pool.query("select account_id as \"accountId\",profile_status as \"profileStatus\",verification_status as \"verificationStatus\",created_at as \"investorSince\" from investor_platform_private.investor_profiles where account_id=$1",[actor]),
+    pool.query("select plan_id as \"planId\",currency,minimum_contribution_minor as \"minimumContributionMinor\",maximum_contribution_minor as \"maximumContributionMinor\",loan_percentage_bps as \"percentageBps\",minimum_loan_minor as \"minimumLoanMinor\",maximum_loan_minor as \"maximumLoanMinor\",minimum_qualifying_investment_minor as \"minimumQualifyingInvestmentMinor\",minimum_investor_days as \"minimumInvestorDays\",status,version from investor_platform_private.investor_credit_policies where policy_key='default'")
+   ]);
+   const profile=profileQ.rows[0]||null,policyRow=policyQ.rows[0]||null;
+   if(!profile)return reply(200,{data:{profile:null,policyConfigured:Boolean(policyRow),qualifyingInvestedPrincipalMinor:0,loanLimitMinor:0,eligibleToRequest:false,blockers:["INVESTOR_PROFILE_REQUIRED"]}});
+   if(!policyRow)return reply(200,{data:{profile,policyConfigured:false,qualifyingInvestedPrincipalMinor:0,loanLimitMinor:0,eligibleToRequest:false,blockers:["LOAN_POLICY_NOT_CONFIGURED"]}});
+   const principalQ=await pool.query("select coalesce(sum(principal_minor),0)::text as principal from investor_platform_private.investor_investments where account_id=$1 and currency=$2 and verification_status='verified'",[actor,policyRow.currency]);
+   const principal=Number(principalQ.rows[0]?.principal||0);
+   if(!Number.isSafeInteger(principal))return reply(503,{error:{code:"INVESTMENT_BALANCE_OUT_OF_RANGE",requestId:request.requestId}});
+   const policy={...policyRow,loanToInvestmentBps:Number(policyRow.percentageBps),minimumContributionMinor:Number(policyRow.minimumContributionMinor),maximumContributionMinor:Number(policyRow.maximumContributionMinor),minimumQualifyingInvestmentMinor:Number(policyRow.minimumQualifyingInvestmentMinor),minimumInvestorDays:Number(policyRow.minimumInvestorDays),loanLimitFormula:{type:"investment_percentage",percentageBps:Number(policyRow.percentageBps),minimumLoanMinor:Number(policyRow.minimumLoanMinor),maximumLoanMinor:Number(policyRow.maximumLoanMinor)}};
+   const loanLimit=calculateInvestorLoanLimit({qualifyingInvestedPrincipalMinor:principal,loanLimitFormula:policy.loanLimitFormula});
+   const blockers=[];
+   if(policy.status!=="active")blockers.push("PLAN_NOT_ACTIVE");
+   if(profile.verificationStatus!=="verified")blockers.push("INVESTOR_NOT_VERIFIED");
+   if(principal<policy.minimumQualifyingInvestmentMinor)blockers.push("MINIMUM_INVESTMENT_NOT_MET");
+   const tenureDays=Math.max(0,Math.floor((Date.now()-new Date(profile.investorSince).getTime())/86400000));
+   if(tenureDays<policy.minimumInvestorDays)blockers.push("MINIMUM_INVESTOR_TENURE_NOT_MET");
+   if(loanLimit.effectiveLoanLimitMinor<=0)blockers.push("NO_AVAILABLE_LOAN_LIMIT");
+   return reply(200,{data:{profile,policyConfigured:true,policy:{planId:policy.planId,currency:policy.currency,version:policy.version,percentageBps:policy.loanLimitFormula.percentageBps},qualifyingInvestedPrincipalMinor:principal,loanLimitMinor:loanLimit.effectiveLoanLimitMinor,formula:loanLimit,investorTenureDays:tenureDays,eligibleToRequest:blockers.length===0,blockers}});
+  }
+  if(route.id==="investor-loan-requests"){
+   if(request.method==="GET"){
+    const q=await pool.query("select id,requested_amount_minor as \"requestedAmountMinor\",currency,purpose,term_days as \"termDays\",loan_limit_minor_at_request as \"loanLimitMinor\",status,created_at as \"createdAt\",updated_at as \"updatedAt\" from investor_platform_private.investor_loan_applications where account_id=$1 order by created_at desc limit 100",[actor]);
+    return reply(200,{data:{requests:q.rows||[]}});
+   }
+   const b=await body(request.body),amount=Number(b.requestedAmountMinor),term=Number(b.termDays),purpose=str(b.purpose);
+   if(!Number.isSafeInteger(amount)||amount<1||!Number.isSafeInteger(term)||term<1||term>3650||purpose.length<10||purpose.length>2000)return reply(400,{error:{code:"INVALID_LOAN_REQUEST",message:"Enter a valid amount, a term between 1 and 3,650 days, and a purpose of at least 10 characters.",requestId:request.requestId}});
+   const [profileQ,policyQ]=await Promise.all([
+    pool.query("select account_id as \"accountId\",profile_status as \"profileStatus\",verification_status as \"verificationStatus\",created_at as \"investorSince\" from investor_platform_private.investor_profiles where account_id=$1",[actor]),
+    pool.query("select plan_id as \"planId\",currency,minimum_contribution_minor as \"minimumContributionMinor\",maximum_contribution_minor as \"maximumContributionMinor\",loan_percentage_bps as \"percentageBps\",minimum_loan_minor as \"minimumLoanMinor\",maximum_loan_minor as \"maximumLoanMinor\",minimum_qualifying_investment_minor as \"minimumQualifyingInvestmentMinor\",minimum_investor_days as \"minimumInvestorDays\",status,version from investor_platform_private.investor_credit_policies where policy_key='default'")
+   ]);
+   const profile=profileQ.rows[0],row=policyQ.rows[0];
+   if(!profile||!row)return reply(409,{error:{code:"INVESTOR_PROFILE_OR_LOAN_POLICY_REQUIRED",requestId:request.requestId}});
+   const principalQ=await pool.query("select coalesce(sum(principal_minor),0)::text as principal from investor_platform_private.investor_investments where account_id=$1 and currency=$2 and verification_status='verified'",[actor,row.currency]);
+   const principal=Number(principalQ.rows[0]?.principal||0);
+   if(!Number.isSafeInteger(principal))return reply(503,{error:{code:"INVESTMENT_BALANCE_OUT_OF_RANGE",requestId:request.requestId}});
+   const policy={planId:row.planId,currency:row.currency,minimumContributionMinor:Number(row.minimumContributionMinor),maximumContributionMinor:Number(row.maximumContributionMinor),loanToInvestmentBps:Number(row.percentageBps),loanLimitFormula:{type:"investment_percentage",percentageBps:Number(row.percentageBps),minimumLoanMinor:Number(row.minimumLoanMinor),maximumLoanMinor:Number(row.maximumLoanMinor)},minimumQualifyingInvestmentMinor:Number(row.minimumQualifyingInvestmentMinor),minimumInvestorDays:Number(row.minimumInvestorDays),status:row.status,version:row.version};
+   const result=createInvestorLoanRequest({accountId:actor,requestId:request.requestId,requestedLoanMinor:amount,purpose,termDays:term,qualifyingInvestedPrincipalMinor:principal,investorStatus:profile.verificationStatus,investmentStatus:principal>0?"active":"unverified",investmentVerified:principal>0,investorSince:profile.investorSince,policy,requestedAt:new Date().toISOString()});
+   if(!result.accepted)return reply(409,{error:{code:"LOAN_REQUEST_NOT_ELIGIBLE",blockers:result.blockers,loanLimitMinor:result.loanLimit?.effectiveLoanLimitMinor??0,requestId:request.requestId}});
+   const q=await pool.query("insert into investor_platform_private.investor_loan_applications(account_id,request_id,requested_amount_minor,currency,purpose,term_days,loan_limit_minor_at_request,policy_version,eligibility_snapshot,status) values($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'pending_review') on conflict(account_id,request_id) do nothing returning id,requested_amount_minor as \"requestedAmountMinor\",currency,purpose,term_days as \"termDays\",status,created_at as \"createdAt\"",[actor,request.requestId,amount,policy.currency,purpose,term,result.loanLimit.effectiveLoanLimitMinor,policy.version,JSON.stringify({loanLimit:result.loanLimit,qualifyingInvestedPrincipalMinor:principal,policyVersion:policy.version})]);
+   if(!q.rowCount)return reply(409,{error:{code:"DUPLICATE_LOAN_REQUEST",requestId:request.requestId}});
+   await audit(actor,"investor.loan_request.submitted","loan-application",q.rows[0].id,request.requestId);
+   return reply(201,{data:{request:q.rows[0],notice:"Your request is submitted for credit review. This is not a loan approval, offer or disbursement."}});
+  }
+  if(route.id==="investor-admin-loan-review"){
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const q=await pool.query("select l.id,l.account_id as \"accountId\",l.requested_amount_minor as \"requestedAmountMinor\",l.currency,l.purpose,l.term_days as \"termDays\",l.loan_limit_minor_at_request as \"loanLimitMinor\",l.status,l.created_at as \"createdAt\" from investor_platform_private.investor_loan_applications l order by l.created_at desc limit 200");
+    return reply(200,{data:{loanRequests:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.id))||!["in_review","information_requested","accepted_for_credit_review","declined"].includes(b.status))return reply(400,{error:{code:"INVALID_LOAN_REVIEW_ACTION",requestId:request.requestId}});
+   const q=await pool.query("update investor_platform_private.investor_loan_applications set status=$2,reviewed_by_account_id=$3,reviewed_at=now(),updated_at=now() where id=$1 and status in ('pending_review','in_review','information_requested') returning id,status",[b.id,b.status,actor]);
+   if(!q.rowCount)return reply(409,{error:{code:"LOAN_APPLICATION_NOT_REVIEWABLE",requestId:request.requestId}});
+   await audit(actor,"admin.loan_request."+b.status,"loan-application",q.rows[0].id,request.requestId);
+   return reply(200,{data:{updated:true,id:q.rows[0].id,status:q.rows[0].status,loanApproved:false,fundsDisbursed:false}});
   }
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
  }catch(error){const code=error?.code==="23505"?"DUPLICATE_RECORD":"INVESTOR_PLATFORM_UNAVAILABLE";return reply(error?.code==="23505"?409:500,{error:{code,requestId:request.requestId}});}
