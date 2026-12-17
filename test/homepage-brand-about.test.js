@@ -44,4 +44,5 @@ test("All Modules menu opens unified workspace directories and preview links rea
  assert.match(homepage,/barkalmo-ecosystem-preview\.onrender\.com/);
  assert.match(homepage,/BARKALMO_API_BASE\+path/);
 });
-\ntest("About Barkalmo route and Careers candidate workspace are first-class ecosystem pages",()=>{const about=readFileSync(new URL("../about-us/index.html",import.meta.url),"utf8");const careers=readFileSync(new URL("../careers/index.html",import.meta.url),"utf8");const vite=readFileSync(new URL("../vite.config.js",import.meta.url),"utf8");assert.match(about,/id="team"/);assert.match(about,/id="location"/);assert.match(careers,/candidate-workspace\.html/);assert.match(vite,/about-us\/index\.html/);assert.match(vite,/candidate-workspace\.html/);});\n
+
+test("About Barkalmo route and Careers candidate workspace are first-class ecosystem pages",()=>{const about=readFileSync(new URL("../about-us/index.html",import.meta.url),"utf8");const careers=readFileSync(new URL("../careers/index.html",import.meta.url),"utf8");const vite=readFileSync(new URL("../vite.config.js",import.meta.url),"utf8");assert.match(about,/id="team"/);assert.match(about,/id="location"/);assert.match(careers,/candidate-workspace\.html/);assert.match(vite,/about-us\/index\.html/);assert.match(vite,/candidate-workspace\.html/);});
