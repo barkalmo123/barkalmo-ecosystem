@@ -1,14 +1,44 @@
 (() => {
   const button = document.getElementById("barkalmo-sso");
   const message = document.getElementById("amsg");
-  const accountCentre = document.querySelector('meta[name="barkalmo-account-centre"]')?.content || "/digital/account.html";
+  const accountCentre = document.querySelector('meta[name="barkalmo-account-centre"]')?.content || "/account.html";
+  const sessionKey = "barkalmo-auth-session";
+
+  function storedSession() {
+    try {
+      const value = JSON.parse(sessionStorage.getItem(sessionKey) || "null");
+      return value?.currentSession || value?.session || value?.data?.session || value;
+    } catch {
+      return null;
+    }
+  }
+
+  // The Account Centre and Community Hub share the same origin. Restore the
+  // verified Supabase session created by Account Centre so the Community UI
+  // and its central API adapter use the same access token.
+  if (!window.barkalmoAuth) {
+    window.barkalmoAuth = Object.freeze({
+      isConfigured: true,
+      async getAccessToken() {
+        const session = storedSession();
+        return typeof session?.access_token === "string" ? session.access_token : null;
+      },
+      async signOut() {
+        try { sessionStorage.removeItem(sessionKey); } catch {}
+        return { error: null };
+      }
+    });
+  }
+
   const show = (value, ok = false) => {
     if (!message) return;
     message.textContent = value;
     message.classList.toggle("ok", ok);
   };
+
   async function request(path, token, options = {}) {
-    const response = await fetch(new URL(path, window.barkalmoApiBase || location.origin).href, {
+    const apiBase = window.barkalmoApiBase || location.origin;
+    const response = await fetch(new URL(path, apiBase).href, {
       ...options,
       headers: {
         authorization: "Bearer " + token,
@@ -27,6 +57,7 @@
     }
     return payload?.data ?? payload;
   }
+
   async function finish() {
     const auth = window.barkalmoAuth;
     if (!auth?.isConfigured || typeof auth.getAccessToken !== "function") {
@@ -34,7 +65,10 @@
       return;
     }
     const token = await auth.getAccessToken();
-    if (!token) return;
+    if (!token) {
+      show("Please sign in through the Barkalmo Account Centre, then return to Community.");
+      return;
+    }
     show("Verifying your central Barkalmo account…");
     try {
       let profile;
@@ -67,10 +101,13 @@
       show(error.message || "Community sign-in failed. Please try again.");
     }
   }
+
   button?.addEventListener("click", () => {
     const url = new URL(accountCentre, location.href);
     url.searchParams.set("returnTo", location.pathname + location.search + location.hash);
     location.assign(url.href);
   });
-  window.addEventListener("load", () => { void finish(); }, { once: true });
+
+  if (document.readyState === "complete") void finish();
+  else window.addEventListener("load", () => { void finish(); }, { once: true });
 })();
