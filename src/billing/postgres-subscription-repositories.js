@@ -185,11 +185,14 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    const client=await pool.connect();
    try {
     await client.query("begin");
-    const attempt=await client.query("select account_id,authorization_id from ai_billing_private.subscription_renewal_attempts where attempt_id=$1::uuid and status='processing' for update",[attemptId]);
+    const attempt=await client.query("select account_id,authorization_id from ai_billing_private.subscription_renewal_attempts where attempt_id=$1::uuid and status='processing'",[attemptId]);
     if(!attempt.rowCount){await client.query("commit");return false;}
     const owner=attempt.rows[0];
+    // Lock order matches card removal: authorization first, then renewal attempt.
     const auth=await client.query("select authorization_id from ai_billing_private.card_authorizations a where a.account_id=$1::uuid and a.authorization_id=$2::uuid and a.status='active' and a.reusable=true and exists(select 1 from ai_billing_private.recurring_renewal_consents c where c.account_id=a.account_id and c.authorization_id=a.authorization_id and c.status='active') for update",[owner.account_id,owner.authorization_id]);
     if(!auth.rowCount){await client.query("commit");return false;}
+    const lockedAttempt=await client.query("select attempt_id from ai_billing_private.subscription_renewal_attempts where attempt_id=$1::uuid and status='processing' for update",[attemptId]);
+    if(!lockedAttempt.rowCount){await client.query("commit");return false;}
     const updated=await client.query("update ai_billing_private.subscription_renewal_attempts r set submitted_at=coalesce(r.submitted_at,now()),updated_at=now() where r.attempt_id=$1::uuid and r.status='processing' and not exists (select 1 from ai_billing_private.subscription_renewal_attempts paid where paid.subscription_id=r.subscription_id and paid.period_end=r.period_end and paid.status='succeeded' and paid.attempt_id<>r.attempt_id) returning r.attempt_id",[attemptId]);
     await client.query("commit");return updated.rowCount===1;
    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
