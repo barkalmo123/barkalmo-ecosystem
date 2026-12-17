@@ -116,9 +116,18 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
    return {profile:saved.rows[0].profile,version:saved.rows[0].version,updatedAt:saved.rows[0].updated_at,confirmedSections:keys};
   }catch(error){if(began)await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
  }
+ async function createReadUrl({ownerId,fileId}={}){
+  await requireInfrastructure();
+  if(!text(fileId))fail(400,"INVALID_CV_FILE","A CV file ID is required.");
+  const q=await pool.query("select id,object_path,original_filename,mime_type,size_bytes,status from careers_private.candidate_cv_files where id=$1 and owner_account_id=$2",[fileId,ownerId]);
+  if(!q.rowCount)fail(404,"CV_FILE_NOT_FOUND","The CV file was not found for this account.");
+  const f=q.rows[0];if(f.status!=="scanned_clean")fail(409,"CV_FILE_NOT_READY","Only a CV that passed malware scanning can be opened.");
+  const signed=await storage.createReadUrl({objectKey:f.object_path,fileName:cleanName(f.original_filename),contentType:f.mime_type,expiresInSeconds:120});
+  return {url:signed.url,filename:f.original_filename,expiresAt:signed.expiresAt};
+ }
  async function list({ownerId}={}){
   const q=await pool.query(`select id,original_filename as "filename",mime_type as "contentType",size_bytes as "sizeBytes",status,scanned_at as "scannedAt",created_at as "createdAt" from careers_private.candidate_cv_files where owner_account_id=$1 order by created_at desc limit 10`,[ownerId]);
   return q.rows;
  }
- return Object.freeze({configured,createUpload,finalize,extract,confirm,list});
+ return Object.freeze({configured,createUpload,finalize,extract,confirm,list,createReadUrl});
 }

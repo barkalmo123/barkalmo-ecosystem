@@ -3,7 +3,7 @@ const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-cont
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:JSON_HEADERS});
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim().length>0;
-const PROFILE_KEYS=new Set(["personal","education","professional","experience","skills","certifications","languages","portfolio","hobbies"]);
+const PROFILE_KEYS=new Set(["personal","education","professional","experience","skills","certifications","languages","portfolio","referees","recommendations","hobbies"]);
 const safeProfile=profile=>{const out={};for(const k of PROFILE_KEYS)if(profile?.[k]!==undefined)out[k]=profile[k];return out;};
 const readiness=profile=>{const p=profile||{},personal=p.personal||{},hasSkills=Array.isArray(p.skills)?p.skills.some(str):str(p.skills);return {readyForApplications:!!(str(personal.fullName||personal.name)&&str(personal.email)&&str(p.education)&&str(p.professional?.summary||p.professional)&&str(p.experience)&&hasSkills),missingRequired:[...(!str(personal.fullName||personal.name)?["Full name"]:[]),...(!str(personal.email)?["Email"]:[]),...(!str(p.education)?["Education"]:[]),...(!str(p.professional?.summary||p.professional)?["Professional summary"]:[]),...(!str(p.experience)?["Experience"]:[]),...(!hasSkills?["Skills"]:[])]};};
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
@@ -13,8 +13,8 @@ async function queueCareersNotification(client,{applicationId,eventKey,eventType
   left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id
   where a.id=$1::uuid and u.status='active' and u.verified_at is not null limit 1`,[applicationId]);
  const email=recipient.rows?.[0]?.email;if(!str(email))return false;
- await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body)
-  values($1,$2::uuid,$3,$4,$5,$6,$7) on conflict(event_key) do nothing`,
+ await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
+  values($1,$2::uuid,$3,$4,$5,$6,$7,'/digital/careers/') on conflict(event_key) do nothing`,
  [eventKey,applicationId,eventType,email,recipient.rows[0].display_name||null,subject,textBody.slice(0,5000)]);
  return true;
 }
@@ -27,7 +27,7 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
    and a.status='active' and a.verified_at is not null and a.email is not null`);
  for(const recipient of recipients.rows||[]){
   await client.query(`insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,recipient_name,subject,text_body,workspace_path)
-   values($1,$2::uuid,$3,$4,$5,$6,$7,'/careers/recruiter/') on conflict(event_key) do nothing`,
+   values($1,$2::uuid,$3,$4,$5,$6,$7,'/digital/careers/') on conflict(event_key) do nothing`,
   [eventKey+":recruiter:"+recipient.account_id,applicationId,eventType,recipient.email,recipient.display_name||null,subject,textBody.slice(0,5000)]);
  }
  return (recipients.rows||[]).length>0;
@@ -35,6 +35,27 @@ async function queueRecruiterNotification(client,{applicationId,eventKey,eventTy
 export function createCentralCareersDispatcher({pool,cvService=null}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function")throw new TypeError("Central Careers requires a transaction-capable Ecosystem database pool.");
  return async function dispatch(route,req){
+  if(route?.id==="careers-public-updates"&&req.method==="GET"&&req.pathname==="/api/public/careers/updates"){
+   try{const q=await pool.query("select id,title,body,created_at from careers_private.public_updates where published=true order by created_at desc limit 20");return reply(200,{data:q.rows});}
+   catch{return fail(503,"CAREERS_UNAVAILABLE","Recruitment updates are temporarily unavailable.");}
+  }
+  if(route?.id==="careers-public-alerts"){
+   if(req.method==="GET"&&req.pathname==="/api/public/careers/alerts/unsubscribe"){
+    const token=new URLSearchParams(req.search||"").get("token");
+    if(!/^[0-9a-f-]{36}$/i.test(token||""))return fail(400,"INVALID_UNSUBSCRIBE_TOKEN","The unsubscribe link is invalid.");
+    try{await pool.query("update careers_private.job_alert_subscriptions set active=false,updated_at=now() where unsubscribe_token=$1::uuid",[token]);return reply(200,{data:{unsubscribed:true}});}
+    catch{return fail(503,"CAREERS_UNAVAILABLE","The job-alert preference could not be updated.");}
+   }
+   if(req.method==="POST"&&req.pathname==="/api/public/careers/alerts"){
+    let body={};try{body=req.body?.length?JSON.parse(new TextDecoder().decode(req.body)):{};}catch{return fail(400,"INVALID_BODY","A valid JSON object is required.");}
+    if(!obj(body))return fail(400,"INVALID_BODY","A JSON object is required.");
+    const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
+    const department=typeof body.department==="string"&&body.department.trim()?body.department.trim().slice(0,120):null;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>320)return fail(400,"INVALID_EMAIL","Enter a valid email address.");
+    try{await pool.query("insert into careers_private.job_alert_subscriptions(email,department) values($1,$2) on conflict do update set department=excluded.department,active=true,updated_at=now()",[email,department]);return reply(201,{data:{subscribed:true}});}
+    catch{return fail(503,"CAREERS_UNAVAILABLE","Job alerts are temporarily unavailable.");}
+   }
+  }
   if((route?.id==="careers-public-vacancies"&&req.method==="GET"&&req.pathname==="/api/public/careers/vacancies")||
      (route?.id==="careers-public-jobs-compat"&&req.method==="GET"&&(/^\/api\/jobs$/.test(req.pathname)||/^\/api\/jobs\/[0-9a-f-]{36}$/.test(req.pathname)))){
    try{
@@ -53,9 +74,83 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(adminId||""))return fail(401,"AUTH_REQUIRED","Verified recruiter identity is required.");
    let adminBody={};if(req.body?.length){try{adminBody=JSON.parse(new TextDecoder().decode(req.body));}catch{return fail(400,"INVALID_BODY","A valid JSON object is required.");}if(!obj(adminBody))return fail(400,"INVALID_BODY","A JSON object is required.");}
    try{
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/messages"){
+     const q=await pool.query("select m.id,m.thread_id as \"threadId\",m.application_id as \"applicationId\",m.candidate_account_id as \"candidateAccountId\",u.email as \"candidateEmail\",m.sender_role as \"senderRole\",m.subject,m.body,m.read_at as \"readAt\",m.created_at as \"createdAt\" from careers_private.messages m join identity_private.accounts u on u.id=m.candidate_account_id order by m.created_at desc limit 300");
+     return reply(200,{data:q.rows});
+    }
+    const adminVotes=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/votes$/i.exec(req.pathname);
+    if(req.method==="GET"&&adminVotes){
+     const q=await pool.query("select v.vote,v.note,v.created_at as \"createdAt\",v.updated_at as \"updatedAt\",a.email as \"reviewerEmail\" from careers_private.application_review_votes v left join identity_private.accounts a on a.id=v.reviewer_account_id where v.application_id=$1 order by v.updated_at desc",[adminVotes[1]]);
+     return reply(200,{data:q.rows});
+    }
+    const adminVote=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/vote$/i.exec(req.pathname);
+    if(req.method==="POST"&&adminVote){
+     const vote=typeof adminBody.vote==="string"?adminBody.vote.trim():"",note=typeof adminBody.note==="string"?adminBody.note.trim().slice(0,2000):"";
+     if(!["support","against","abstain"].includes(vote))return fail(400,"INVALID_REVIEW_VOTE","Choose support, against or abstain.");
+     const application=await pool.query("select id from careers_private.applications where id=$1",[adminVote[1]]);
+     if(!application.rowCount)return fail(404,"APPLICATION_NOT_FOUND","The application was not found.");
+     const saved=await pool.query("insert into careers_private.application_review_votes(application_id,reviewer_account_id,vote,note) values($1,$2,$3,$4) on conflict(application_id,reviewer_account_id) do update set vote=excluded.vote,note=excluded.note,updated_at=now() returning vote,note,created_at as \"createdAt\",updated_at as \"updatedAt\"",[adminVote[1],adminId,vote,note]);
+     return reply(200,{data:saved.rows[0]});
+    }
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/certificates"){
+     const q=await pool.query("select cp.account_id as \"candidateAccountId\",a.email as \"candidateEmail\",cert->>'certificateNumber' as \"certificateNumber\",cert->>'courseName' as \"courseName\",cert->>'issuedAt' as \"issuedAt\" from careers_private.candidate_profiles cp join identity_private.accounts a on a.id=cp.account_id cross join lateral jsonb_array_elements(case when jsonb_typeof(cp.profile->'certifications')='array' then cp.profile->'certifications' else '[]'::jsonb end) cert where cert->>'status'='verified' order by cert->>'issuedAt' desc nulls last limit 300");
+     return reply(200,{data:q.rows});
+    }
+    const adminMessageRead=/^\/api\/admin\/careers\/messages\/([0-9a-f-]{36})\/read$/i.exec(req.pathname);
+    if(req.method==="PATCH"&&adminMessageRead){
+     const q=await pool.query("update careers_private.messages set read_at=coalesce(read_at,now()) where id=$1 and sender_role='candidate' returning id",[adminMessageRead[1]]);
+     return q.rowCount?reply(200,{data:{read:true}}):fail(404,"MESSAGE_NOT_FOUND","The message was not found.");
+    }
+    const adminMessageReply=/^\/api\/admin\/careers\/messages\/([0-9a-f-]{36})\/reply$/i.exec(req.pathname);
+    if(req.method==="POST"&&adminMessageReply){
+     const message=typeof adminBody.body==="string"?adminBody.body.trim():"";
+     if(message.length<3||message.length>5000)return fail(400,"INVALID_MESSAGE","A reply between 3 and 5,000 characters is required.");
+     const thread=await pool.query("select candidate_account_id,application_id,subject from careers_private.messages where thread_id=$1 order by created_at asc limit 1",[adminMessageReply[1]]);
+     if(!thread.rowCount)return fail(404,"MESSAGE_THREAD_NOT_FOUND","The message thread was not found.");
+     const t=thread.rows[0];
+     const saved=await pool.query("insert into careers_private.messages(thread_id,candidate_account_id,sender_account_id,sender_role,application_id,subject,body) values($1,$2,$3,'recruiter',$4,$5,$6) returning id,thread_id as \"threadId\",subject,body,sender_role as \"senderRole\",created_at as \"createdAt\"",[adminMessageReply[1],t.candidate_account_id,adminId,t.application_id,t.subject,message]);
+     const recipient=await pool.query("select email from identity_private.accounts where id=$1::text",[t.candidate_account_id]);
+     if(recipient.rows[0]?.email)await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body,workspace_path) values($1,$2,'recruiter_message',$3,$4,$5,'/digital/careers/') on conflict(event_key) do nothing",["careers-message-reply:"+saved.rows[0].id,t.application_id,recipient.rows[0].email,"A reply from Barkalmo Careers",message]);
+     return reply(201,{data:saved.rows[0]});
+    }
+    const adminCvRead=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/cv$/i.exec(req.pathname);
+    if(req.method==="GET"&&adminCvRead){
+     const application=await pool.query("select applicant_id from careers_private.applications where id=$1",[adminCvRead[1]]);
+     if(!application.rowCount)return fail(404,"APPLICATION_NOT_FOUND","The application was not found.");
+     const files=await cvService.list({ownerId:application.rows[0].applicant_id});
+     const latest=files.find(file=>file.status==="scanned_clean");
+     if(!latest)return fail(404,"CV_FILE_NOT_FOUND","No security-approved CV is available for this applicant.");
+     const signed=await cvService.createReadUrl({ownerId:application.rows[0].applicant_id,fileId:latest.id});
+     return reply(200,{data:signed});
+    }
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/notifications"){
+     const q=await pool.query("select id,event_type,recipient_email,subject,status,created_at,sent_at,last_error_code from careers_private.notification_outbox order by created_at desc limit 100");
+     return reply(200,{data:q.rows});
+    }
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/updates"){
+     const q=await pool.query("select id,title,body,published,created_at,updated_at from careers_private.public_updates order by created_at desc limit 100");
+     return reply(200,{data:q.rows});
+    }
+    if(req.method==="POST"&&req.pathname==="/api/admin/careers/updates"){
+     const title=typeof adminBody.title==="string"?adminBody.title.trim():"",body=typeof adminBody.body==="string"?adminBody.body.trim():"";
+     if(title.length<3||title.length>160||body.length<3||body.length>5000||typeof adminBody.published!=="boolean")return fail(400,"INVALID_UPDATE","A title, update body and published decision are required.");
+     const q=await pool.query("insert into careers_private.public_updates(title,body,published,created_by) values($1,$2,$3,$4) returning id,title,body,published,created_at,updated_at",[title,body,adminBody.published,adminId]);
+     return reply(201,{data:q.rows[0]});
+    }
+    const updateRoute=/^\/api\/admin\/careers\/updates\/([0-9a-f-]{36})$/.exec(req.pathname);
+    if(req.method==="PATCH"&&updateRoute){
+     const title=typeof adminBody.title==="string"?adminBody.title.trim():null,body=typeof adminBody.body==="string"?adminBody.body.trim():null;
+     if((title!==null&&(title.length<3||title.length>160))||(body!==null&&(body.length<3||body.length>5000))||(adminBody.published!==undefined&&typeof adminBody.published!=="boolean")||(title===null&&body===null&&adminBody.published===undefined))return fail(400,"INVALID_UPDATE","Provide a valid title, body or published state.");
+     const q=await pool.query("update careers_private.public_updates set title=coalesce($2,title),body=coalesce($3,body),published=coalesce($4,published),updated_at=now() where id=$1 returning id,title,body,published,created_at,updated_at",[updateRoute[1],title,body,adminBody.published??null]);
+     return q.rowCount?reply(200,{data:q.rows[0]}):fail(404,"UPDATE_NOT_FOUND","Recruitment update was not found.");
+    }
+    if(req.method==="DELETE"&&updateRoute){
+     const q=await pool.query("delete from careers_private.public_updates where id=$1 returning id",[updateRoute[1]]);
+     return q.rowCount?reply(200,{data:{deleted:true}}):fail(404,"UPDATE_NOT_FOUND","Recruitment update was not found.");
+    }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/applications"){
      const params=new URLSearchParams(req.search||"");for(const key of params.keys())if(!["vacancyId","stage"].includes(key)||params.getAll(key).length!==1)return fail(400,"INVALID_QUERY","Unsupported query parameter.");
-     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,a.profile_snapshot,v.requirements as vacancy_requirements,a.candidate_feedback,a.candidate_feedback_published_at,v.title as vacancy_title,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',o.id,'salaryAmount',o.salary_amount,'currency',o.currency,'employmentType',o.employment_type,'startDate',o.start_date,'expiresAt',o.expires_at,'candidateMessage',o.candidate_message,'status',o.status,'respondedAt',o.responded_at) order by o.created_at desc) from careers_private.offers o where o.application_id=a.id),'[]'::json) as offers from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
+     const q=await pool.query(`select a.id,a.vacancy_id,a.stage,a.version,a.submitted_at,a.profile_snapshot,v.requirements as vacancy_requirements,a.candidate_feedback,a.candidate_feedback_published_at,v.title as vacancy_title,cp.profile as candidate_profile,coalesce(cp.profile->'personal'->>'fullName',cp.profile->'personal'->>'name') as candidate_name,cp.profile->'personal'->>'email' as candidate_email,coalesce((select json_agg(json_build_object('id',i.id,'startsAt',i.starts_at,'durationMinutes',i.duration_minutes,'type',i.interview_type,'locationOrLink',i.location_or_link,'candidateMessage',i.candidate_message,'status',i.status,'updatedAt',i.updated_at) order by i.starts_at) from careers_private.interviews i where i.application_id=a.id),'[]'::json) as interviews,coalesce((select json_agg(json_build_object('id',o.id,'salaryAmount',o.salary_amount,'currency',o.currency,'employmentType',o.employment_type,'startDate',o.start_date,'expiresAt',o.expires_at,'candidateMessage',o.candidate_message,'status',o.status,'respondedAt',o.responded_at) order by o.created_at desc) from careers_private.offers o where o.application_id=a.id),'[]'::json) as offers from careers_private.applications a join careers_private.vacancies v on v.id=a.vacancy_id left join careers_private.candidate_profiles cp on cp.account_id=a.applicant_id where ($1::uuid is null or a.vacancy_id=$1) and ($2::text is null or a.stage=$2) order by a.submitted_at desc limit 250`,[params.get("vacancyId")||null,params.get("stage")||null]);
      return reply(200,{data:q.rows.map(row=>({...row,candidateMatch:assessCandidateVacancy(row.profile_snapshot,row.vacancy_requirements)}))});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/vacancies"){
@@ -80,8 +175,17 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     const publish=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/publish$/.exec(req.pathname);
     if(req.method==="POST"&&publish){
      const closingAt=adminBody.closingAt||null;if(!closingAt||!Number.isFinite(Date.parse(closingAt))||Date.parse(closingAt)<=Date.now())return fail(400,"INVALID_CLOSING_DATE","A future closing date is required before publishing.");
-     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' and position_id is not null and department_id is not null and workforce_approved_at is not null and length(trim(description))>=20 and jsonb_typeof(requirements->'items')='array' and jsonb_array_length(requirements->'items')>0 returning id,title,status,closing_at,position_id,department_id,version",[publish[1],closingAt]);
-     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","The vacancy must be linked to an HR position, approved by HR, and have a description and requirements before publication.");return reply(200,{data:q.rows[0]});
+     const q=await pool.query("update careers_private.vacancies set status='published',closing_at=$2,version=version+1,updated_at=now() where id=$1 and status='draft' and position_id is not null and department_id is not null and workforce_approved_at is not null and length(trim(description))>=20 and jsonb_typeof(requirements->'items')='array' and jsonb_array_length(requirements->'items')>0 returning id,title,status,closing_at,position_id,department_id,version,department,location,description",[publish[1],closingAt]);
+     if(!q.rowCount)return fail(409,"VACANCY_NOT_PUBLISHABLE","The vacancy must be linked to an HR position, approved by HR, and have a description and requirements before publication.");
+     const vacancy=q.rows[0];
+     const subscriptions=await pool.query("select id,email,unsubscribe_token from careers_private.job_alert_subscriptions where active=true and (department is null or lower(department)=lower($1))",[vacancy.department||""]);
+     for(const subscription of subscriptions.rows||[]){
+      await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body,workspace_path) values($1,null,'job_alert',$2,$3,$4,'/digital/careers/') on conflict(event_key) do nothing",[
+       "job-alert:"+vacancy.id+":"+subscription.id,subscription.email,"New Barkalmo opportunity: "+vacancy.title,
+       vacancy.title+(vacancy.location?" · "+vacancy.location:"")+"\n\n"+vacancy.description.slice(0,1500)+"\n\nExplore and apply: https://barkalmo.co.ke/digital/careers/\nUnsubscribe: https://barkalmo.co.ke/api/public/careers/alerts/unsubscribe?token="+subscription.unsubscribe_token
+      ]);
+     }
+     return reply(200,{data:vacancy,jobAlertsQueued:(subscriptions.rows||[]).length});
     }
     const featureRoute=/^\/api\/admin\/careers\/vacancies\/([0-9a-f-]{36})\/(feature|unfeature)$/.exec(req.pathname);
     if(req.method==="POST"&&featureRoute){
@@ -276,6 +380,52 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      }
      await client.query("commit");return reply(200,{data:{...saved.rows[0],hireHandoff:handoff}});
     }catch(error){await client.query("rollback").catch(()=>{});throw error;}finally{client.release?.();}
+   }
+   if(method==="GET"&&path==="/api/careers/me/messages"){
+    const q=await pool.query("select id,thread_id as \"threadId\",application_id as \"applicationId\",sender_role as \"senderRole\",subject,body,read_at as \"readAt\",created_at as \"createdAt\" from careers_private.messages where candidate_account_id=$1 order by created_at asc limit 300",[accountId]);
+    return reply(200,{data:q.rows});
+   }
+   if(method==="POST"&&path==="/api/careers/me/messages"){
+    const subject=typeof body.subject==="string"?body.subject.trim():"",message=typeof body.body==="string"?body.body.trim():"";
+    const threadId=typeof body.threadId==="string"?body.threadId:null,applicationId=typeof body.applicationId==="string"?body.applicationId:null;
+    if(subject.length<3||subject.length>160||message.length<3||message.length>5000)return fail(400,"INVALID_MESSAGE","A subject and message between 3 and 5,000 characters are required.");
+    if(threadId&&!/^[0-9a-f-]{36}$/i.test(threadId))return fail(400,"INVALID_THREAD","The message thread is invalid.");
+    if(applicationId){const a=await pool.query("select id from careers_private.applications where id=$1 and applicant_id=$2",[applicationId,accountId]);if(!a.rowCount)return fail(404,"APPLICATION_NOT_FOUND","The application was not found for this account.");}
+    if(threadId){const t=await pool.query("select id from careers_private.messages where thread_id=$1 and candidate_account_id=$2 limit 1",[threadId,accountId]);if(!t.rowCount)return fail(404,"MESSAGE_THREAD_NOT_FOUND","The message thread was not found.");}
+    const q=await pool.query("insert into careers_private.messages(thread_id,candidate_account_id,sender_account_id,sender_role,application_id,subject,body) values(coalesce($1::uuid,gen_random_uuid()),$2,$2,'candidate',$3,$4,$5) returning id,thread_id as \"threadId\",subject,body,sender_role as \"senderRole\",created_at as \"createdAt\"",[threadId,accountId,applicationId,subject,message]);
+    await queueRecruiterNotification(pool,{applicationId,eventKey:"careers-message:"+q.rows[0].id,eventType:"candidate_message",subject:"New candidate message: "+subject,textBody:message});
+    return reply(201,{data:q.rows[0]});
+   }
+   const candidateMessageRead=/^\/api\/careers\/me\/messages\/([0-9a-f-]{36})\/read$/i.exec(path);
+   if(method==="PATCH"&&candidateMessageRead){
+    const q=await pool.query("update careers_private.messages set read_at=coalesce(read_at,now()) where id=$1 and candidate_account_id=$2 and sender_role='recruiter' returning id",[candidateMessageRead[1],accountId]);
+    return q.rowCount?reply(200,{data:{read:true}}):fail(404,"MESSAGE_NOT_FOUND","The message was not found.");
+   }
+   if(method==="POST"&&path==="/api/careers/me/certificates/verify"){
+    const certificateNumber=typeof body.certificateNumber==="string"?body.certificateNumber.trim().toUpperCase():"";
+    if(certificateNumber.length<5||certificateNumber.length>100)return fail(400,"INVALID_CERTIFICATE_NUMBER","Enter a valid Barkalmo Academy certificate number.");
+    const certificate=await pool.query("select c.certificate_number as \"certificateNumber\",c.issued_at as \"issuedAt\",co.title as \"courseName\" from academy_private.certificates c join academy_private.enrollments e on e.id=c.enrollment_id join academy_private.courses co on co.id=e.course_id where upper(c.certificate_number)=upper($1) and e.learner_account_id=$2 and c.revoked_at is null limit 1",[certificateNumber,accountId]);
+    if(!certificate.rowCount)return fail(404,"CERTIFICATE_NOT_VERIFIED","This certificate number could not be verified against your Barkalmo Academy learner record.");
+    const current=await pool.query("select profile,version from careers_private.candidate_profiles where account_id=$1",[accountId]);
+    const currentProfile=current.rows[0]?.profile||{},version=current.rows[0]?.version||0;
+    if(body.expectedVersion!==undefined&&body.expectedVersion!==version)return fail(409,"STALE_PROFILE","Your profile changed. Refresh it before verifying the certificate.");
+    const certs=Array.isArray(currentProfile.certifications)?currentProfile.certifications:[];
+    if(certs.some(x=>x&&typeof x==="object"&&x.certificateNumber===certificate.rows[0].certificateNumber))return reply(200,{data:{status:"verified",certificate:certificate.rows[0],profile:currentProfile,version}});
+    const nextProfile={...currentProfile,certifications:[...certs,{...certificate.rows[0],status:"verified",source:"barkalmo_academy"}]};
+    const saved=current.rows[0]
+      ?await pool.query("update careers_private.candidate_profiles set profile=$2::jsonb,version=version+1,updated_at=now() where account_id=$1 and version=$3 returning profile,version",[accountId,JSON.stringify(nextProfile),version])
+      :await pool.query("insert into careers_private.candidate_profiles(account_id,profile,version) values($1,$2::jsonb,1) returning profile,version",[accountId,JSON.stringify(nextProfile)]);
+    if(!saved.rowCount)return fail(409,"STALE_PROFILE","Your profile changed. Refresh it before verifying the certificate.");
+    return reply(200,{data:{status:"verified",certificate:certificate.rows[0],profile:saved.rows[0].profile,version:saved.rows[0].version}});
+   }
+   const candidateCvRead=/^\/api\/careers\/me\/cv\/([0-9a-f-]{36})\/read-url$/i.exec(path);
+   if(method==="GET"&&candidateCvRead){
+    const signed=await cvService.createReadUrl({ownerId:accountId,fileId:candidateCvRead[1]});
+    return reply(200,{data:signed});
+   }
+   if(method==="GET"&&path==="/api/careers/me/notifications"){
+    const q=await pool.query("select n.id,n.event_type,n.subject,n.text_body,n.status,n.created_at,n.sent_at from careers_private.notification_outbox n join identity_private.accounts u on u.email=n.recipient_email where u.id=$1::text order by n.created_at desc limit 100",[accountId]);
+    return reply(200,{data:q.rows});
    }
    if(method==="GET"&&path==="/api/careers/me/profile"){
     const q=await pool.query("select profile,version,updated_at from careers_private.candidate_profiles where account_id=$1",[accountId]);

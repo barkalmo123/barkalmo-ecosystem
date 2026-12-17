@@ -19,3 +19,12 @@ test("CV upload refuses to create a storage reservation without explicit consent
  const {svc}=setup();
  await assert.rejects(()=>svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100}),{code:"CV_CONSENT_REQUIRED"});
 });
+
+test("only a scanned-clean CV receives a short-lived private read URL",async()=>{
+ const {svc}=setup();
+ await svc.createUpload({ownerId:id,fileName:"cv.pdf",contentType:"application/pdf",sizeBytes:100,consent:true});
+ await assert.rejects(()=>svc.createReadUrl({ownerId:id,fileId:id}),{code:"CV_FILE_NOT_READY"});
+ await svc.finalize({ownerId:id,fileId:id});
+ const signed=await svc.createReadUrl({ownerId:id,fileId:id});
+ assert.equal(signed.url,"https://storage.example/read");
+});

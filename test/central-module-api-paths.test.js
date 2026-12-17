@@ -20,6 +20,7 @@ test("Careers recruiter operations use the central gateway only for registered m
   assert.equal(isCentralModuleApiRoute(api("/api/admin/careers/applications"), "GET"), true);
   assert.equal(isCentralModuleApiRoute(api("/api/admin/careers/vacancies"), "POST"), true);
   assert.equal(isCentralModuleApiRoute(api("/api/admin/careers/vacancies"), "DELETE"), false);
+  assert.equal(isCentralModuleApiRoute(api("/api/admin/careers/updates/123e4567-e89b-42d3-a456-426614174000"), "DELETE"), true);
 });
 
 test("unmigrated module APIs remain on their configured bridge", () => {
