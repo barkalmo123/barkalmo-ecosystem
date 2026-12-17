@@ -15,5 +15,6 @@ export const investorPlatformRoutes=Object.freeze([
  Object.freeze({id:"investor-admin-contribution-evidence",productId:"investor-platform",pathPrefix:"/api/admin/investor/contribution-evidence",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-repayment-evidence",productId:"investor-platform",pathPrefix:"/api/investor/repayment-evidence",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-admin-repayment-evidence",productId:"investor-platform",pathPrefix:"/api/admin/investor/repayment-evidence",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
- Object.freeze({id:"investor-admin-due-date-settlements",productId:"investor-platform",pathPrefix:"/api/admin/investor/due-date-settlements",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]})
+ Object.freeze({id:"investor-admin-due-date-settlements",productId:"investor-platform",pathPrefix:"/api/admin/investor/due-date-settlements",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
+ Object.freeze({id:"investor-admin-earnings",productId:"investor-platform",pathPrefix:"/api/admin/investor/earnings",methods:["GET","PUT","POST","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]})
 ]);
