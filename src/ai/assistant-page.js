@@ -72,7 +72,13 @@ function renderBilling(data){
  for(const card of data.cards||[]){
   const item=billingNode(methods,(card.cardType||"Card").toUpperCase()+" ending "+(card.last4||"••••")+" · expires "+(card.expMonth||"—")+"/"+(card.expYear||"—"),"billing-item");
   const consent=(data.renewalConsents||[]).find(x=>x.authorizationId===card.authorizationId&&x.status==="active");
-  if(consent)billingNode(item,"Automatic renewal consent active","billing-muted");
+  billingNode(item,consent?"Automatic renewal consent active":"Not currently authorized for automatic renewal","billing-muted");
+  billingButton(item,"Remove saved card",async()=>{
+   if(!window.confirm("Remove this saved card authorization and revoke all linked automatic-renewal permissions?"))return;
+   await billingAction({action:"remove_card",authorizationId:card.authorizationId});
+   billingStatus("Saved card removed. Linked automatic-renewal permissions have been revoked.");
+   await loadBilling();
+  });
  }
  const attempts=$("billing-attempts");attempts.replaceChildren();
  if(!(data.renewalAttempts||[]).length)billingNode(attempts,"No renewal attempts recorded.","billing-muted");

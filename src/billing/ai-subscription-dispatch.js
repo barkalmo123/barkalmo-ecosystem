@@ -167,6 +167,11 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     const result=await repositories.checkoutRepository.revokeRenewalConsent({accountId,subscriptionId:body.subscriptionId});
     return json(200,{data:{revoked:Boolean(result),consent:result}});
    }
+   if(body.action==="remove_card") {
+    if(!text(body.authorizationId))return json(400,{error:{code:"AUTHORIZATION_ID_REQUIRED"}});
+    const result=await repositories.checkoutRepository.removeCardAuthorization({accountId,authorizationId:body.authorizationId});
+    return json(result?200:404,{data:{removed:Boolean(result),card:result}});
+   }
    if(body.action==="cancel") {
     if(!text(body.subscriptionId))return json(400,{error:{code:"SUBSCRIPTION_ID_REQUIRED"}});
     const result=await service.cancel({accountId,subscriptionId:body.subscriptionId,atPeriodEnd:body.atPeriodEnd!==false});
