@@ -4,7 +4,7 @@ import { createPaystackSubscriptionWebhookVerifier } from "./paystack-subscripti
 import { createSubscriptionWebhookService } from "./payment-webhooks.js";
 import { createPostgresSubscriptionRepositories } from "./postgres-subscription-repositories.js";
 import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { createAiCardAuthorizationVault } from "./ai-card-authorization-vault.js";
 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
@@ -43,9 +43,10 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    const auth=verified.authorization;
    if(!auth||auth.reusable!==true||auth.channel!=="card")return {status:"unsupported_payment_channel"};
    if(!cardVault||!text(verified.customerEmail)||!text(auth.authorizationCode)||!text(auth.signature))return {status:"vault_not_configured"};
-   const authorizationId=randomUUID();
-   const envelope=cardVault.seal({accountId:verified.accountId,authorizationId,value:{authorizationCode:auth.authorizationCode,email:verified.customerEmail}});
    const signatureHash=createHash("sha256").update(auth.signature).digest("hex");
+   const idHex=signatureHash.slice(0,32).split("");idHex[12]="5";idHex[16]=((parseInt(idHex[16],16)&3)|8).toString(16);
+   const authorizationId=idHex.join("").replace(/^(........)(....)(....)(....)(............)$/,"$1-$2-$3-$4-$5");
+   const envelope=cardVault.seal({accountId:verified.accountId,authorizationId,value:{authorizationCode:auth.authorizationCode,email:verified.customerEmail}});
    const saved=await repositories.checkoutRepository.saveCardAuthorization({authorizationId,accountId:verified.accountId,envelope,signatureHash,cardType:auth.cardType,last4:auth.last4,expMonth:auth.expMonth,expYear:auth.expYear,bank:auth.bank,countryCode:auth.countryCode});
    if(!saved?.authorizationId)return {status:"not_saved"};
    const consent=await repositories.checkoutRepository.enableRenewalConsent({accountId:verified.accountId,subscriptionId:verified.subscriptionId,authorizationId:saved.authorizationId,consentVersion:verified.renewalConsentVersion||"barkalmo-ai-recurring-v1"});
