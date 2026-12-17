@@ -28,7 +28,7 @@ create table if not exists investor_platform_private.issuer_organizations (
   updated_at timestamptz not null default now(),
   unique(id, owner_account_id)
 );
-create index if not exists money_market_issuers_owner_idx on investor_platform_private.issuer_organizations(owner_account_id, created_at desc);
+create index if not exists investor_platform_issuers_owner_idx on investor_platform_private.issuer_organizations(owner_account_id, created_at desc);
 
 create table if not exists investor_platform_private.opportunities (
   id uuid primary key default gen_random_uuid(),
@@ -51,8 +51,8 @@ create table if not exists investor_platform_private.opportunities (
   updated_at timestamptz not null default now(),
   check (status not in ('approved','published','suspended','closed') or (reviewed_by_account_id is not null and reviewed_at is not null))
 );
-create index if not exists money_market_opportunities_public_idx on investor_platform_private.opportunities(status, published_at desc) where status='published';
-create index if not exists money_market_opportunities_issuer_idx on investor_platform_private.opportunities(issuer_id, created_at desc);
+create index if not exists investor_platform_opportunities_public_idx on investor_platform_private.opportunities(status, published_at desc) where status='published';
+create index if not exists investor_platform_opportunities_issuer_idx on investor_platform_private.opportunities(issuer_id, created_at desc);
 
 create table if not exists investor_platform_private.opportunity_documents (
   id uuid primary key default gen_random_uuid(),
@@ -66,7 +66,7 @@ create table if not exists investor_platform_private.opportunity_documents (
   visibility text not null default 'restricted' check (visibility in ('restricted','approved-investors','public-summary')),
   created_at timestamptz not null default now()
 );
-create index if not exists money_market_opportunity_documents_idx on investor_platform_private.opportunity_documents(opportunity_id, created_at desc);
+create index if not exists investor_platform_opportunity_documents_idx on investor_platform_private.opportunity_documents(opportunity_id, created_at desc);
 
 create table if not exists investor_platform_private.opportunity_applications (
   id uuid primary key default gen_random_uuid(),
@@ -83,8 +83,8 @@ create table if not exists investor_platform_private.opportunity_applications (
   unique(opportunity_id, applicant_account_id),
   check (status not in ('under_review','information_requested','accepted_for_discussion','declined') or (reviewed_by_account_id is not null and reviewed_at is not null))
 );
-create index if not exists money_market_applications_account_idx on investor_platform_private.opportunity_applications(applicant_account_id, created_at desc);
-create index if not exists money_market_applications_review_idx on investor_platform_private.opportunity_applications(status, created_at);
+create index if not exists investor_platform_applications_account_idx on investor_platform_private.opportunity_applications(applicant_account_id, created_at desc);
+create index if not exists investor_platform_applications_review_idx on investor_platform_private.opportunity_applications(status, created_at);
 
 create table if not exists investor_platform_private.due_diligence_reviews (
   id uuid primary key default gen_random_uuid(),
@@ -97,8 +97,8 @@ create table if not exists investor_platform_private.due_diligence_reviews (
   created_at timestamptz not null default now(),
   check (issuer_id is not null or opportunity_id is not null)
 );
-create index if not exists money_market_due_diligence_issuer_idx on investor_platform_private.due_diligence_reviews(issuer_id, created_at desc);
-create index if not exists money_market_due_diligence_opportunity_idx on investor_platform_private.due_diligence_reviews(opportunity_id, created_at desc);
+create index if not exists investor_platform_due_diligence_issuer_idx on investor_platform_private.due_diligence_reviews(issuer_id, created_at desc);
+create index if not exists investor_platform_due_diligence_opportunity_idx on investor_platform_private.due_diligence_reviews(opportunity_id, created_at desc);
 
 create table if not exists investor_platform_private.investor_platform_audit_events (
   id uuid primary key default gen_random_uuid(),
@@ -110,14 +110,14 @@ create table if not exists investor_platform_private.investor_platform_audit_eve
   metadata jsonb not null default '{}'::jsonb check (jsonb_typeof(metadata)='object'),
   created_at timestamptz not null default now()
 );
-create index if not exists money_market_investor_audit_created_idx on investor_platform_private.investor_platform_audit_events(created_at desc);
-create index if not exists money_market_investor_audit_entity_idx on investor_platform_private.investor_platform_audit_events(entity_type, entity_id, created_at desc);
+create index if not exists investor_platform_investor_audit_created_idx on investor_platform_private.investor_platform_audit_events(created_at desc);
+create index if not exists investor_platform_investor_audit_entity_idx on investor_platform_private.investor_platform_audit_events(entity_type, entity_id, created_at desc);
 
 do $$
 declare t record;
 begin
   for t in select tablename from pg_tables where schemaname='investor_platform_private'
-    and tablename in ('issuer_organizations','opportunities','opportunity_documents','opportunity_applications','due_diligence_reviews','investor_platform_audit_events')
+    and tablename in ('investor_profiles','issuer_organizations','opportunities','opportunity_documents','opportunity_applications','due_diligence_reviews','investor_platform_audit_events')
   loop
     execute format('alter table investor_platform_private.%I enable row level security',t.tablename);
     execute format('alter table investor_platform_private.%I force row level security',t.tablename);
