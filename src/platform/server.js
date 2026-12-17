@@ -29,6 +29,7 @@ import { startCommerceChannelDeliveryLoop } from "../commerce/commerce-channel-d
 import { createSharedNotificationWorker } from "../notifications/shared-notification-worker.js";
 import { createResendSharedNotificationSender } from "../notifications/resend-shared-notification-sender.js";
 import { startSharedNotificationLoop } from "../notifications/shared-notification-loop.js";
+import { createInvestorNotificationScheduler } from "../investor-platform/investor-notification-scheduler.js";
 import { createAfricaTalkingCommerceSmsSender } from "../commerce/africastalking-commerce-sms-sender.js";
 import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-sender.js";
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
@@ -120,7 +121,8 @@ try {
  const missingSharedNotificationEnv=sharedNotificationEnv.filter(key=>!process.env[key]);
  if(missingSharedNotificationEnv.length===0){
   try{
-   const sharedWorker=createSharedNotificationWorker({pool,sender:createResendSharedNotificationSender()});
+   const reminderScheduler=adapters.notificationPublisher?createInvestorNotificationScheduler({pool,publishNotification:adapters.notificationPublisher.publish}):null;
+   const sharedWorker=createSharedNotificationWorker({pool,sender:createResendSharedNotificationSender(),beforeRun:reminderScheduler?()=>reminderScheduler.runOnce():null});
    const configuredInterval=Number(process.env.BARKALMO_SHARED_NOTIFICATION_INTERVAL_MS||30000);
    sharedNotificationLoop=startSharedNotificationLoop({worker:sharedWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
    console.info("Shared Barkalmo notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
