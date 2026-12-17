@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildDueDatePrincipalSettlement} from "../src/investor-platform/due-date-principal-settlement.js";
+const loan={id:"loan-1",accountId:"account-1",currency:"KES",agreementDueAt:"2026-12-01T00:00:00.000Z",outstandingPrincipalMinor:"8000",outstandingInterestMinor:"500",status:"active"};
+const holds=[{id:"hold-1",loanId:"loan-1",accountId:"account-1",currency:"KES",heldPrincipalMinor:"10000",status:"active"}];
+test("applies principal only on or after due date and releases excess to savings",()=>{const r=buildDueDatePrincipalSettlement({loan,holds,asOf:"2026-12-17T10:00:00.000Z"});assert.equal(r.appliedToPrincipalMinor,8000);assert.equal(r.releasedToSavingsMinor,2000);assert.equal(r.remainingPrincipalMinor,0);assert.equal(r.outstandingInterestMinor,500);assert.equal(r.loanSettled,false);});
+test("does not permit early hold application",()=>{assert.throws(()=>buildDueDatePrincipalSettlement({loan,holds,asOf:"2026-11-30T23:59:59.000Z"}),{code:"NOT_YET_DUE"});});
+test("rejects mismatched hold ownership and currency",()=>{assert.throws(()=>buildDueDatePrincipalSettlement({loan,holds:[{...holds[0],accountId:"other"}],asOf:"2026-12-17T10:00:00Z"}),{code:"HOLD_OWNERSHIP_MISMATCH"});assert.throws(()=>buildDueDatePrincipalSettlement({loan,holds:[{...holds[0],currency:"USD"}],asOf:"2026-12-17T10:00:00Z"}),{code:"HOLD_OWNERSHIP_MISMATCH"});});
+test("rejects zero holds and closed loans",()=>{assert.throws(()=>buildDueDatePrincipalSettlement({loan,holds:[],asOf:"2026-12-17T10:00:00Z"}),{code:"NO_ACTIVE_PRINCIPAL_HOLD"});assert.throws(()=>buildDueDatePrincipalSettlement({loan:{...loan,status:"settled"},holds,asOf:"2026-12-17T10:00:00Z"}),{code:"LOAN_NOT_SETTLEABLE"});});
+test("aggregates multiple holds and never applies more than principal",()=>{const r=buildDueDatePrincipalSettlement({loan:{...loan,outstandingPrincipalMinor:"12000"},holds:[holds[0],{...holds[0],id:"hold-2",heldPrincipalMinor:"5000"}],asOf:"2026-12-17T10:00:00Z"});assert.equal(r.heldPrincipalMinor,15000);assert.equal(r.appliedToPrincipalMinor,12000);assert.equal(r.releasedToSavingsMinor,3000);});
