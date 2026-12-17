@@ -152,6 +152,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,resolveCentralP
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to verify your Academy payment.");
     const b=parse(req);if(!b||!str(b.reference)||b.reference.length>120)return fail(400,"INVALID_REFERENCE","Provide your Paystack payment reference.");
     const own=await pool.query("select id,provider_account_id from academy_private.billing_payments where reference=$1 and learner_account_id=$2",[b.reference,actor]);if(!own.rowCount)return fail(404,"PAYMENT_NOT_FOUND","That Academy payment was not found on your account.");
+    if(!own.rows[0].provider_account_id)return fail(409,"PAYMENT_ACCOUNT_REFERENCE_MISSING","This older payment has no recorded provider-account reference and requires finance reconciliation; it will not be checked against the current default account.");
     const paymentAccount=await requirePaystackEnabled({accountId:own.rows[0].provider_account_id});
     const data=await paystack("/transaction/verify/"+encodeURIComponent(b.reference),paymentAccount,{method:"GET"});
     if(["failed","abandoned","reversed"].includes(data.status)){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where reference=$1 and learner_account_id=$2 and status='pending'",[b.reference,actor]);return fail(409,"PAYMENT_NOT_SUCCESSFUL","Paystack reports that this payment was not successful. You can try another instalment.");}
@@ -163,6 +164,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,resolveCentralP
     const event=parse(req);if(!event||event.event!=="charge.success"||!str(event.data?.reference))return send(200,{received:true,ignored:true});
     const payment=await pool.query("select provider_account_id from academy_private.billing_payments where reference=$1",[event.data.reference]);
     if(!payment.rowCount)return send(200,{received:true,processed:false});
+    if(!payment.rows[0].provider_account_id)return fail(409,"PAYMENT_ACCOUNT_REFERENCE_MISSING","This older payment has no recorded provider-account reference and requires finance reconciliation.");
     const paymentAccount=await requirePaystackEnabled({accountId:payment.rows[0].provider_account_id});
     const signature=req.headers?.get?.("x-paystack-signature")||"";
     const expected=createHmac("sha512",paymentAccount.credentials.secretKey).update(req.body||new Uint8Array()).digest("hex");
