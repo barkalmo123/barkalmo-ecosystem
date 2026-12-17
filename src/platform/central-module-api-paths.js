@@ -41,6 +41,9 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (["GET"].includes(verb) && path === "/api/investor/public/opportunities") return true;
   if (["GET","PUT"].includes(verb) && path === "/api/investor/profile") return true;
   if (["GET","POST"].includes(verb) && ["/api/investor/applications","/api/investor/issuers","/api/investor/issuer-opportunities"].includes(path)) return true;
-  if (["GET","PATCH"].includes(verb) && path === "/api/admin/investor/review") return true;
+  if (["GET","PATCH"].includes(verb) && ["/api/admin/investor/review","/api/admin/investor/loan-requests"].includes(path)) return true;
+  if (verb === "GET" && path === "/api/investor/loan-account") return true;
+  if (["GET","POST"].includes(verb) && path === "/api/investor/loan-requests") return true;
+  if (["GET","PUT"].includes(verb) && path === "/api/admin/investor/loan-policy") return true;
   return false;
 }
