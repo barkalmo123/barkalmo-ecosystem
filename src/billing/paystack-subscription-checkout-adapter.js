@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 /**
  * Paystack subscription checkout adapter.
  * Trusted server adapters provide prices, customer identity and durable references.
@@ -21,7 +22,7 @@ async function readPaystack(response) {
 }
 function stableReference(value) {
   if (!text(value) || !/^[A-Za-z0-9_-]{8,100}$/.test(value)) {
-    fail("INVALID_PAYMENT_REFERENCE", "A stable, valid idempotency reference is required.");
+    fail("INVALID_PAYMENT_REFERENCE", "A valid Paystack transaction reference is required.");
   }
   return value;
 }
@@ -78,11 +79,12 @@ export function createPaystackSubscriptionCheckoutAdapter({
         const prior = reservation?.prior;
         if (!prior) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "The existing checkout is being recovered. Retry shortly.");
         if (prior.status === "paid") fail("PAYMENT_ALREADY_COMPLETED", "This subscription checkout has already been paid.");
-        if (prior.status === "initialized" && text(prior.authorizationUrl) && text(prior.accessCode)) {
+        const ageMs = Date.now() - new Date(prior.createdAt || prior.updatedAt).getTime();
+        if (prior.status === "initialized" && text(prior.authorizationUrl) && text(prior.accessCode) &&
+            Number.isFinite(ageMs) && ageMs < 5 * 60 * 1000) {
           return Object.freeze({ reference: prior.reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
         }
-        const ageMs = Date.now() - new Date(prior.createdAt || prior.updatedAt).getTime();
-        if (prior.status !== "initializing" || !Number.isFinite(ageMs) || ageMs < 5 * 60 * 1000) {
+        if (!["initializing", "initialized"].includes(prior.status) || !Number.isFinite(ageMs) || ageMs < 5 * 60 * 1000) {
           fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout is still initializing. Retry shortly.");
         }
         let providerState;
@@ -108,6 +110,10 @@ export function createPaystackSubscriptionCheckoutAdapter({
         if (["failed", "abandoned", "not_found"].includes(providerState)) {
           await checkoutRepository.markInitializationFailed({ reference: prior.reference });
           return this.createCheckout({ accountId, subscriptionId, planId, interval, idempotencyKey });
+        }
+        if (["pending", "ongoing", "processing"].includes(providerState) &&
+            text(prior.authorizationUrl) && text(prior.accessCode)) {
+          return Object.freeze({ reference: prior.reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
         }
         fail("PAYMENT_CHECKOUT_RECOVERY_PENDING", "Paystack reports that this transaction may still be in progress. It will not be duplicated; verify the existing reference.");
       }
