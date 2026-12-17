@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 /**
  * Paystack subscription checkout adapter.
  * Trusted server adapters provide prices, customer identity and durable references.
@@ -13,6 +14,7 @@ async function readPaystack(response) {
   if (raw.length > 128 * 1024) fail("PAYSTACK_RESPONSE_TOO_LARGE", "Paystack response exceeded the allowed size.");
   let body;
   try { body = JSON.parse(raw); } catch { fail("PAYSTACK_RESPONSE_INVALID", "Paystack returned invalid JSON."); }
+  if (response.status === 404) fail("PAYSTACK_TRANSACTION_NOT_FOUND", "Paystack has no transaction for this reference.");
   if (!response.ok || body?.status !== true || !body?.data) {
     fail("PAYSTACK_REQUEST_FAILED", "Paystack did not accept or verify the subscription transaction.");
   }
@@ -20,7 +22,7 @@ async function readPaystack(response) {
 }
 function stableReference(value) {
   if (!text(value) || !/^[A-Za-z0-9_-]{8,100}$/.test(value)) {
-    fail("INVALID_PAYMENT_REFERENCE", "A stable, valid idempotency reference is required.");
+    fail("INVALID_PAYMENT_REFERENCE", "A valid Paystack transaction reference is required.");
   }
   return value;
 }
@@ -57,17 +59,6 @@ export function createPaystackSubscriptionCheckoutAdapter({
           !["month", "year"].includes(interval)) {
         fail("INVALID_SUBSCRIPTION_CHECKOUT", "A valid account, subscription, plan, interval and idempotency key are required.");
       }
-      const reference = stableReference(idempotencyKey);
-      const prior = await checkoutRepository.getByReference({ reference });
-      if (prior) {
-        if (prior.accountId !== accountId || prior.subscriptionId !== subscriptionId ||
-            prior.planId !== planId || prior.interval !== interval) {
-          fail("PAYMENT_REFERENCE_CONFLICT", "The payment reference is already associated with a different subscription.");
-        }
-        if (prior.status === "paid") fail("PAYMENT_ALREADY_COMPLETED", "This subscription checkout has already been paid.");
-        if (!text(prior.authorizationUrl) || !text(prior.accessCode)) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout reference is already being initialized. Retry shortly.");
-        return Object.freeze({ reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
-      }
       const [quote, customer] = await Promise.all([
         quoteResolver.resolve({ accountId, planId, interval }),
         customerResolver.resolve({ accountId })
@@ -79,8 +70,54 @@ export function createPaystackSubscriptionCheckoutAdapter({
       if (!customer || !text(customer.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
         fail("SUBSCRIPTION_CUSTOMER_EMAIL_REQUIRED", "A verified customer email is required for Paystack checkout.");
       }
-      const reservation = await checkoutRepository.reserve({ reference, accountId, subscriptionId, planId, interval, amountMinor: quote.amountMinor, currency: quote.currency });
-      if (!reservation?.reserved) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout reference is already being initialized. Retry shortly.");
+      const candidateReference = "bai-" + randomUUID().replaceAll("-", "");
+      const reservation = await checkoutRepository.reserve({
+        reference: candidateReference, accountId, subscriptionId, planId, interval,
+        amountMinor: quote.amountMinor, currency: quote.currency
+      });
+      if (!reservation?.reserved) {
+        const prior = reservation?.prior;
+        if (!prior) fail("PAYMENT_CHECKOUT_IN_PROGRESS", "The existing checkout is being recovered. Retry shortly.");
+        if (prior.status === "paid") fail("PAYMENT_ALREADY_COMPLETED", "This subscription checkout has already been paid.");
+        const ageMs = Date.now() - new Date(prior.createdAt || prior.updatedAt).getTime();
+        if (prior.status === "initialized" && text(prior.authorizationUrl) && text(prior.accessCode) &&
+            Number.isFinite(ageMs) && ageMs < 5 * 60 * 1000) {
+          return Object.freeze({ reference: prior.reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
+        }
+        if (!["initializing", "initialized"].includes(prior.status) || !Number.isFinite(ageMs) || ageMs < 5 * 60 * 1000) {
+          fail("PAYMENT_CHECKOUT_IN_PROGRESS", "This checkout is still initializing. Retry shortly.");
+        }
+        let providerState;
+        try {
+          const data = await request("/transaction/verify/" + encodeURIComponent(prior.reference), { method: "GET" });
+          providerState = data.status;
+          if (data.reference !== prior.reference || data.amount !== prior.amountMinor || data.currency !== prior.currency ||
+              data.metadata?.purpose !== "barkalmo_subscription" || data.metadata?.account_id !== accountId ||
+              data.metadata?.subscription_id !== subscriptionId || data.metadata?.plan_id !== planId ||
+              data.metadata?.interval !== interval) {
+            fail("PAYMENT_RECOVERY_MISMATCH", "The existing Paystack transaction does not match this subscription.");
+          }
+          if (providerState === "success") {
+            const paidAt = new Date(data.paid_at || data.transaction_date);
+            if (!Number.isFinite(paidAt.getTime())) fail("PAYSTACK_PAYMENT_TIMESTAMP_INVALID", "Paystack did not return a valid payment timestamp.");
+            await checkoutRepository.recordVerified({ reference: prior.reference, paidAt: paidAt.toISOString(), providerTransactionId: data.id == null ? null : String(data.id) });
+            return Object.freeze({ reference: prior.reference, authorizationUrl: null, accessCode: null, reused: true, paymentDetected: true });
+          }
+        } catch (error) {
+          if (error?.code !== "PAYSTACK_TRANSACTION_NOT_FOUND") throw error;
+          providerState = "not_found";
+        }
+        if (["failed", "abandoned", "not_found"].includes(providerState)) {
+          await checkoutRepository.markInitializationFailed({ reference: prior.reference });
+          return this.createCheckout({ accountId, subscriptionId, planId, interval, idempotencyKey });
+        }
+        if (["pending", "ongoing", "processing"].includes(providerState) &&
+            text(prior.authorizationUrl) && text(prior.accessCode)) {
+          return Object.freeze({ reference: prior.reference, authorizationUrl: prior.authorizationUrl, accessCode: prior.accessCode, reused: true });
+        }
+        fail("PAYMENT_CHECKOUT_RECOVERY_PENDING", "Paystack reports that this transaction may still be in progress. It will not be duplicated; verify the existing reference.");
+      }
+      const reference = reservation.reference || candidateReference;
       const data = await request("/transaction/initialize", { body: {
         email: customer.email, amount: quote.amountMinor, currency: quote.currency,
         reference, callback_url: callbackUrl,
@@ -98,7 +135,6 @@ export function createPaystackSubscriptionCheckoutAdapter({
       });
       return Object.freeze({ reference, authorizationUrl: data.authorization_url, accessCode: data.access_code, reused: false });
     },
-
     async verifyCheckout({ reference, accountId, subscriptionId }) {
       const safeRef = stableReference(reference);
       if (!text(accountId) || !text(subscriptionId)) {
@@ -120,7 +156,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
       return Object.freeze({
         verified: true, status: "success", provider: "paystack", reference: safeRef,
         accountId, subscriptionId, planId: checkout.planId, interval: checkout.interval,
-        amountMinor: checkout.amountMinor, currency: checkout.currency, paidAt: paidAt.toISOString()
+        amountMinor: checkout.amountMinor, currency: checkout.currency, providerTransactionId: data.id == null ? null : String(data.id), paidAt: paidAt.toISOString()
       });
     }
   });
