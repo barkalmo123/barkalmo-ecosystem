@@ -6,7 +6,7 @@ It reports aggregate counts for stale checkout reservations, checkout states, we
 
 The default stale checkout/webhook-lock threshold is five minutes; the default unchanged-subscription threshold is 24 hours. Both are bounded and configurable. The module performs three aggregate SELECT queries only. It does not retry, reconcile, activate, cancel, charge, or mutate any payment or subscription.
 
-This is a service-layer building block, not yet an exposed admin endpoint. Before exposure, wire it behind the ecosystem's established super-admin/billing-operator authorization middleware and return only the aggregate snapshot. Do not infer authorization from a caller-supplied role field. The readout depends on the additive webhook retry migration being applied; no migration is applied by this change.
+The snapshot is connected to the existing admin dashboard `operations` section through the platform composition root. The dashboard route still requires the established `admin:dashboard:read` capability and trusted department scope; the adapter exposes only an allowlisted set of aggregate counters and an `attention_required` status. No separate endpoint or authorization scheme was added. If the additive billing tables are not present, the operations section degrades safely instead of exposing database errors. The readout still depends on the reviewed additive billing migrations being applied; no migration is applied by this change.
 
 
 ## Checkout authorization-storage recovery
