@@ -55,3 +55,9 @@ test("investor account progress is an authenticated central API route",()=>{
  assert.deepEqual(progress.methods,["GET"]);
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/account-progress"},"GET"),true);
 });
+
+test("investor notification inbox is an authenticated central API route",()=>{
+ const notifications=investorPlatformRoutes.find(x=>x.id==="investor-notifications");
+ assert.equal(notifications.authenticationRequired,true);
+ assert.deepEqual(notifications.methods,["GET","PATCH"]);
+});

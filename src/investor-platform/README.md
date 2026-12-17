@@ -73,3 +73,18 @@ The private schema migration `20261218110000_investor_credit_policy_and_loan_req
 - Reserved savings principal remains encumbered until the agreement due date. At the due date it can be applied against the outstanding loan under the agreement; any excess is released to savings. This repository change supplies calculation and data foundations only, not a live automatic debit or settlement worker.
 
 The credit-policy migration `20261218110000_investor_credit_policy_and_loan_requests.sql` and repayment-controls migration `20261218120000_investor_loan_repayment_controls.sql` remain unapplied until separately approved in dependency order. No live loan origination, payment collection, disbursement, repayment posting or scheduled notification delivery is enabled by these changes.
+
+## Shared investor notifications
+
+Investor verification, verified-investment status and loan-request status events
+publish idempotent in-app and transactional-email notifications through the
+central identity notification outbox. The Investor workspace includes an inbox
+with read-state controls. A scheduled reminder pass queues upcoming and overdue
+installment notices using the same shared service. Email delivery uses the
+existing Resend sender configuration and bounded retries.
+
+The notification migration `20261218130000_shared_notifications.sql` must be
+approved and applied before the inbox or outbox is available. SMS, WhatsApp and
+push delivery remain disabled for this Investor Platform path until their
+consent/preferences and channel adapters are configured. No notification worker
+is started until the outbox table exists.
