@@ -3,6 +3,7 @@ import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
 import {createInvestorLoanRequest} from "./loan-requests.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
+import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
@@ -181,6 +182,42 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"loan_application_status",eventId:request.requestId,title:"Loan request status updated",body:"Your loan request status is now "+q.rows[0].status.replaceAll("_"," ")+".",variables:{status:q.rows[0].status}});
    return reply(200,{data:{updated:true,id:q.rows[0].id,status:q.rows[0].status,loanApproved:false,fundsDisbursed:false}});
   }
+
+  if(route.id==="investor-repayment-evidence"){
+   if(request.method==="GET"){
+    const q=await pool.query("select id,loan_id as \"loanId\",received_amount_minor as \"receivedAmountMinor\",currency,external_reference as \"externalReference\",evidence_reference as \"evidenceReference\",overpayment_consent as \"overpaymentConsent\",status,reviewer_note as \"reviewerNote\",created_at as \"createdAt\",reviewed_at as \"reviewedAt\" from investor_platform_private.investor_repayment_evidence where account_id=$1 order by created_at desc limit 100",[actor]);
+    return reply(200,{data:{submissions:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.loanId)))return reply(400,{error:{code:"INVALID_LOAN_ID",requestId:request.requestId}});
+   const loanQ=await pool.query("select id,currency,outstanding_principal_minor as \"outstandingPrincipalMinor\",outstanding_interest_minor as \"outstandingInterestMinor\",status from investor_platform_private.investor_loans where id=$1 and account_id=$2",[b.loanId,actor]);
+   const loan=loanQ.rows[0];
+   if(!loan||!["active","defaulted"].includes(loan.status))return reply(404,{error:{code:"ACTIVE_LOAN_NOT_FOUND",requestId:request.requestId}});
+   const prepared=prepareRepaymentEvidenceSubmission({receivedAmountMinor:b.receivedAmountMinor,outstandingPrincipalMinor:Number(loan.outstandingPrincipalMinor),outstandingInterestMinor:Number(loan.outstandingInterestMinor),currency:loan.currency,externalReference:b.externalReference,evidenceReference:b.evidenceReference,idempotencyKey:b.idempotencyKey,overpaymentToSavingsConsent:b.overpaymentToSavingsConsent});
+   const q=await pool.query("insert into investor_platform_private.investor_repayment_evidence(loan_id,account_id,idempotency_key,external_reference,evidence_reference,received_amount_minor,currency,overpayment_consent) values($1,$2,$3,$4,$5,$6,$7,$8) on conflict(account_id,idempotency_key) do nothing returning id,loan_id as \"loanId\",received_amount_minor as \"receivedAmountMinor\",currency,external_reference as \"externalReference\",status,created_at as \"createdAt\"",[loan.id,actor,prepared.idempotencyKey,prepared.externalReference,prepared.evidenceReference,prepared.receivedAmountMinor,prepared.currency,prepared.overpaymentConsentCaptured]);
+   if(!q.rowCount)return reply(409,{error:{code:"DUPLICATE_REPAYMENT_SUBMISSION",requestId:request.requestId}});
+   await audit(actor,"investor.repayment_evidence.submitted","repayment-evidence",q.rows[0].id,request.requestId);
+   return reply(201,{data:{submission:q.rows[0],allocationPreview:{appliedToInterestMinor:prepared.appliedToInterestMinor,appliedToPrincipalMinor:prepared.appliedToPrincipalMinor,savingsCreditMinor:prepared.savingsCreditMinor,remainingInterestMinor:prepared.remainingInterestMinor,remainingPrincipalMinor:prepared.remainingPrincipalMinor},notice:"Evidence is pending independent reconciliation. No repayment ledger entry or money movement has occurred."}});
+  }
+  if(route.id==="investor-admin-repayment-evidence"){
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const q=await pool.query("select e.id,e.loan_id as \"loanId\",e.account_id as \"accountId\",e.received_amount_minor as \"receivedAmountMinor\",e.currency,e.external_reference as \"externalReference\",e.evidence_reference as \"evidenceReference\",e.overpayment_consent as \"overpaymentConsent\",e.status,e.reviewer_note as \"reviewerNote\",e.created_at as \"createdAt\" from investor_platform_private.investor_repayment_evidence e order by e.created_at asc limit 200");
+    return reply(200,{data:{submissions:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.id))||!["verified","rejected","information_requested"].includes(b.decision)||str(b.reviewerNote).length>2000)return reply(400,{error:{code:"INVALID_RECONCILIATION_REVIEW",requestId:request.requestId}});
+   const existing=await pool.query("select id,loan_id as \"loanId\",account_id as \"accountId\",external_reference as \"externalReference\",status from investor_platform_private.investor_repayment_evidence where id=$1",[b.id]);
+   const row=existing.rows[0];
+   if(!row)return reply(404,{error:{code:"REPAYMENT_EVIDENCE_NOT_FOUND",requestId:request.requestId}});
+   const decision=decideRepaymentReconciliation({submission:{status:row.status,externalReference:row.externalReference},decision:b.decision,reviewerAccountId:actor,verifiedExternalReference:b.verifiedExternalReference});
+   const q=await pool.query("update investor_platform_private.investor_repayment_evidence set status=$2,reviewer_account_id=$3,reviewer_note=$4,reviewed_at=now(),verified_external_reference=$5,updated_at=now() where id=$1 and status='pending_reconciliation' returning id,status,account_id as \"accountId\"",[b.id,decision.status,actor,str(b.reviewerNote)||null,b.decision==="verified"?str(b.verifiedExternalReference):null]);
+   if(!q.rowCount)return reply(409,{error:{code:"REPAYMENT_EVIDENCE_ALREADY_REVIEWED",requestId:request.requestId}});
+   await audit(actor,"admin.repayment_evidence."+decision.status,"repayment-evidence",q.rows[0].id,request.requestId);
+   await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"repayment_evidence_status",eventId:request.requestId,title:"Repayment evidence reviewed",body:"Your repayment evidence is now "+decision.status.replaceAll("_"," ")+".",variables:{status:decision.status}});
+   return reply(200,{data:{id:q.rows[0].id,status:decision.status,ledgerPostingEligible:decision.ledgerPostingEligible,ledgerPosted:false,moneyMovementPerformed:false}});
+  }
+
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
  }catch(error){const code=error?.code==="23505"?"DUPLICATE_RECORD":"INVESTOR_PLATFORM_UNAVAILABLE";return reply(error?.code==="23505"?409:500,{error:{code,requestId:request.requestId}});}
  };
