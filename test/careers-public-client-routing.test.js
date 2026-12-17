@@ -21,8 +21,8 @@ test("Careers client keeps candidate, recruiter and public workflows on central 
  for(const path of [
   "/api/jobs","/api/public/careers/updates","/api/public/careers/alerts",
   "/api/careers/me/profile","/api/careers/me/cv/upload-url","/api/careers/me/matches",
-  "/api/careers/applications","/api/careers/me/notifications",
-  "/api/admin/careers/applications","/api/admin/careers/vacancies",
+  "/api/careers/applications","/api/careers/me/notifications","/api/careers/me/messages","/api/careers/me/certificates/verify","/api/ai/chat",
+  "/api/admin/careers/applications","/api/admin/careers/applications/00000000-0000-4000-8000-000000000000/cv","/api/admin/careers/messages","/api/admin/careers/vacancies",
   "/api/admin/careers/updates","/api/admin/careers/hire-handoffs"
  ])assert.ok(app.includes(path),"Missing Careers workflow: "+path);
 });

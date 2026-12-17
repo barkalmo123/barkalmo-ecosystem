@@ -3,7 +3,7 @@ const JSON_HEADERS={"content-type":"application/json; charset=utf-8","cache-cont
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:JSON_HEADERS});
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const str=v=>typeof v==="string"&&v.trim().length>0;
-const PROFILE_KEYS=new Set(["personal","education","professional","experience","skills","certifications","languages","portfolio","hobbies"]);
+const PROFILE_KEYS=new Set(["personal","education","professional","experience","skills","certifications","languages","portfolio","referees","recommendations","hobbies"]);
 const safeProfile=profile=>{const out={};for(const k of PROFILE_KEYS)if(profile?.[k]!==undefined)out[k]=profile[k];return out;};
 const readiness=profile=>{const p=profile||{},personal=p.personal||{},hasSkills=Array.isArray(p.skills)?p.skills.some(str):str(p.skills);return {readyForApplications:!!(str(personal.fullName||personal.name)&&str(personal.email)&&str(p.education)&&str(p.professional?.summary||p.professional)&&str(p.experience)&&hasSkills),missingRequired:[...(!str(personal.fullName||personal.name)?["Full name"]:[]),...(!str(personal.email)?["Email"]:[]),...(!str(p.education)?["Education"]:[]),...(!str(p.professional?.summary||p.professional)?["Professional summary"]:[]),...(!str(p.experience)?["Experience"]:[]),...(!hasSkills?["Skills"]:[])]};};
 const fail=(status,code,message)=>reply(status,{error:{code,message}});
