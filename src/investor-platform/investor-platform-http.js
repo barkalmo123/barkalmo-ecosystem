@@ -186,6 +186,54 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    return reply(200,{data:{updated:true,id:q.rows[0].id,status:q.rows[0].status,loanApproved:false,fundsDisbursed:false}});
   }
 
+  if(route.id==="investor-contribution-evidence"){
+   if(request.method==="GET"){
+    const q=await pool.query("select id,source_reference as \"sourceReference\",amount_minor as \"amountMinor\",currency,evidence_reference as \"evidenceReference\",status,reviewer_note as \"reviewerNote\",created_at as \"createdAt\",reviewed_at as \"reviewedAt\" from investor_platform_private.investor_contribution_evidence where account_id=$1 order by created_at desc limit 100",[actor]);
+    return reply(200,{data:{submissions:q.rows||[]}});
+   }
+   const b=await body(request.body),amount=Number(b.amountMinor),currency=str(b.currency||"KES").toUpperCase();
+   if(!Number.isSafeInteger(amount)||amount<=0||! /^[A-Z]{3}$/.test(currency)||str(b.idempotencyKey).length<8||str(b.idempotencyKey).length>180||str(b.sourceReference).length<4||str(b.sourceReference).length>180||str(b.evidenceReference).length<8||str(b.evidenceReference).length>500)return reply(400,{error:{code:"INVALID_CONTRIBUTION_EVIDENCE",requestId:request.requestId}});
+   const profile=await pool.query("select verification_status as \"verificationStatus\" from investor_platform_private.investor_profiles where account_id=$1",[actor]);
+   if(profile.rows?.[0]?.verificationStatus!=="verified")return reply(409,{error:{code:"INVESTOR_VERIFICATION_REQUIRED",requestId:request.requestId}});
+   const q=await pool.query("insert into investor_platform_private.investor_contribution_evidence(account_id,idempotency_key,source_reference,evidence_reference,amount_minor,currency) values($1,$2,$3,$4,$5,$6) on conflict(account_id,idempotency_key) do nothing returning id,source_reference as \"sourceReference\",amount_minor as \"amountMinor\",currency,status,created_at as \"createdAt\"",[actor,str(b.idempotencyKey),str(b.sourceReference),str(b.evidenceReference),amount,currency]);
+   if(!q.rowCount)return reply(409,{error:{code:"DUPLICATE_CONTRIBUTION_SUBMISSION",requestId:request.requestId}});
+   await audit(actor,"investor.contribution_evidence.submitted","contribution-evidence",q.rows[0].id,request.requestId);
+   await notify({accountId:actor,productId:"investor-platform",eventType:"contribution_evidence_status",eventId:q.rows[0].id,title:"Contribution evidence received",body:"Your contribution evidence has been received and is awaiting independent reconciliation.",variables:{status:"pending_reconciliation",amountMinor:amount,currency}});
+   return reply(201,{data:{submission:q.rows[0],principalCredited:false,moneyMovementPerformed:false,notice:"This records evidence for a contribution already sent through an independently configured payment channel. Principal is added to your verified investment total only after reconciliation."}});
+  }
+  if(route.id==="investor-admin-contribution-evidence"){
+   const access=await resolveAccess({accountId:actor});
+   if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const q=await pool.query("select id,account_id as \"accountId\",source_reference as \"sourceReference\",amount_minor as \"amountMinor\",currency,evidence_reference as \"evidenceReference\",status,reviewer_note as \"reviewerNote\",created_at as \"createdAt\" from investor_platform_private.investor_contribution_evidence order by created_at asc limit 200");
+    return reply(200,{data:{submissions:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.id))||!["verified","rejected","information_requested"].includes(b.decision)||str(b.reviewerNote).length>2000)return reply(400,{error:{code:"INVALID_CONTRIBUTION_REVIEW",requestId:request.requestId}});
+   if(b.decision==="verified"){
+    if(str(b.verifiedSourceReference)!==str(b.sourceReference||b.verifiedSourceReference))return reply(400,{error:{code:"SOURCE_REFERENCE_CONFIRMATION_REQUIRED",requestId:request.requestId}});
+    if(typeof pool.connect!=="function")return reply(503,{error:{code:"TRANSACTIONAL_DATABASE_UNAVAILABLE",requestId:request.requestId}});
+    const client=await pool.connect();let result;
+    try{
+     await client.query("begin");
+     const eq=await client.query("select id,account_id as \"accountId\",source_reference as \"sourceReference\",evidence_reference as \"evidenceReference\",amount_minor as \"amountMinor\",currency,status from investor_platform_private.investor_contribution_evidence where id=$1 for update",[b.id]);
+     const evidence=eq.rows?.[0];if(!evidence)throw Object.assign(new Error("Contribution evidence not found"),{code:"CONTRIBUTION_EVIDENCE_NOT_FOUND"});
+     if(evidence.status!=="pending_reconciliation")throw Object.assign(new Error("Contribution evidence is no longer pending"),{code:"CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED"});
+     if(str(b.verifiedSourceReference)!==str(evidence.sourceReference))throw Object.assign(new Error("The reconciled transaction reference must match exactly"),{code:"SOURCE_REFERENCE_MISMATCH"});
+     const inv=await client.query("insert into investor_platform_private.investor_investments(account_id,source_reference,source_type,currency,principal_minor,verification_status,evidence_reference,recorded_by_account_id,verified_by_account_id,verified_at) values($1,$2,'reconciled_payment',$3,$4,'verified',$5,$6,$6,now()) returning id",[evidence.accountId,evidence.sourceReference,evidence.currency,evidence.amountMinor,evidence.evidenceReference,actor]);
+     await client.query("update investor_platform_private.investor_contribution_evidence set status='verified',reviewer_account_id=$2,reviewer_note=$3,reviewed_at=now(),verified_investment_id=$4,updated_at=now() where id=$1",[evidence.id,actor,str(b.reviewerNote)||null,inv.rows[0].id]);
+     await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'admin.contribution_evidence.verified','contribution-evidence',$2,$3)",[actor,evidence.id,request.requestId||null]);
+     await client.query("commit");result={id:evidence.id,investmentId:inv.rows[0].id,accountId:evidence.accountId,amountMinor:evidence.amountMinor,currency:evidence.currency,status:"verified"};
+    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release?.();}
+    await notify({accountId:result.accountId,productId:"investor-platform",eventType:"investment_recorded",eventId:result.investmentId,title:"Contribution verified",body:"Your additional contribution has been reconciled and added to your verified invested principal.",variables:{investmentReference:result.investmentId,amountMinor:Number(result.amountMinor),currency:result.currency,status:"verified"}});
+    return reply(200,{data:{...result,principalCredited:true,moneyMovementPerformed:false}});
+   }
+   const q=await pool.query("update investor_platform_private.investor_contribution_evidence set status=$2,reviewer_account_id=$3,reviewer_note=$4,reviewed_at=now(),updated_at=now() where id=$1 and status='pending_reconciliation' returning id,status,account_id as \"accountId\"",[b.id,b.decision,actor,str(b.reviewerNote)||null]);
+   if(!q.rowCount)return reply(409,{error:{code:"CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED",requestId:request.requestId}});
+   await audit(actor,"admin.contribution_evidence."+b.decision,"contribution-evidence",q.rows[0].id,request.requestId);
+   await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"contribution_evidence_status",eventId:q.rows[0].id,title:"Contribution evidence reviewed",body:"Your contribution evidence is now "+b.decision.replaceAll("_"," ")+".",variables:{status:b.decision}});
+   return reply(200,{data:{id:q.rows[0].id,status:b.decision,principalCredited:false,moneyMovementPerformed:false}});
+  }
   if(route.id==="investor-repayment-evidence"){
    if(request.method==="GET"){
     const q=await pool.query("select id,loan_id as \"loanId\",received_amount_minor as \"receivedAmountMinor\",currency,external_reference as \"externalReference\",evidence_reference as \"evidenceReference\",overpayment_consent as \"overpaymentConsent\",status,reviewer_note as \"reviewerNote\",created_at as \"createdAt\",reviewed_at as \"reviewedAt\" from investor_platform_private.investor_repayment_evidence where account_id=$1 order by created_at desc limit 100",[actor]);
@@ -311,6 +359,6 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
- }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=raw==="SETTLEMENT_NOT_FOUND"?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
+ }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH","CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED","SOURCE_REFERENCE_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=["SETTLEMENT_NOT_FOUND","CONTRIBUTION_EVIDENCE_NOT_FOUND"].includes(raw)?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
  };
 }
