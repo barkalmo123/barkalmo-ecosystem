@@ -155,12 +155,19 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    } catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
   },
   async claimAttempts({now,limit=25}) {
-   const q=await pool.query("with candidates as (select attempt_id from ai_billing_private.subscription_renewal_attempts where status in ('reserved','pending','challenge_required') and (locked_at is null or locked_at < $1::timestamptz - interval '5 minutes') order by created_at,attempt_id for update skip locked limit $2) update ai_billing_private.subscription_renewal_attempts r set status='processing',locked_at=$1::timestamptz,updated_at=$1::timestamptz from candidates c where r.attempt_id=c.attempt_id returning r.*",[now,limit]);
+   const q=await pool.query("with candidates as (select attempt_id from ai_billing_private.subscription_renewal_attempts where (status in ('reserved','pending','challenge_required') and (locked_at is null or locked_at < $1::timestamptz - interval '5 minutes')) or (status='processing' and locked_at < $1::timestamptz - interval '5 minutes') order by created_at,attempt_id for update skip locked limit $2) update ai_billing_private.subscription_renewal_attempts r set status='processing',locked_at=$1::timestamptz,updated_at=$1::timestamptz from candidates c where r.attempt_id=c.attempt_id returning r.*",[now,limit]);
    return q.rows.map(r=>({attemptId:r.attempt_id,accountId:r.account_id,subscriptionId:r.subscription_id,authorizationId:r.authorization_id,periodEnd:date(r.period_end),attemptNumber:r.attempt_number,amountMinor:Number(r.amount_minor),currency:r.currency,reference:r.provider_reference,status:r.status,submittedAt:r.submitted_at?date(r.submitted_at):null,authorizationUrl:r.authorization_url}));
   },
   async getAuthorization({accountId,authorizationId}) {
    const q=await pool.query("select authorization_ciphertext,authorization_iv,authorization_tag,key_version from ai_billing_private.card_authorizations where account_id=$1::uuid and authorization_id=$2::uuid and status='active' and reusable=true",[accountId,authorizationId]);
    const r=q.rows[0];return r?{ciphertext:r.authorization_ciphertext,iv:r.authorization_iv,tag:r.authorization_tag,keyVersion:r.key_version}:null;
+  },
+  async markChargeInitiated({attemptId}) {
+   await pool.query("update ai_billing_private.subscription_renewal_attempts set submitted_at=coalesce(submitted_at,now()),updated_at=now() where attempt_id=$1::uuid and status='processing'",[attemptId]);
+  },
+  async listForAccount({accountId,limit=20}) {
+   const q=await pool.query("select attempt_id,subscription_id,period_end,attempt_number,amount_minor,currency,status,authorization_url,failure_code,created_at,paid_at from ai_billing_private.subscription_renewal_attempts where account_id=$1::uuid order by created_at desc limit $2",[accountId,limit]);
+   return q.rows.map(r=>({attemptId:r.attempt_id,subscriptionId:r.subscription_id,periodEnd:date(r.period_end),attemptNumber:r.attempt_number,amountMinor:Number(r.amount_minor),currency:r.currency,status:r.status,authorizationUrl:r.authorization_url,failureCode:r.failure_code,createdAt:date(r.created_at),paidAt:r.paid_at?date(r.paid_at):null}));
   },
   async markSubmitted({attemptId,authorizationUrl=null}) {
    await pool.query("update ai_billing_private.subscription_renewal_attempts set submitted_at=coalesce(submitted_at,now()),authorization_url=$2,status=case when $2 is not null then 'challenge_required' else 'pending' end,locked_at=null,updated_at=now() where attempt_id=$1::uuid and status='processing'",[attemptId,authorizationUrl]);
