@@ -68,7 +68,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
   if(route.id==="investor-admin-loan-policy"){
-   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
    if(request.method==="GET"){
     const q=await pool.query("select plan_id as \"planId\",currency,minimum_contribution_minor as \"minimumContributionMinor\",maximum_contribution_minor as \"maximumContributionMinor\",loan_percentage_bps as \"loanToInvestmentBps\",minimum_loan_minor as \"minimumLoanMinor\",maximum_loan_minor as \"maximumLoanMinor\",loan_interest_rate_bps as \"loanAnnualRateBps\",loan_interest_day_count as \"loanDayCount\",minimum_qualifying_investment_minor as \"minimumQualifyingInvestmentMinor\",minimum_investor_days as \"minimumInvestorDays\",status,version,updated_at as \"updatedAt\" from investor_platform_private.investor_credit_policies where policy_key='default'");
     return reply(200,{data:{policy:q.rows[0]||null}});
