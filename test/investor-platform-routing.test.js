@@ -71,3 +71,14 @@ test("investor contribution evidence endpoints are authenticated and admin-revie
  assert.deepEqual(admin.requiredCapabilities,["admin:products:manage"]);
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/contribution-evidence"},"POST"),true);
 });
+
+
+test("investor realized earnings history is private and read-only",()=>{
+ const earnings=investorPlatformRoutes.find(x=>x.id==="investor-earnings");
+ assert.ok(earnings);
+ assert.equal(earnings.authenticationRequired,true);
+ assert.deepEqual(earnings.methods,["GET"]);
+ assert.deepEqual(earnings.requiredCapabilities,[]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"POST"),false);
+});
