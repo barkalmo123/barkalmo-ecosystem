@@ -63,6 +63,7 @@ export function createAiSubscriptionRenewalWorker({
    let succeeded=0,failed=0,pending=0;
    for(const attempt of claimed){
     try{
+     await markPastDue(attempt);
      if(attempt.submittedAt){
       const outcome=await verifyAndApply(attempt);
       if(outcome==="succeeded")succeeded++;else if(outcome==="failed")failed++;else pending++;
