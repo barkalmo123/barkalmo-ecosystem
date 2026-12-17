@@ -3,13 +3,14 @@ import { createPaystackSubscriptionCheckoutAdapter } from "./paystack-subscripti
 import { createPaystackSubscriptionWebhookVerifier } from "./paystack-subscription-webhook-verifier.js";
 import { createSubscriptionWebhookService } from "./payment-webhooks.js";
 import { createPostgresSubscriptionRepositories } from "./postgres-subscription-repositories.js";
+import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 
 export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
- let service=null, checkout=null, webhook=null, repositories=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
+ let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
   if(!text(env.BARKALMO_AI_PLAN_CATALOGUE_JSON))throw new Error("Plan catalogue unavailable.");
   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
@@ -55,6 +56,11 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     const current=await service.get({accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(current?.status==="active")await service.markPastDue({accountId:context.accountId,subscriptionId:context.subscriptionId,graceEndsAt:new Date(Date.now()+graceDays*86400000).toISOString()});
    }
+  });
+  checkoutReconciler=createSubscriptionCheckoutReconciler({
+   checkoutRepository:repositories.checkoutRepository,
+   checkoutAdapter:checkout,
+   subscriptionService:service
   });
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
@@ -107,5 +113,6 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   }
  };
  dispatch.retryWebhooks=async ({limit=25}={})=>webhook?webhook.retryFailed({limit}):({claimed:0,processed:0,failed:0,unavailable});
+ dispatch.reconcileCheckouts=async ({limit=25}={})=>checkoutReconciler?checkoutReconciler.runOnce({limit}):({checked:0,verified:0,retired:0,pending:0,failed:0,unavailable});
  return dispatch;
 }
