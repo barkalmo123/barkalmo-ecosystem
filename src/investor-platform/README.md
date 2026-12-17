@@ -97,3 +97,12 @@ is started until the outbox table exists.
 - Reconciliation allocation pays accrued interest first, then principal. An amount above total debt is rejected unless the investor explicitly consented to crediting the excess to savings.
 - A verified evidence decision makes a later, separately controlled ledger posting eligible. It does not itself post the repayment ledger, release principal holds, initiate a payment, or move funds.
 - Evidence migration 20261218140000_investor_repayment_evidence.sql is unapplied and must be approved separately after the prior investor and notification migrations.
+
+
+## Due-date principal settlement monitor
+
+- Super Admin can inspect active/defaulted loans with agreement due dates that have arrived or are within the next 30 days.
+- The read-only preview calculates the reserved principal that could be applied against outstanding principal at the agreement due date and any excess that would be released to savings.
+- Outstanding interest is shown separately; a principal hold does not silently erase accrued interest or imply the loan is fully settled.
+- Endpoint: \`GET /api/admin/investor/due-date-settlements\`.
+- This is a preview only. It does not post repayment/savings ledger entries, release holds, change balances, notify investors, or move money. A separately authorized, audited settlement operation remains a later step.
