@@ -43,3 +43,7 @@ Daily accrual estimates are projections, not cash or guaranteed returns. The pri
 ## Database migrations
 
 The base Investor Platform, credit policy, loan repayment controls, shared notifications, repayment evidence, repayment ledger posting, due-date principal settlement, and incremental contribution evidence migrations must be applied in dependency order. The migration history in the Barkalmo ecosystem Supabase project is the authoritative deployment record.
+
+## Realized-earnings allocation foundation
+
+The earnings allocation foundation records a Super Admin policy that is inactive by default, a period-based earnings batch, unique verified repayment sources, and per-investor allocation records. Its pure allocation calculator uses only posted borrower repayments' applied-to-interest amounts and verified investor principal-days within the batch period. Distribution share is policy-capped in basis points and allocated with exact minor-unit conservation. Pending or rejected contributions are excluded. The current foundation is calculation/schema only: it does not yet expose the Super Admin policy/batch APIs, post allocation rows to the savings ledger, send investor earnings notifications, or initiate payouts. Those operational steps remain disabled until separately implemented, reviewed, and approved. No projected or merely accrued loan interest is eligible.
