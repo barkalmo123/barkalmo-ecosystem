@@ -1,4 +1,5 @@
 import {createHmac,timingSafeEqual,randomUUID} from "node:crypto";
+import {createCentralPaystackAccountResolver} from "../billing/central-paystack-account.js";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const send=(s,d)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const fail=(s,c,m)=>send(s,{error:{code:c,message:m}});
@@ -66,12 +67,12 @@ async function settlePayment({pool,reference,providerData,actor=null}){
   await client.query("commit");return {ok:true,paymentId:p.id};
  }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
 }
-export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env,fetchImpl=fetch}={}){
+export function createAcademyBillingDispatch({pool,resolveAccess,resolveCentralPaystackAccount:resolveAccount=null,env=process.env,fetchImpl=fetch}={}){
  if(!pool||typeof pool.query!=="function"||typeof pool.connect!=="function"||typeof resolveAccess!=="function")throw new TypeError("Academy billing requires the shared database and trusted access resolver.");
- const secret=env.PAYSTACK_SECRET_KEY||"";
+ const resolveCentralPaystackAccount=resolveAccount||createCentralPaystackAccountResolver({pool,env});
  const appUrl=(env.BARKALMO_ACADEMY_PUBLIC_URL||"https://barkalmo-ecosystem-preview.onrender.com").replace(/\/$/,"");
- async function paystack(path,init={}){if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
- async function requirePaystackEnabled(){const q=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");if(!q.rows[0]?.enabled)throw Object.assign(new Error("Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings before Academy checkout can begin."),{status:409,code:"PAYSTACK_DISABLED"});if(!secret)throw Object.assign(new Error("Paystack server credentials are not configured on the Academy API."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});}
+ async function paystack(path,paymentAccount,init={}){const secret=paymentAccount?.credentials?.secretKey;if(!secret)throw Object.assign(new Error("The central Barkalmo Paystack account is unavailable."),{status:503,code:"PAYSTACK_NOT_CONFIGURED"});const r=await fetchImpl("https://api.paystack.co"+path,{...init,headers:{authorization:"Bearer "+secret,"content-type":"application/json",...(init.headers||{})}});const j=await r.json().catch(()=>null);if(!r.ok||!j?.status)throw Object.assign(new Error(j?.message||"Paystack request failed."),{status:502,code:"PAYSTACK_UPSTREAM_ERROR"});return j.data;}
+ async function requirePaystackEnabled({accountId=null}={}){const q=await pool.query("select enabled from billing_private.payment_provider_settings where provider_key='paystack'");if(!q.rows[0]?.enabled)throw Object.assign(new Error("Paystack is currently inactive. The Ecosystem administrator must enable it in shared payment settings before Academy checkout can begin."),{status:409,code:"PAYSTACK_DISABLED"});return resolveCentralPaystackAccount({currency:"KES",accountId});}
  return async function dispatch(route,req){
   const actor=req.identity?.subject;
   try{
@@ -117,7 +118,7 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    }
    if(route.id==="academy-payment-initialize"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in before paying Academy fees.");
-    await requirePaystackEnabled();
+    const paymentAccount=await requirePaystackEnabled();
     const bill=await billingData(pool,actor);if(!bill.account)return fail(409,"NO_ACADEMY_BILLING","Request at least one Academy course before making a payment.");
      const activation=await pool.query("select pricing_mode from billing_private.service_pricing where service_key='academy.activation' and active=true");
      const hasPending=await pool.query("select exists(select 1 from academy_private.enrollments where learner_account_id=$1 and status in ('awaiting_quote','awaiting_payment')) as pending",[actor]);
@@ -137,13 +138,12 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
      amount=requested===undefined?available:Number(requested);
      if(available<=0){await client.query("rollback");return fail(409,"NO_BALANCE_DUE","Your Academy fees are fully paid.");}
      if(!Number.isFinite(amount)||amount<1||amount>available||Math.abs(amount*100-Math.round(amount*100))>0.0001){await client.query("rollback");return fail(400,"INVALID_PAYMENT_AMOUNT","Enter an instalment of at least KSh 1.00 that does not exceed your outstanding balance.");}
-     saved=await client.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency) values($1,$2,$3,$4,'KES') returning id",[bill.account.id,actor,reference,amount]);
+     saved=await client.query("insert into academy_private.billing_payments(billing_account_id,learner_account_id,reference,amount,currency,provider_account_id) values($1,$2,$3,$4,'KES',$5) returning id",[bill.account.id,actor,reference,amount,paymentAccount.accountId]);
      await client.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_initialized','Academy Paystack instalment initialized.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({amount,currency:"KES"})]);
      await client.query("commit");
     }catch(e){await client.query("rollback").catch(()=>{});throw e;}finally{client.release();}
     try{
-     await requirePaystackEnabled();
-     const checkout=await paystack("/transaction/initialize",{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy-billing.html?reference="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor}})});
+     const checkout=await paystack("/transaction/initialize",paymentAccount,{method:"POST",body:JSON.stringify({email:account.rows[0].email,amount:cents(amount),currency:"KES",reference,callback_url:appUrl+"/academy-billing.html?reference="+encodeURIComponent(reference),metadata:{source:"barkalmo_academy",billing_payment_id:saved.rows[0].id,billing_account_id:bill.account.id,learner_account_id:actor,provider_account_id:paymentAccount.accountId}})});
      await pool.query("update academy_private.billing_payments set authorization_url=$2,access_code=$3,updated_at=now() where id=$1",[saved.rows[0].id,checkout.authorization_url,checkout.access_code]);
      return send(201,{data:{paymentId:saved.rows[0].id,reference,amount,currency:"KES",authorizationUrl:checkout.authorization_url,accessCode:checkout.access_code},message:"Paystack checkout is ready. Your fee balance updates after Paystack confirms payment."});
     }catch(e){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where id=$1",[saved.rows[0].id]);await pool.query("insert into academy_private.billing_events(billing_account_id,payment_id,event_type,note,metadata) values($1,$2,'payment_failed','Paystack checkout initialization failed.',$3::jsonb)",[bill.account.id,saved.rows[0].id,JSON.stringify({reference,code:e.code||"PAYSTACK_UPSTREAM_ERROR"})]);throw e;}
@@ -151,20 +151,25 @@ export function createAcademyBillingDispatch({pool,resolveAccess,env=process.env
    if(route.id==="academy-payment-verify"&&req.method==="POST"){
     if(!str(actor))return fail(401,"AUTHENTICATION_REQUIRED","Sign in to verify your Academy payment.");
     const b=parse(req);if(!b||!str(b.reference)||b.reference.length>120)return fail(400,"INVALID_REFERENCE","Provide your Paystack payment reference.");
-    const own=await pool.query("select id from academy_private.billing_payments where reference=$1 and learner_account_id=$2",[b.reference,actor]);if(!own.rowCount)return fail(404,"PAYMENT_NOT_FOUND","That Academy payment was not found on your account.");
-    const data=await paystack("/transaction/verify/"+encodeURIComponent(b.reference),{method:"GET"});
+    const own=await pool.query("select id,provider_account_id from academy_private.billing_payments where reference=$1 and learner_account_id=$2",[b.reference,actor]);if(!own.rowCount)return fail(404,"PAYMENT_NOT_FOUND","That Academy payment was not found on your account.");
+    if(!own.rows[0].provider_account_id)return fail(409,"PAYMENT_ACCOUNT_REFERENCE_MISSING","This older payment has no recorded provider-account reference and requires finance reconciliation; it will not be checked against the current default account.");
+    const paymentAccount=await requirePaystackEnabled({accountId:own.rows[0].provider_account_id});
+    const data=await paystack("/transaction/verify/"+encodeURIComponent(b.reference),paymentAccount,{method:"GET"});
     if(["failed","abandoned","reversed"].includes(data.status)){await pool.query("update academy_private.billing_payments set status='failed',updated_at=now() where reference=$1 and learner_account_id=$2 and status='pending'",[b.reference,actor]);return fail(409,"PAYMENT_NOT_SUCCESSFUL","Paystack reports that this payment was not successful. You can try another instalment.");}
     const result=await settlePayment({pool,reference:b.reference,providerData:data,actor});
     if(!result.ok)return fail(result.status,result.code,result.message);
     return send(200,{data:{reference:b.reference,verified:true},message:"Paystack payment verified. Your consolidated Academy fee account has been updated."});
    }
    if(route.id==="academy-paystack-webhook"&&req.method==="POST"){
-    if(!secret)return fail(503,"PAYSTACK_NOT_CONFIGURED","Paystack webhook verification is not configured.");
+    const event=parse(req);if(!event||event.event!=="charge.success"||!str(event.data?.reference))return send(200,{received:true,ignored:true});
+    const payment=await pool.query("select provider_account_id from academy_private.billing_payments where reference=$1",[event.data.reference]);
+    if(!payment.rowCount)return send(200,{received:true,processed:false});
+    if(!payment.rows[0].provider_account_id)return fail(409,"PAYMENT_ACCOUNT_REFERENCE_MISSING","This older payment has no recorded provider-account reference and requires finance reconciliation.");
+    const paymentAccount=await requirePaystackEnabled({accountId:payment.rows[0].provider_account_id});
     const signature=req.headers?.get?.("x-paystack-signature")||"";
-    const expected=createHmac("sha512",secret).update(req.body||new Uint8Array()).digest("hex");
+    const expected=createHmac("sha512",paymentAccount.credentials.secretKey).update(req.body||new Uint8Array()).digest("hex");
     const a=Buffer.from(signature),b=Buffer.from(expected);
     if(a.length!==b.length||!timingSafeEqual(a,b))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Paystack webhook signature is invalid.");
-    const event=parse(req);if(!event||event.event!=="charge.success"||!str(event.data?.reference))return send(200,{received:true,ignored:true});
     const result=await settlePayment({pool,reference:event.data.reference,providerData:event.data});
     if(!result.ok&&result.status!==404)return fail(result.status,result.code,result.message);
     return send(200,{received:true,processed:result.ok});
