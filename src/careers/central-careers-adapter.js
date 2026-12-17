@@ -93,7 +93,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      return reply(200,{data:saved.rows[0]});
     }
     if(req.method==="GET"&&req.pathname==="/api/admin/careers/certificates"){
-     const q=await pool.query("select cp.account_id as \"candidateAccountId\",a.email as \"candidateEmail\",cert->>'certificateNumber' as \"certificateNumber\",cert->>'courseName' as \"courseName\",cert->>'issuedAt' as \"issuedAt\" from careers_private.candidate_profiles cp join identity_private.accounts a on a.id=cp.account_id cross join lateral jsonb_array_elements(coalesce(cp.profile->'certifications','[]'::jsonb)) cert where cert->>'status'='verified' order by cert->>'issuedAt' desc nulls last limit 300");
+     const q=await pool.query("select cp.account_id as \"candidateAccountId\",a.email as \"candidateEmail\",cert->>'certificateNumber' as \"certificateNumber\",cert->>'courseName' as \"courseName\",cert->>'issuedAt' as \"issuedAt\" from careers_private.candidate_profiles cp join identity_private.accounts a on a.id=cp.account_id cross join lateral jsonb_array_elements(case when jsonb_typeof(cp.profile->'certifications')='array' then cp.profile->'certifications' else '[]'::jsonb end) cert where cert->>'status'='verified' order by cert->>'issuedAt' desc nulls last limit 300");
      return reply(200,{data:q.rows});
     }
     const adminMessageRead=/^\/api\/admin\/careers\/messages\/([0-9a-f-]{36})\/read$/i.exec(req.pathname);
