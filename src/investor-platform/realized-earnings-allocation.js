@@ -1,5 +1,5 @@
 const fail=(code,message)=>Object.assign(new Error(message),{code});
-const nonNegative=(v,name)=>{const n=typeof v==="string"&&/^\\d+$/.test(v)?Number(v):v;if(!Number.isSafeInteger(n)||n<0)throw fail("INVALID_"+name.toUpperCase(),name+" must be a non-negative safe integer.");return n;};
+const nonNegative=(v,name)=>{const n=typeof v==="string"&&/^\d+$/.test(v)?Number(v):v;if(!Number.isSafeInteger(n)||n<0)throw fail("INVALID_"+name.toUpperCase(),name+" must be a non-negative safe integer.");return n;};
 const positive=(v,name)=>{const n=nonNegative(v,name);if(n===0)throw fail("INVALID_"+name.toUpperCase(),name+" must be positive.");return n;};
 
 /**
