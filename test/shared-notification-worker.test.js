@@ -16,7 +16,7 @@ test("shared worker claims and sends queued transactional email",async()=>{
 
 test("shared worker runs reminder scheduler before claiming deliveries",async()=>{
  const order=[];
- const pool={connect:async()=>({query:async(sql)=>{order.push("claim");if(sql.includes("select d.delivery_id"))return{rows:[],rowCount:0};return{rows:[],rowCount:0};},release(){}})};
+ const pool={connect:async()=>({query:async(sql)=>{if(sql.includes("select d.delivery_id")){order.push("claim");return{rows:[],rowCount:0};}return{rows:[],rowCount:0};},release(){}})};
  const worker=createSharedNotificationWorker({pool,beforeRun:async()=>order.push("schedule"),sender:async()=>({messageId:"unused"})});
  await worker.runOnce();
  assert.deepEqual(order,["schedule","claim"]);
