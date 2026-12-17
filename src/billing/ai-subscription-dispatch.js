@@ -132,10 +132,12 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    if(body.action==="cancel") {
     if(!text(body.subscriptionId))return json(400,{error:{code:"SUBSCRIPTION_ID_REQUIRED"}});
     const result=await service.cancel({accountId,subscriptionId:body.subscriptionId,atPeriodEnd:body.atPeriodEnd!==false});
+    if(result)await repositories.checkoutRepository.revokeRenewalConsent({accountId,subscriptionId:body.subscriptionId});
     return json(result?200:404,{data:result});
    }
    if(body.action==="change_plan") {
     const result=await service.changePlan({accountId,subscriptionId:body.subscriptionId,planId:body.planId,interval:body.interval,effectiveAt:body.effectiveAt||"period_end"});
+    if(result)await repositories.checkoutRepository.revokeRenewalConsent({accountId,subscriptionId:body.subscriptionId});
     return json(result?200:404,{data:result});
    }
    return json(400,{error:{code:"UNKNOWN_SUBSCRIPTION_ACTION"}});
