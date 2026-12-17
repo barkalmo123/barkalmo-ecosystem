@@ -26,7 +26,7 @@ function creditHarness({verified=true,capabilities=["admin:products:manage"],rol
   if(sql.includes("insert into investor_platform_private.investor_platform_audit_events"))return {rows:[],rowCount:1};
   return {rows:[],rowCount:0};
  }};
- return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[]}),publishNotification}),calls};
+ return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:roles??(capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[])}),publishNotification}),calls};
 }
 test("investor loan account derives its limit from verified investment records and configured formula",async()=>{
  const h=creditHarness();const r=await h.dispatch({id:"investor-loan-account"},req("investor-loan-account"));
