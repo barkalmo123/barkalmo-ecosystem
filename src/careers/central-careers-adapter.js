@@ -52,7 +52,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
     const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
     const department=typeof body.department==="string"&&body.department.trim()?body.department.trim().slice(0,120):null;
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>320)return fail(400,"INVALID_EMAIL","Enter a valid email address.");
-    try{await pool.query("insert into careers_private.job_alert_subscriptions(email,department) values($1,$2) on conflict do update set active=true,updated_at=now()",[email,department]);return reply(201,{data:{subscribed:true}});}
+    try{await pool.query("insert into careers_private.job_alert_subscriptions(email,department) values($1,$2) on conflict do update set department=excluded.department,active=true,updated_at=now()",[email,department]);return reply(201,{data:{subscribed:true}});}
     catch{return fail(503,"CAREERS_UNAVAILABLE","Job alerts are temporarily unavailable.");}
    }
   }
