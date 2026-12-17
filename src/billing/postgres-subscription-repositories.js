@@ -52,20 +52,39 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
  const checkoutRepository=Object.freeze({
   async getByReference({reference}) {
    const q=await pool.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1",[required(reference,"reference")]);
-   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:r.amount_minor,currency:r.currency,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status};
+   const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
   },
   async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency}) {
-   const q=await pool.query(`insert into ai_billing_private.subscription_checkouts
-    (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status)
-    values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing')
-    on conflict(provider_reference) do nothing returning provider_reference`,
-    [reference,accountId,subscriptionId,planId,interval,amountMinor,currency]);
-   if(q.rowCount===1)return {reserved:true};
-   const prior=await this.getByReference({reference});
-   if(!prior || prior.accountId!==accountId || prior.subscriptionId!==subscriptionId || prior.planId!==planId || prior.interval!==interval || prior.amountMinor!==amountMinor || prior.currency!==currency) {
-    const error=new Error("Payment reference is already reserved for a different checkout.");error.code="PAYMENT_REFERENCE_CONFLICT";throw error;
-   }
-   return {reserved:false,prior};
+   const client=await pool.connect();
+   try {
+    await client.query("begin");
+    const owner=await client.query("select payment_reference from ai_billing_private.account_subscriptions where account_id=$1::uuid and subscription_id=$2::uuid for update",[accountId,subscriptionId]);
+    if(!owner.rowCount)throw Object.assign(new Error("Subscription checkout owner was not found."),{code:"SUBSCRIPTION_CHECKOUT_NOT_FOUND"});
+    const current=owner.rows[0].payment_reference;
+    if(current) {
+     const existing=await client.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1 for update",[current]);
+     const row=existing.rows[0];
+     if(row && !["failed","expired"].includes(row.status)) {
+      const prior={reference:row.provider_reference,accountId:row.account_id,subscriptionId:row.subscription_id,planId:row.plan_id,interval:row.billing_interval,amountMinor:Number(row.amount_minor),currency:row.currency,authorizationUrl:row.authorization_url,accessCode:row.access_code,status:row.status,createdAt:date(row.created_at),updatedAt:date(row.updated_at),providerTransactionId:row.provider_transaction_id};
+      if(prior.accountId!==accountId||prior.subscriptionId!==subscriptionId||prior.planId!==planId||prior.interval!==interval||prior.amountMinor!==amountMinor||prior.currency!==currency)throw Object.assign(new Error("The existing checkout does not match the trusted subscription quote."),{code:"PAYMENT_REFERENCE_CONFLICT"});
+      await client.query("commit");
+      return {reserved:false,prior,reference:current};
+     }
+    }
+    await client.query("update ai_billing_private.account_subscriptions set payment_reference=$3,updated_at=now() where account_id=$1::uuid and subscription_id=$2::uuid",[accountId,subscriptionId,reference]);
+    await client.query(`insert into ai_billing_private.subscription_checkouts
+     (provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status)
+     values($1,$2::uuid,$3::uuid,$4,$5,$6,$7,'initializing')`,
+     [reference,accountId,subscriptionId,planId,interval,amountMinor,currency]);
+    await client.query("commit");
+    return {reserved:true,reference};
+   } catch(error) {
+    try{await client.query("rollback");}catch{}
+    throw error;
+   } finally {client.release();}
+  },
+  async markInitializationFailed({reference}) {
+   await pool.query("update ai_billing_private.subscription_checkouts set status='failed',updated_at=now() where provider_reference=$1 and status='initializing'",[required(reference,"reference")]);
   },
   async recordInitialized(data) {
    const q=await pool.query(`update ai_billing_private.subscription_checkouts set authorization_url=$2,access_code=$3,status='initialized',updated_at=now()
