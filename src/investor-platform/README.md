@@ -106,3 +106,13 @@ is started until the outbox table exists.
 - Outstanding interest is shown separately; a principal hold does not silently erase accrued interest or imply the loan is fully settled.
 - Endpoint: \`GET /api/admin/investor/due-date-settlements\`.
 - This is a preview only. It does not post repayment/savings ledger entries, release holds, change balances, notify investors, or move money. A separately authorized, audited settlement operation remains a later step.
+
+
+## Verified repayment ledger posting
+
+- Super Admin may submit \`{ action: "post_ledger", id }\` to the existing repayment-evidence review endpoint only after the evidence has been independently verified.
+- Posting locks the evidence and loan rows in one database transaction, recalculates allocation from current outstanding interest/principal (not the stale submission preview), writes the repayment ledger, updates loan balances, and records any consented overpayment as a savings-ledger credit.
+- Evidence-to-repayment linkage and row locks prevent double posting; duplicate requests are rejected by evidence state and a unique source-evidence constraint.
+- Successful posting triggers the shared in-app/email notification publisher after commit.
+- This is an internal accounting-ledger operation only. It does not collect, transfer, debit, or verify money with a payment provider. External receipt must already have been independently reconciled.
+- Migration \`20261218150000_investor_repayment_ledger_posting.sql\` is unapplied and depends on migrations \`20261218120000\` and \`20261218140000\`.
