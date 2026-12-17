@@ -258,7 +258,9 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    }
    if(request.method!=="PATCH")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
    const b=await body(request.body);
-   if(!idPattern.test(str(b.loanId))&&!idPattern.test(str(b.id)))return reply(400,{error:{code:"INVALID_SETTLEMENT_ID",requestId:request.requestId}});
+   if(b.action==="request"&&!idPattern.test(str(b.loanId)))return reply(400,{error:{code:"INVALID_LOAN_ID",requestId:request.requestId}});
+   if(["approve","reject"].includes(b.action)&&!idPattern.test(str(b.id)))return reply(400,{error:{code:"INVALID_SETTLEMENT_ID",requestId:request.requestId}});
+   if(b.action==="request"&&!str(request.requestId))return reply(400,{error:{code:"REQUEST_ID_REQUIRED",requestId:request.requestId}});
    if(b.action==="request"){
     const loanQ=await pool.query("select id,account_id as \"accountId\",currency,agreement_due_at as \"agreementDueAt\",outstanding_principal_minor::text as \"outstandingPrincipalMinor\",outstanding_interest_minor::text as \"outstandingInterestMinor\",status from investor_platform_private.investor_loans where id=$1",[b.loanId]);
     const loan=loanQ.rows[0];if(!loan)return reply(404,{error:{code:"LOAN_NOT_FOUND",requestId:request.requestId}});
@@ -306,6 +308,6 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
- }catch(error){const code=error?.code==="23505"?"DUPLICATE_RECORD":"INVESTOR_PLATFORM_UNAVAILABLE";return reply(error?.code==="23505"?409:500,{error:{code,requestId:request.requestId}});}
+ }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=raw==="SETTLEMENT_NOT_FOUND"?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
  };
 }
