@@ -181,6 +181,51 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    if(!q.rowCount)return reply(404,{error:{code:"NOTIFICATION_NOT_FOUND",requestId:request.requestId}});
    return reply(200,{data:{updated:true,notification:q.rows[0]}});
   }
+  if(route.id==="investor-earnings"){
+   const q=await pool.query(`
+    select a.id as "allocationId",a.batch_id as "batchId",a.currency,
+      a.principal_days::text as "principalDays",a.amount_minor::text as "amountMinor",
+      a.created_at as "allocatedAt",b.batch_key as "batchKey",
+      b.period_start as "periodStart",b.period_end as "periodEnd",
+      b.gross_realized_interest_minor::text as "grossRealizedInterestMinor",
+      b.distribution_share_bps as "distributionShareBps",
+      b.policy_version as "policyVersion",b.posted_at as "postedAt",
+      l.id as "savingsLedgerId",
+      coalesce(src.sources,'[]'::json) as sources
+    from investor_platform_private.investor_earnings_allocations a
+    join investor_platform_private.investor_earnings_batches b on b.id=a.batch_id and b.status='posted'
+    join investor_platform_private.investor_savings_ledger l on l.id=a.savings_ledger_id
+      and l.account_id=a.account_id and l.entry_type='realized_interest'
+      and l.source_earnings_allocation_id=a.id
+    left join lateral (
+      select json_agg(json_build_object(
+        'repaymentId',r.id,
+        'realizedInterestMinor',s.realized_interest_minor::text,
+        'recordedAt',r.recorded_at,
+        'sourceReference',r.source_reference
+      ) order by r.recorded_at asc) as sources
+      from investor_platform_private.investor_earnings_batch_sources s
+      join investor_platform_private.investor_loan_repayments r on r.id=s.repayment_id
+      where s.batch_id=b.id
+    ) src on true
+    where a.account_id=$1
+    order by b.posted_at desc,a.created_at desc
+    limit 200
+   `,[actor]);
+   const entries=q.rows||[];
+   const totals=new Map();
+   for(const entry of entries){
+    const key=entry.currency;
+    const amount=BigInt(entry.amountMinor||"0");
+    totals.set(key,(totals.get(key)||0n)+amount);
+   }
+   return reply(200,{data:{
+    entries,
+    totals:[...totals.entries()].map(([currency,amount])=>({currency,creditedMinor:amount.toString()})),
+    notice:"Only realized-interest allocations already posted to your internal savings ledger are shown. Pending or projected returns are excluded. These credits are not cash payouts."
+   }});
+  }
+
   if(route.id==="investor-account-progress"){
    const [investmentsQ,loansQ,holdsQ,installmentsQ,repaymentsQ,savingsQ]=await Promise.all([
     pool.query("select id,source_reference as \"sourceReference\",currency,principal_minor as \"principalMinor\",created_at as \"createdAt\" from investor_platform_private.investor_investments where account_id=$1 and verification_status='verified' order by created_at asc",[actor]),

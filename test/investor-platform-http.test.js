@@ -196,3 +196,19 @@ test("realized earnings policy updates are version checked and inactive policies
  assert.equal(payload.data.activationDoesNotTriggerDistribution,true);
  assert.equal(calls[0].params[5],1);
 });
+
+
+test("investor earnings history returns only the signed-in account posted ledger credits",async()=>{
+ const row={allocationId:id,batchId:"22222222-2222-4222-8222-222222222222",currency:"KES",principalDays:"500000",amountMinor:"1250",batchKey:"earnings:2027-01",periodStart:"2027-01-01T00:00:00.000Z",periodEnd:"2027-02-01T00:00:00.000Z",grossRealizedInterestMinor:"5000",distributionShareBps:2500,policyVersion:2,postedAt:"2027-02-02T00:00:00.000Z",savingsLedgerId:"33333333-3333-4333-8333-333333333333",sources:[{repaymentId:"44444444-4444-4444-8444-444444444444",realizedInterestMinor:"5000",recordedAt:"2027-01-20T00:00:00.000Z"}]};
+ const h=harness({rows:[row]});
+ const r=await h.dispatch({id:"investor-earnings"},req("investor-earnings"));
+ const payload=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(payload.data.entries.length,1);
+ assert.equal(payload.data.entries[0].amountMinor,"1250");
+ assert.equal(payload.data.totals[0].creditedMinor,"1250");
+ assert.match(h.calls[0].sql,/b.status='posted'/);
+ assert.match(h.calls[0].sql,/l.source_earnings_allocation_id=a.id/);
+ assert.deepEqual(h.calls[0].params,["acct-1"]);
+ assert.equal(payload.data.notice.includes("not cash payouts"),true);
+});
