@@ -85,8 +85,12 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
     pool.query("select id,loan_id as \"loanId\",received_amount_minor as \"receivedAmountMinor\",applied_to_principal_minor as \"appliedToPrincipalMinor\",applied_to_interest_minor as \"appliedToInterestMinor\",savings_credit_minor as \"savingsCreditMinor\",currency,recorded_at as \"recordedAt\" from investor_platform_private.investor_loan_repayments where account_id=$1 order by recorded_at desc limit 200",[actor]),
     pool.query("select coalesce(sum(amount_minor),0)::text as realized from investor_platform_private.investor_savings_ledger where account_id=$1 and entry_type='realized_interest'",[actor])
    ]);
-   const investments=investmentsQ.rows||[],loans=loansQ.rows||[],holds=holdsQ.rows||[],installments=installmentsQ.rows||[],repaymentRows=repaymentsQ.rows||[];
+   const allInvestments=investmentsQ.rows||[],allLoans=loansQ.rows||[],allHolds=holdsQ.rows||[],allInstallments=installmentsQ.rows||[],allRepaymentRows=repaymentsQ.rows||[];
    const safeMinor=(value)=>{const n=Number(value||0);return Number.isSafeInteger(n)&&n>=0?n:0;};
+   const currency=allLoans[0]?.currency||allInvestments[0]?.currency||"KES";
+   const investments=allInvestments.filter(row=>row.currency===currency),loans=allLoans.filter(row=>row.currency===currency),holds=allHolds.filter(row=>row.currency===currency);
+   const loanIds=new Set(loans.map(loan=>loan.id));
+   const installments=allInstallments.filter(item=>loanIds.has(item.loanId)),repaymentRows=allRepaymentRows.filter(item=>loanIds.has(item.loanId));
    const principal=investments.reduce((n,row)=>n+safeMinor(row.principalMinor),0);
    const held=holds.reduce((n,row)=>n+safeMinor(row.heldPrincipalMinor),0);
    if(held>principal)return reply(503,{error:{code:"INVESTOR_HOLD_RECONCILIATION_REQUIRED",requestId:request.requestId}});
@@ -98,7 +102,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    });
    const schedule=installments.map(item=>({repaymentId:item.id,loanId:item.loanId,dueAt:item.dueAt,amountDueMinor:safeMinor(item.totalDueMinor),principalPaidMinor:item.status==="paid"?safeMinor(item.principalDueMinor):0,interestPaidMinor:item.status==="paid"?safeMinor(item.interestDueMinor):0,status:item.status}));
    const history=repaymentRows.map(item=>({repaymentId:item.id,loanId:item.loanId,dueAt:item.recordedAt,amountDueMinor:safeMinor(item.appliedToPrincipalMinor)+safeMinor(item.appliedToInterestMinor),principalPaidMinor:safeMinor(item.appliedToPrincipalMinor),interestPaidMinor:safeMinor(item.appliedToInterestMinor),status:"paid"}));
-   const summary=buildInvestorAccountProgress({currency:investments[0]?.currency||loans[0]?.currency||"KES",investmentPrincipalMinor:principal,realizedInterestAllocatedMinor:safeMinor(savingsQ.rows[0]?.realized),investmentEvents:investments.map(item=>({eventId:item.id,occurredAt:item.createdAt,amountMinor:safeMinor(item.principalMinor),status:"verified",label:"Verified contribution"})),loans:loanViews,repayments:schedule,asOf:now.toISOString()});
+   const summary=buildInvestorAccountProgress({currency,investmentPrincipalMinor:principal,realizedInterestAllocatedMinor:safeMinor(savingsQ.rows[0]?.realized),investmentEvents:investments.map(item=>({eventId:item.id,occurredAt:item.createdAt,amountMinor:safeMinor(item.principalMinor),status:"verified",label:"Verified contribution"})),loans:loanViews,repayments:schedule,asOf:now.toISOString()});
    return reply(200,{data:{...summary,investment:{...summary.investment,activePrincipalHoldsMinor:held,availableForFurtherInvestmentMinor:principal-held,contributions:investments.map(item=>({id:item.id,sourceReference:item.sourceReference,amountMinor:safeMinor(item.principalMinor),currency:item.currency,recordedAt:item.createdAt}))},borrowing:{...summary.borrowing,loans:loanViews},repayment:{...summary.repayment,installments:schedule,history},notice:"Projected loan interest is an estimate only and is not posted to the loan ledger. Principal holds remain reserved until the agreement due date. No funds are moved by this view."}});
   }
   if(route.id==="investor-loan-account"){
