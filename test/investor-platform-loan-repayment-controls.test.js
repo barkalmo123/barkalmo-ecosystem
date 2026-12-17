@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {calculateLoanPrincipalHold,settlePrincipalHoldAtDueDate,calculateTimeBasedLoanInterest,allocateLoanRepayment} from "../src/investor-platform/loan-repayment-controls.js";
+import {calculateLoanPrincipalHold,settlePrincipalHoldAtDueDate,calculateTimeBasedLoanInterest,calculateLoanInterestForPeriod,allocateLoanRepayment} from "../src/investor-platform/loan-repayment-controls.js";
 
 test("loan principal hold reduces investable principal without debiting savings",()=>{
  const result=calculateLoanPrincipalHold({availablePrincipalMinor:100000,existingHoldsMinor:10000,outstandingLoanMinor:60000});
@@ -76,4 +76,11 @@ test("partial repayment does not release principal hold",()=>{
  const result=allocateLoanRepayment({receivedAmountMinor:20000,outstandingAmountMinor:50000});
  assert.equal(result.remainingLoanMinor,30000);
  assert.equal(result.principalHoldReleaseEligible,false);
+});
+
+test("loan interest is calculated from exact elapsed agreement dates",()=>{
+ const result=calculateLoanInterestForPeriod({outstandingPrincipalMinor:100000,annualRateBps:1200,fromDate:"2027-01-01T00:00:00.000Z",toDate:"2027-01-11T00:00:00.000Z",dayCount:365});
+ assert.equal(result.elapsedDays,10);
+ assert.equal(result.interestMinor,329);
+ assert.throws(()=>calculateLoanInterestForPeriod({outstandingPrincipalMinor:100000,annualRateBps:1200,fromDate:"2027-01-11",toDate:"2027-01-01"}),{code:"INVALID_INTEREST_PERIOD"});
 });
