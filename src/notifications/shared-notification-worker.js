@@ -22,6 +22,6 @@ export function createSharedNotificationWorker({pool,sender,beforeRun=null,clock
    else{const delay=Math.min(3600,30*2**Math.max(0,row.attempts-1));await c.query("update identity_private.notification_delivery_outbox set status=$2,available_at=$3::timestamptz+($4::int*interval '1 second'),locked_at=null,last_error_code=$5 where delivery_id=$1 and status='processing'",[row.delivery_id,row.attempts>=maxAttempts?"dead":"failed",clock().toISOString(),delay,errorCode]);}
   }finally{c.release?.();}
  }
- async function runOnce(){if(typeof beforeRun==="function")await beforeRun();const rows=await claim();let sent=0,failed=0;for(const row of rows){try{const result=await sender({to:row.email,displayName:row.display_name,subject:row.title,textBody:row.body,templateId:row.template_id,variables:row.variables||{}});await settle(row,result);sent++;}catch(error){await settle(row,null,codeOf(error));failed++;}}return{claimed:rows.length,sent,failed};}
+ async function runOnce(){if(typeof beforeRun==="function"){try{await beforeRun();}catch{}}const rows=await claim();let sent=0,failed=0;for(const row of rows){try{const result=await sender({to:row.email,displayName:row.display_name,subject:row.title,textBody:row.body,templateId:row.template_id,variables:row.variables||{}});await settle(row,result);sent++;}catch(error){await settle(row,null,codeOf(error));failed++;}}return{claimed:rows.length,sent,failed};}
  return Object.freeze({runOnce});
 }
