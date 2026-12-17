@@ -8,4 +8,17 @@ test('LMS central SSO uses a stable separate mapping and keeps school user IDs',
 test('LMS central login callback validates state and PKCE before exchanging a code',()=>{
  const script=fs.readFileSync('public/barkalmo-sso.js','utf8');
  assert.match(script,/code_challenge/);assert.match(script,/tx\.state!==query\.get\(/);assert.match(script,/codeVerifier:tx\.verifier/);
+ assert.match(script,/callbackPath="\/auth\/barkalmo\/callback"/);
+ assert.match(script,/current\.pathname\.endsWith\(callbackPath\)/);
+ assert.match(script,/new URL\(path,baseUri\)/);
+});
+test('existing LMS account linking requires a verified local login and authenticated link confirmation',()=>{
+ const script=fs.readFileSync('public/barkalmo-sso.js','utf8');
+ assert.match(script,/ACCOUNT_LINK_REQUIRED/);
+ assert.match(script,/endpoint\("api\/login"\)/);
+ assert.match(script,/authorization:"Bearer "\+local\.token/);
+ assert.match(script,/endpoint\("api\/sso\/link-confirm"\)/);
+ assert.match(script,/linked\.linked!==true/);
+ assert.match(script,/Your school records and membership are preserved/);
+ assert.doesNotMatch(script,/localStorage\.setItem\([^\n]*password/i);
 });
