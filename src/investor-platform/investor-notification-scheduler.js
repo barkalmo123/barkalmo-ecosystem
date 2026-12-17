@@ -13,13 +13,15 @@ export function createInvestorNotificationScheduler({pool,publishNotification,cl
     order by i.due_at asc limit $2`,[cutoff.toISOString(),batchSize]);
    rows=q.rows||[];
   }catch(error){if(error?.code==="42P01"||error?.code==="3F000")return{scanned:0,scheduled:0,unavailable:true};throw error;}
-  let scheduled=0;
+  let scheduled=0,failed=0;
   for(const row of rows){
-   const dueAt=new Date(row.dueAt),overdue=dueAt<now,eventType=overdue?"repayment_overdue":"repayment_upcoming",stage=overdue?"overdue":"upcoming";
-   await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor:Number(row.amountMinor),dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentNumber:Number(row.installmentNumber)}});
-   scheduled++;
+   try{
+    const dueAt=new Date(row.dueAt),overdue=dueAt<now,eventType=overdue?"repayment_overdue":"repayment_upcoming",stage=overdue?"overdue":"upcoming";
+    await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor:Number(row.amountMinor),dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentNumber:Number(row.installmentNumber)}});
+    scheduled++;
+   }catch{failed++;}
   }
-  return{scanned:rows.length,scheduled,unavailable:false};
+  return{scanned:rows.length,scheduled,failed,unavailable:false};
  }
  return Object.freeze({runOnce});
 }
