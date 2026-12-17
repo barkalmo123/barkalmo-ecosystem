@@ -40,8 +40,8 @@ export function createSubscriptionService({ repository, planResolver, paymentAda
     return s;
   }
   return Object.freeze({
-    async start({accountId, planId, interval, idempotencyKey}) {
-      if (!accountId || !planId || !INTERVALS.has(interval) || !idempotencyKey) fail("accountId, planId, valid interval and idempotencyKey are required.");
+    async start({accountId, planId, interval, idempotencyKey, saveCardForRenewal = false, renewalConsentVersion = null}) {
+      if (!accountId || !planId || !INTERVALS.has(interval) || !idempotencyKey || typeof saveCardForRenewal !== "boolean" || (saveCardForRenewal && renewalConsentVersion !== "barkalmo-ai-recurring-v1")) fail("accountId, planId, valid interval, idempotencyKey and valid renewal consent are required.");
       const plan = await planResolver.resolve({planId, interval});
       if (!isRecord(plan) || plan.id !== planId || !isRecord(plan.products)) fail("A trusted, entitlement-compatible plan is required.");
       const now = clock().toISOString();
@@ -56,7 +56,7 @@ export function createSubscriptionService({ repository, planResolver, paymentAda
       const checkout = await paymentAdapter.createCheckout({
         purpose: "barkalmo_subscription",
         accountId, subscriptionId: saved.id, planId, interval,
-        idempotencyKey
+        idempotencyKey, saveCardForRenewal, renewalConsentVersion
       });
       return Object.freeze({subscription: publicSubscription(saved), checkout});
     },
