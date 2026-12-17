@@ -22,8 +22,10 @@ test("Careers client keeps candidate, recruiter and public workflows on central 
   "/api/jobs","/api/public/careers/updates","/api/public/careers/alerts",
   "/api/careers/me/profile","/api/careers/me/cv/upload-url","/api/careers/me/matches",
   "/api/careers/applications","/api/careers/me/notifications","/api/careers/me/messages","/api/careers/me/certificates/verify","/api/ai/chat",
-  "/api/admin/careers/applications","/api/admin/careers/messages","/api/admin/careers/vacancies",
+  "/api/admin/careers/applications","/api/admin/careers/messages","/api/admin/careers/certificates","/api/admin/careers/vacancies",
   "/api/admin/careers/updates","/api/admin/careers/hire-handoffs"
  ])assert.ok(app.includes(path),"Missing Careers workflow: "+path);
  assert.match(app,/\/api\/admin\/careers\/applications\/"+b\.dataset\.openCv+"\/cv/);
+ assert.match(app,/\/api\/admin\/careers\/applications\/"+app\.id+"\/vote/);
+ assert.match(app,/\/api\/admin\/careers\/applications\/"+app\.id+"\/votes/);
 });

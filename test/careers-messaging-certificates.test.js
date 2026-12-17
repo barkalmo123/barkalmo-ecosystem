@@ -50,5 +50,25 @@ test("Careers migration supports null-application messages and the new workspace
  assert.match(migration,/application_id drop not null/);
  assert.match(migration,/candidate_message/);
  assert.match(migration,/recruiter_message/);
+ assert.match(migration,/create table if not exists careers_private\.application_review_votes/);
  assert.match(migration,/workspace_path in \([^)]*\/digital\/careers\/[^)]*\)/);
 });
+
+test("recruiter panel votes are recorded once per reviewer and application",async()=>{
+ let insertSql="";
+ const pool={query:async(q,v)=>{if(q.startsWith("select id from careers_private.applications"))return {rows:[{id:threadId}],rowCount:1};if(q.startsWith("insert into careers_private.application_review_votes")){insertSql=q;return {rows:[{vote:"support",note:"Strong role match."}],rowCount:1};}return {rows:[],rowCount:0};},connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/applications/"+threadId+"/vote",body:json({vote:"support",note:"Strong role match."})}));
+ const payload=await response.json();
+ assert.equal(response.status,200);assert.equal(payload.data.vote,"support");assert.match(insertSql,/on conflict\\(application_id,reviewer_account_id\\) do update/);
+});
+
+test("recruiter certificate register lists only Academy-verified candidate credentials",async()=>{
+ let sql="";
+ const pool={query:async(q)=>{sql=q;return {rows:[{candidateEmail:"candidate@example.com",courseName:"Data Analytics",certificateNumber:"BA-2026-001"}],rowCount:1};},connect:async()=>({})};
+ const dispatch=createCentralCareersDispatcher({pool});
+ const response=await dispatch({id:"careers-admin-api"},request({method:"GET",pathname:"/api/admin/careers/certificates"}));
+ const payload=await response.json();
+ assert.equal(response.status,200);assert.equal(payload.data[0].certificateNumber,"BA-2026-001");assert.match(sql,/jsonb_array_elements/);
+});
+
