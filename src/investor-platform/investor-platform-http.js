@@ -37,7 +37,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess}={}){
    if(!q.rowCount)return reply(403,{error:{code:"ISSUER_NOT_VERIFIED_OR_NOT_OWNED",requestId:request.requestId}});await audit(actor,"opportunity.submitted","opportunity",q.rows[0].id,request.requestId);return reply(201,{data:{opportunity:q.rows[0]}});
   }
   if(route.id==="investor-admin-review"){
-   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   const access=await resolveAccess({accountId:actor});if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
    if(request.method==="GET"){
     const [issuers,opportunities,applications,dueDiligence,investorProfiles,investmentRecords]=await Promise.all([
      pool.query("select id,legal_name as \"legalName\",verification_status as \"verificationStatus\",created_at as \"createdAt\" from investor_platform_private.issuer_organizations order by created_at desc limit 200"),
