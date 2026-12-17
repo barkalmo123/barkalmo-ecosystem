@@ -45,10 +45,10 @@ test("due-date principal application leaves any unpaid loan balance outstanding"
 test("loan interest is proportional to principal and elapsed days",()=>{
  const oneDay=calculateTimeBasedLoanInterest({outstandingPrincipalMinor:100000,annualRateBps:1200,elapsedDays:1});
  const doubledPrincipal=calculateTimeBasedLoanInterest({outstandingPrincipalMinor:200000,annualRateBps:1200,elapsedDays:1});
- const doubledDays=calculateTimeBasedLoanInterest({outstandingPrincipalMinor:100000,annualRateBps:1200,elapsedDays:2});
+ const doubledDays=calculateTimeBasedLoanInterest({outstandingPrincipalMinor:100000,annualRateBps:1200,elapsedDays:3});
  assert.equal(oneDay.interestMinor,33);
- assert.equal(doubledPrincipal.interestMinor,67);
- assert.equal(doubledDays.interestMinor,66);
+ assert.equal(doubledPrincipal.interestMinor,66);
+ assert.equal(doubledDays.interestMinor,99);
  assert.equal(oneDay.method,"simple_daily_interest_on_outstanding_principal");
 });
 
