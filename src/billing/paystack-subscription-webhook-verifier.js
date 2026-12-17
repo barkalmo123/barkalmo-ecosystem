@@ -16,6 +16,7 @@ export function createPaystackSubscriptionWebhookVerifier({secretKey=process.env
    if(!data||typeof data.reference!=="string"||!data.reference)throw new Error("Paystack event reference is missing.");
    const metadata=data.metadata||{};
    if(!["barkalmo_subscription","barkalmo_subscription_renewal"].includes(metadata.purpose)||typeof metadata.account_id!=="string"||typeof metadata.subscription_id!=="string")throw new Error("Not a Barkalmo AI subscription payment.");
+   if(metadata.purpose==="barkalmo_subscription_renewal"&&(typeof metadata.renewal_attempt_id!=="string"||typeof metadata.period_end!=="string"))throw new Error("Recurring renewal metadata is incomplete.");
    const occurredAt=new Date(data.paid_at||data.transaction_date||Date.now());
    if(!Number.isFinite(occurredAt.getTime()))throw new Error("Invalid Paystack event timestamp.");
    return Object.freeze({
