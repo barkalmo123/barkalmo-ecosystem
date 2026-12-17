@@ -1,6 +1,6 @@
 const fail=(code,message)=>Object.assign(new Error(message),{code});
 const amount=(v,name)=>{if(!Number.isSafeInteger(v)||v<0)throw fail("INVALID_"+name.toUpperCase(),name+" must be a non-negative safe integer in minor currency units.");return v;};
-const dateOnly=(value,name)=>{if(typeof value!=="string"||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)){throw fail("INVALID_"+name.toUpperCase(),name+" must be an ISO date (YYYY-MM-DD).");}const d=new Date(value+"T00:00:00.000Z");if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==value)throw fail("INVALID_"+name.toUpperCase(),name+" must be a real calendar date.");return value;};
+const dateOnly=(value,name)=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)){throw fail("INVALID_"+name.toUpperCase(),name+" must be an ISO date (YYYY-MM-DD).");}const d=new Date(value+"T00:00:00.000Z");if(Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==value)throw fail("INVALID_"+name.toUpperCase(),name+" must be a real calendar date.");return value;};
 
 /**
  * Reserves available verified savings principal as security for an active loan.
