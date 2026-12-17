@@ -171,10 +171,11 @@ test("Super Admin reconciliation creates a separate verified investment for each
 });
 
 test("realized earnings administration requires a central Super Admin role",async()=>{
- const h=creditHarness({capabilities:["admin:products:manage"]});
- const r=await h.dispatch({id:"investor-admin-earnings"},req("investor-admin-earnings","GET"));
+ const calls=[],pool={query:async(sql)=>{calls.push(sql);return{rows:[],rowCount:0};}};
+ const dispatch=createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities:["admin:products:manage"],roles:[{key:"admin"}]})});
+ const r=await dispatch({id:"investor-admin-earnings"},req("investor-admin-earnings","GET"));
  assert.equal(r.status,403);
- assert.equal(h.calls.length,0);
+ assert.equal(calls.length,0);
 });
 test("realized earnings policy cannot be activated with a zero distribution share",async()=>{
  const h=creditHarness();
