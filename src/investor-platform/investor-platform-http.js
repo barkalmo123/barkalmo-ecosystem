@@ -5,6 +5,7 @@ import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
 import {buildDueDateSettlementPreview} from "./due-date-settlement-preview.js";
+import {buildDueDatePrincipalSettlement} from "./due-date-principal-settlement.js";
 import {buildVerifiedRepaymentLedgerPosting} from "./repayment-ledger-posting.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
@@ -245,12 +246,63 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
 
 
   if(route.id==="investor-admin-due-date-settlements"){
-   if(request.method!=="GET")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
    const access=await resolveAccess({accountId:actor});
    if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
-   const q=await pool.query("select l.id as \"loanId\",l.account_id as \"accountId\",l.currency,l.agreement_due_at as \"agreementDueAt\",l.status,l.outstanding_principal_minor::text as \"outstandingPrincipalMinor\",l.outstanding_interest_minor::text as \"outstandingInterestMinor\",coalesce(sum(h.held_principal_minor),0)::text as \"heldPrincipalMinor\" from investor_platform_private.investor_loans l left join investor_platform_private.investor_principal_holds h on h.loan_id=l.id and h.status='active' where l.status in ('active','defaulted') and l.agreement_due_at is not null and l.agreement_due_at<=now()+interval '30 days' group by l.id order by l.agreement_due_at asc limit 200");
-   const previews=buildDueDateSettlementPreview({loans:q.rows||[]});
-   return reply(200,{data:{settlements:previews,asOf:new Date().toISOString(),notice:"Read-only settlement preview. Reserved principal remains held until a separately authorized settlement action; no ledger posting, balance change or money movement has occurred."}});
+   if(request.method==="GET"){
+    const [q,requests]=await Promise.all([
+     pool.query("select l.id as \"loanId\",l.account_id as \"accountId\",l.currency,l.agreement_due_at as \"agreementDueAt\",l.status,l.outstanding_principal_minor::text as \"outstandingPrincipalMinor\",l.outstanding_interest_minor::text as \"outstandingInterestMinor\",coalesce(sum(h.held_principal_minor),0)::text as \"heldPrincipalMinor\" from investor_platform_private.investor_loans l left join investor_platform_private.investor_principal_holds h on h.loan_id=l.id and h.status='active' where l.status in ('active','defaulted') and l.agreement_due_at is not null and l.agreement_due_at<=now()+interval '30 days' group by l.id order by l.agreement_due_at asc limit 200"),
+     pool.query("select id,loan_id as \"loanId\",account_id as \"accountId\",currency,held_principal_minor::text as \"heldPrincipalMinor\",applied_to_principal_minor::text as \"appliedToPrincipalMinor\",released_to_savings_minor::text as \"releasedToSavingsMinor\",status,requested_by_account_id as \"requestedByAccountId\",approved_by_account_id as \"approvedByAccountId\",requested_at as \"requestedAt\",settled_at as \"settledAt\" from investor_platform_private.investor_due_date_settlements order by requested_at desc limit 200")
+    ]);
+    const previews=buildDueDateSettlementPreview({loans:q.rows||[]});
+    return reply(200,{data:{settlements:previews,settlementRequests:requests.rows||[],asOf:new Date().toISOString(),notice:"Preview only. Applying principal requires a separate request and approval by a different Super Admin. No balances change in this read operation."}});
+   }
+   if(request.method!=="PATCH")return reply(405,{error:{code:"METHOD_NOT_ALLOWED",requestId:request.requestId}});
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.loanId))&&!idPattern.test(str(b.id)))return reply(400,{error:{code:"INVALID_SETTLEMENT_ID",requestId:request.requestId}});
+   if(b.action==="request"){
+    const loanQ=await pool.query("select id,account_id as \"accountId\",currency,agreement_due_at as \"agreementDueAt\",outstanding_principal_minor::text as \"outstandingPrincipalMinor\",outstanding_interest_minor::text as \"outstandingInterestMinor\",status from investor_platform_private.investor_loans where id=$1",[b.loanId]);
+    const loan=loanQ.rows[0];if(!loan)return reply(404,{error:{code:"LOAN_NOT_FOUND",requestId:request.requestId}});
+    const holdQ=await pool.query("select id,loan_id as \"loanId\",account_id as \"accountId\",currency,held_principal_minor::text as \"heldPrincipalMinor\",status from investor_platform_private.investor_principal_holds where loan_id=$1 and status='active' order by created_at asc",[b.loanId]);
+    const plan=buildDueDatePrincipalSettlement({loan,holds:holdQ.rows||[]});
+    const key="due-date-settlement:"+loan.id+":"+String(request.requestId||"").slice(0,120);
+    const q=await pool.query("insert into investor_platform_private.investor_due_date_settlements(loan_id,account_id,currency,idempotency_key,held_principal_minor,applied_to_principal_minor,released_to_savings_minor,requested_by_account_id) values($1,$2,$3,$4,$5,$6,$7,$8) returning id,status,requested_at as \"requestedAt\"",[loan.id,loan.accountId,loan.currency,key,plan.heldPrincipalMinor,plan.appliedToPrincipalMinor,plan.releasedToSavingsMinor,actor]);
+    await audit(actor,"investor.due_date_settlement.requested","due-date-settlement",q.rows[0].id,request.requestId);
+    return reply(201,{data:{request:q.rows[0],preview:plan,approvalRequired:true,requesterCannotApprove:true,moneyMovementPerformed:false}});
+   }
+   if(b.action==="approve"||b.action==="reject"){
+    if(!idPattern.test(str(b.id)))return reply(400,{error:{code:"INVALID_SETTLEMENT_ID",requestId:request.requestId}});
+    if(typeof pool.connect!=="function")return reply(503,{error:{code:"TRANSACTIONAL_DATABASE_UNAVAILABLE",requestId:request.requestId}});
+    const client=await pool.connect();let result;
+    try{
+     await client.query("begin");
+     const rq=await client.query("select id,loan_id as \"loanId\",account_id as \"accountId\",requested_by_account_id as \"requestedByAccountId\",status from investor_platform_private.investor_due_date_settlements where id=$1 for update",[b.id]);
+     const settlement=rq.rows[0];if(!settlement)throw Object.assign(new Error("Settlement request not found"),{code:"SETTLEMENT_NOT_FOUND"});
+     if(settlement.status!=="pending_approval")throw Object.assign(new Error("Settlement request is no longer pending"),{code:"SETTLEMENT_NOT_PENDING"});
+     if(settlement.requestedByAccountId===actor)throw Object.assign(new Error("A different Super Admin must approve this settlement"),{code:"DUAL_APPROVAL_REQUIRED"});
+     if(b.action==="reject"){
+      await client.query("update investor_platform_private.investor_due_date_settlements set status='rejected',approved_by_account_id=$2 where id=$1",[b.id,actor]);
+      await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'investor.due_date_settlement.rejected','due-date-settlement',$2,$3)",[actor,b.id,request.requestId||null]);
+      await client.query("commit");result={id:b.id,status:"rejected"};
+     }else{
+      const lq=await client.query("select id,account_id as \"accountId\",currency,agreement_due_at as \"agreementDueAt\",outstanding_principal_minor::text as \"outstandingPrincipalMinor\",outstanding_interest_minor::text as \"outstandingInterestMinor\",annual_interest_rate_bps as \"annualInterestRateBps\",day_count_basis as \"dayCountBasis\",last_interest_accrued_at as \"lastInterestAccruedAt\",status from investor_platform_private.investor_loans where id=$1 and account_id=$2 for update",[settlement.loanId,settlement.accountId]);
+      const loan=lq.rows[0];if(!loan)throw Object.assign(new Error("Loan not found"),{code:"LOAN_OWNERSHIP_MISMATCH"});
+      const hq=await client.query("select id,loan_id as \"loanId\",account_id as \"accountId\",currency,held_principal_minor::text as \"heldPrincipalMinor\",status from investor_platform_private.investor_principal_holds where loan_id=$1 and status='active' order by created_at asc for update",[loan.id]);
+      const now=new Date(),accrual=calculateLoanInterestForPeriod({outstandingPrincipalMinor:Number(loan.outstandingPrincipalMinor),annualRateBps:Number(loan.annualInterestRateBps),fromDate:loan.lastInterestAccruedAt,toDate:now,dayCount:Number(loan.dayCountBasis)});
+      const currentLoan={...loan,outstandingInterestMinor:Number(loan.outstandingInterestMinor)+accrual.interestMinor};
+      const plan=buildDueDatePrincipalSettlement({loan:currentLoan,holds:hq.rows||[],asOf:now.toISOString()});
+      if(plan.accountId!==settlement.accountId)throw Object.assign(new Error("Settlement ownership mismatch"),{code:"LOAN_OWNERSHIP_MISMATCH"});
+      await client.query("update investor_platform_private.investor_loans set outstanding_principal_minor=$2,outstanding_interest_minor=$3,total_interest_accrued_minor=total_interest_accrued_minor+$4,last_interest_accrued_at=$5,status=case when $2=0 and $3=0 then 'settled' else status end,settled_at=case when $2=0 and $3=0 then $5 else settled_at end,updated_at=$5 where id=$1",[loan.id,plan.remainingPrincipalMinor,currentLoan.outstandingInterestMinor,accrual.interestMinor,now]);
+      await client.query("update investor_platform_private.investor_principal_holds set status='released',released_at=$2 where loan_id=$1 and status='active'",[loan.id,now]);
+      await client.query("update investor_platform_private.investor_due_date_settlements set held_principal_minor=$2,applied_to_principal_minor=$3,released_to_savings_minor=$4,status='settled',approved_by_account_id=$5,settled_at=$6 where id=$1",[b.id,plan.heldPrincipalMinor,plan.appliedToPrincipalMinor,plan.releasedToSavingsMinor,actor,now]);
+      if(plan.releasedToSavingsMinor>0)await client.query("insert into investor_platform_private.investor_savings_ledger(account_id,currency,entry_type,amount_minor,source_due_date_settlement_id,idempotency_key) values($1,$2,'principal_hold_release',$3,$4,$5)",[loan.accountId,loan.currency,plan.releasedToSavingsMinor,b.id,"principal-release:"+b.id]);
+      await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'investor.due_date_settlement.approved','due-date-settlement',$2,$3)",[actor,b.id,request.requestId||null]);
+      await client.query("commit");result={id:b.id,status:"settled",...plan,interestAccruedMinor:accrual.interestMinor};
+     }
+    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
+    if(result.status==="settled")await notify({accountId:settlement.accountId,productId:"investor-platform",eventType:"principal_hold_settled",eventId:b.id,title:"Loan principal hold settled",body:"Your reserved principal has been applied at the contractual due date and any excess has been released to savings.",variables:{settlementId:b.id,appliedToPrincipalMinor:result.appliedToPrincipalMinor,releasedToSavingsMinor:result.releasedToSavingsMinor}});
+    return reply(200,{data:{...result,approvalRequired:false,moneyMovementPerformed:false,notice:"Internal principal and savings ledgers updated atomically. No external debit, transfer or payment was initiated."}});
+   }
+   return reply(400,{error:{code:"INVALID_SETTLEMENT_ACTION",requestId:request.requestId}});
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
