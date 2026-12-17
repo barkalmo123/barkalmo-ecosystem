@@ -39,3 +39,15 @@ Projected accrual is never added to realized interest or presented as available 
 Investor notification intents cover investment records, accrual updates, realized interest allocations, loan application decisions, disbursement status, upcoming/received/overdue repayments and withdrawal status. In-app and transactional email are the default channels; SMS and WhatsApp are added only when the user's channel preferences allow them. Every channel receives a deterministic idempotency key to prevent duplicate notices.
 
 These functions create read-only account summaries and notification intents only. They do not create ledger entries, send messages, alter balances, confirm repayments or move funds. Production persistence and dispatch must use the existing shared Barkalmo notification service and an approved private-schema migration; no migration or delivery configuration is included here.
+
+## Loan limits and loan requests
+
+Super Admin plan configuration can publish a versioned `loanLimitFormula` with:
+- `type: "investment_percentage"` — the supported, non-executable formula type.
+- `percentageBps` — percentage of verified invested principal (10,000 basis points = 100%).
+- `minimumLoanMinor` — minimum calculated limit; if the percentage result is below it, the effective limit is zero.
+- `maximumLoanMinor` — absolute cap applied after the percentage calculation.
+
+The loan limit is calculated with integer minor-unit arithmetic, then capped. The legacy `loanToInvestmentBps` setting remains supported as a compatibility fallback. Formula text is never evaluated as code.
+
+The investor loan area can show the calculated limit and let an eligible investor prepare a loan request with amount, purpose and requested term. The server must derive the signed-in account, investor verification, active verified investment and qualifying principal from trusted records; it must never trust client-supplied investment totals. The request helper returns a pending-review application intent or explicit eligibility blockers. A submitted request is not an approval, offer, disbursement or promise of funds. Persistence, Super Admin review screens and notifications require the approved private-schema and shared-notification integrations.
