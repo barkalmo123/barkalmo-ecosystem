@@ -26,6 +26,6 @@ test("Careers client keeps candidate, recruiter and public workflows on central 
   "/api/admin/careers/updates","/api/admin/careers/hire-handoffs"
  ])assert.ok(app.includes(path),"Missing Careers workflow: "+path);
  assert.match(app,/\/api\/admin\/careers\/applications\/"\+b\.dataset\.openCv+"\/cv/);
- assert.match(app,/\/api\/admin\/careers\/applications\/"\+app\.id+"\/vote/);
- assert.match(app,/\/api\/admin\/careers\/applications\/"\+app\.id+"\/votes/);
+ assert.match(app,/\/api\/admin\/careers\/applications\/"\+app\.id\+"\/vote/);
+ assert.match(app,/\/api\/admin\/careers\/applications\/"\+app\.id\+"\/votes/);
 });
