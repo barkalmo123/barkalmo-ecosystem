@@ -67,7 +67,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
           !safeMinor(quote.amountMinor) || !safeCurrency(quote.currency)) {
         fail("TRUSTED_SUBSCRIPTION_QUOTE_INVALID", "The trusted plan catalogue did not return a valid amount and currency in minor units.");
       }
-      if (!customer || !text(customer.email) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customer.email)) {
+      if (!customer || !text(customer.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email)) {
         fail("SUBSCRIPTION_CUSTOMER_EMAIL_REQUIRED", "A verified customer email is required for Paystack checkout.");
       }
       const candidateReference = "bai-" + randomUUID().replaceAll("-", "");
@@ -156,7 +156,7 @@ export function createPaystackSubscriptionCheckoutAdapter({
       return Object.freeze({
         verified: true, status: "success", provider: "paystack", reference: safeRef,
         accountId, subscriptionId, planId: checkout.planId, interval: checkout.interval,
-        amountMinor: checkout.amountMinor, currency: checkout.currency, paidAt: paidAt.toISOString()
+        amountMinor: checkout.amountMinor, currency: checkout.currency, providerTransactionId: data.id == null ? null : String(data.id), paidAt: paidAt.toISOString()
       });
     }
   });
