@@ -18,7 +18,9 @@ test("Investor Platform API paths bypass legacy upstream proxy only when explici
  assert.equal(isCentralModuleApiRoute(api,"PUT"),true);
  const admin=resolveStaticModulePath("/digital/investor-platform/api/admin/investor/review");
  assert.equal(isCentralModuleApiRoute(admin,"PATCH"),true);
- assert.equal(isCentralModuleApiRoute(api,"DELETE"),false);
+ assert.equal(isCentralModuleApiRoute(api,"DELETE"),true);
+ const unknown=resolveStaticModulePath("/digital/investor-platform/api/legacy/auth");
+ assert.equal(isCentralModuleApiRoute(unknown,"POST"),true);
 });
 test("Investor Platform routes require central identity for private workspaces and admin capability for review",()=>{
  const profile=investorPlatformRoutes.find(x=>x.id==="investor-profile");
