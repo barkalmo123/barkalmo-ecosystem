@@ -2,9 +2,9 @@ const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const obj=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const SECTIONS=Object.freeze(["ecosystem","people","careers","finance","operations"]);
-const SAFE_COUNT_KEYS=Object.freeze(["activeAccounts","activeRoles","activeAssignments","activeAdministrators","activeEmployees","employeesOnLeave","openVacancies","applicationsInReview","pendingApprovals","paidEmployees","unpaidEmployees","activeProducts","openOrders"]);
+const SAFE_COUNT_KEYS=Object.freeze(["activeAccounts","activeRoles","activeAssignments","activeAdministrators","activeEmployees","employeesOnLeave","openVacancies","applicationsInReview","pendingApprovals","paidEmployees","unpaidEmployees","activeProducts","openOrders","aiBillingStaleCheckouts","aiBillingInitializingCheckouts","aiBillingInitializedCheckouts","aiBillingPaidUnarchivedCheckouts","aiBillingFailedWebhooks","aiBillingReceivedWebhooks","aiBillingStaleWebhookLocks","aiBillingWebhookRetriesDue","aiBillingWebhookRetriesExhausted","aiBillingSubscriptionsPastDue","aiBillingSubscriptionsInGrace","aiBillingSubscriptionsSuspended","aiBillingSubscriptionsUnchanged24h"]);
 function safeCounts(value){if(!obj(value))return {};const out={};for(const key of SAFE_COUNT_KEYS){const n=value[key];if(Number.isSafeInteger(n)&&n>=0)out[key]=n;}return Object.freeze(out);}
-function safeStatus(value){if(!obj(value))return {status:"unavailable",updatedAt:null};const status=["healthy","degraded","unavailable","pending"].includes(value.status)?value.status:"unavailable";const updatedAt=typeof value.updatedAt==="string"&&Number.isFinite(Date.parse(value.updatedAt))?value.updatedAt:null;return {status,updatedAt};}
+function safeStatus(value){if(!obj(value))return {status:"unavailable",updatedAt:null};const status=["healthy","degraded","unavailable","pending","attention_required"].includes(value.status)?value.status:"unavailable";const updatedAt=typeof value.updatedAt==="string"&&Number.isFinite(Date.parse(value.updatedAt))?value.updatedAt:null;return {status,updatedAt};}
 /**
  * Read-only operational dashboard aggregator. Every source is an injected product
  * adapter; no database is shared and missing adapters are reported as unavailable.
