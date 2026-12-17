@@ -110,7 +110,7 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      const t=thread.rows[0];
      const saved=await pool.query("insert into careers_private.messages(thread_id,candidate_account_id,sender_account_id,sender_role,application_id,subject,body) values($1,$2,$3,'recruiter',$4,$5,$6) returning id,thread_id as \"threadId\",subject,body,sender_role as \"senderRole\",created_at as \"createdAt\"",[adminMessageReply[1],t.candidate_account_id,adminId,t.application_id,t.subject,message]);
      const recipient=await pool.query("select email from identity_private.accounts where id=$1::text",[t.candidate_account_id]);
-     if(recipient.rows[0]?.email)await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body) values($1,$2,'recruiter_message',$3,$4,$5) on conflict(event_key) do nothing",["careers-message-reply:"+saved.rows[0].id,t.application_id,recipient.rows[0].email,"A reply from Barkalmo Careers",message]);
+     if(recipient.rows[0]?.email)await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body,workspace_path) values($1,$2,'recruiter_message',$3,$4,$5,'/digital/careers/') on conflict(event_key) do nothing",["careers-message-reply:"+saved.rows[0].id,t.application_id,recipient.rows[0].email,"A reply from Barkalmo Careers",message]);
      return reply(201,{data:saved.rows[0]});
     }
     const adminCvRead=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/cv$/i.exec(req.pathname);
