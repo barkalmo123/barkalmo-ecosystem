@@ -78,6 +78,24 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      const q=await pool.query("select m.id,m.thread_id as \"threadId\",m.application_id as \"applicationId\",m.candidate_account_id as \"candidateAccountId\",u.email as \"candidateEmail\",m.sender_role as \"senderRole\",m.subject,m.body,m.read_at as \"readAt\",m.created_at as \"createdAt\" from careers_private.messages m join identity_private.accounts u on u.id=m.candidate_account_id order by m.created_at desc limit 300");
      return reply(200,{data:q.rows});
     }
+    const adminVotes=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/votes$/i.exec(req.pathname);
+    if(req.method==="GET"&&adminVotes){
+     const q=await pool.query("select v.vote,v.note,v.created_at as \"createdAt\",v.updated_at as \"updatedAt\",a.email as \"reviewerEmail\" from careers_private.application_review_votes v left join identity_private.accounts a on a.id=v.reviewer_account_id where v.application_id=$1 order by v.updated_at desc",[adminVotes[1]]);
+     return reply(200,{data:q.rows});
+    }
+    const adminVote=/^\/api\/admin\/careers\/applications\/([0-9a-f-]{36})\/vote$/i.exec(req.pathname);
+    if(req.method==="POST"&&adminVote){
+     const vote=typeof adminBody.vote==="string"?adminBody.vote.trim():"",note=typeof adminBody.note==="string"?adminBody.note.trim().slice(0,2000):"";
+     if(!["support","against","abstain"].includes(vote))return fail(400,"INVALID_REVIEW_VOTE","Choose support, against or abstain.");
+     const application=await pool.query("select id from careers_private.applications where id=$1",[adminVote[1]]);
+     if(!application.rowCount)return fail(404,"APPLICATION_NOT_FOUND","The application was not found.");
+     const saved=await pool.query("insert into careers_private.application_review_votes(application_id,reviewer_account_id,vote,note) values($1,$2,$3,$4) on conflict(application_id,reviewer_account_id) do update set vote=excluded.vote,note=excluded.note,updated_at=now() returning vote,note,created_at as \"createdAt\",updated_at as \"updatedAt\"",[adminVote[1],adminId,vote,note]);
+     return reply(200,{data:saved.rows[0]});
+    }
+    if(req.method==="GET"&&req.pathname==="/api/admin/careers/certificates"){
+     const q=await pool.query("select cp.account_id as \"candidateAccountId\",a.email as \"candidateEmail\",cert->>'certificateNumber' as \"certificateNumber\",cert->>'courseName' as \"courseName\",cert->>'issuedAt' as \"issuedAt\" from careers_private.candidate_profiles cp join identity_private.accounts a on a.id=cp.account_id cross join lateral jsonb_array_elements(coalesce(cp.profile->'certifications','[]'::jsonb)) cert where cert->>'status'='verified' order by cert->>'issuedAt' desc nulls last limit 300");
+     return reply(200,{data:q.rows});
+    }
     const adminMessageRead=/^\/api\/admin\/careers\/messages\/([0-9a-f-]{36})\/read$/i.exec(req.pathname);
     if(req.method==="PATCH"&&adminMessageRead){
      const q=await pool.query("update careers_private.messages set read_at=coalesce(read_at,now()) where id=$1 and sender_role='candidate' returning id",[adminMessageRead[1]]);

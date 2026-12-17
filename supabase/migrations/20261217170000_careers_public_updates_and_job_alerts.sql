@@ -74,3 +74,25 @@ grant select,insert,update,delete on careers_private.messages to barkalmo_backen
 create policy careers_messages_backend_all on careers_private.messages
  for all to barkalmo_backend using(true) with check(true);
 comment on table careers_private.messages is 'Central candidate and recruitment-team message threads for Barkalmo Careers.';
+
+create table if not exists careers_private.application_review_votes (
+ id uuid primary key default gen_random_uuid(),
+ application_id uuid not null references careers_private.applications(id) on delete cascade,
+ reviewer_account_id text not null,
+ vote text not null check(vote in ('support','against','abstain')),
+ note text not null default '' check(length(note)<=2000),
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ unique(application_id,reviewer_account_id)
+);
+create index if not exists careers_application_review_votes_application_idx
+ on careers_private.application_review_votes(application_id,updated_at desc);
+create index if not exists careers_application_review_votes_reviewer_idx
+ on careers_private.application_review_votes(reviewer_account_id,updated_at desc);
+alter table careers_private.application_review_votes enable row level security;
+alter table careers_private.application_review_votes force row level security;
+revoke all on careers_private.application_review_votes from public,anon,authenticated;
+grant select,insert,update,delete on careers_private.application_review_votes to barkalmo_backend;
+create policy careers_application_review_votes_backend_all on careers_private.application_review_votes
+ for all to barkalmo_backend using(true) with check(true);
+comment on table careers_private.application_review_votes is 'Auditable recruiter panel votes for Careers applications; one current vote per reviewer and application.';
