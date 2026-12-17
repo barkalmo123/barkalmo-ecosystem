@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {resolveStaticModulePath} from "../src/platform/static-module-paths.js";
+import {isCentralModuleApiRoute} from "../src/platform/central-module-api-paths.js";
+import {investorPlatformRoutes} from "../src/gateway/investor-platform-routes.js";
+import {validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
+
+test("Investor Platform is served from its first-party built entry point",()=>{
+ const route=resolveStaticModulePath("/digital/investor-platform/");
+ assert.equal(route.kind,"entry");
+ assert.equal(route.entryPath,"/investor-platform/index.html");
+});
+test("Investor Platform API paths bypass legacy upstream proxy only when explicitly registered",()=>{
+ const api=resolveStaticModulePath("/digital/investor-platform/api/investor/profile");
+ assert.equal(api.kind,"api");
+ assert.equal(api.targetPath,"/api/investor/profile");
+ assert.equal(isCentralModuleApiRoute(api,"GET"),true);
+ assert.equal(isCentralModuleApiRoute(api,"PUT"),true);
+ const admin=resolveStaticModulePath("/digital/investor-platform/api/admin/investor/review");
+ assert.equal(isCentralModuleApiRoute(admin,"PATCH"),true);
+ assert.equal(isCentralModuleApiRoute(api,"DELETE"),false);
+});
+test("Investor Platform routes require central identity for private workspaces and admin capability for review",()=>{
+ const profile=investorPlatformRoutes.find(x=>x.id==="investor-profile");
+ const publicList=investorPlatformRoutes.find(x=>x.id==="investor-public-opportunities");
+ const admin=investorPlatformRoutes.find(x=>x.id==="investor-admin-review");
+ assert.equal(profile.authenticationRequired,true);
+ assert.deepEqual(profile.requiredCapabilities,[]);
+ assert.equal(publicList.authenticationRequired,false);
+ assert.deepEqual(publicList.requiredCapabilities,[]);
+ assert.deepEqual(admin.requiredCapabilities,["admin:products:manage"]);
+});
+test("Investor Platform gateway routes are registered without ambiguous overlaps",()=>{
+ assert.deepEqual(validateEcosystemRoutes(),[]);
+});
