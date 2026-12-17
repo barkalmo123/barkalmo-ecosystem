@@ -189,5 +189,5 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    return q.rows.map(r=>({provider:r.provider,event_id:r.event_id,event:r.event_payload}));
   }
  });
- return Object.freeze({subscriptionRepository,checkoutRepository,inbox});
+ return Object.freeze({subscriptionRepository,checkoutRepository,renewalRepository,inbox});
 }
