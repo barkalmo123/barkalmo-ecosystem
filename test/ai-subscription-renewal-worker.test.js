@@ -5,14 +5,14 @@ import { createAiSubscriptionRenewalWorker } from "../src/billing/ai-subscriptio
 const now=new Date("2026-12-17T12:00:00.000Z");
 const candidate={accountId:"acct-1",subscriptionId:"sub-1",planId:"pro",interval:"month",periodEnd:"2026-12-17T11:00:00.000Z",authorizationId:"auth-1",envelope:{ciphertext:"x",iv:"y",tag:"z",keyVersion:1},card:{last4:"4242"},attempt:null};
 const attempt={attemptId:"attempt-1",accountId:"acct-1",subscriptionId:"sub-1",authorizationId:"auth-1",periodEnd:candidate.periodEnd,attemptNumber:1,amountMinor:1200,currency:"KES",reference:"bai-renewal-reference-1",status:"reserved",submittedAt:null,authorizationUrl:null};
-function setup({chargeResult={},verifyResult={verified:true,status:"success",reference:attempt.reference,paidAt:now.toISOString(),providerTransactionId:"tx-1"},submittedAt=null}={}){
+function setup({chargeResult={},verifyResult={verified:true,status:"success",reference:attempt.reference,paidAt:now.toISOString(),providerTransactionId:"tx-1"},submittedAt=null,chargeAllowed=true}={}){
  const calls=[];
  const repo={
   async listDueCandidates(input){calls.push(["listDue",input]);return [candidate];},
   async reserveAttempt(input){calls.push(["reserve",input]);return {attemptId:attempt.attemptId,attemptNumber:1,status:"reserved",reference:attempt.reference};},
   async claimAttempts(){return [{...attempt,submittedAt}];},
   async getAuthorization(input){calls.push(["getAuthorization",input]);return {ciphertext:"x",iv:"y",tag:"z",keyVersion:1};},
-  async markChargeInitiated(input){calls.push(["initiated",input]);},
+  async markChargeInitiated(input){calls.push(["initiated",input]);return chargeAllowed;},
   async markSucceeded(input){calls.push(["succeeded",input]);},
   async markFailed(input){calls.push(["failed",input]);},
   async releasePending(input){calls.push(["pending",input]);}
@@ -82,4 +82,11 @@ test("requires a configured grace period before automatic charges can be enabled
   subscriptionService:{applyVerifiedPayment(){},get(){},markPastDue(){}},
   env:{BARKALMO_AI_RECURRING_CHARGES_ENABLED:"true"},graceDays:0
  }),/grace period/i);
+});
+
+test("does not submit a charge if another attempt already settled the billing period",async()=>{
+ const {worker,calls}=setup({chargeAllowed:false});
+ const result=await worker.runOnce();
+ assert.equal(result.pending,1);
+ assert.equal(calls.some(x=>x[0]==="charge"),false);
 });
