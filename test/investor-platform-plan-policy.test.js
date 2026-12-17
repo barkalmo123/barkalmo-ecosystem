@@ -27,7 +27,7 @@ test("withdrawal is blocked when disabled, locked, over limit or unavailable",()
  assert.ok(result.blockers.includes("WITHDRAWAL_FREQUENCY_LIMIT"));
 });
 test("withdrawal notice and rolling-window limits are evaluated independently",()=>{
- const result=evaluateWithdrawalEligibility({requestedMinor:5000,availableMinor:50000,policy:policy(),contributionStartedAt:"2027-01-01T00:00:00Z",requestedAt:"2027-03-01T00:00:00Z",lastWithdrawalAt:"2027-02-27T00:00:00Z",withdrawalsInWindow:0,amountWithdrawnInWindowMinor:99000});
+ const result=evaluateWithdrawalEligibility({requestedMinor:5000,availableMinor:50000,policy:policy({maximumWithdrawalPerWindowMinor:100000}),contributionStartedAt:"2027-01-01T00:00:00Z",requestedAt:"2027-03-01T00:00:00Z",lastWithdrawalAt:"2027-02-27T00:00:00Z",withdrawalsInWindow:0,amountWithdrawnInWindowMinor:99000});
  assert.ok(result.blockers.includes("WITHDRAWAL_NOTICE_PERIOD"));
  assert.ok(result.blockers.includes("WITHDRAWAL_WINDOW_AMOUNT_LIMIT"));
 });
