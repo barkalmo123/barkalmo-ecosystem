@@ -1,8 +1,8 @@
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const lines=value=>Array.isArray(value)?value.join("\n"):String(value||"");
+const lines=value=>Array.isArray(value)?value.map(x=>typeof x==="string"?x:[x.courseName||x.title||"Certificate",x.certificateNumber,x.status].filter(Boolean).join(" · ")).join("\n"):String(value||"");
 const splitLines=value=>String(value||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean).slice(0,40);
-const state={jobs:[],updates:[],workspace:null,admin:null,profileVersion:0,profile:{},tab:"overview",matches:[],token:null,adminAccess:false};
+const state={jobs:[],updates:[],workspace:null,admin:null,profileVersion:0,profile:{},tab:"overview",matches:[],token:null,adminAccess:false,aiHistory:[]};
 function storedToken(){
  try{const raw=sessionStorage.getItem("barkalmo-auth-session");if(!raw)return null;const v=JSON.parse(raw);return v.access_token||v.currentSession?.access_token||v.session?.access_token||null;}catch{return null;}
 }
@@ -34,6 +34,12 @@ function renderAccountButton(){
  $("accountButton").textContent=token?"Open Careers workspace":"Barkalmo account";
  $("heroAccount").textContent=token?"Open your workspace":"Sign in or create account";
 }
+function openJobDetails(id){
+ const job=state.jobs.find(x=>x.id===id);if(!job)return;
+ const req=Array.isArray(job.requirements)?job.requirements:job.requirements?.items||job.qualifications||[];
+ showDialog('<span class="eyebrow">BARKALMO OPPORTUNITY</span><h2>'+esc(job.title)+'</h2><div class="job-meta"><span class="chip">'+esc(job.department||"")+'</span><span class="chip">'+esc(job.employment_type||"")+'</span><span class="chip">'+esc(job.location||"")+'</span></div><p>'+esc(job.description||"")+'</p><h3>Role requirements</h3><ul>'+req.map(x=>'<li>'+esc(typeof x==="string"?x:x.label||x.requirement||JSON.stringify(x))+'</li>').join("")+'</ul><p class="muted-text">'+(job.closing_at?"Applications close "+esc(new Date(job.closing_at).toLocaleString()):"Applications are currently open.")+'</p><button class="btn primary" id="detailApply">Apply for this opportunity</button>');
+ $("detailApply").onclick=()=>{closeDialog();applyFromPublic(id);};
+}
 function renderJobs(){
  const query=$("jobSearch").value.trim().toLowerCase(),department=$("departmentFilter").value,type=$("typeFilter").value;
  const filtered=state.jobs.filter(job=>{
@@ -47,9 +53,9 @@ function renderJobs(){
   const featured=job.featured===true||job.is_featured===true;
   const deadline=job.deadline||job.closing_at;
   const tags=[job.department,job.employment_type,job.location].filter(Boolean);
-  return '<article class="job-card"><div class="job-meta">'+(featured?'<span class="chip featured">Featured role</span>':"")+'<span class="chip">'+esc(job.employment_type||"Opportunity")+'</span></div><h3>'+esc(job.title)+'</h3><p>'+esc(job.description||"Explore this opportunity and review the listed role requirements.")+'</p><div class="job-meta">'+tags.filter(Boolean).map(x=>'<span class="chip">'+esc(x)+'</span>').join("")+'</div><div class="job-foot"><small>'+(deadline?"Closes "+esc(new Date(deadline).toLocaleDateString()):"Applications open")+'</small><button class="btn primary" data-apply="'+esc(job.id)+'">View & apply ↗</button></div></article>';
+  return '<article class="job-card"><div class="job-meta">'+(featured?'<span class="chip featured">Featured role</span>':"")+'<span class="chip">'+esc(job.employment_type||"Opportunity")+'</span></div><h3>'+esc(job.title)+'</h3><p>'+esc(job.description||"Explore this opportunity and review the listed role requirements.")+'</p><div class="job-meta">'+tags.filter(Boolean).map(x=>'<span class="chip">'+esc(x)+'</span>').join("")+'</div><div class="job-foot"><small>'+(deadline?"Closes "+esc(new Date(deadline).toLocaleDateString()):"Applications open")+'</small><button class="btn primary" data-view="'+esc(job.id)+'">View opportunity ↗</button></div></article>';
  }).join("");
- $("jobs").querySelectorAll("[data-apply]").forEach(button=>button.addEventListener("click",()=>applyFromPublic(button.dataset.apply)));
+ $("jobs").querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>openJobDetails(button.dataset.view)));
 }
 function renderUpdates(){
  if(!state.updates.length){$("updatesList").innerHTML='<div class="empty-card">No recruitment announcements have been published yet.</div>';return;}
@@ -74,14 +80,14 @@ async function subscribeAlerts(event){
 }
 function setTab(tab){
  state.tab=tab;$("workspaceNav").querySelectorAll("button[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
- const titles={overview:"Candidate overview",profile:"Candidate profile",cv:"CV & documents",matches:"Role matches",applications:"My applications",notifications:"Notifications",recruiter:"Recruitment overview",vacancies:"Vacancy management",applicants:"Applications & pipeline",updatesAdmin:"Recruitment updates",inbox:"Recruitment inbox",handoffs:"HR hire handoffs",team:"Team & access"};
+ const titles={overview:"Candidate overview",profile:"Candidate profile",cv:"CV & documents",matches:"Role matches",applications:"My applications",messages:"Candidate messages",notifications:"Notifications",ai:"Careers AI",recruiter:"Recruitment overview",vacancies:"Vacancy management",applicants:"Applications & pipeline",updatesAdmin:"Recruitment updates",inbox:"Recruitment messages & notifications",handoffs:"HR hire handoffs",team:"Team & access"};
  $("workspaceTitle").textContent=titles[tab]||"Careers workspace";
  renderTab(tab);
 }
 function navButton(tab,label){return '<button type="button" data-tab="'+tab+'">'+label+'</button>';}
 function renderNav(){
- const candidate=[["overview","Overview"],["profile","My profile"],["cv","CV & documents"],["matches","Role matches"],["applications","Applications"],["notifications","Notifications"]];
- const recruiter=[["recruiter","Recruiter overview"],["vacancies","Vacancies"],["applicants","Applications & pipeline"],["updatesAdmin","Public updates"],["inbox","Notification inbox"],["handoffs","HR hire handoffs"],["team","Team & access"]];
+ const candidate=[["overview","Overview"],["profile","My profile"],["cv","CV & documents"],["matches","Role matches"],["applications","Applications"],["messages","Messages"],["notifications","Notifications"],["ai","Careers AI"]];
+ const recruiter=[["recruiter","Recruiter overview"],["vacancies","Vacancies"],["applicants","Applications & pipeline"],["updatesAdmin","Public updates"],["inbox","Messages & inbox"],["handoffs","HR hire handoffs"],["team","Team & access"],["ai","Careers AI"]];
  $("workspaceNav").innerHTML='<div class="nav-label">CANDIDATE</div>'+candidate.map(x=>navButton(x[0],x[1])).join("")+(state.adminAccess?'<div class="nav-label">RECRUITMENT TEAM</div>'+recruiter.map(x=>navButton(x[0],x[1])).join(""):"");
  $("workspaceNav").querySelectorAll("button[data-tab]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 }
@@ -109,7 +115,7 @@ function renderOverview(){
 }
 function renderProfile(){
  const p=state.profile||{},personal=p.personal||{},professional=p.professional||{};
- $("workspaceContent").innerHTML='<div class="panel"><h3>Candidate profile</h3><p>Keep your details current. Your profile is saved to your central Barkalmo account and reused across applications.</p><form id="profileForm" class="field-grid"><div class="field"><label>Full name</label><input name="fullName" required value="'+esc(personal.fullName||personal.name||"")+'"></div><div class="field"><label>Email address</label><input name="email" type="email" required value="'+esc(personal.email||"")+'"></div><div class="field"><label>Phone</label><input name="phone" value="'+esc(personal.phone||"")+'"></div><div class="field"><label>County / location</label><input name="county" value="'+esc(personal.county||"")+'"></div><div class="field wide"><label>Education</label><textarea name="education" required>'+esc(p.education||"")+'</textarea></div><div class="field wide"><label>Professional summary</label><textarea name="summary" required>'+esc(professional.summary||"")+'</textarea></div><div class="field wide"><label>Experience</label><textarea name="experience" required>'+esc(p.experience||"")+'</textarea></div><div class="field"><label>Skills (one per line)</label><textarea name="skills">'+esc(lines(p.skills))+'</textarea></div><div class="field"><label>Certifications & credentials</label><textarea name="certifications">'+esc(lines(p.certifications))+'</textarea></div><div class="field"><label>Languages</label><textarea name="languages">'+esc(lines(p.languages))+'</textarea></div><div class="field"><label>Portfolio / links</label><textarea name="portfolio">'+esc(lines(p.portfolio))+'</textarea></div><div class="field wide"><label>Interests</label><textarea name="hobbies">'+esc(lines(p.hobbies))+'</textarea></div><div class="field wide"><button class="btn primary" type="submit">Save candidate profile</button></div></form></div>';
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Candidate profile</h3><p>Keep your details current. Your profile is saved to your central Barkalmo account and reused across applications.</p><form id="profileForm" class="field-grid"><div class="field"><label>Full name</label><input name="fullName" required value="'+esc(personal.fullName||personal.name||"")+'"></div><div class="field"><label>Email address</label><input name="email" type="email" required value="'+esc(personal.email||"")+'"></div><div class="field"><label>Phone</label><input name="phone" value="'+esc(personal.phone||"")+'"></div><div class="field"><label>County / location</label><input name="county" value="'+esc(personal.county||"")+'"></div><div class="field wide"><label>Education</label><textarea name="education" required>'+esc(p.education||"")+'</textarea></div><div class="field wide"><label>Professional summary</label><textarea name="summary" required>'+esc(professional.summary||"")+'</textarea></div><div class="field wide"><label>Experience</label><textarea name="experience" required>'+esc(p.experience||"")+'</textarea></div><div class="field"><label>Skills (one per line)</label><textarea name="skills">'+esc(lines(p.skills))+'</textarea></div><div class="field"><label>Certifications & credentials</label><textarea name="certifications">'+esc(lines(p.certifications))+'</textarea></div><div class="field"><label>Languages</label><textarea name="languages">'+esc(lines(p.languages))+'</textarea></div><div class="field"><label>Portfolio / links</label><textarea name="portfolio">'+esc(lines(p.portfolio))+'</textarea></div><div class="field"><label>Referees</label><textarea name="referees">'+esc(lines(p.referees))+'</textarea></div><div class="field"><label>Professional recommendations</label><textarea name="recommendations">'+esc(lines(p.recommendations))+'</textarea></div><div class="field wide"><label>Interests</label><textarea name="hobbies">'+esc(lines(p.hobbies))+'</textarea></div><div class="field wide"><button class="btn primary" type="submit">Save candidate profile</button></div></form></div>';
  $("profileForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);const patch={personal:{fullName:f.get("fullName"),email:f.get("email"),phone:f.get("phone"),county:f.get("county")},education:f.get("education"),professional:{summary:f.get("summary")},experience:f.get("experience"),skills:splitLines(f.get("skills")),certifications:splitLines(f.get("certifications")),languages:splitLines(f.get("languages")),portfolio:splitLines(f.get("portfolio")),hobbies:splitLines(f.get("hobbies"))};try{const saved=await api("/api/careers/me/profile",{method:"PATCH",body:{expectedVersion:state.profileVersion,patch}});state.profile=saved.profile;state.profileVersion=saved.version;state.workspace.profile=saved.profile;state.workspace.profileVersion=saved.version;state.workspace.readiness={...state.workspace.readiness,readyForApplications:!!(patch.personal.fullName&&patch.personal.email&&patch.education&&patch.professional.summary&&patch.experience&&patch.skills.length),missingRequired:[]};toast("Candidate profile saved.");renderProfile();}catch(error){toast(error.message);}};
 }
 function renderCv(){
