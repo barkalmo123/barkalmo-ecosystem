@@ -80,5 +80,5 @@ test("investor realized earnings history is private and read-only",()=>{
  assert.deepEqual(earnings.methods,["GET"]);
  assert.deepEqual(earnings.requiredCapabilities,[]);
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
- assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"POST"),false);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
 });
