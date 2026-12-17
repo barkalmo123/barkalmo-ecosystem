@@ -57,12 +57,13 @@ test("retains checkout when subscription activation fails so reconciliation can 
   const reconciler = createSubscriptionCheckoutReconciler({
     checkoutRepository: repository,
     checkoutAdapter: { async verifyCheckout() { return { verified: true, reference: rows[0].reference, paidAt: now.toISOString() }; } },
-    subscriptionService: { async applyVerifiedPayment() { return null; } },
+    subscriptionService: { async applyVerifiedPayment(input) { calls.push(["applied", input]); return null; } },
     clock: () => now
   });
   const result = await reconciler.runOnce();
   assert.deepEqual(result, { checked: 1, verified: 0, retired: 0, pending: 0, failed: 1 });
-  assert.equal(calls[0][0], "paid");
+  assert.equal(calls[0][0], "applied");
+  assert.equal(calls.some(call => call[0] === "paid"), false);
   assert.equal(calls.some(call => call[0] === "retired"), false);
 });
 
