@@ -17,7 +17,7 @@ create table if not exists investor_platform_private.investor_earnings_policies 
   updated_at timestamptz not null default now()
 );
 
-create table if not exists investor_platform_private.investor_earnings_batches (
+insert into investor_platform_private.investor_earnings_policies(policy_key,currency,distribution_share_bps,status)\nvalues('default','KES',0,'inactive')\non conflict(policy_key) do nothing;\n\ncreate table if not exists investor_platform_private.investor_earnings_batches (
   id uuid primary key default gen_random_uuid(),
   batch_key text not null unique check (length(trim(batch_key)) between 8 and 180),
   currency char(3) not null check (currency ~ '^[A-Z]{3}$'),
