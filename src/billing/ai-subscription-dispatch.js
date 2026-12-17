@@ -47,9 +47,9 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    onVerifiedPayment:async context=>{
     const verified=await checkout.verifyCheckout({reference:context.providerReference,accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(!verified.verified||verified.amountMinor!==context.amountMinor||verified.currency!==context.currency)throw new Error("Provider verification did not match the signed webhook.");
-    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
     const applied=await service.applyVerifiedPayment({accountId:context.accountId,subscriptionId:context.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
     if(!applied)throw new Error("Verified payment could not be applied to the subscription.");
+    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
    },
    onPaymentFailure:async context=>{
     if(!Number.isSafeInteger(graceDays)||graceDays<1||graceDays>30)throw new Error("Subscription grace period is not configured; failure is retained for operator reconciliation.");
@@ -83,8 +83,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(result.checkout?.paymentDetected) {
      const verified=await checkout.verifyCheckout({reference:result.checkout.reference,accountId,subscriptionId:result.subscription.id});
      if(!verified.verified)return json(202,{data:{subscription:result.subscription,checkout:result.checkout,verified:false}});
-     await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
      const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:result.subscription.id,providerReference:verified.reference,paidAt:verified.paidAt});
+     if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
      return json(subscription?200:409,{data:{subscription,checkout:result.checkout,verified:true}});
     }
     return json(201,{data:result});
@@ -93,8 +93,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(!text(body.subscriptionId)||!text(body.reference))return json(400,{error:{code:"INVALID_VERIFICATION_REQUEST"}});
     const verified=await checkout.verifyCheckout({reference:body.reference,accountId,subscriptionId:body.subscriptionId});
     if(!verified.verified)return json(202,{data:{verified:false,status:verified.status}});
-    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt});
     const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:body.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
+    if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
     return json(subscription?200:409,{data:subscription,verified:true});
    }
    if(body.action==="cancel") {
