@@ -30,6 +30,9 @@ alter table careers_private.notification_outbox alter column application_id drop
 alter table careers_private.notification_outbox drop constraint if exists notification_outbox_event_type_check;
 alter table careers_private.notification_outbox add constraint notification_outbox_event_type_check
  check(event_type in ('interview_scheduled','interview_rescheduled','interview_cancelled','assessment_assigned','offer_issued','offer_accepted','offer_declined','application_submitted','application_stage_changed','job_alert','candidate_message','recruiter_message'));
+alter table careers_private.notification_outbox drop constraint if exists notification_outbox_workspace_path_check;
+alter table careers_private.notification_outbox add constraint notification_outbox_workspace_path_check
+ check(workspace_path in ('/candidate-workspace.html','/careers/recruiter/','/digital/careers/'));
 
 alter table careers_private.public_updates enable row level security;
 alter table careers_private.public_updates force row level security;

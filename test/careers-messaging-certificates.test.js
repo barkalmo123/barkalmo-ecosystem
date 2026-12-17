@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {createCentralCareersDispatcher} from "../src/careers/central-careers-adapter.js";
 const accountId="123e4567-e89b-42d3-a456-426614174000";
 const threadId="223e4567-e89b-42d3-a456-426614174000";
@@ -42,4 +43,12 @@ test("recruiter CV access is restricted to the applicant's latest scanned-clean 
  const response=await dispatch({id:"careers-admin-api"},request({method:"GET",pathname:"/api/admin/careers/applications/"+threadId+"/cv"}));
  const payload=await response.json();
  assert.equal(response.status,200);assert.equal(payload.data.ownerId,accountId);assert.deepEqual(calls,[accountId]);
+});
+
+test("Careers migration supports null-application messages and the new workspace path",()=>{
+ const migration=readFileSync(new URL("../supabase/migrations/20261217170000_careers_public_updates_and_job_alerts.sql",import.meta.url),"utf8");
+ assert.match(migration,/application_id drop not null/);
+ assert.match(migration,/candidate_message/);
+ assert.match(migration,/recruiter_message/);
+ assert.match(migration,/workspace_path in \([^)]*\/digital\/careers\/[^)]*\)/);
 });
