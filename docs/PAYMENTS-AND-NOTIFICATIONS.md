@@ -30,8 +30,17 @@ data, or unnecessary personal information in event variables.
 - Notification retries must use bounded backoff and dead-letter handling.
 - Secrets and provider credentials belong in server-side secret management only.
 
-## Status
+## Shared notification implementation status
 
-Schema and architecture foundation only. Provider credentials, webhook endpoints,
-message queues, delivery workers, templates, consent records and reconciliation
-jobs have not been configured or deployed.
+The central identity notification migration `20261218130000_shared_notifications.sql`
+adds an account-scoped in-app inbox and idempotent transactional email outbox. The
+Investor Platform publishes verification and loan-request status events to this
+shared outbox. A Resend worker delivers queued email when the existing verified
+sender configuration is present; the investor workspace reads and marks in-app
+notifications as read. A scheduled reminder job queues upcoming and overdue loan
+installment notices.
+
+The migration remains unapplied until separately approved. SMS, WhatsApp and push
+delivery are not enabled for Investor Platform notifications in this implementation;
+they require their own consent/preferences and delivery adapters. No provider
+credentials or environment settings are changed by the code change.
