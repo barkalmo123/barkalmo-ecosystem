@@ -29,7 +29,7 @@ test("reconciles stale Paystack checkouts without creating new provider charges"
     }
   };
   const applied = [];
-  const service = { async applyVerifiedPayment(input) { applied.push(input); return { id: input.subscriptionId }; } };
+  const service = { async applyVerifiedPayment(input) { calls.push(["applied", input]); applied.push(input); return { id: input.subscriptionId }; } };
   const reconciler = createSubscriptionCheckoutReconciler({
     checkoutRepository: repository, checkoutAdapter: adapter, subscriptionService: service,
     clock: () => now, staleAfterMs: 300000, batchSize: 10
@@ -38,6 +38,7 @@ test("reconciles stale Paystack checkouts without creating new provider charges"
   assert.deepEqual(result, { checked: 4, verified: 1, retired: 2, pending: 1, failed: 0 });
   assert.equal(applied.length, 1);
   assert.equal(applied[0].subscriptionId, "sub-1");
+  assert.ok(calls.findIndex(call => call[0] === "applied") < calls.findIndex(call => call[0] === "paid"));
   assert.equal(calls.filter(call => call[0] === "verify").length, 4);
   assert.equal(calls.some(call => call[0] === "charge"), false);
   assert.deepEqual(calls[0], ["list", { olderThan: "2026-12-17T11:55:00.000Z", limit: 10 }]);
