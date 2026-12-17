@@ -3,6 +3,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (moduleRoute?.kind !== "api" || typeof moduleRoute.targetPath !== "string") return false;
   const path = moduleRoute.targetPath, verb = String(method || "").toUpperCase();
   // Never fall back to the retired standalone Money Market upstream, including unknown API paths.
+  if (moduleRoute.prefix === "/digital/investor-platform") return true;
   if (path.startsWith("/api/investor/") || path.startsWith("/api/admin/investor/")) return true;
   if (verb === "GET" && (path === "/api/public/careers/vacancies" || path === "/api/public/careers/updates" || path === "/api/public/careers/alerts/unsubscribe" || path === "/api/jobs" || new RegExp("^/api/jobs/" + JOB_ID + "$", "i").test(path))) return true;
   if (verb === "POST" && path === "/api/public/careers/alerts") return true;
