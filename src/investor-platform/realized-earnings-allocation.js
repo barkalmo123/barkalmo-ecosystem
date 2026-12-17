@@ -19,7 +19,7 @@ export function buildRealizedEarningsAllocation({periodStart,periodEnd,currency=
   seenRepayments.add(id);return sum+amount;
  },0);
  if(!Number.isSafeInteger(realized))throw fail("AMOUNT_OUT_OF_RANGE","Realized interest exceeds supported safe amount.");
- const distributable=Math.floor(realized*share/10000);
+ const distributable=Number((BigInt(realized)*BigInt(share))/10000n);
  if(!Number.isSafeInteger(distributable))throw fail("AMOUNT_OUT_OF_RANGE","Distributable amount exceeds supported safe amount.");
  const principals=new Map();
  for(const investment of investments){
