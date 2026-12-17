@@ -130,7 +130,7 @@ function render() {
       <div class="bk-footer-column"><b>EXPLORE</b><a href="#explore-ecosystem">Our ecosystem</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/portal.html">All modules</a></div>
       <div class="bk-footer-column"><b>COMPANY</b><a href="/about-us/">About Barkalmo</a><a href="/about-us/#team">Our team</a><a href="/about-us/#location">Address & location</a><a href="/customer-care.html">Contact us</a></div>
       <div class="bk-footer-column bk-footer-social-column"><b>LET'S CONNECT</b><p>Follow Barkalmo and keep up with what we are building.</p><div class="platform-footer-social" id="bk-footer-socials" aria-label="Social media links"><span class="bk-social-empty">Social links will appear here when configured by an administrator.</span></div></div></div>
-      <nav class="bk-footer-navline" aria-label="Barkalmo site links"><a href="#home">Home</a><a href="/about-us/">About</a><a href="#explore-ecosystem">All services</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/digital/code-studio/">Code Studio</a><a href="/customer-care.html">Customer Care</a><a href="/login.html">Sign in</a></nav><div class="bk-footer-bottom"><span>© ${new Date().getFullYear()} Barkalmo. All rights reserved.</span><span>Built to learn, innovate and grow.</span><a href="/about-us/">About Us</a></div>
+      <section class="bk-footer-partners" aria-label="Barkalmo partners and collaborators"><div class="bk-footer-partners-head">OUR PARTNERS & COLLABORATORS</div><div class="bk-footer-partner-list" id="bk-footer-partners"><span class="bk-footer-partner-empty">Our organization network will be featured here.</span></div></section><nav class="bk-footer-navline" aria-label="Barkalmo site links"><a href="#home">Home</a><a href="/about-us/">About</a><a href="#explore-ecosystem">All services</a><a href="/services/academy/">Academy</a><a href="/careers/">Careers</a><a href="/digital/code-studio/">Code Studio</a><a href="/customer-care.html">Customer Care</a><a href="/login.html">Sign in</a></nav><div class="bk-footer-bottom"><span>© ${new Date().getFullYear()} Barkalmo. All rights reserved.</span><span>Built to learn, innovate and grow.</span><a href="/about-us/">About Us</a></div>
     </footer>
   </div>`;
   const dock=document.createElement("div");dock.className="bk-help-dock";
@@ -321,3 +321,18 @@ async function loadPublicSocialLinks(){
  }catch{target.replaceChildren();const note=document.createElement("span");note.className="bk-social-empty";note.textContent="Social links are temporarily unavailable.";target.append(note);}
 }
 loadPublicSocialLinks();
+
+async function loadPublicCompanyPartners(){
+ const target=app.querySelector("#bk-footer-partners");if(!target)return;
+ try{
+  const response=await fetch("https://barkalmo-ecosystem-api.onrender.com/v1/public/company/partners",{headers:{Accept:"application/json"},cache:"no-store"});
+  if(!response.ok)throw new Error("Partner directory unavailable");
+  const payload=await response.json(),partners=Array.isArray(payload?.data?.partners)?payload.data.partners:[];
+  const safe=partners.filter(item=>item&&typeof item.organizationName==="string"&&/^https:\/\//i.test(item.logoUrl||"")&&/^https:\/\//i.test(item.destinationUrl||""));
+  target.replaceChildren();
+  if(!safe.length){const empty=document.createElement("span");empty.className="bk-footer-partner-empty";empty.textContent="Our organization network will be featured here as partnerships are confirmed.";target.append(empty);return;}
+  for(const item of safe){const a=document.createElement("a");a.className="bk-footer-partner";a.href=item.destinationUrl;a.target="_blank";a.rel="noopener noreferrer";a.setAttribute("aria-label",item.organizationName+" — "+item.relationshipType);const img=document.createElement("img");img.src=item.logoUrl;img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";const text=document.createElement("span"),name=document.createElement("span"),type=document.createElement("span");name.className="bk-footer-partner-name";name.textContent=item.organizationName;type.className="bk-footer-partner-type";type.textContent=item.relationshipType; text.append(name,type);a.append(img,text);target.append(a);}
+ }catch{target.replaceChildren();const empty=document.createElement("span");empty.className="bk-footer-partner-empty";empty.textContent="Partner information is temporarily unavailable.";target.append(empty);}
+}
+loadPublicCompanyPartners();
+
