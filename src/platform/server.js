@@ -121,11 +121,14 @@ try {
  const missingSharedNotificationEnv=sharedNotificationEnv.filter(key=>!process.env[key]);
  if(missingSharedNotificationEnv.length===0){
   try{
-   const reminderScheduler=adapters.notificationPublisher?createInvestorNotificationScheduler({pool,publishNotification:adapters.notificationPublisher.publish}):null;
-   const sharedWorker=createSharedNotificationWorker({pool,sender:createResendSharedNotificationSender(),beforeRun:reminderScheduler?()=>reminderScheduler.runOnce():null});
-   const configuredInterval=Number(process.env.BARKALMO_SHARED_NOTIFICATION_INTERVAL_MS||30000);
-   sharedNotificationLoop=startSharedNotificationLoop({worker:sharedWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
-   console.info("Shared Barkalmo notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   const notificationSchema=await pool.query("select to_regclass('identity_private.notification_delivery_outbox') as outbox");
+   if(notificationSchema.rows?.[0]?.outbox){
+    const reminderScheduler=adapters.notificationPublisher?createInvestorNotificationScheduler({pool,publishNotification:adapters.notificationPublisher.publish}):null;
+    const sharedWorker=createSharedNotificationWorker({pool,sender:createResendSharedNotificationSender(),beforeRun:reminderScheduler?()=>reminderScheduler.runOnce():null});
+    const configuredInterval=Number(process.env.BARKALMO_SHARED_NOTIFICATION_INTERVAL_MS||30000);
+    sharedNotificationLoop=startSharedNotificationLoop({worker:sharedWorker,intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+    console.info("Shared Barkalmo notification polling enabled",{intervalMs:Number.isInteger(configuredInterval)&&configuredInterval>=5000&&configuredInterval<=300000?configuredInterval:30000});
+   }else console.info("Shared notification polling disabled until the reviewed notification migration is applied.");
   }catch(error){console.error("Shared notification polling disabled; configuration is invalid",{code:typeof error?.code==="string"?error.code:"INVALID_WORKER_CONFIGURATION"});}
  }else console.warn("Shared notification polling disabled; missing configuration keys",{missing:missingSharedNotificationEnv});
  const invitationWorkerEnv=["BARKALMO_INVITATION_ENCRYPTION_KEY","RESEND_API_KEY","RESEND_FROM_EMAIL","BARKALMO_PUBLIC_APP_URL"];
