@@ -126,6 +126,21 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    const q=await pool.query("update ai_billing_private.recurring_renewal_consents set status='revoked',revoked_at=now(),updated_at=now() where account_id=$1::uuid and subscription_id=$2::uuid and status='active' returning subscription_id,revoked_at,status",[accountId,subscriptionId]);
    const r=q.rows[0];return r?{subscriptionId:r.subscription_id,revokedAt:date(r.revoked_at),status:r.status}:null;
   },
+  async removeCardAuthorization({accountId,authorizationId}) {
+   required(accountId,"accountId");required(authorizationId,"authorizationId");
+   const client=await pool.connect();
+   try {
+    await client.query("begin");
+    const locked=await client.query("select authorization_id,card_type,last4,exp_month,exp_year,status from ai_billing_private.card_authorizations where account_id=$1::uuid and authorization_id=$2::uuid for update",[accountId,authorizationId]);
+    if(!locked.rowCount){await client.query("commit");return null;}
+    const revoked=await client.query("update ai_billing_private.recurring_renewal_consents set status='revoked',revoked_at=now(),updated_at=now() where account_id=$1::uuid and authorization_id=$2::uuid and status='active' returning subscription_id",[accountId,authorizationId]);
+    await client.query("update ai_billing_private.card_authorizations set status='disabled',updated_at=now() where account_id=$1::uuid and authorization_id=$2::uuid and status<>'disabled'",[accountId,authorizationId]);
+    await client.query("update ai_billing_private.subscription_renewal_attempts set status='failed',failure_code='CARD_AUTHORIZATION_REMOVED',next_attempt_at=null,authorization_url=null,locked_at=null,updated_at=now() where account_id=$1::uuid and authorization_id=$2::uuid and submitted_at is null and status in ('reserved','processing','pending','challenge_required')",[accountId,authorizationId]);
+    await client.query("commit");
+    const card=locked.rows[0];
+    return {authorizationId:card.authorization_id,status:"disabled",revokedSubscriptions:revoked.rows.map(row=>row.subscription_id),card:{cardType:card.card_type,last4:card.last4,expMonth:card.exp_month,expYear:card.exp_year}};
+   } catch(error){try{await client.query("rollback");}catch{}throw error;} finally{client.release();}
+  },
   async getRenewalConsent({accountId,subscriptionId}) {
    const q=await pool.query('select subscription_id,authorization_id,consent_version,consented_at,revoked_at,status from ai_billing_private.recurring_renewal_consents where account_id=$1::uuid and subscription_id=$2::uuid',[accountId,subscriptionId]);
    const r=q.rows[0];return r&&{subscriptionId:r.subscription_id,authorizationId:r.authorization_id,consentVersion:r.consent_version,consentedAt:date(r.consented_at),revokedAt:r.revoked_at?date(r.revoked_at):null,status:r.status};
@@ -167,8 +182,17 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    const r=q.rows[0];return r?{ciphertext:r.authorization_ciphertext,iv:r.authorization_iv,tag:r.authorization_tag,keyVersion:r.key_version}:null;
   },
   async markChargeInitiated({attemptId}) {
-   const q=await pool.query("update ai_billing_private.subscription_renewal_attempts r set submitted_at=coalesce(r.submitted_at,now()),updated_at=now() where r.attempt_id=$1::uuid and r.status='processing' and not exists (select 1 from ai_billing_private.subscription_renewal_attempts paid where paid.subscription_id=r.subscription_id and paid.period_end=r.period_end and paid.status='succeeded' and paid.attempt_id<>r.attempt_id) returning r.attempt_id",[attemptId]);
-   return q.rowCount===1;
+   const client=await pool.connect();
+   try {
+    await client.query("begin");
+    const attempt=await client.query("select account_id,authorization_id from ai_billing_private.subscription_renewal_attempts where attempt_id=$1::uuid and status='processing' for update",[attemptId]);
+    if(!attempt.rowCount){await client.query("commit");return false;}
+    const owner=attempt.rows[0];
+    const auth=await client.query("select authorization_id from ai_billing_private.card_authorizations a where a.account_id=$1::uuid and a.authorization_id=$2::uuid and a.status='active' and a.reusable=true and exists(select 1 from ai_billing_private.recurring_renewal_consents c where c.account_id=a.account_id and c.authorization_id=a.authorization_id and c.status='active') for update",[owner.account_id,owner.authorization_id]);
+    if(!auth.rowCount){await client.query("commit");return false;}
+    const updated=await client.query("update ai_billing_private.subscription_renewal_attempts r set submitted_at=coalesce(r.submitted_at,now()),updated_at=now() where r.attempt_id=$1::uuid and r.status='processing' and not exists (select 1 from ai_billing_private.subscription_renewal_attempts paid where paid.subscription_id=r.subscription_id and paid.period_end=r.period_end and paid.status='succeeded' and paid.attempt_id<>r.attempt_id) returning r.attempt_id",[attemptId]);
+    await client.query("commit");return updated.rowCount===1;
+   }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
   },
   async listForAccount({accountId,limit=20}) {
    const q=await pool.query("select attempt_id,subscription_id,period_end,attempt_number,amount_minor,currency,status,authorization_url,failure_code,created_at,paid_at from ai_billing_private.subscription_renewal_attempts where account_id=$1::uuid order by created_at desc limit $2",[accountId,limit]);
