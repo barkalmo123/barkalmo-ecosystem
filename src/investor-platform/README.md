@@ -116,3 +116,14 @@ is started until the outbox table exists.
 - Successful posting triggers the shared in-app/email notification publisher after commit.
 - This is an internal accounting-ledger operation only. It does not collect, transfer, debit, or verify money with a payment provider. External receipt must already have been independently reconciled.
 - Migration \`20261218150000_investor_repayment_ledger_posting.sql\` is unapplied and depends on migrations \`20261218120000\` and \`20261218140000\`.
+
+
+## Contractual due-date principal settlement
+
+- The Super Admin settlement monitor remains read-only until a separate request is created.
+- A settlement request is prepared only on or after the agreement due date. A second, different Super Admin must approve or reject it; the requester cannot approve their own request.
+- Approval locks the request, loan and active principal holds in one transaction, accrues simple interest through the approval date using the loan's captured rate/day-count terms, applies held principal only to outstanding principal, releases any excess into the savings ledger, and marks the holds released.
+- The settlement request, loan balance change, hold release, savings credit and audit event commit atomically. Duplicate active/settled requests for a loan are blocked.
+- Interest remains separately payable; applying principal does not silently clear outstanding interest. The loan is marked settled only when both principal and interest are zero.
+- This is an internal ledger settlement only. No external debit, bank transfer, M-Pesa payment, custody action or payment-provider call occurs.
+- Migration `20261218160000_investor_due_date_principal_settlement.sql` is unapplied and requires the loan/hold/savings schema from migration `20261218120000`. It must be approved separately before these actions are enabled.
