@@ -50,7 +50,15 @@ export function createSubscriptionCheckoutReconciler({
               paidAt: result.paidAt
             });
             if (!applied) throw Object.assign(new Error("Verified payment could not be applied."), { code: "SUBSCRIPTION_PAYMENT_APPLY_FAILED" });
-            try { await onVerifiedPayment(result); } catch { /* Subscription activation remains authoritative; authorization storage can be retried separately. */ }
+            try {
+              await onVerifiedPayment(result);
+            } catch {
+              // Keep the reservation retryable: this callback also persists optional
+              // reusable-card authorization and renewal consent after payment.
+              await checkoutRepository.markReconciliationPending({ reference: checkout.reference });
+              pending++;
+              continue;
+            }
             await checkoutRepository.recordVerified({
               reference: result.reference,
               paidAt: result.paidAt,
