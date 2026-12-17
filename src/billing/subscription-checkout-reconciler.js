@@ -42,11 +42,6 @@ export function createSubscriptionCheckoutReconciler({
             subscriptionId: checkout.subscriptionId
           });
           if (result.verified) {
-            await checkoutRepository.recordVerified({
-              reference: result.reference,
-              paidAt: result.paidAt,
-              providerTransactionId: result.providerTransactionId || null
-            });
             const applied = await subscriptionService.applyVerifiedPayment({
               accountId: checkout.accountId,
               subscriptionId: checkout.subscriptionId,
@@ -54,6 +49,11 @@ export function createSubscriptionCheckoutReconciler({
               paidAt: result.paidAt
             });
             if (!applied) throw Object.assign(new Error("Verified payment could not be applied."), { code: "SUBSCRIPTION_PAYMENT_APPLY_FAILED" });
+            await checkoutRepository.recordVerified({
+              reference: result.reference,
+              paidAt: result.paidAt,
+              providerTransactionId: result.providerTransactionId || null
+            });
             verified++;
           } else if (["failed", "abandoned"].includes(result.status)) {
             await checkoutRepository.markInitializationFailed({ reference: checkout.reference });
