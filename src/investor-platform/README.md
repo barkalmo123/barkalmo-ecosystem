@@ -51,3 +51,14 @@ Super Admin plan configuration can publish a versioned `loanLimitFormula` with:
 The loan limit is calculated with integer minor-unit arithmetic, then capped. The legacy `loanToInvestmentBps` setting remains supported as a compatibility fallback. Formula text is never evaluated as code.
 
 The investor loan area can show the calculated limit and let an eligible investor prepare a loan request with amount, purpose and requested term. The server must derive the signed-in account, investor verification, active verified investment and qualifying principal from trusted records; it must never trust client-supplied investment totals. The request helper returns a pending-review application intent or explicit eligibility blockers. A submitted request is not an approval, offer, disbursement or promise of funds. Persistence, Super Admin review screens and notifications require the approved private-schema and shared-notification integrations.
+
+## Operational loan limits and requests
+
+The Investor Platform now exposes the next application layer:
+- Super Admin can save a versioned loan policy through the central administrator API and page. The policy sets currency, percentage of verified principal, minimum/maximum loan cap, minimum qualifying investment, minimum investor tenure, and draft/active status.
+- Investor accounts can view their verified invested principal and calculated borrowing limit. The server sums only verified investment records in the policy currency; client-supplied principal is ignored.
+- Investors can submit a requested amount, purpose and term. The server recalculates eligibility at submission and persists a pending-review application.
+- Super Admin can review applications and mark them in review, request information, accept for further credit assessment, or decline. "Accepted for credit assessment" is not an approval or disbursement.
+- Investor profile verification and reconciled investment evidence appear in the administrator review queue. Verified investment rows must be created only by trusted reconciliation or an approved partner adapter; this feature does not accept customer-entered balances or initiate deposits.
+
+The private schema migration `20261218110000_investor_credit_policy_and_loan_requests.sql` is required and is not applied by this code change. It depends on the previously prepared Investor Platform base migration. Do not enable the UI or endpoints against an unreviewed schema. No customer funds, loan approval, loan contract, disbursement, interest charge or repayment collection is enabled.
