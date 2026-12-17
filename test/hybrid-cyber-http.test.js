@@ -80,3 +80,21 @@ test("Cyber webhook rejects a signature that does not match the pinned account",
  const r=await d({id:"hybrid-cyber-paystack-webhook"},{method:"POST",pathname:"/api/public/hybrid-cyber/paystack-webhook",identity:null,headers:new Headers({"x-paystack-signature":"invalid-signature"}),body:new Uint8Array(raw)});
  assert.equal(r.status,401);assert.equal((await r.json()).error.code,"INVALID_WEBHOOK_SIGNATURE");assert.equal(transactionStarted,false);
 });
+
+test("Cyber payment initialization uses the central account and stores its account ID",async()=>{
+ const calls=[];let authorization=null;
+ const pool={query:async(sql,values=[])=>{
+  calls.push({sql,values});
+  if(sql.includes("from cyber_private.service_requests r join cyber_private.service_options"))return {rowCount:1,rows:[{id:"7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",reference:"HC-INIT",customer_account_id:"acct-init",guest_email:null,guest_token_hash:null,payment_status:"awaiting_payment",payment_amount:125,payment_currency:"KES",option_name:"Document support"}]};
+  if(sql.includes("from billing_private.payment_provider_settings"))return {rowCount:1,rows:[{enabled:true,configuration:{accountName:"Legacy display"}}]};
+  if(sql.startsWith("insert into cyber_private.service_payments"))return {rowCount:1,rows:[{id:"payment-init"}]};
+  if(sql.includes("from identity_private.accounts"))return {rowCount:1,rows:[{email:"customer@example.com"}]};
+  return {rowCount:1,rows:[]};
+ },connect:async()=>{throw new Error("initialization does not need a transaction client");}};
+ const d=createHybridCyberDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{PAYSTACK_SECRET_KEY:"must-not-be-used"},resolveCentralPaystackAccount:async args=>{assert.deepEqual(args,{currency:"KES"});return {accountId:"central-account-2",displayName:"Barkalmo Main",credentials:{secretKey:"central-secret"}};},fetchImpl:async(_url,options)=>{authorization=options.headers.authorization;return {ok:true,json:async()=>({status:true,data:{reference:"provider-ref",id:991,status:"pending"}})};}});
+ const r=await d({id:"hybrid-cyber-payment-initialize"},req({subject:"acct-init"},"POST","/api/hybrid-cyber/payments/initialize",{requestId:"7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",phone:"0712345678"}));
+ assert.equal(r.status,201);assert.equal(authorization,"Bearer central-secret");
+ const insert=calls.find(x=>x.sql.startsWith("insert into cyber_private.service_payments"));
+ assert.match(insert.sql,/provider_account_id/);assert.ok(insert.values.includes("central-account-2"));
+ assert.equal((await r.json()).data.accountName,"Barkalmo Main");
+});
