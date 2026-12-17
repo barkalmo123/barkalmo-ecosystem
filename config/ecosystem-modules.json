@@ -153,15 +153,15 @@
       "id": "investor-platform",
       "name": "Investor Platform",
       "group": "Business",
-      "description": "Investment opportunity information, applications and disclosure workflows.",
-      "status": "planned",
+      "description": "First-party investor and issuer workspaces, opportunity review, disclosures and controlled applications.",
+      "status": "in-progress",
       "publicPath": "/services/investor-platform/",
       "keywords": [
         "business investment opportunities",
         "investor portal"
       ],
       "path": "/digital/investor-platform/",
-      "workspacePath": "/services/investor-platform/"
+      "workspacePath": "/digital/investor-platform/"
     },
     {
       "id": "website-builder",
