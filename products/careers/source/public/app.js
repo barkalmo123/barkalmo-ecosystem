@@ -134,7 +134,7 @@ function renderCv(){
   }catch(error){status.textContent=error.message;}
  };
 }
-async function loadCvFiles(){try{const files=await api("/api/careers/me/cv");$("cvFiles").innerHTML='<h3>Private CV documents</h3>'+(files.length?files.map(f=>'<p class="muted-text">'+esc(f.filename)+' · '+esc(String(f.status).replaceAll("_"," "))+'</p>').join(""):'<p class="muted-text">No CV files uploaded yet.</p>');}catch(error){$("cvFiles").innerHTML='<p class="muted-text">'+esc(error.message)+'</p>';}}
+async function loadCvFiles(){try{const files=await api("/api/careers/me/cv");$("cvFiles").innerHTML='<h3>Private CV documents</h3>'+(files.length?files.map(f=>'<p class="muted-text">'+esc(f.filename)+' · '+esc(String(f.status).replaceAll("_"," "))+(f.status==="scanned_clean"?' <button class="btn outline small" data-cv-file="'+esc(f.id)+'">Open CV</button>':"")+'</p>').join(""):'<p class="muted-text">No CV files uploaded yet.</p>');$("cvFiles").querySelectorAll("[data-cv-file]").forEach(b=>b.onclick=async()=>{try{const result=await api("/api/careers/me/cv/"+b.dataset.cvFile+"/read-url");window.open(result.url,"_blank","noopener,noreferrer");}catch(error){toast(error.message);}});}catch(error){$("cvFiles").innerHTML='<p class="muted-text">'+esc(error.message)+'</p>';}}
 function renderCvReview(extracted){
  const root=$("cvReview");const sections=extracted.sections||{};root.innerHTML='<h3>Review extracted profile sections</h3><p class="muted-text">Nothing is saved until you confirm the selected sections.</p>'+Object.keys(sections).map(k=>'<label class="review-check"><input type="checkbox" checked data-section="'+esc(k)+'"><span><b>'+esc(k)+'</b><br>'+esc(typeof sections[k]==="string"?sections[k]:JSON.stringify(sections[k])).slice(0,500)+'</span></label>').join("")+'<button id="confirmCv" class="btn primary">Save selected sections</button>';
  $("confirmCv").onclick=async()=>{const selected={};root.querySelectorAll("[data-section]:checked").forEach(x=>selected[x.dataset.section]=true);if(!Object.keys(selected).length){toast("Select at least one section.");return;}try{const saved=await api("/api/careers/me/cv/confirm",{method:"POST",body:{extractionId:extracted.extractionId,sections:selected,expectedVersion:state.profileVersion}});state.profile=saved.profile;state.profileVersion=saved.version;state.workspace.profile=saved.profile;state.workspace.profileVersion=saved.version;root.innerHTML='<p class="status-pill">Profile sections saved</p>';toast("CV details saved to your candidate profile.");}catch(error){toast(error.message);}};
@@ -150,6 +150,26 @@ function renderApplications(){
  $("workspaceContent").querySelectorAll("form[data-assessment]").forEach(form=>form.onsubmit=async e=>{e.preventDefault();try{await api("/api/careers/assessments/"+form.dataset.assessment+"/submission",{method:"POST",body:{responseText:new FormData(form).get("responseText")}});toast("Assessment response submitted.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
  $("workspaceContent").querySelectorAll("[data-offer]").forEach(b=>b.onclick=async()=>{if(!confirm("Confirm that you want to "+b.dataset.response+" this employment offer?"))return;try{await api("/api/careers/offers/"+b.dataset.offer+"/respond",{method:"POST",body:{response:b.dataset.response}});toast("Your offer response has been recorded.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
  $("workspaceContent").querySelectorAll("[data-withdraw]").forEach(b=>b.onclick=async()=>{if(!confirm("Withdraw this application?"))return;try{await api("/api/careers/applications/"+b.dataset.withdraw+"/withdraw",{method:"POST",body:{expectedVersion:Number(b.dataset.version)}});toast("Application withdrawn.");await loadWorkspace();setTab("applications");}catch(error){toast(error.message);}});
+}
+async async function renderMessages(){
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Contact the Careers team</h3><p>Ask about an application, recruitment process or accessibility support. Replies remain in this secure Barkalmo workspace.</p><form id="candidateMessageForm" class="field-grid"><div class="field"><label>Subject</label><input name="subject" required maxlength="160"></div><div class="field wide"><label>Message</label><textarea name="body" required maxlength="5000"></textarea></div><div class="field wide"><button class="btn primary">Send message</button></div></form></div><div id="candidateMessages"></div>';
+ const load=async()=>{const items=await api("/api/careers/me/messages");$("candidateMessages").innerHTML=items.map(m=>'<article class="workspace-card"><div class="row"><b>'+esc(m.subject)+'</b><span class="status-pill">'+esc(m.senderRole)+'</span></div><p>'+esc(m.body)+'</p><small class="muted-text">'+esc(new Date(m.createdAt).toLocaleString())+'</small>'+(m.senderRole==="recruiter"?'<div class="action-row"><button class="btn outline small" data-mark-message="'+esc(m.id)+'">Mark read</button><button class="btn outline small" data-reply-thread="'+esc(m.threadId)+'" data-subject="'+esc(m.subject)+'">Reply</button></div>':"")+'</article>').join("")||'<div class="empty-card">No Careers messages yet.</div>';
+  $("candidateMessages").querySelectorAll("[data-mark-message]").forEach(b=>b.onclick=async()=>{await api("/api/careers/me/messages/"+b.dataset.markMessage+"/read",{method:"PATCH",body:{}});await load();});
+  $("candidateMessages").querySelectorAll("[data-reply-thread]").forEach(b=>b.onclick=()=>candidateReply(b.dataset.replyThread,b.dataset.subject));
+ };
+ $("candidateMessageForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await api("/api/careers/me/messages",{method:"POST",body:{subject:f.get("subject"),body:f.get("body")}});e.currentTarget.reset();toast("Message sent to the Careers team.");await load();}catch(error){toast(error.message);}};
+ await load();
+}
+function candidateReply(threadId,subject){
+ showDialog('<h2>Reply to Careers</h2><form id="candidateReplyForm"><label>Message</label><textarea name="body" required maxlength="5000"></textarea><button class="btn primary">Send reply</button></form>');
+ $("candidateReplyForm").onsubmit=async e=>{e.preventDefault();const body=new FormData(e.currentTarget).get("body");try{await api("/api/careers/me/messages",{method:"POST",body:{threadId,subject,body}});closeDialog();toast("Reply sent.");setTab("messages");}catch(error){toast(error.message);}};
+}
+async function renderAI(){
+ $("workspaceContent").innerHTML='<div class="panel"><span class="eyebrow">POWERED BY BARKALMO AI</span><h3>Careers guidance</h3><p>Get help understanding a role, improving your CV, preparing for interviews or planning your recruitment process. The assistant provides guidance, not hiring decisions.</p><div class="action-row"><button class="btn outline" data-prompt="Review my CV and suggest improvements for a role I am targeting.">Improve my CV</button><button class="btn outline" data-prompt="Help me prepare for a structured job interview.">Interview preparation</button><button class="btn outline" data-prompt="Help me understand how to address gaps in a job description.">Understand role requirements</button></div><div id="aiMessages" class="workspace-content"></div><form id="careersAiForm" class="field-grid"><div class="field wide"><label>Your question</label><textarea name="message" required placeholder="Ask Barkalmo AI about your CV, a role or interview preparation…"></textarea></div><div class="field wide"><button class="btn primary">Send to Barkalmo AI</button></div></form></div>';
+ const render=()=>{$("aiMessages").innerHTML=state.aiHistory.map(m=>'<article class="workspace-card"><b>'+(m.role==="user"?"You":"Barkalmo AI")+'</b><p>'+esc(m.content)+'</p></article>').join("");};
+ $("workspaceContent").querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>{$("careersAiForm").elements.message.value=b.dataset.prompt;});
+ $("careersAiForm").onsubmit=async e=>{e.preventDefault();const input=e.currentTarget.elements.message,message=input.value.trim();if(!message)return;state.aiHistory.push({role:"user",content:message});input.value="";render();try{const result=await api("/api/ai/chat",{method:"POST",body:{message,history:state.aiHistory.slice(0,-1)}});state.aiHistory.push({role:"assistant",content:result.text||result.message||result.response||"I could not generate a response."});render();}catch(error){state.aiHistory.push({role:"assistant",content:error.message});render();}};
+ render();
 }
 async function renderNotifications(){
  $("workspaceContent").innerHTML='<div class="panel"><h3>Your Careers notifications</h3><p>Application stage changes, interview notices, assessments and offers appear here.</p><div id="noticeList">Loading…</div></div>';
@@ -169,8 +189,9 @@ async function renderVacancies(){
 }
 function renderRecruiterApplications(){
  const apps=state.admin?.applications||[];
- $("workspaceContent").innerHTML=apps.length?apps.map(a=>'<article class="workspace-card"><div class="row"><h3>'+esc(a.candidate_name||a.candidate_email||"Candidate")+'</h3><span class="status-pill">'+esc(a.stage)+'</span></div><p><b>'+esc(a.vacancy_title)+'</b> · '+esc(a.candidate_email||"")+'</p><p>Submitted '+esc(new Date(a.submitted_at).toLocaleString())+' · Profile match '+esc(a.candidateMatch?.percentage??"—")+'%</p><p>'+esc((a.candidateMatch?.matchedEvidence||[]).map(x=>x.criterion).join(", "))+'</p><div class="action-row"><button class="btn primary" data-review="'+esc(a.id)+'">Review & take action</button></div></article>').join(""):'<div class="empty-card">No applications have been received yet.</div>';
+ $("workspaceContent").innerHTML=apps.length?apps.map(a=>'<article class="workspace-card"><div class="row"><h3>'+esc(a.candidate_name||a.candidate_email||"Candidate")+'</h3><span class="status-pill">'+esc(a.stage)+'</span></div><p><b>'+esc(a.vacancy_title)+'</b> · '+esc(a.candidate_email||"")+'</p><p>Submitted '+esc(new Date(a.submitted_at).toLocaleString())+' · Profile match '+esc(a.candidateMatch?.percentage??"—")+'%</p><p>'+esc((a.candidateMatch?.matchedEvidence||[]).map(x=>x.criterion).join(", "))+'</p><div class="action-row"><button class="btn primary" data-review="'+esc(a.id)+'">Review & take action</button><button class="btn outline" data-open-cv="'+esc(a.id)+'">Open latest CV</button></div></article>').join(""):'<div class="empty-card">No applications have been received yet.</div>';
  $("workspaceContent").querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>openRecruiterActions(apps.find(a=>a.id===b.dataset.review)));
+ $("workspaceContent").querySelectorAll("[data-open-cv]").forEach(b=>b.onclick=async()=>{try{const result=await api("/api/admin/careers/applications/"+b.dataset.openCv+"/cv");window.open(result.url,"_blank","noopener,noreferrer");}catch(error){toast(error.message);}});
 }
 function openRecruiterActions(app){
  if(!app)return;
@@ -190,28 +211,32 @@ async function renderAdminUpdates(){
  $("workspaceContent").querySelectorAll("[data-delete-update]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this recruitment update?"))return;try{await api("/api/admin/careers/updates/"+b.dataset.deleteUpdate,{method:"DELETE"});await renderAdminUpdates();}catch(error){toast(error.message);}});
 }
 async function renderInbox(){
- const items=await api("/api/admin/careers/notifications");
- $("workspaceContent").innerHTML='<div class="panel"><h3>Recruitment notification inbox</h3><p>Delivery status for candidate and recruitment notifications generated by the central Careers workflow.</p></div>'+(items.map(n=>'<article class="workspace-card"><div class="row"><b>'+esc(n.subject)+'</b><span class="status-pill '+(n.status==="failed"?"warning":"")+'">'+esc(n.status)+'</span></div><p>'+esc(n.event_type)+' · '+esc(n.recipient_email)+'</p><small class="muted-text">'+esc(new Date(n.created_at).toLocaleString())+(n.sent_at?" · Sent "+esc(new Date(n.sent_at).toLocaleString()):"")+'</small></article>').join("")||'<div class="empty-card">No recruitment notifications have been queued yet.</div>');
+ const values=await Promise.all([api("/api/admin/careers/messages"),api("/api/admin/careers/notifications")]);const messages=values[0],items=values[1];
+ $("workspaceContent").innerHTML='<div class="panel"><h3>Candidate message inbox</h3><p>Reply to candidates within the central Careers workspace. Replies are also queued as email notifications.</p></div>'+(messages.map(n=>'<article class="workspace-card"><div class="row"><b>'+esc(n.candidateEmail)+'</b><span class="status-pill">'+esc(n.senderRole)+'</span></div><p><b>'+esc(n.subject)+'</b></p><p>'+esc(n.body)+'</p><small class="muted-text">'+esc(new Date(n.createdAt).toLocaleString())+'</small><div class="action-row"><button class="btn outline small" data-read-message="'+esc(n.id)+'">Mark read</button><button class="btn outline small" data-reply-thread="'+esc(n.threadId)+'" data-candidate="'+esc(n.candidateEmail)+'">Reply</button></div></article>').join("")||'<div class="empty-card">No candidate messages yet.</div>')+'<div class="panel"><h3>Notification delivery</h3>'+(items.map(n=>'<p>'+esc(n.subject)+' · '+esc(n.status)+' · '+esc(n.recipient_email)+'</p>').join("")||'<p class="muted-text">No notifications have been queued.</p>')+'</div>';
+ $("workspaceContent").querySelectorAll("[data-read-message]").forEach(b=>b.onclick=async()=>{try{await api("/api/admin/careers/messages/"+b.dataset.readMessage+"/read",{method:"PATCH",body:{}});await renderInbox();}catch(error){toast(error.message);}});
+ $("workspaceContent").querySelectorAll("[data-reply-thread]").forEach(b=>b.onclick=()=>{showDialog('<h2>Reply to '+esc(b.dataset.candidate||"candidate")+'</h2><form id="adminReplyForm"><label>Message</label><textarea name="body" required maxlength="5000"></textarea><button class="btn primary">Send reply</button></form>');$("adminReplyForm").onsubmit=async e=>{e.preventDefault();const body=new FormData(e.currentTarget).get("body");try{await api("/api/admin/careers/messages/"+b.dataset.replyThread+"/reply",{method:"POST",body:{body}});closeDialog();toast("Reply sent to candidate.");await renderInbox();}catch(error){toast(error.message);}};});
 }
 async function renderHandoffs(){
  const items=await api("/api/admin/careers/hire-handoffs");
  $("workspaceContent").innerHTML='<div class="panel"><h3>HR hire handoffs</h3><p>Accepted offers create a handoff for HR routing. Workforce routing and onboarding remain controlled by the central HR workspace.</p><a class="btn outline" href="/digital/hr-workspace/">Open HR workspace</a></div>'+(items.map(x=>'<article class="workspace-card"><div class="row"><h3>'+esc(x.candidate_name||"Candidate")+'</h3><span class="status-pill">'+esc(x.status)+'</span></div><p>'+esc(x.vacancy_title)+' · '+esc(x.id)+'</p></article>').join("")||'<div class="empty-card">No accepted offers are waiting for HR handoff.</div>');
 }
 function renderTeam(){ $("workspaceContent").innerHTML='<div class="panel"><h3>Central team access</h3><p>Careers staff permissions are assigned through Barkalmo central roles. Manage accounts, invitations and recruitment capabilities in the central administration area; Careers does not create a second staff login.</p><a class="btn primary" href="/digital/admin-accounts/">Open account administration ↗</a><a class="btn outline" href="/digital/admin-permissions/">Review role permissions</a></div>'; }
-async function renderTab(tab){
+async async function renderTab(tab){
  try{
   if(tab==="overview")return renderOverview();
   if(tab==="profile")return renderProfile();
   if(tab==="cv")return renderCv();
-  if(tab==="matches")return renderMatches();
+  if(tab==="matches")return await renderMatches();
   if(tab==="applications")return renderApplications();
-  if(tab==="notifications")return renderNotifications();
+  if(tab==="messages")return await renderMessages();
+  if(tab==="notifications")return await renderNotifications();
+  if(tab==="ai")return await renderAI();
   if(tab==="recruiter")return renderRecruiterOverview();
-  if(tab==="vacancies")return renderVacancies();
+  if(tab==="vacancies")return await renderVacancies();
   if(tab==="applicants")return renderRecruiterApplications();
-  if(tab==="updatesAdmin")return renderAdminUpdates();
-  if(tab==="inbox")return renderInbox();
-  if(tab==="handoffs")return renderHandoffs();
+  if(tab==="updatesAdmin")return await renderAdminUpdates();
+  if(tab==="inbox")return await renderInbox();
+  if(tab==="handoffs")return await renderHandoffs();
   if(tab==="team")return renderTeam();
  }catch(error){$("workspaceContent").innerHTML='<div class="empty-card">'+esc(error.message)+'</div>';}
 }
