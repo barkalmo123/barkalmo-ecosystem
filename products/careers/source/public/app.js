@@ -15,11 +15,12 @@ async function api(path,options={}){
  if(options.body!==undefined){headers["content-type"]="application/json";body=JSON.stringify(options.body);}
  const response=await fetch(path,{method:options.method||"GET",headers,body,cache:"no-store"});
  const payload=await response.json().catch(()=>({}));
+ if(response.status===401&&options.auth!==false){sessionStorage.setItem("careers-return-tab",state.tab||"overview");sessionStorage.setItem("careers-open-workspace","1");beginLogin("signin");throw new Error("Your central Barkalmo session is being refreshed.");}
  if(!response.ok)throw new Error(payload.error?.message||payload.error?.code||"Careers request failed ("+response.status+").");
  return payload.data!==undefined?payload.data:payload;
 }
-function base64url(bytes){let binary="";for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
 function beginLogin(mode){
+ sessionStorage.setItem("careers-open-workspace","1");sessionStorage.setItem("careers-return-tab",state.tab||"overview");
  const account=new URL("/account.html",location.origin);
  account.searchParams.set("returnTo","/digital/careers/");
  if(mode==="create")account.searchParams.set("mode","create");
@@ -96,7 +97,7 @@ async function loadWorkspace(){
  renderNav();$("workspaceName").textContent=data.candidateName||state.profile.personal?.fullName||"Barkalmo account";$("workspaceRole").textContent=state.adminAccess?"Candidate · Recruitment access":"Candidate workspace";
 }
 async function openWorkspace(){
- try{await loadWorkspace();$("workspace").hidden=false;setTab("overview");
+ try{await loadWorkspace();$("workspace").hidden=false;const previousTab=sessionStorage.getItem("careers-return-tab")||"overview";sessionStorage.removeItem("careers-return-tab");setTab(previousTab);
   const pending=sessionStorage.getItem("careers-pending-vacancy");if(pending){sessionStorage.removeItem("careers-pending-vacancy");await applyToVacancy(pending);}
  }catch(error){toast(error.message);if(/Sign in/.test(error.message))beginLogin("signin");}
 }
@@ -226,6 +227,6 @@ async function boot(){
  $("refreshWorkspace").onclick=async()=>{try{await loadWorkspace();setTab(state.tab);toast("Careers workspace refreshed.");}catch(error){toast(error.message);}};
  $("closeDialog").onclick=closeDialog;$("dialog").addEventListener("click",e=>{if(e.target===$("dialog"))closeDialog();});
  renderAccountButton();await loadPublic();
- if(storedToken()){state.token=storedToken();}
+ if(storedToken()){state.token=storedToken();if(sessionStorage.getItem("careers-open-workspace")==="1"){sessionStorage.removeItem("careers-open-workspace");await openWorkspace();}}
 }
 document.addEventListener("DOMContentLoaded",boot);

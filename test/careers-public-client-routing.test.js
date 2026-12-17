@@ -9,6 +9,8 @@ test("Careers public client uses the central Barkalmo Account Centre session",as
  assert.match(app,/returnTo","\/digital\/careers\//);
  assert.match(app,/mode","create"/);
  assert.match(app,/barkalmo-auth-session/);
+ assert.match(app,/response\.status===401/);
+ assert.match(app,/careers-open-workspace/);
  assert.match(app,/\/api\/careers\/me\/workspace/);
  assert.doesNotMatch(app,/signInWithPassword|signUp\(|createClient\(|\/api\/careers\/sso\/exchange/);
  assert.doesNotMatch(html,/supabase-js|Log in or register/);
