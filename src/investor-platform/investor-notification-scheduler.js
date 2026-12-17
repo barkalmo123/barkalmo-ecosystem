@@ -10,6 +10,7 @@ export function createInvestorNotificationScheduler({pool,publishNotification,cl
     from investor_platform_private.investor_loan_installments i
     join investor_platform_private.investor_loans l on l.id=i.loan_id and l.account_id=i.account_id
     where i.status in ('scheduled','overdue') and l.status in ('active','defaulted') and i.due_at<=$1
+      and not exists(select 1 from identity_private.notifications n where n.account_id=i.account_id and n.product_id='investor-platform' and n.event_type=case when i.due_at<now() then 'repayment_overdue' else 'repayment_upcoming' end and n.variables->>'repaymentReference'=i.id::text)
     order by i.due_at asc limit $2`,[cutoff.toISOString(),batchSize]);
    rows=q.rows||[];
   }catch(error){if(error?.code==="42P01"||error?.code==="3F000")return{scanned:0,scheduled:0,unavailable:true};throw error;}
@@ -17,7 +18,7 @@ export function createInvestorNotificationScheduler({pool,publishNotification,cl
   for(const row of rows){
    try{
     const dueAt=new Date(row.dueAt),overdue=dueAt<now,eventType=overdue?"repayment_overdue":"repayment_upcoming",stage=overdue?"overdue":"upcoming";
-    await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor:Number(row.amountMinor),dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentNumber:Number(row.installmentNumber)}});
+    await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor:Number(row.amountMinor),dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentReference:row.id,repaymentNumber:Number(row.installmentNumber)}});
     scheduled++;
    }catch{failed++;}
   }
