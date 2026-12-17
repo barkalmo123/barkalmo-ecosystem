@@ -17,8 +17,9 @@ export function createInvestorNotificationScheduler({pool,publishNotification,cl
   let scheduled=0,failed=0;
   for(const row of rows){
    try{
-    const dueAt=new Date(row.dueAt),overdue=dueAt<now,eventType=overdue?"repayment_overdue":"repayment_upcoming",stage=overdue?"overdue":"upcoming";
-    await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor:Number(row.amountMinor),dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentReference:row.id,repaymentNumber:Number(row.installmentNumber)}});
+    const dueAt=new Date(row.dueAt),amountMinor=Number(row.amountMinor),overdue=dueAt<now,eventType=overdue?"repayment_overdue":"repayment_upcoming",stage=overdue?"overdue":"upcoming";
+    if(Number.isNaN(dueAt.getTime())||!Number.isSafeInteger(amountMinor)||amountMinor<=0||typeof row.accountId!=="string"||!row.accountId)throw new Error("Installment reminder data is invalid.");
+    await publishNotification({accountId:row.accountId,productId:"investor-platform",eventType,eventId:row.id+":"+stage+":"+dueAt.toISOString(),title:overdue?"Loan repayment overdue":"Loan repayment coming due",body:overdue?"A scheduled loan repayment is overdue. Please review your repayment timeline in your Barkalmo Investor workspace.":"A scheduled loan repayment is coming due within the next "+lookaheadDays+" days. Please review your repayment timeline in your Barkalmo Investor workspace.",variables:{currency:row.currency,amountMinor,dueAt:dueAt.toISOString(),loanReference:row.loanId,repaymentReference:row.id,repaymentNumber:Number(row.installmentNumber)}});
     scheduled++;
    }catch{failed++;}
   }
