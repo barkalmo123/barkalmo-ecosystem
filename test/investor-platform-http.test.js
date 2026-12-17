@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createInvestorPlatformDispatch} from "../src/investor-platform/investor-platform-http.js";
 const id="11111111-1111-4111-8111-111111111111";
-function harness({rows=[],capabilities=["admin:products:manage"],publishNotification=null}={}){const calls=[];const pool={query:async(sql,params=[])=>{calls.push({sql,params});return {rows,rowCount:rows.length};}};return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[]}),publishNotification}),calls};}
+function harness({rows=[],capabilities=["admin:products:manage"],roles=null,publishNotification=null}={}){const calls=[];const pool={query:async(sql,params=[])=>{calls.push({sql,params});return {rows,rowCount:rows.length};}};return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:roles??(capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[])}),publishNotification}),calls};}
 const req=(route,method="GET",body=null,identity={subject:"acct-1"})=>({identity,method,body:body===null?null:new TextEncoder().encode(JSON.stringify(body)),pathname:"/api/investor",requestId:"request-12345678"});
 test("public opportunity listing is restricted to approved published issuer opportunities",async()=>{const h=harness();const r=await h.dispatch({id:"investor-public-opportunities"},req("investor-public-opportunities"));assert.equal(r.status,200);assert.match(h.calls[0].sql,/status='published'/);assert.match(h.calls[0].sql,/verification_status='verified'/);});
 test("application submission requires identity, eligibility and disclosure acknowledgement",async()=>{const h=harness();const r=await h.dispatch({id:"investor-applications"},req("investor-applications","POST",{opportunityId:id,applicantNote:"Interested",eligibilityConfirmed:true,disclosureAcknowledged:true}));assert.equal(r.status,409);assert.match(h.calls[0].sql,/insert into investor_platform_private\.opportunity_applications/);});
@@ -13,7 +13,7 @@ test("missing identity is rejected on private workflows",async()=>{const h=harne
 
 test("due diligence records are created only through the central administrator review path",async()=>{const h=harness();const r=await h.dispatch({id:"investor-admin-review"},req("investor-admin-review","PATCH",{entityType:"due-diligence",opportunityId:id,status:"passed",findings:{review:"Reviewed"}}));assert.equal(r.status,409);assert.match(h.calls[0].sql,/insert into investor_platform_private\.due_diligence_reviews/);assert.match(h.calls[0].sql,/reviewer_account_id/);});
 
-function creditHarness({verified=true,capabilities=["admin:products:manage"],publishNotification=null}={}){
+function creditHarness({verified=true,capabilities=["admin:products:manage"],roles=null,publishNotification=null}={}){
  const calls=[];
  const profile={accountId:"acct-1",profileStatus:"active",verificationStatus:verified?"verified":"pending",investorSince:"2026-01-01T00:00:00.000Z"};
  const policy={planId:"investor-credit",currency:"KES",minimumContributionMinor:"1000",maximumContributionMinor:"1000000000",percentageBps:"7000",minimumLoanMinor:"1000",maximumLoanMinor:"50000000",minimumQualifyingInvestmentMinor:"10000",minimumInvestorDays:"0",loanAnnualRateBps:"1200",loanDayCount:"365",status:"active",version:2};
@@ -26,7 +26,7 @@ function creditHarness({verified=true,capabilities=["admin:products:manage"],pub
   if(sql.includes("insert into investor_platform_private.investor_platform_audit_events"))return {rows:[],rowCount:1};
   return {rows:[],rowCount:0};
  }};
- return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[]}),publishNotification}),calls};
+ return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:roles??(capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[])}),publishNotification}),calls};
 }
 test("investor loan account derives its limit from verified investment records and configured formula",async()=>{
  const h=creditHarness();const r=await h.dispatch({id:"investor-loan-account"},req("investor-loan-account"));
@@ -42,6 +42,9 @@ test("unverified investors cannot submit a loan request",async()=>{
 });
 test("Super Admin loan policy endpoints require central product-management capability",async()=>{
  const h=creditHarness({capabilities:[]});const r=await h.dispatch({id:"investor-admin-loan-policy"},req("investor-admin-loan-policy","GET"));assert.equal(r.status,403);assert.equal(h.calls.length,0);
+});
+test("loan policy endpoints reject a product manager without the central Super Admin role",async()=>{
+ const h=creditHarness({roles:[{key:"product-manager"}]});const r=await h.dispatch({id:"investor-admin-loan-policy"},req("investor-admin-loan-policy","GET"));assert.equal(r.status,403);assert.equal(h.calls.length,0);
 });
 test("Super Admin can review loan applications without triggering disbursement",async()=>{
  const h=creditHarness();const r=await h.dispatch({id:"investor-admin-loan-review"},req("investor-admin-loan-review","PATCH",{id,status:"accepted_for_credit_review"}));const payload=await r.json();assert.equal(r.status,200);assert.equal(payload.data.loanApproved,false);assert.equal(payload.data.fundsDisbursed,false);
