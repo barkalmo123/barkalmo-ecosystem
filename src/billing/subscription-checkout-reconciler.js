@@ -8,6 +8,7 @@ export function createSubscriptionCheckoutReconciler({
 } = {}) {
   if (!checkoutRepository || typeof checkoutRepository.listStale !== "function" ||
       typeof checkoutRepository.markInitializationFailed !== "function" ||
+      typeof checkoutRepository.markReconciliationPending !== "function" ||
       typeof checkoutRepository.recordVerified !== "function") {
     throw new TypeError("A stale-checkout repository is required.");
   }
@@ -59,6 +60,7 @@ export function createSubscriptionCheckoutReconciler({
             await checkoutRepository.markInitializationFailed({ reference: checkout.reference });
             retired++;
           } else {
+            await checkoutRepository.markReconciliationPending({ reference: checkout.reference });
             pending++;
           }
         } catch (error) {
