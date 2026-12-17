@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {evaluateInvestorBorrowingEligibility} from "../src/investor-platform/borrower-eligibility.js";
+import {evaluateInvestorBorrowingEligibility,calculateInvestorLoanLimit} from "../src/investor-platform/borrower-eligibility.js";
 import {validateInvestorPlanPolicy} from "../src/investor-platform/investor-plan-policy.js";
 
 const base={
@@ -54,3 +54,7 @@ test("versioned plan policy controls the borrowing percentage and minimum invest
  assert.equal(result.eligible,true);
  assert.equal(result.loanToInvestmentBps,6000);
 });
+
+test("Super Admin formula applies percentage, minimum and maximum caps",()=>{const r=calculateInvestorLoanLimit({qualifyingInvestedPrincipalMinor:200000,loanLimitFormula:{type:"investment_percentage",percentageBps:8000,minimumLoanMinor:10000,maximumLoanMinor:120000}});assert.equal(r.percentageLimitMinor,160000);assert.equal(r.effectiveLoanLimitMinor,120000);});
+test("formula minimum blocks a below-minimum calculated cap",()=>{const r=calculateInvestorLoanLimit({qualifyingInvestedPrincipalMinor:5000,loanLimitFormula:{type:"investment_percentage",percentageBps:5000,minimumLoanMinor:5000,maximumLoanMinor:100000}});assert.equal(r.effectiveLoanLimitMinor,0);});
+test("plan policy validates the Super Admin formula",()=>{const p=validateInvestorPlanPolicy({planId:"credit",currency:"KES",minimumContributionMinor:1000,maximumContributionMinor:1000000,loanLimitFormula:{type:"investment_percentage",percentageBps:6500,minimumLoanMinor:5000,maximumLoanMinor:250000},status:"active"});assert.equal(p.loanLimitFormula.percentageBps,6500);assert.equal(p.loanLimitFormula.maximumLoanMinor,250000);});
