@@ -136,8 +136,8 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
  });
  const renewalRepository=Object.freeze({
   async getByReference({reference}) {
-   const q=await pool.query("select attempt_id,account_id,subscription_id,authorization_id,period_end,attempt_number,amount_minor,currency,provider_reference,status,submitted_at,authorization_url from ai_billing_private.subscription_renewal_attempts where provider_reference=$1",[required(reference,"reference")]);
-   const r=q.rows[0];return r&&{attemptId:r.attempt_id,accountId:r.account_id,subscriptionId:r.subscription_id,authorizationId:r.authorization_id,periodEnd:date(r.period_end),attemptNumber:r.attempt_number,amountMinor:Number(r.amount_minor),currency:r.currency,reference:r.provider_reference,status:r.status,submittedAt:r.submitted_at?date(r.submitted_at):null,authorizationUrl:r.authorization_url};
+   const q=await pool.query("select attempt_id,account_id,subscription_id,authorization_id,period_end,attempt_number,amount_minor,currency,provider_reference,status,submitted_at,authorization_url,failure_code from ai_billing_private.subscription_renewal_attempts where provider_reference=$1",[required(reference,"reference")]);
+   const r=q.rows[0];return r&&{attemptId:r.attempt_id,accountId:r.account_id,subscriptionId:r.subscription_id,authorizationId:r.authorization_id,periodEnd:date(r.period_end),attemptNumber:r.attempt_number,amountMinor:Number(r.amount_minor),currency:r.currency,reference:r.provider_reference,status:r.status,submittedAt:r.submitted_at?date(r.submitted_at):null,authorizationUrl:r.authorization_url,failureCode:r.failure_code};
   },
   async listDueCandidates({now,limit=25}) {
    const q=await pool.query("select s.account_id,s.subscription_id,s.plan_id,s.billing_interval,s.current_period_end,s.status,c.authorization_id,a.authorization_ciphertext,a.authorization_iv,a.authorization_tag,a.key_version,a.card_type,a.last4,latest.attempt_id,latest.attempt_number,latest.status as attempt_status,latest.provider_reference,latest.authorization_url,latest.submitted_at from ai_billing_private.account_subscriptions s join ai_billing_private.recurring_renewal_consents c on c.subscription_id=s.subscription_id and c.account_id=s.account_id and c.status='active' join ai_billing_private.card_authorizations a on a.authorization_id=c.authorization_id and a.account_id=s.account_id and a.status='active' and a.reusable=true left join lateral (select r.attempt_id,r.attempt_number,r.status,r.provider_reference,r.authorization_url,r.submitted_at,r.next_attempt_at from ai_billing_private.subscription_renewal_attempts r where r.subscription_id=s.subscription_id and r.period_end=s.current_period_end order by r.attempt_number desc limit 1) latest on true where s.status in ('active','past_due','grace') and s.cancel_at_period_end=false and s.current_period_end <= $1::timestamptz and (s.grace_ends_at is null or s.grace_ends_at >= $1::timestamptz) and (latest.attempt_id is null or (latest.status='failed' and latest.next_attempt_at <= $1::timestamptz and latest.attempt_number < 5) or latest.status in ('reserved','pending','challenge_required')) order by s.current_period_end,s.subscription_id limit $2",[now,limit]);
@@ -167,7 +167,8 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    const r=q.rows[0];return r?{ciphertext:r.authorization_ciphertext,iv:r.authorization_iv,tag:r.authorization_tag,keyVersion:r.key_version}:null;
   },
   async markChargeInitiated({attemptId}) {
-   await pool.query("update ai_billing_private.subscription_renewal_attempts set submitted_at=coalesce(submitted_at,now()),updated_at=now() where attempt_id=$1::uuid and status='processing'",[attemptId]);
+   const q=await pool.query("update ai_billing_private.subscription_renewal_attempts r set submitted_at=coalesce(r.submitted_at,now()),updated_at=now() where r.attempt_id=$1::uuid and r.status='processing' and not exists (select 1 from ai_billing_private.subscription_renewal_attempts paid where paid.subscription_id=r.subscription_id and paid.period_end=r.period_end and paid.status='succeeded' and paid.attempt_id<>r.attempt_id) returning r.attempt_id",[attemptId]);
+   return q.rowCount===1;
   },
   async listForAccount({accountId,limit=20}) {
    const q=await pool.query("select attempt_id,subscription_id,period_end,attempt_number,amount_minor,currency,status,authorization_url,failure_code,created_at,paid_at from ai_billing_private.subscription_renewal_attempts where account_id=$1::uuid order by created_at desc limit $2",[accountId,limit]);
@@ -177,7 +178,13 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    await pool.query("update ai_billing_private.subscription_renewal_attempts set submitted_at=coalesce(submitted_at,now()),authorization_url=$2,status=case when $2 is not null then 'challenge_required' else 'pending' end,locked_at=null,updated_at=now() where attempt_id=$1::uuid and status='processing'",[attemptId,authorizationUrl]);
   },
   async markSucceeded({attemptId,paidAt,providerTransactionId}) {
-   await pool.query("update ai_billing_private.subscription_renewal_attempts set status='succeeded',paid_at=$2::timestamptz,provider_transaction_id=$3,authorization_url=null,locked_at=null,next_attempt_at=null,updated_at=now() where attempt_id=$1::uuid",[attemptId,paidAt,providerTransactionId]);
+   const client=await pool.connect();
+   try {
+    await client.query("begin");
+    const current=await client.query("update ai_billing_private.subscription_renewal_attempts set status='succeeded',paid_at=$2::timestamptz,provider_transaction_id=$3,authorization_url=null,locked_at=null,next_attempt_at=null,updated_at=now() where attempt_id=$1::uuid returning subscription_id,period_end",[attemptId,paidAt,providerTransactionId]);
+    if(current.rowCount){const row=current.rows[0];await client.query("update ai_billing_private.subscription_renewal_attempts set status='failed',failure_code='PERIOD_ALREADY_PAID',next_attempt_at=null,authorization_url=null,locked_at=null,updated_at=now() where subscription_id=$1::uuid and period_end=$2::timestamptz and attempt_id<>$3::uuid and status in ('reserved','processing','pending','challenge_required','failed')",[row.subscription_id,row.period_end,attemptId]);}
+    await client.query("commit");
+   }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
   },
   async markFailed({attemptId,attemptNumber,failureCode}) {
    await pool.query("update ai_billing_private.subscription_renewal_attempts set status='failed',failure_code=$3,next_attempt_at=case when $2 < 5 then now()+make_interval(secs=>least(21600,300*power(2,least($2,6))::integer)) else null end,authorization_url=null,locked_at=null,updated_at=now() where attempt_id=$1::uuid",[attemptId,attemptNumber,failureCode]);
