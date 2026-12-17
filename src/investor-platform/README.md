@@ -22,3 +22,20 @@ Borrower eligibility is tied to investor participation:
 - The result is an eligibility assessment only; it does not approve, originate, or disburse a loan.
 
 The verified principal supplied to this calculation must come from an authoritative, reconciled investment record. Do not accept a user-entered amount or a projected balance as evidence of investment.
+
+## Investor account progress and notifications
+
+The read-only account progress model separates:
+- Invested principal.
+- Projected accrual (illustrative only).
+- Realized interest allocated to the investor.
+- Outstanding loan principal and repaid principal.
+- Interest actually paid through repayments.
+- Upcoming and overdue repayment amounts and due dates.
+- A chronological investment and repayment timeline.
+
+Projected accrual is never added to realized interest or presented as available cash. Repayment schedules remain schedules until a verified repayment record is received.
+
+Investor notification intents cover investment records, accrual updates, realized interest allocations, loan application decisions, disbursement status, upcoming/received/overdue repayments and withdrawal status. In-app and transactional email are the default channels; SMS and WhatsApp are added only when the user's channel preferences allow them. Every channel receives a deterministic idempotency key to prevent duplicate notices.
+
+These functions create read-only account summaries and notification intents only. They do not create ledger entries, send messages, alter balances, confirm repayments or move funds. Production persistence and dispatch must use the existing shared Barkalmo notification service and an approved private-schema migration; no migration or delivery configuration is included here.
