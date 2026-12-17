@@ -33,6 +33,7 @@ export function isCentralModuleApiRoute(moduleRoute, method) {
   if (verb === "DELETE" && /^\/api\/community\/files\/[A-Za-z0-9_-]{1,128}$/.test(path)) return true;
   if (verb === "POST" && path === "/api/community/link") return true;
   if (["GET","PATCH","POST"].includes(verb) && (path === "/api/careers" || path.startsWith("/api/careers/"))) return true;
-  if (["GET","POST","PATCH","DELETE"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
+  if (["GET","POST","PATCH"].includes(verb) && (path === "/api/admin/careers" || path.startsWith("/api/admin/careers/"))) return true;
+  if (verb === "DELETE" && /^\/api\/admin\/careers\/updates\/[0-9a-f-]{36}$/i.test(path)) return true;
   return false;
 }
