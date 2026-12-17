@@ -8,11 +8,11 @@ const request=(overrides={})=>({method:"GET",pathname:"/",identity:{subject:acco
 const json=value=>new TextEncoder().encode(JSON.stringify(value));
 
 test("candidate can create a secure central Careers message thread",async()=>{
- let sql="",values;
- const pool={query:async(q,v)=>{sql=q;values=v;if(q.startsWith("select distinct a.id"))return {rows:[],rowCount:0};return {rows:[{id:rowId,threadId,subject:"Application question",body:"Could you clarify the role?",senderRole:"candidate"}],rowCount:1};},connect:async()=>({})};
+ let insertSql="",values;
+ const pool={query:async(q,v)=>{if(q.startsWith("select distinct a.id"))return {rows:[],rowCount:0};if(q.startsWith("insert into careers_private.messages")){insertSql=q;values=v;return {rows:[{id:rowId,threadId,subject:"Application question",body:"Could you clarify the role?",senderRole:"candidate"}],rowCount:1};}return {rows:[],rowCount:0};},connect:async()=>({})};
  const dispatch=createCentralCareersDispatcher({pool});
  const response=await dispatch({id:"careers-candidate-api"},request({method:"POST",pathname:"/api/careers/me/messages",body:json({subject:"Application question",body:"Could you clarify the role?"})}));
- assert.equal(response.status,201);assert.match(sql,/insert into careers_private\.messages/);assert.equal(values[1],accountId);
+ assert.equal(response.status,201);assert.match(insertSql,/insert into careers_private\.messages/);assert.equal(values[1],accountId);
 });
 
 test("recruiter replies stay in the same message thread and queue a candidate notification",async()=>{
