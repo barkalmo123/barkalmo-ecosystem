@@ -24,6 +24,7 @@ import {createAiAdminDispatch} from "../ai/ai-admin-http.js";
 import {createAiConversationsDispatch} from "../ai/ai-conversations-http.js";
 import {createAiArtifactsDispatch} from "../ai/ai-artifacts-http.js";
 import {createAiSubscriptionDispatch} from "../billing/ai-subscription-dispatch.js";
+import {createAiBillingOperationalHealth} from "../billing/ai-billing-operational-health.js";
 import {createPostgresAiBillingRepositories} from "../ai/postgres-ai-billing-repositories.js";
 import {createEffectiveEntitlementService} from "../billing/effective-entitlements.js";
 import {createUsageMeteringService} from "../billing/usage-metering.js";
@@ -95,7 +96,36 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";}
  const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
- const dashboardService=createOperationalDashboardService({authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),sources:{ecosystem:{read:({departmentIds})=>access.readAdminOverview({departmentIds})}}});
+ const aiBillingHealth=createAiBillingOperationalHealth({pool});
+ const dashboardService=createOperationalDashboardService({
+  authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),
+  scopeResolver:({actor})=>access.resolveDepartmentScope({accountId:actor.accountId}),
+  sources:{
+   ecosystem:{read:({departmentIds})=>access.readAdminOverview({departmentIds})},
+   operations:{read:async()=>{
+    const snapshot=await aiBillingHealth.snapshot();
+    return {
+     status:snapshot.status==="healthy"?"healthy":"attention_required",
+     updatedAt:snapshot.generatedAt,
+     counts:{
+      aiBillingStaleCheckouts:snapshot.checkouts.stale,
+      aiBillingInitializingCheckouts:snapshot.checkouts.initializing,
+      aiBillingInitializedCheckouts:snapshot.checkouts.initialized,
+      aiBillingPaidUnarchivedCheckouts:snapshot.checkouts.paidUnarchived,
+      aiBillingFailedWebhooks:snapshot.webhooks.failed,
+      aiBillingReceivedWebhooks:snapshot.webhooks.received,
+      aiBillingStaleWebhookLocks:snapshot.webhooks.staleLocks,
+      aiBillingWebhookRetriesDue:snapshot.webhooks.retryDue,
+      aiBillingWebhookRetriesExhausted:snapshot.webhooks.exhausted,
+      aiBillingSubscriptionsPastDue:snapshot.subscriptions.pastDue,
+      aiBillingSubscriptionsInGrace:snapshot.subscriptions.grace,
+      aiBillingSubscriptionsSuspended:snapshot.subscriptions.suspended,
+      aiBillingSubscriptionsUnchanged24h:snapshot.subscriptions.unchanged24h
+     }
+    };
+   }}
+  }
+ });
  const adminDashboard=createOperationalDashboardDispatch({dashboardService});
  const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
