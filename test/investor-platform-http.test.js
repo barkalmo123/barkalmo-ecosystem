@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createInvestorPlatformDispatch} from "../src/investor-platform/investor-platform-http.js";
 const id="11111111-1111-4111-8111-111111111111";
-function harness({rows=[],capabilities=["admin:products:manage"]}={}){const calls=[];const pool={query:async(sql,params=[])=>{calls.push({sql,params});return {rows,rowCount:rows.length};}};return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[]})}),calls};}
+function harness({rows=[],capabilities=["admin:products:manage"]}={}){const calls=[];const pool={query:async(sql,params=[])=>{calls.push({sql,params});return {rows,rowCount:rows.length};}};return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[]}),publishNotification}),calls};}
 const req=(route,method="GET",body=null,identity={subject:"acct-1"})=>({identity,method,body:body===null?null:new TextEncoder().encode(JSON.stringify(body)),pathname:"/api/investor",requestId:"request-12345678"});
 test("public opportunity listing is restricted to approved published issuer opportunities",async()=>{const h=harness();const r=await h.dispatch({id:"investor-public-opportunities"},req("investor-public-opportunities"));assert.equal(r.status,200);assert.match(h.calls[0].sql,/status='published'/);assert.match(h.calls[0].sql,/verification_status='verified'/);});
 test("application submission requires identity, eligibility and disclosure acknowledgement",async()=>{const h=harness();const r=await h.dispatch({id:"investor-applications"},req("investor-applications","POST",{opportunityId:id,applicantNote:"Interested",eligibilityConfirmed:true,disclosureAcknowledged:true}));assert.equal(r.status,409);assert.match(h.calls[0].sql,/insert into investor_platform_private\.opportunity_applications/);});
@@ -13,7 +13,7 @@ test("missing identity is rejected on private workflows",async()=>{const h=harne
 
 test("due diligence records are created only through the central administrator review path",async()=>{const h=harness();const r=await h.dispatch({id:"investor-admin-review"},req("investor-admin-review","PATCH",{entityType:"due-diligence",opportunityId:id,status:"passed",findings:{review:"Reviewed"}}));assert.equal(r.status,409);assert.match(h.calls[0].sql,/insert into investor_platform_private\.due_diligence_reviews/);assert.match(h.calls[0].sql,/reviewer_account_id/);});
 
-function creditHarness({verified=true,capabilities=["admin:products:manage"]}={}){
+function creditHarness({verified=true,capabilities=["admin:products:manage"],publishNotification=null}={}){
  const calls=[];
  const profile={accountId:"acct-1",profileStatus:"active",verificationStatus:verified?"verified":"pending",investorSince:"2026-01-01T00:00:00.000Z"};
  const policy={planId:"investor-credit",currency:"KES",minimumContributionMinor:"1000",maximumContributionMinor:"1000000000",percentageBps:"7000",minimumLoanMinor:"1000",maximumLoanMinor:"50000000",minimumQualifyingInvestmentMinor:"10000",minimumInvestorDays:"0",loanAnnualRateBps:"1200",loanDayCount:"365",status:"active",version:2};
@@ -76,4 +76,22 @@ test("Super Admin cannot activate loan requests without a positive annual intere
  assert.equal(r.status,400);
  assert.equal(payload.error.code,"LOAN_INTEREST_RATE_REQUIRED");
  assert.equal(h.calls.some(call=>call.sql.includes("insert into investor_platform_private.investor_credit_policies")),false);
+});
+
+test("loan request submission publishes an idempotent shared investor notification intent",async()=>{
+ const notices=[],h=creditHarness({publishNotification:async event=>notices.push(event)});
+ const r=await h.dispatch({id:"investor-loan-requests"},req("investor-loan-requests","POST",{requestedAmountMinor:50000,termDays:90,purpose:"Purchase stock for my retail business"}));
+ assert.equal(r.status,201);
+ assert.equal(notices.length,1);
+ assert.equal(notices[0].productId,"investor-platform");
+ assert.equal(notices[0].eventType,"loan_application_status");
+ assert.equal(notices[0].variables.status,"pending_review");
+});
+test("investor notification inbox is scoped to the signed-in account",async()=>{
+ const h=harness();
+ const r=await h.dispatch({id:"investor-notifications"},req("investor-notifications","GET"));
+ assert.equal(r.status,200);
+ assert.match(h.calls[0].sql,/account_id=\$1/);
+ assert.match(h.calls[0].sql,/product_id='investor-platform'/);
+ assert.equal(h.calls[0].params[0],"acct-1");
 });
