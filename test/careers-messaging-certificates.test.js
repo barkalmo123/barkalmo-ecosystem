@@ -21,7 +21,7 @@ test("recruiter replies stay in the same message thread and queue a candidate no
  const pool={query:async(q,v)=>{statements.push({q,v});if(q.startsWith("select candidate_account_id"))return {rows:[{candidate_account_id:accountId,application_id:null,subject:"Application question"}],rowCount:1};if(q.startsWith("insert into careers_private.messages"))return {rows:[{id:rowId,threadId,subject:"Application question",body:"Thanks for contacting us.",senderRole:"recruiter"}],rowCount:1};if(q.startsWith("select email from identity_private.accounts"))return {rows:[{email:"candidate@example.com"}],rowCount:1};return {rows:[],rowCount:1};},connect:async()=>({})};
  const dispatch=createCentralCareersDispatcher({pool});
  const response=await dispatch({id:"careers-admin-api"},request({method:"POST",pathname:"/api/admin/careers/messages/"+threadId+"/reply",body:json({body:"Thanks for contacting us."})}));
- assert.equal(response.status,201);assert.ok(statements.some(x=>x.q.includes("'recruiter_message'")));assert.equal(statements[1].v[0],threadId);
+ assert.equal(response.status,201);assert.ok(statements.some(x=>x.q.includes("'recruiter_message'")&&x.q.includes("workspace_path")&&x.q.includes("/digital/careers/")));assert.equal(statements[1].v[0],threadId);
 });
 
 test("candidate certificate verification is tied to the signed-in Academy learner",async()=>{
