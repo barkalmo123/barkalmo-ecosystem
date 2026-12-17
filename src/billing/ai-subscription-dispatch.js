@@ -142,6 +142,14 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     const autoRenewal=subscription?await persistRenewalAuthorization(verified):{status:"not_enabled"};
     return json(subscription?200:409,{data:{subscription,verified:true,autoRenewal}});
    }
+   if(body.action==="billing_overview") {
+    const subscriptions=await service.list({accountId,limit:50});
+    const cards=await repositories.checkoutRepository.listCardAuthorizations({accountId});
+    const renewalConsents=[];for(const sub of subscriptions){const consent=await repositories.checkoutRepository.getRenewalConsent({accountId,subscriptionId:sub.id});if(consent)renewalConsents.push(consent);}
+    const renewalAttempts=await repositories.renewalRepository.listForAccount({accountId,limit:50});
+    const plans=catalogue.plans.filter(p=>p.id!=="free").map(p=>{const product=p.products?.["barkalmo-ai"];const prices=p.prices||product?.prices||{};return {id:p.id,name:p.name||p.label||p.id,month:prices.month&&Number.isSafeInteger(prices.month.amountMinor)?{amountMinor:prices.month.amountMinor,currency:prices.month.currency}:null,year:prices.year&&Number.isSafeInteger(prices.year.amountMinor)?{amountMinor:prices.year.amountMinor,currency:prices.year.currency}:null};}).filter(p=>p.month||p.year);
+    return json(200,{data:{subscriptions,cards,renewalConsents,renewalAttempts,plans,autoRenewChargesEnabled:env.BARKALMO_AI_RECURRING_CHARGES_ENABLED==="true"}});
+   }
    if(body.action==="list_renewal_attempts") {
     const items=await repositories.renewalRepository.listForAccount({accountId,limit:50});
     return json(200,{data:items});
