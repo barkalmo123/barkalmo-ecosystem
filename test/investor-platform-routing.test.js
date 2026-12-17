@@ -61,3 +61,13 @@ test("investor notification inbox is an authenticated central API route",()=>{
  assert.equal(notifications.authenticationRequired,true);
  assert.deepEqual(notifications.methods,["GET","PATCH"]);
 });
+
+test("investor contribution evidence endpoints are authenticated and admin-reviewed",()=>{
+ const user=investorPlatformRoutes.find(x=>x.id==="investor-contribution-evidence");
+ const admin=investorPlatformRoutes.find(x=>x.id==="investor-admin-contribution-evidence");
+ assert.deepEqual(user.methods,["GET","POST"]);
+ assert.equal(user.authenticationRequired,true);
+ assert.deepEqual(admin.methods,["GET","PATCH"]);
+ assert.deepEqual(admin.requiredCapabilities,["admin:products:manage"]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/contribution-evidence"},"POST"),true);
+});
