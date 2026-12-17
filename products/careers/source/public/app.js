@@ -19,30 +19,12 @@ async function api(path,options={}){
  return payload.data!==undefined?payload.data:payload;
 }
 function base64url(bytes){let binary="";for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
-async function beginLogin(mode){
- try{
-  const random=new Uint8Array(32);crypto.getRandomValues(random);const verifier=base64url(random);
-  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));const challenge=base64url(new Uint8Array(digest));
-  const stateValue=base64url(crypto.getRandomValues(new Uint8Array(24)));
-  const redirectUri=location.origin+"/digital/careers/auth/barkalmo/callback";
-  sessionStorage.setItem("barkalmo-careers-sso",JSON.stringify({state:stateValue,verifier,redirectUri,mode:mode||"signin"}));
-  const account=new URL("/account.html",location.origin);
-  account.searchParams.set("client_id","careers");account.searchParams.set("redirect_uri",redirectUri);
-  account.searchParams.set("state",stateValue);account.searchParams.set("code_challenge",challenge);
-  if(mode==="create")account.searchParams.set("mode","create");
-  location.assign(account.href);
- }catch(error){toast("Could not start Barkalmo sign-in: "+error.message);}
-}
-async function completeSsoCallback(){
- const params=new URLSearchParams(location.search),code=params.get("code"),returnedState=params.get("state");
- let pending=null;try{pending=JSON.parse(sessionStorage.getItem("barkalmo-careers-sso")||"null");}catch{}
- if(!code&&!returnedState)return false;
- if(!pending||!code||!returnedState||returnedState!==pending.state)throw new Error("The Careers sign-in response could not be verified. Please try again.");
- const token=storedToken();if(!token)throw new Error("Your central Barkalmo session is missing. Sign in again.");
- await api("/api/careers/sso/exchange",{method:"POST",token,body:{code,redirectUri:pending.redirectUri,codeVerifier:pending.verifier}});
- sessionStorage.removeItem("barkalmo-careers-sso");state.token=token;
- history.replaceState({},"", "/digital/careers/");
- return true;
+function beginLogin(mode){
+ const account=new URL("/account.html",location.origin);
+ account.searchParams.set("returnTo","/digital/careers/");
+ if(mode==="create")account.searchParams.set("mode","create");
+ else account.searchParams.set("mode","signin");
+ location.assign(account.href);
 }
 function showDialog(html){$("dialogContent").innerHTML=html;$("dialog").hidden=false;}
 function closeDialog(){$("dialog").hidden=true;$("dialogContent").innerHTML="";}
@@ -243,7 +225,6 @@ async function boot(){
  $("closeWorkspace").onclick=()=>$("workspace").hidden=true;
  $("refreshWorkspace").onclick=async()=>{try{await loadWorkspace();setTab(state.tab);toast("Careers workspace refreshed.");}catch(error){toast(error.message);}};
  $("closeDialog").onclick=closeDialog;$("dialog").addEventListener("click",e=>{if(e.target===$("dialog"))closeDialog();});
- try{const callback=await completeSsoCallback();if(callback){renderAccountButton();await loadPublic();await openWorkspace();return;}}catch(error){history.replaceState({},"","/digital/careers/");toast(error.message);}
  renderAccountButton();await loadPublic();
  if(storedToken()){state.token=storedToken();}
 }

@@ -2,15 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("Careers public client uses the central Barkalmo account SSO flow",async()=>{
+test("Careers public client uses the central Barkalmo Account Centre session",async()=>{
  const app=await readFile(new URL("../products/careers/source/public/app.js",import.meta.url),"utf8");
  const html=await readFile(new URL("../products/careers/source/public/index.html",import.meta.url),"utf8");
- assert.match(app,/client_id/);
- assert.match(app,/redirectUri=location\.origin\+"\/digital\/careers\/auth\/barkalmo\/callback"/);
- assert.match(app,/\/api\/careers\/sso\/exchange/);
+ assert.match(app,/new URL\("\/account\.html",location\.origin\)/);
+ assert.match(app,/returnTo","\/digital\/careers\//);
+ assert.match(app,/mode","create"/);
  assert.match(app,/barkalmo-auth-session/);
  assert.match(app,/\/api\/careers\/me\/workspace/);
- assert.doesNotMatch(app,/signInWithPassword|signUp\(|createClient\(/);
+ assert.doesNotMatch(app,/signInWithPassword|signUp\(|createClient\(|\/api\/careers\/sso\/exchange/);
  assert.doesNotMatch(html,/supabase-js|Log in or register/);
 });
 
