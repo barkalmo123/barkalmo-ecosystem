@@ -4,6 +4,7 @@ import { createPaystackSubscriptionWebhookVerifier } from "./paystack-subscripti
 import { createSubscriptionWebhookService } from "./payment-webhooks.js";
 import { createPostgresSubscriptionRepositories } from "./postgres-subscription-repositories.js";
 import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
+import { createSubscriptionCheckoutReturnVerifier } from "./subscription-checkout-return.js";
 import { createHash } from "node:crypto";
 import { createAiCardAuthorizationVault } from "./ai-card-authorization-vault.js";
 import { createPaystackRecurringRenewalAdapter } from "./paystack-recurring-renewal-adapter.js";
@@ -14,7 +15,7 @@ const text=v=>typeof v==="string"&&v.trim().length>0;
 
 export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
- let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, cardVault=null, renewalWorker=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
+ let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, checkoutReturnVerifier=null, cardVault=null, renewalWorker=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
   if(!text(env.BARKALMO_AI_PLAN_CATALOGUE_JSON))throw new Error("Plan catalogue unavailable.");
   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
@@ -105,6 +106,12 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    subscriptionService:service,
    onVerifiedPayment:persistRenewalAuthorization
   });
+  checkoutReturnVerifier=createSubscriptionCheckoutReturnVerifier({
+   checkoutRepository:repositories.checkoutRepository,
+   checkoutAdapter:checkout,
+   subscriptionService:service,
+   onVerifiedPayment:persistRenewalAuthorization
+  });
   const recurringAdapter=createPaystackRecurringRenewalAdapter({env,fetchImpl});
   renewalWorker=createAiSubscriptionRenewalWorker({renewalRepository:repositories.renewalRepository,recurringAdapter,authorizationVault:cardVault,quoteResolver,subscriptionService:service,env,graceDays});
   unavailable=null;
@@ -127,23 +134,15 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(body.autoRenewConsent===true&&body.renewalConsentVersion!=="barkalmo-ai-recurring-v1")return json(400,{error:{code:"RENEWAL_CONSENT_VERSION_REQUIRED"}});
     const result=await service.start({accountId,planId:body.planId,interval:body.interval,idempotencyKey:body.idempotencyKey,saveCardForRenewal:body.autoRenewConsent===true,renewalConsentVersion:body.autoRenewConsent===true?body.renewalConsentVersion:null});
     if(result.checkout?.paymentDetected) {
-     const verified=await checkout.verifyCheckout({reference:result.checkout.reference,accountId,subscriptionId:result.subscription.id});
-     if(!verified.verified)return json(202,{data:{subscription:result.subscription,checkout:result.checkout,verified:false}});
-     const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:result.subscription.id,providerReference:verified.reference,paidAt:verified.paidAt});
-     if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
-     const autoRenewal=subscription?await persistRenewalAuthorization(verified):{status:"not_enabled"};
-     return json(subscription?200:409,{data:{subscription,checkout:result.checkout,verified:true,autoRenewal}});
+     const settled=await checkoutReturnVerifier.verify({accountId,reference:result.checkout.reference,subscriptionId:result.subscription.id});
+     return json(settled.verified?200:202,{data:{...settled,checkout:result.checkout}});
     }
     return json(201,{data:result});
    }
-   if(body.action==="verify") {
-    if(!text(body.subscriptionId)||!text(body.reference))return json(400,{error:{code:"INVALID_VERIFICATION_REQUEST"}});
-    const verified=await checkout.verifyCheckout({reference:body.reference,accountId,subscriptionId:body.subscriptionId});
-    if(!verified.verified)return json(202,{data:{verified:false,status:verified.status}});
-    const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:body.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
-    if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
-    const autoRenewal=subscription?await persistRenewalAuthorization(verified):{status:"not_enabled"};
-    return json(subscription?200:409,{data:{subscription,verified:true,autoRenewal}});
+   if(body.action==="verify"||body.action==="verify_reference") {
+    if(!text(body.reference)|| (body.action==="verify"&&!text(body.subscriptionId)))return json(400,{error:{code:"INVALID_VERIFICATION_REQUEST"}});
+    const settled=await checkoutReturnVerifier.verify({accountId,reference:body.reference,subscriptionId:body.action==="verify"?body.subscriptionId:null});
+    return json(settled.verified?200:202,{data:settled});
    }
    if(body.action==="billing_overview") {
     const subscriptions=await service.list({accountId,limit:50});
