@@ -61,9 +61,21 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    inbox:repositories.inbox,
    subscriptionResolver:async({subscriptionReference})=>{
     const c=await repositories.checkoutRepository.getByReference({reference:subscriptionReference});
-    return c?{accountId:c.accountId,subscriptionId:c.subscriptionId}:null;
+    if(c)return {accountId:c.accountId,subscriptionId:c.subscriptionId,purpose:"barkalmo_subscription"};
+    const renewal=await repositories.renewalRepository.getByReference({reference:subscriptionReference});
+    return renewal?{accountId:renewal.accountId,subscriptionId:renewal.subscriptionId,purpose:"barkalmo_subscription_renewal"}:null;
    },
    onVerifiedPayment:async context=>{
+    if(context.purpose==="barkalmo_subscription_renewal"){
+     const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
+     if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
+     const verifiedRenewal=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     if(!verifiedRenewal.verified||verifiedRenewal.amountMinor!==undefined) { if(!verifiedRenewal.verified)throw new Error("Recurring payment verification failed."); }
+     const applied=await service.applyVerifiedPayment({accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,providerReference:verifiedRenewal.reference,paidAt:verifiedRenewal.paidAt});
+     if(!applied)throw new Error("Verified recurring payment could not be applied.");
+     await repositories.renewalRepository.markSucceeded({attemptId:attempt.attemptId,paidAt:verifiedRenewal.paidAt,providerTransactionId:verifiedRenewal.providerTransactionId});
+     return;
+    }
     const verified=await checkout.verifyCheckout({reference:context.providerReference,accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(!verified.verified||verified.amountMinor!==context.amountMinor||verified.currency!==context.currency)throw new Error("Provider verification did not match the signed webhook.");
     const applied=await service.applyVerifiedPayment({accountId:context.accountId,subscriptionId:context.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
@@ -73,6 +85,11 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    },
    onPaymentFailure:async context=>{
     if(!Number.isSafeInteger(graceDays)||graceDays<1||graceDays>30)throw new Error("Subscription grace period is not configured; failure is retained for operator reconciliation.");
+    if(context.purpose==="barkalmo_subscription_renewal"){
+     const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
+     if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
+     await repositories.renewalRepository.markFailed({attemptId:attempt.attemptId,attemptNumber:attempt.attemptNumber,failureCode:"PAYSTACK_CHARGE_FAILED"});
+    }
     const current=await service.get({accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(current?.status==="active")await service.markPastDue({accountId:context.accountId,subscriptionId:context.subscriptionId,graceEndsAt:new Date(Date.now()+graceDays*86400000).toISOString()});
    }
@@ -83,7 +100,7 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    subscriptionService:service,
    onVerifiedPayment:persistRenewalAuthorization
   });
-  const recurringAdapter=env.BARKALMO_AI_RECURRING_CHARGES_ENABLED==="true"?createPaystackRecurringRenewalAdapter({env,fetchImpl}):null;
+  const recurringAdapter=createPaystackRecurringRenewalAdapter({env,fetchImpl});
   renewalWorker=createAiSubscriptionRenewalWorker({renewalRepository:repositories.renewalRepository,recurringAdapter,authorizationVault:cardVault,quoteResolver,subscriptionService:service,env,graceDays});
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
