@@ -59,6 +59,8 @@ create table if not exists investor_platform_private.investor_loan_applications 
   term_days integer not null check (term_days between 1 and 3650),
   loan_limit_minor_at_request bigint not null check (loan_limit_minor_at_request >= requested_amount_minor),
   policy_version integer not null check (policy_version > 0),
+  loan_interest_rate_bps_at_request integer not null default 0 check (loan_interest_rate_bps_at_request between 0 and 100000),
+  loan_interest_day_count_at_request integer not null default 365 check (loan_interest_day_count_at_request between 1 and 366),
   eligibility_snapshot jsonb not null check (jsonb_typeof(eligibility_snapshot)='object'),
   status text not null default 'pending_review'
     check (status in ('pending_review','in_review','information_requested','accepted_for_credit_review','declined')),
