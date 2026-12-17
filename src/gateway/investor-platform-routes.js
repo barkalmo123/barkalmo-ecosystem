@@ -7,6 +7,7 @@ export const investorPlatformRoutes=Object.freeze([
  Object.freeze({id:"investor-admin-review",productId:"investor-platform",pathPrefix:"/api/admin/investor/review",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-loan-account",productId:"investor-platform",pathPrefix:"/api/investor/loan-account",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-account-progress",productId:"investor-platform",pathPrefix:"/api/investor/account-progress",methods:["GET"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"investor-notifications",productId:"investor-platform",pathPrefix:"/api/investor/notifications",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-loan-requests",productId:"investor-platform",pathPrefix:"/api/investor/loan-requests",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-admin-loan-policy",productId:"investor-platform",pathPrefix:"/api/admin/investor/loan-policy",methods:["GET","PUT"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-admin-loan-review",productId:"investor-platform",pathPrefix:"/api/admin/investor/loan-requests",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]})
