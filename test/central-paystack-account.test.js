@@ -23,7 +23,7 @@ test("resolves and decrypts only the enabled verified default central account",a
 test("resolves a previously selected account by ID after default changes",async()=>{
   const pool=poolFor(account({accountId:"old-account"})),resolve=createCentralPaystackAccountResolver({pool,env});
   const result=await resolve({currency:"KES",accountId:"old-account"});
-  assert.equal(result.accountId,"old-account");assert.match(pool.calls[0].sql,/account_id=\\$1/);assert.doesNotMatch(pool.calls[0].sql,/is_default=true/);
+  assert.equal(result.accountId,"old-account");assert.match(pool.calls[0].sql,/account_id=\$1/);assert.doesNotMatch(pool.calls[0].sql,/is_default=true/);
   assert.deepEqual(pool.calls[0].values,["old-account","KES"]);
 });
 
