@@ -119,7 +119,7 @@ export function createCareersCvService({pool,storage,scanner,aiClient,fetchImpl=
  async function createReadUrl({ownerId,fileId}={}){
   await requireInfrastructure();
   if(!text(fileId))fail(400,"INVALID_CV_FILE","A CV file ID is required.");
-  const q=await pool.query("select id,object_path,original_filename,mime_type,status from careers_private.candidate_cv_files where id=$1 and owner_account_id=$2",[fileId,ownerId]);
+  const q=await pool.query("select id,object_path,original_filename,mime_type,size_bytes,status from careers_private.candidate_cv_files where id=$1 and owner_account_id=$2",[fileId,ownerId]);
   if(!q.rowCount)fail(404,"CV_FILE_NOT_FOUND","The CV file was not found for this account.");
   const f=q.rows[0];if(f.status!=="scanned_clean")fail(409,"CV_FILE_NOT_READY","Only a CV that passed malware scanning can be opened.");
   const signed=await storage.createReadUrl({objectKey:f.object_path,fileName:cleanName(f.original_filename),contentType:f.mime_type,expiresInSeconds:120});
