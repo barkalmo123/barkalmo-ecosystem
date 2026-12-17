@@ -169,3 +169,29 @@ test("Super Admin reconciliation creates a separate verified investment for each
  assert.ok(calls.some(x=>x.sql.includes("update investor_platform_private.investor_contribution_evidence set status='verified'")));
  assert.ok(calls.some(x=>x.sql==="commit"));
 });
+
+test("realized earnings administration requires a central Super Admin role",async()=>{
+ const h=creditHarness({capabilities:["admin:products:manage"]});
+ const r=await h.dispatch({id:"investor-admin-earnings"},req("investor-admin-earnings","GET"));
+ assert.equal(r.status,403);
+ assert.equal(h.calls.length,0);
+});
+test("realized earnings policy cannot be activated with a zero distribution share",async()=>{
+ const h=creditHarness();
+ const r=await h.dispatch({id:"investor-admin-earnings"},req("investor-admin-earnings","PUT",{currency:"KES",distributionShareBps:0,minimumDistributionMinor:100,status:"active",expectedVersion:1}));
+ const payload=await r.json();
+ assert.equal(r.status,400);
+ assert.equal(payload.error.code,"INVALID_EARNINGS_POLICY");
+ assert.equal(h.calls.length,0);
+});
+test("realized earnings policy updates are version checked and inactive policies can be saved",async()=>{
+ const calls=[];
+ const pool={query:async(sql,params=[])=>{calls.push({sql,params});if(sql.includes("insert into investor_platform_private.investor_earnings_policies"))return{rows:[{policyKey:"default",currency:"KES",distributionShareBps:2500,minimumDistributionMinor:"100",status:"inactive",version:2}],rowCount:1};return{rows:[],rowCount:1};}};
+ const dispatch=createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities:["admin:products:manage"],roles:[{key:"super-admin"}]})});
+ const r=await dispatch({id:"investor-admin-earnings"},req("investor-admin-earnings","PUT",{currency:"KES",distributionShareBps:2500,minimumDistributionMinor:100,status:"inactive",expectedVersion:1}));
+ const payload=await r.json();
+ assert.equal(r.status,200);
+ assert.equal(payload.data.policy.version,2);
+ assert.equal(payload.data.activationDoesNotTriggerDistribution,true);
+ assert.equal(calls[0].params[5],1);
+});
