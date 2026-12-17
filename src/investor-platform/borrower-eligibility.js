@@ -17,10 +17,17 @@ export function evaluateInvestorBorrowingEligibility({
  minimumInvestmentMinor=1,
  minimumInvestorDays=0,
  investorSince,
+ policy=null,
  assessedAt=new Date().toISOString()
 }={}){
  integer(requestedLoanMinor,"requestedLoanMinor",{min:1});
  integer(qualifyingInvestedPrincipalMinor,"qualifyingInvestedPrincipalMinor");
+ if(policy){
+  if(typeof policy!=="object"||Array.isArray(policy))throw fail("INVALID_PLAN_POLICY","A validated plan policy is required.");
+  loanToInvestmentBps=policy.loanToInvestmentBps;
+  minimumInvestmentMinor=policy.minimumQualifyingInvestmentMinor;
+  minimumInvestorDays=policy.minimumInvestorDays;
+ }
  integer(minimumInvestmentMinor,"minimumInvestmentMinor",{min:1});
  integer(loanToInvestmentBps,"loanToInvestmentBps",{min:1,max:50000});
  integer(minimumInvestorDays,"minimumInvestorDays",{max:3650});
