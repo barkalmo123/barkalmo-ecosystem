@@ -26,3 +26,20 @@ test("rejects non-subscription Paystack events",async()=>{
  const verifier=createPaystackSubscriptionWebhookVerifier({secretKey});
  await assert.rejects(verifier.verify({headers:new Headers({"x-paystack-signature":signature}),rawBody}));
 });
+
+test("accepts signed recurring renewal events only with attempt and period metadata",async()=>{
+ const secretKey="test_secret";
+ const rawBody=Buffer.from(JSON.stringify({event:"charge.success",data:{id:988,reference:"bai-renewal-ref123",status:"success",amount:1200,currency:"KES",paid_at:"2026-12-17T12:00:00Z",metadata:{purpose:"barkalmo_subscription_renewal",account_id:"00000000-0000-4000-8000-000000000001",subscription_id:"00000000-0000-4000-8000-000000000002",renewal_attempt_id:"00000000-0000-4000-8000-000000000003",period_end:"2026-12-17T11:00:00.000Z"}}}));
+ const signature=createHmac("sha512",secretKey).update(rawBody).digest("hex");
+ const verifier=createPaystackSubscriptionWebhookVerifier({secretKey});
+ const event=await verifier.verify({headers:new Headers({"x-paystack-signature":signature}),rawBody});
+ assert.equal(event.purpose,"barkalmo_subscription_renewal");
+ assert.equal(event.data.renewalAttemptId,"00000000-0000-4000-8000-000000000003");
+});
+test("rejects recurring renewal webhooks missing attempt metadata",async()=>{
+ const secretKey="test_secret";
+ const rawBody=Buffer.from(JSON.stringify({event:"charge.success",data:{reference:"bai-renewal-ref123",metadata:{purpose:"barkalmo_subscription_renewal",account_id:"00000000-0000-4000-8000-000000000001",subscription_id:"00000000-0000-4000-8000-000000000002"}}}));
+ const signature=createHmac("sha512",secretKey).update(rawBody).digest("hex");
+ const verifier=createPaystackSubscriptionWebhookVerifier({secretKey});
+ await assert.rejects(verifier.verify({headers:new Headers({"x-paystack-signature":signature}),rawBody}));
+});

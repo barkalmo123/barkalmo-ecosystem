@@ -13,6 +13,8 @@ async function tick(){
  if(stopped||running)return;
  running=true;
  try{
+  const renewals=await subscriptionDispatch.runRenewals({limit:25});
+  if(renewals.enabled&&renewals.claimed)console.info("Barkalmo AI recurring renewal batch",renewals);
   const result=await worker.runOnce();
   if(result.processed)console.info("Barkalmo AI subscription lifecycle batch",result);
   const retries=await subscriptionDispatch.retryWebhooks({limit:25});

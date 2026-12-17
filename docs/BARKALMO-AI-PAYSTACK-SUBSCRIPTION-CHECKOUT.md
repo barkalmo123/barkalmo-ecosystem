@@ -66,3 +66,21 @@ Configure `BARKALMO_AI_CARD_AUTHORIZATION_KEY` as a base64-encoded 32-byte key a
 The authenticated subscription route supports `action: "list_payment_methods"` to return masked saved-card metadata and consent status, and `action: "disable_auto_renew"` with a subscription ID to revoke consent. Cancellation and plan changes also revoke automatic-renewal consent. A new explicit opt-in is required afterward.
 
 **Important:** This stage stores card authorizations and auditable consent only. It does not charge cards automatically. The recurring charge scheduler, idempotent charge ledger, Paystack 2FA challenge handling and verified renewal-period extension must be implemented and reviewed separately before automatic charges can be enabled. The migration is additive and has not been applied.
+
+
+## Scheduled card renewals and recovery
+
+The lifecycle worker can process opted-in reusable card renewals using a durable per-subscription/per-period attempt ledger. It reserves a unique server-generated reference before contacting Paystack, records that submission was initiated before the network call, and verifies the exact reference, amount, currency, account, subscription, attempt ID and period end with Paystack before extending the subscription period.
+
+The worker:
+- is disabled unless `BARKALMO_AI_RECURRING_CHARGES_ENABLED=true`;
+- requires `BARKALMO_AI_CARD_AUTHORIZATION_KEY` and a configured 1–30 day `BARKALMO_AI_SUBSCRIPTION_GRACE_DAYS` before it can be enabled;
+- uses the original encrypted customer email and reusable card authorization;
+- uses the same durable reference when recovering an ambiguous submission, and creates a new attempt/reference only after a provider-verified failure and backoff;
+- handles Paystack's paused/2FA response by retaining the hosted `authorization_url` for the customer and checking the same transaction until it is verified;
+- starts the configured grace period while renewal is pending so lifecycle enforcement does not expire a subscription prematurely;
+- stops after five attempts and never processes M-Pesa authorizations.
+
+The authenticated `action: "list_renewal_attempts"` returns customer-safe attempt status and any hosted challenge URL. The recurring webhook path is signature-verified and then server-to-server verified against the renewal ledger before activation. All renewal attempts are retained for audit.
+
+**Production remains off by default.** Setting the enable flag is an explicit operational decision and should happen only after the new migration has been applied, encryption key securely configured, customer-facing consent/challenge UI verified, plan catalogue prices checked, and test-mode end-to-end payments completed. This implementation does not alter production environment variables or apply migrations.

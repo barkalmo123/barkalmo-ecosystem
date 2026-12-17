@@ -6,13 +6,15 @@ import { createPostgresSubscriptionRepositories } from "./postgres-subscription-
 import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
 import { createHash } from "node:crypto";
 import { createAiCardAuthorizationVault } from "./ai-card-authorization-vault.js";
+import { createPaystackRecurringRenewalAdapter } from "./paystack-recurring-renewal-adapter.js";
+import { createAiSubscriptionRenewalWorker } from "./ai-subscription-renewal-worker.js";
 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 
 export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
- let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, cardVault=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
+ let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, cardVault=null, renewalWorker=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
   if(!text(env.BARKALMO_AI_PLAN_CATALOGUE_JSON))throw new Error("Plan catalogue unavailable.");
   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
@@ -59,9 +61,23 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    inbox:repositories.inbox,
    subscriptionResolver:async({subscriptionReference})=>{
     const c=await repositories.checkoutRepository.getByReference({reference:subscriptionReference});
-    return c?{accountId:c.accountId,subscriptionId:c.subscriptionId}:null;
+    if(c)return {accountId:c.accountId,subscriptionId:c.subscriptionId,purpose:"barkalmo_subscription"};
+    const renewal=await repositories.renewalRepository.getByReference({reference:subscriptionReference});
+    return renewal?{accountId:renewal.accountId,subscriptionId:renewal.subscriptionId,purpose:"barkalmo_subscription_renewal"}:null;
    },
    onVerifiedPayment:async context=>{
+    if(context.purpose==="barkalmo_subscription_renewal"){
+     const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
+     if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
+     if(attempt.failureCode==="PERIOD_ALREADY_PAID")return;
+     if(context.amountMinor!==attempt.amountMinor||context.currency!==attempt.currency)throw new Error("Signed renewal webhook amount or currency does not match the durable attempt.");
+     const verifiedRenewal=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     if(!verifiedRenewal.verified)throw new Error("Recurring payment verification failed.");
+     const applied=await service.applyVerifiedPayment({accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,providerReference:verifiedRenewal.reference,paidAt:verifiedRenewal.paidAt});
+     if(!applied)throw new Error("Verified recurring payment could not be applied.");
+     await repositories.renewalRepository.markSucceeded({attemptId:attempt.attemptId,paidAt:verifiedRenewal.paidAt,providerTransactionId:verifiedRenewal.providerTransactionId});
+     return;
+    }
     const verified=await checkout.verifyCheckout({reference:context.providerReference,accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(!verified.verified||verified.amountMinor!==context.amountMinor||verified.currency!==context.currency)throw new Error("Provider verification did not match the signed webhook.");
     const applied=await service.applyVerifiedPayment({accountId:context.accountId,subscriptionId:context.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
@@ -71,6 +87,14 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    },
    onPaymentFailure:async context=>{
     if(!Number.isSafeInteger(graceDays)||graceDays<1||graceDays>30)throw new Error("Subscription grace period is not configured; failure is retained for operator reconciliation.");
+    if(context.purpose==="barkalmo_subscription_renewal"){
+     const attempt=await repositories.renewalRepository.getByReference({reference:context.providerReference});
+     if(!attempt)throw Object.assign(new Error("Renewal attempt was not found."),{code:"RENEWAL_ATTEMPT_NOT_FOUND"});
+     if(context.amountMinor!==attempt.amountMinor||context.currency!==attempt.currency)throw new Error("Signed renewal failure amount or currency does not match the durable attempt.");
+     const failedVerification=await recurringAdapter.verify({reference:attempt.reference,amountMinor:attempt.amountMinor,currency:attempt.currency,accountId:attempt.accountId,subscriptionId:attempt.subscriptionId,attemptId:attempt.attemptId,periodEnd:attempt.periodEnd});
+     if(failedVerification.verified||failedVerification.status!=="failed")throw new Error("Recurring failure webhook did not match a server-verified failed transaction.");
+     await repositories.renewalRepository.markFailed({attemptId:attempt.attemptId,attemptNumber:attempt.attemptNumber,failureCode:"PAYSTACK_CHARGE_FAILED"});
+    }
     const current=await service.get({accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(current?.status==="active")await service.markPastDue({accountId:context.accountId,subscriptionId:context.subscriptionId,graceEndsAt:new Date(Date.now()+graceDays*86400000).toISOString()});
    }
@@ -81,6 +105,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    subscriptionService:service,
    onVerifiedPayment:persistRenewalAuthorization
   });
+  const recurringAdapter=createPaystackRecurringRenewalAdapter({env,fetchImpl});
+  renewalWorker=createAiSubscriptionRenewalWorker({renewalRepository:repositories.renewalRepository,recurringAdapter,authorizationVault:cardVault,quoteResolver,subscriptionService:service,env,graceDays});
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
  const dispatch=async function dispatch(route,request) {
@@ -119,6 +145,18 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     const autoRenewal=subscription?await persistRenewalAuthorization(verified):{status:"not_enabled"};
     return json(subscription?200:409,{data:{subscription,verified:true,autoRenewal}});
    }
+   if(body.action==="billing_overview") {
+    const subscriptions=await service.list({accountId,limit:50});
+    const cards=await repositories.checkoutRepository.listCardAuthorizations({accountId});
+    const renewalConsents=[];for(const sub of subscriptions){const consent=await repositories.checkoutRepository.getRenewalConsent({accountId,subscriptionId:sub.id});if(consent)renewalConsents.push(consent);}
+    const renewalAttempts=await repositories.renewalRepository.listForAccount({accountId,limit:50});
+    const plans=catalogue.plans.filter(p=>p.id!=="free"&&p.products?.["barkalmo-ai"]).map(p=>{const productPrices=p.products?.["barkalmo-ai"]?.prices||{},prices=p.prices||{};const month=prices.month||productPrices.month,year=prices.year||productPrices.year;return {id:p.id,name:p.name||p.label||p.id,month:month&&Number.isSafeInteger(month.amountMinor)&&typeof month.currency==="string"?{amountMinor:month.amountMinor,currency:month.currency}:null,year:year&&Number.isSafeInteger(year.amountMinor)&&typeof year.currency==="string"?{amountMinor:year.amountMinor,currency:year.currency}:null};}).filter(p=>p.month||p.year);
+    return json(200,{data:{subscriptions,cards,renewalConsents,renewalAttempts,plans,autoRenewChargesEnabled:renewalWorker?.enabled===true}});
+   }
+   if(body.action==="list_renewal_attempts") {
+    const items=await repositories.renewalRepository.listForAccount({accountId,limit:50});
+    return json(200,{data:items});
+   }
    if(body.action==="list_payment_methods") {
     const cards=await repositories.checkoutRepository.listCardAuthorizations({accountId});
     const consents=[];for(const sub of await service.list({accountId,limit:50})){const consent=await repositories.checkoutRepository.getRenewalConsent({accountId,subscriptionId:sub.id});if(consent)consents.push(consent);}
@@ -148,5 +186,6 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
  };
  dispatch.retryWebhooks=async ({limit=25}={})=>webhook?webhook.retryFailed({limit}):({claimed:0,processed:0,failed:0,unavailable});
  dispatch.reconcileCheckouts=async ({limit=25}={})=>checkoutReconciler?checkoutReconciler.runOnce({limit}):({checked:0,verified:0,retired:0,pending:0,failed:0,unavailable});
+ dispatch.runRenewals=async ({limit=25}={})=>renewalWorker?renewalWorker.runOnce({limit}):({enabled:false,unavailable});
  return dispatch;
 }
