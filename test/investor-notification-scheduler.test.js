@@ -10,7 +10,7 @@ test("queues upcoming and overdue repayment notices with stable event identities
  ],rowCount:2})};
  const scheduler=createInvestorNotificationScheduler({pool,clock:()=>now,publishNotification:async event=>published.push(event)});
  const result=await scheduler.runOnce();
- assert.deepEqual(result,{scanned:2,scheduled:2,unavailable:false});
+ assert.deepEqual(result,{scanned:2,scheduled:2,failed:0,unavailable:false});
  assert.deepEqual(published.map(x=>x.eventType),["repayment_upcoming","repayment_overdue"]);
  assert.ok(published[0].eventId.includes("upcoming"));
  assert.ok(published[1].eventId.includes("overdue"));
