@@ -5,6 +5,7 @@ import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
 import {buildDueDateSettlementPreview} from "./due-date-settlement-preview.js";
+import {buildVerifiedRepaymentLedgerPosting} from "./repayment-ledger-posting.js";
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
@@ -207,6 +208,29 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
     return reply(200,{data:{submissions:q.rows||[]}});
    }
    const b=await body(request.body);
+   if(b.action==="post_ledger"){
+    if(!idPattern.test(str(b.id)))return reply(400,{error:{code:"INVALID_REPAYMENT_EVIDENCE_ID",requestId:request.requestId}});
+    if(typeof pool.connect!=="function")return reply(503,{error:{code:"TRANSACTIONAL_DATABASE_UNAVAILABLE",requestId:request.requestId}});
+    const client=await pool.connect();let posted;
+    try{
+     await client.query("begin");
+     const eq=await client.query("select id,loan_id as \"loanId\",account_id as \"accountId\",received_amount_minor::text as \"receivedAmountMinor\",currency,external_reference as \"externalReference\",verified_external_reference as \"verifiedExternalReference\",overpayment_consent as \"overpaymentConsent\",status,ledger_posted_at as \"ledgerPostedAt\" from investor_platform_private.investor_repayment_evidence where id=$1 for update",[b.id]);
+     const evidence=eq.rows[0];if(!evidence)throw Object.assign(new Error("Evidence not found"),{code:"REPAYMENT_EVIDENCE_NOT_FOUND"});
+     const lq=await client.query("select id,account_id as \"accountId\",currency,outstanding_principal_minor::text as \"outstandingPrincipalMinor\",outstanding_interest_minor::text as \"outstandingInterestMinor\",status from investor_platform_private.investor_loans where id=$1 and account_id=$2 for update",[evidence.loanId,evidence.accountId]);
+     const loan=lq.rows[0];if(!loan)throw Object.assign(new Error("Loan not found"),{code:"LOAN_OWNERSHIP_MISMATCH"});
+     const plan=buildVerifiedRepaymentLedgerPosting({evidence,loan});
+     const repayment=await client.query("insert into investor_platform_private.investor_loan_repayments(loan_id,account_id,idempotency_key,received_amount_minor,applied_to_loan_minor,applied_to_principal_minor,applied_to_interest_minor,savings_credit_minor,overpayment_consent,consent_recorded_at,currency,source_reference,source_evidence_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,case when $8>0 then now() else null end,$10,$11,$12) returning id",[loan.id,loan.accountId,plan.idempotencyKey,plan.receivedAmountMinor,plan.appliedToLoanMinor,plan.appliedToPrincipalMinor,plan.appliedToInterestMinor,plan.savingsCreditMinor,plan.overpaymentConsentCaptured,loan.currency,evidence.externalReference,evidence.id]);
+     const repaymentId=repayment.rows[0].id;
+     await client.query("update investor_platform_private.investor_loans set outstanding_principal_minor=$2,outstanding_interest_minor=$3,status=case when $2=0 and $3=0 then 'settled' else status end,settled_at=case when $2=0 and $3=0 then now() else settled_at end,updated_at=now() where id=$1",[loan.id,plan.remainingPrincipalMinor,plan.remainingInterestMinor]);
+     if(plan.savingsCreditMinor>0)await client.query("insert into investor_platform_private.investor_savings_ledger(account_id,currency,entry_type,amount_minor,source_repayment_id,idempotency_key) values($1,$2,'loan_overpayment_credit',$3,$4,$5)",[loan.accountId,loan.currency,plan.savingsCreditMinor,repaymentId,"overpayment:"+evidence.id]);
+     await client.query("update investor_platform_private.investor_repayment_evidence set ledger_posted_at=now(),ledger_posted_by_account_id=$2,updated_at=now() where id=$1 and ledger_posted_at is null",[evidence.id,actor]);
+     await client.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,'admin.repayment_evidence.ledger_posted','repayment-evidence',$2,$3)",[actor,evidence.id,request.requestId||null]);
+     await client.query("commit");
+     posted={repaymentId,evidenceId:evidence.id,accountId:loan.accountId,...plan};
+    }catch(error){try{await client.query("rollback");}catch{}throw error;}finally{client.release();}
+    await notify({accountId:posted.accountId,productId:"investor-platform",eventType:"repayment_ledger_posted",eventId:posted.repaymentId,title:"Repayment recorded",body:"Your verified repayment has been recorded against your loan balance.",variables:{repaymentId:posted.repaymentId,appliedToLoanMinor:posted.appliedToLoanMinor,savingsCreditMinor:posted.savingsCreditMinor}});
+    return reply(200,{data:{...posted,ledgerPosted:true,moneyMovementPerformed:false,notice:"Internal repayment ledger updated atomically from verified evidence. No external payment or transfer was initiated."}});
+   }
    if(!idPattern.test(str(b.id))||!["verified","rejected","information_requested"].includes(b.decision)||str(b.reviewerNote).length>2000)return reply(400,{error:{code:"INVALID_RECONCILIATION_REVIEW",requestId:request.requestId}});
    const existing=await pool.query("select id,loan_id as \"loanId\",account_id as \"accountId\",external_reference as \"externalReference\",status from investor_platform_private.investor_repayment_evidence where id=$1",[b.id]);
    const row=existing.rows[0];
