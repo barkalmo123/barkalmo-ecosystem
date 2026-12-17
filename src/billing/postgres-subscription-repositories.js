@@ -178,7 +178,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    return q.rows.map(r=>({attemptId:r.attempt_id,accountId:r.account_id,subscriptionId:r.subscription_id,authorizationId:r.authorization_id,providerAccountId:r.provider_account_id||null,periodEnd:date(r.period_end),attemptNumber:r.attempt_number,amountMinor:Number(r.amount_minor),currency:r.currency,reference:r.provider_reference,status:r.status,submittedAt:r.submitted_at?date(r.submitted_at):null,authorizationUrl:r.authorization_url}));
   },
   async getAuthorization({accountId,authorizationId}) {
-   const q=await pool.query("select authorization_ciphertext,authorization_iv,authorization_tag,key_version from ai_billing_private.card_authorizations where account_id=$1::uuid and authorization_id=$2::uuid and status='active' and reusable=true",[accountId,authorizationId]);
+   const q=await pool.query("select authorization_ciphertext,authorization_iv,authorization_tag,key_version from ai_billing_private.card_authorizations where account_id=$1::uuid and authorization_id=$2::uuid and status='active' and reusable=true and provider_account_id is not null",[accountId,authorizationId]);
    const r=q.rows[0];return r?{ciphertext:r.authorization_ciphertext,iv:r.authorization_iv,tag:r.authorization_tag,keyVersion:r.key_version}:null;
   },
   async markChargeInitiated({attemptId}) {
@@ -189,7 +189,7 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
     if(!attempt.rowCount){await client.query("commit");return false;}
     const owner=attempt.rows[0];
     // Lock order matches card removal: authorization first, then renewal attempt.
-    const auth=await client.query("select authorization_id from ai_billing_private.card_authorizations a where a.account_id=$1::uuid and a.authorization_id=$2::uuid and a.status='active' and a.reusable=true and exists(select 1 from ai_billing_private.recurring_renewal_consents c where c.account_id=a.account_id and c.authorization_id=a.authorization_id and c.status='active') for update",[owner.account_id,owner.authorization_id]);
+    const auth=await client.query("select authorization_id from ai_billing_private.card_authorizations a where a.account_id=$1::uuid and a.authorization_id=$2::uuid and a.status='active' and a.reusable=true and a.provider_account_id is not null and exists(select 1 from ai_billing_private.recurring_renewal_consents c where c.account_id=a.account_id and c.authorization_id=a.authorization_id and c.status='active') for update",[owner.account_id,owner.authorization_id]);
     if(!auth.rowCount){await client.query("commit");return false;}
     const lockedAttempt=await client.query("select attempt_id from ai_billing_private.subscription_renewal_attempts where attempt_id=$1::uuid and status='processing' for update",[attemptId]);
     if(!lockedAttempt.rowCount){await client.query("commit");return false;}

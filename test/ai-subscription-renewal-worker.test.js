@@ -90,3 +90,14 @@ test("does not submit a charge if another attempt already settled the billing pe
  assert.equal(result.pending,1);
  assert.equal(calls.some(x=>x[0]==="charge"),false);
 });
+
+test("legacy saved-card attempts without a pinned provider account are never charged or verified",async()=>{
+ const unlinked={...attempt,providerAccountId:null};
+ const calls=[];
+ const repo={async listDueCandidates(){return [candidate];},async reserveAttempt(){return {status:"reserved"};},async claimAttempts(){return [unlinked];},async releasePending(input){calls.push(["pending",input]);},async markChargeInitiated(){calls.push(["initiated"]);return true;},async getAuthorization(){calls.push(["authorization"]);return {ciphertext:"x",iv:"y",tag:"z",keyVersion:1};},async markSucceeded(){},async markFailed(){}};
+ const service={async get(){return {status:"active"};},async markPastDue(){calls.push(["pastDue"]);},async applyVerifiedPayment(){calls.push(["apply"]);}};
+ const adapter={async charge(){calls.push(["charge"]);},async verify(){calls.push(["verify"]);}};
+ const worker=createAiSubscriptionRenewalWorker({renewalRepository:repo,recurringAdapter:adapter,authorizationVault:{open(){return {authorizationCode:"AUTH",email:"x@example.com"};}},quoteResolver:{async resolve(){return {planId:"pro",interval:"month",amountMinor:1200,currency:"KES"};}},subscriptionService:service,env:{BARKALMO_AI_RECURRING_CHARGES_ENABLED:"true"},clock:()=>now,graceDays:7});
+ const result=await worker.runOnce();
+ assert.equal(result.pending,1);assert.equal(calls.some(x=>["charge","verify","authorization","initiated","pastDue","apply"].includes(x[0])),false);assert.ok(calls.some(x=>x[0]==="pending"));
+});
