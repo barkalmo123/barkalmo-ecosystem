@@ -180,9 +180,9 @@ export function createCentralCareersDispatcher({pool,cvService=null}={}){
      const vacancy=q.rows[0];
      const subscriptions=await pool.query("select id,email,unsubscribe_token from careers_private.job_alert_subscriptions where active=true and (department is null or lower(department)=lower($1))",[vacancy.department||""]);
      for(const subscription of subscriptions.rows||[]){
-      await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body) values($1,null,'job_alert',$2,$3,$4) on conflict(event_key) do nothing",[
+      await pool.query("insert into careers_private.notification_outbox(event_key,application_id,event_type,recipient_email,subject,text_body,workspace_path) values($1,null,'job_alert',$2,$3,$4,'/digital/careers/') on conflict(event_key) do nothing",[
        "job-alert:"+vacancy.id+":"+subscription.id,subscription.email,"New Barkalmo opportunity: "+vacancy.title,
-       vacancy.title+(vacancy.location?" · "+vacancy.location:"")+"\n\n"+vacancy.description.slice(0,1500)+"\n\nExplore and apply: https://barkalmo.co.ke/digital/careers/\nUnsubscribe: https://barkalmo.co.ke/digital/careers/api/public/careers/alerts/unsubscribe?token="+subscription.unsubscribe_token
+       vacancy.title+(vacancy.location?" · "+vacancy.location:"")+"\n\n"+vacancy.description.slice(0,1500)+"\n\nExplore and apply: https://barkalmo.co.ke/digital/careers/\nUnsubscribe: https://barkalmo.co.ke/api/public/careers/alerts/unsubscribe?token="+subscription.unsubscribe_token
       ]);
      }
      return reply(200,{data:vacancy,jobAlertsQueued:(subscriptions.rows||[]).length});
