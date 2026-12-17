@@ -3,13 +3,14 @@ import { createPaystackSubscriptionCheckoutAdapter } from "./paystack-subscripti
 import { createPaystackSubscriptionWebhookVerifier } from "./paystack-subscription-webhook-verifier.js";
 import { createSubscriptionWebhookService } from "./payment-webhooks.js";
 import { createPostgresSubscriptionRepositories } from "./postgres-subscription-repositories.js";
+import { createSubscriptionCheckoutReconciler } from "./subscription-checkout-reconciler.js";
 
 const json=(status,data)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 
 export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fetch}={}) {
  if(!pool||typeof pool.query!=="function")throw new TypeError("A trusted database pool is required.");
- let service=null, checkout=null, webhook=null, repositories=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
+ let service=null, checkout=null, webhook=null, repositories=null, checkoutReconciler=null, unavailable="AI_SUBSCRIPTIONS_NOT_CONFIGURED";
  try {
   if(!text(env.BARKALMO_AI_PLAN_CATALOGUE_JSON))throw new Error("Plan catalogue unavailable.");
   const catalogue=JSON.parse(env.BARKALMO_AI_PLAN_CATALOGUE_JSON);
@@ -46,15 +47,20 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
    onVerifiedPayment:async context=>{
     const verified=await checkout.verifyCheckout({reference:context.providerReference,accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(!verified.verified||verified.amountMinor!==context.amountMinor||verified.currency!==context.currency)throw new Error("Provider verification did not match the signed webhook.");
-    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
     const applied=await service.applyVerifiedPayment({accountId:context.accountId,subscriptionId:context.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
     if(!applied)throw new Error("Verified payment could not be applied to the subscription.");
+    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
    },
    onPaymentFailure:async context=>{
     if(!Number.isSafeInteger(graceDays)||graceDays<1||graceDays>30)throw new Error("Subscription grace period is not configured; failure is retained for operator reconciliation.");
     const current=await service.get({accountId:context.accountId,subscriptionId:context.subscriptionId});
     if(current?.status==="active")await service.markPastDue({accountId:context.accountId,subscriptionId:context.subscriptionId,graceEndsAt:new Date(Date.now()+graceDays*86400000).toISOString()});
    }
+  });
+  checkoutReconciler=createSubscriptionCheckoutReconciler({
+   checkoutRepository:repositories.checkoutRepository,
+   checkoutAdapter:checkout,
+   subscriptionService:service
   });
   unavailable=null;
  } catch(error) { unavailable=error?.code||"AI_SUBSCRIPTIONS_NOT_CONFIGURED"; }
@@ -77,8 +83,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(result.checkout?.paymentDetected) {
      const verified=await checkout.verifyCheckout({reference:result.checkout.reference,accountId,subscriptionId:result.subscription.id});
      if(!verified.verified)return json(202,{data:{subscription:result.subscription,checkout:result.checkout,verified:false}});
-     await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
      const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:result.subscription.id,providerReference:verified.reference,paidAt:verified.paidAt});
+     if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
      return json(subscription?200:409,{data:{subscription,checkout:result.checkout,verified:true}});
     }
     return json(201,{data:result});
@@ -87,8 +93,8 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
     if(!text(body.subscriptionId)||!text(body.reference))return json(400,{error:{code:"INVALID_VERIFICATION_REQUEST"}});
     const verified=await checkout.verifyCheckout({reference:body.reference,accountId,subscriptionId:body.subscriptionId});
     if(!verified.verified)return json(202,{data:{verified:false,status:verified.status}});
-    await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt});
     const subscription=await service.applyVerifiedPayment({accountId,subscriptionId:body.subscriptionId,providerReference:verified.reference,paidAt:verified.paidAt});
+    if(subscription)await repositories.checkoutRepository.recordVerified({reference:verified.reference,paidAt:verified.paidAt,providerTransactionId:verified.providerTransactionId});
     return json(subscription?200:409,{data:subscription,verified:true});
    }
    if(body.action==="cancel") {
@@ -107,5 +113,6 @@ export function createAiSubscriptionDispatch({pool,env=process.env,fetchImpl=fet
   }
  };
  dispatch.retryWebhooks=async ({limit=25}={})=>webhook?webhook.retryFailed({limit}):({claimed:0,processed:0,failed:0,unavailable});
+ dispatch.reconcileCheckouts=async ({limit=25}={})=>checkoutReconciler?checkoutReconciler.runOnce({limit}):({checked:0,verified:0,retired:0,pending:0,failed:0,unavailable});
  return dispatch;
 }

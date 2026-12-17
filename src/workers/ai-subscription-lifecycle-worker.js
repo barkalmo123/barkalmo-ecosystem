@@ -17,6 +17,8 @@ async function tick(){
   if(result.processed)console.info("Barkalmo AI subscription lifecycle batch",result);
   const retries=await subscriptionDispatch.retryWebhooks({limit:25});
   if(retries.claimed)console.info("Barkalmo AI subscription webhook retry batch",retries);
+  const reconciled=await subscriptionDispatch.reconcileCheckouts({limit:25});
+  if(reconciled.checked)console.info("Barkalmo AI subscription checkout reconciliation batch",reconciled);
  }catch(error){console.error("Barkalmo AI subscription lifecycle worker failed",{code:typeof error?.code==="string"?error.code:"WORKER_FAILED"});}
  finally{running=false;if(!stopped)timer=setTimeout(tick,interval);}
 }

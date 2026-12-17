@@ -54,6 +54,13 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
    const q=await pool.query("select * from ai_billing_private.subscription_checkouts where provider_reference=$1",[required(reference,"reference")]);
    const r=q.rows[0];return r&&{reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,authorizationUrl:r.authorization_url,accessCode:r.access_code,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at),providerTransactionId:r.provider_transaction_id};
   },
+  async listStale({olderThan,limit=25}) {
+   const q=await pool.query(`select provider_reference,account_id,subscription_id,plan_id,billing_interval,amount_minor,currency,status,created_at,updated_at
+    from ai_billing_private.subscription_checkouts
+    where status in ('initializing','initialized') and updated_at <= $1::timestamptz
+    order by updated_at asc,provider_reference asc limit $2`,[olderThan,limit]);
+   return q.rows.map(r=>({reference:r.provider_reference,accountId:r.account_id,subscriptionId:r.subscription_id,planId:r.plan_id,interval:r.billing_interval,amountMinor:Number(r.amount_minor),currency:r.currency,status:r.status,createdAt:date(r.created_at),updatedAt:date(r.updated_at)}));
+  },
   async reserve({reference,accountId,subscriptionId,planId,interval,amountMinor,currency}) {
    const client=await pool.connect();
    try {
@@ -85,6 +92,9 @@ export function createPostgresSubscriptionRepositories({pool}={}) {
   },
   async markInitializationFailed({reference}) {
    await pool.query("update ai_billing_private.subscription_checkouts set status='failed',updated_at=now() where provider_reference=$1 and status in ('initializing','initialized')",[required(reference,"reference")]);
+  },
+  async markReconciliationPending({reference}) {
+   await pool.query("update ai_billing_private.subscription_checkouts set updated_at=now() where provider_reference=$1 and status in ('initializing','initialized')",[required(reference,"reference")]);
   },
   async recordInitialized(data) {
    const q=await pool.query(`update ai_billing_private.subscription_checkouts set authorization_url=$2,access_code=$3,status='initialized',updated_at=now()

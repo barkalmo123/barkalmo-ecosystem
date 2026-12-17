@@ -100,7 +100,6 @@ export function createPaystackSubscriptionCheckoutAdapter({
           if (providerState === "success") {
             const paidAt = new Date(data.paid_at || data.transaction_date);
             if (!Number.isFinite(paidAt.getTime())) fail("PAYSTACK_PAYMENT_TIMESTAMP_INVALID", "Paystack did not return a valid payment timestamp.");
-            await checkoutRepository.recordVerified({ reference: prior.reference, paidAt: paidAt.toISOString(), providerTransactionId: data.id == null ? null : String(data.id) });
             return Object.freeze({ reference: prior.reference, authorizationUrl: null, accessCode: null, reused: true, paymentDetected: true });
           }
         } catch (error) {

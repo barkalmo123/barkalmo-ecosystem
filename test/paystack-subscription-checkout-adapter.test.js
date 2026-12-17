@@ -166,6 +166,6 @@ test("surfaces a payment found during recovery for server-side activation", asyn
   const recovered = await adapter.createCheckout(input);
   assert.equal(recovered.paymentDetected, true);
   assert.equal(recovered.reference, first.reference);
-  assert.equal(records.get(first.reference).status, "paid");
+  assert.equal(records.get(first.reference).status, "initializing");
   assert.equal(calls.filter(call => call.options.method === "POST").length, 1);
 });
