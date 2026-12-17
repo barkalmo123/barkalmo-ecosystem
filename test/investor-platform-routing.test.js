@@ -8,7 +8,7 @@ import {validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 test("Investor Platform is served from its first-party built entry point",()=>{
  const route=resolveStaticModulePath("/digital/investor-platform/");
  assert.equal(route.kind,"entry");
- assert.equal(route.entryPath,"/investor-platform/index.html");
+ assert.equal(route.entryPath,"/digital/investor-platform/index.html");
 });
 test("Investor Platform API paths bypass legacy upstream proxy only when explicitly registered",()=>{
  const api=resolveStaticModulePath("/digital/investor-platform/api/investor/profile");
