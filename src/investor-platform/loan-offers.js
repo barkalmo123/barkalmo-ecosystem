@@ -51,5 +51,5 @@ export function decideInvestorLoanOffer({offer,accountId,decision,now=new Date()
  if(timestamp>expiry)return{accepted:false,code:"LOAN_OFFER_EXPIRED"};
  if(!["accept","decline"].includes(decision))return{accepted:false,code:"INVALID_LOAN_OFFER_DECISION"};
  const accepted=decision==="accept";
- return{accepted:true,offer:{...offer,status:accepted?"accepted":"declined",acceptedAt:accepted?new Date(timestamp).toISOString():null,declinedAt:accepted?null:new Date(timestamp).toISOString(),decisionVersion:offer.version},agreementCreated:accepted,eligibleForDisbursement:accepted,disbursementAuthorized:false,moneyMovementPerformed:false};
+ return{accepted:true,offer:{...offer,status:accepted?"accepted":"declined",acceptedAt:accepted?new Date(timestamp).toISOString():null,declinedAt:accepted?null:new Date(timestamp).toISOString(),decisionVersion:offer.version},agreementCreated:false,agreementEligible:accepted,eligibleForDisbursement:false,disbursementAuthorized:false,moneyMovementPerformed:false};
 }
