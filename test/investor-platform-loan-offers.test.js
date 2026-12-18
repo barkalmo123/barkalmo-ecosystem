@@ -10,7 +10,9 @@ test("prepares a versioned offer with simple time-based interest and a maturity 
  assert.equal(result.offer.totalInterestMinor,2400);
  assert.equal(result.offer.totalRepayableMinor,82900);
  assert.equal(result.offer.installments[0].principalDueMinor,80000);
- assert.equal(result.offer.installments[0].interestDueMinor,2400);\n assert.equal(result.offer.installments[0].feeDueMinor,500);\n assert.equal(result.offer.installments[0].totalDueMinor,82900);
+ assert.equal(result.offer.installments[0].interestDueMinor,2400);
+ assert.equal(result.offer.installments[0].feeDueMinor,500);
+ assert.equal(result.offer.installments[0].totalDueMinor,82900);
  assert.equal(result.moneyMovementPerformed,false);
 });
 
@@ -33,7 +35,9 @@ test("only the intended investor can accept an unexpired offer",()=>{
  assert.equal(wrong.code,"LOAN_OFFER_ACCOUNT_MISMATCH");
  const accepted=decideInvestorLoanOffer({offer:prepared.offer,accountId:"investor-1",decision:"accept",now:"2027-01-02T00:00:00.000Z"});
  assert.equal(accepted.offer.status,"accepted");
- assert.equal(accepted.agreementCreated,false);\n assert.equal(accepted.agreementEligible,true);\n assert.equal(accepted.eligibleForDisbursement,false);
+ assert.equal(accepted.agreementCreated,false);
+ assert.equal(accepted.agreementEligible,true);
+ assert.equal(accepted.eligibleForDisbursement,false);
  assert.equal(accepted.disbursementAuthorized,false);
  assert.equal(accepted.moneyMovementPerformed,false);
 });
