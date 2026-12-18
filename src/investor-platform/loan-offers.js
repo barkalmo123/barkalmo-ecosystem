@@ -26,18 +26,18 @@ export function prepareInvestorLoanOffer({application,amountMinor,currency,annua
  if(!Number.isSafeInteger(amountMinor+totalInterestMinor+feeMinor))return{accepted:false,code:"OFFER_TOTAL_OUT_OF_RANGE"};
  let schedule;
  if(installments===undefined||installments===null){
-  schedule=[{installmentNumber:1,dueAt,principalDueMinor:amountMinor,interestDueMinor:totalInterestMinor,totalDueMinor:amountMinor+totalInterestMinor}];
+  schedule=[{installmentNumber:1,dueAt,principalDueMinor:amountMinor,interestDueMinor:totalInterestMinor,feeDueMinor,totalDueMinor:amountMinor+totalInterestMinor+feeMinor}];
  }else{
   if(!Array.isArray(installments)||installments.length<1||installments.length>termDays)return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
-  schedule=[];let principal=0,interest=0,previous=issued;
+  schedule=[];let principal=0,interest=0,fees=0,previous=issued;
   for(let i=0;i<installments.length;i++){
-   const item=installments[i],date=instant(item?.dueAt),p=item?.principalDueMinor,ir=item?.interestDueMinor;
-   if(!isObject(item)||date===null||date<=previous||date>issued+termDays*DAY||!integer(p,0)||!integer(ir,0)||p+ir<=0||!integer(p+ir,1))return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
-   previous=date;principal+=p;interest+=ir;
-   if(!Number.isSafeInteger(principal)||!Number.isSafeInteger(interest))return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
-   schedule.push({installmentNumber:i+1,dueAt:new Date(date).toISOString(),principalDueMinor:p,interestDueMinor:ir,totalDueMinor:p+ir});
+   const item=installments[i],date=instant(item?.dueAt),p=item?.principalDueMinor,ir=item?.interestDueMinor,f=item?.feeDueMinor??0;
+   if(!isObject(item)||date===null||date<=previous||date>issued+termDays*DAY||!integer(p,0)||!integer(ir,0)||!integer(f,0)||p+ir+f<=0||!integer(p+ir+f,1))return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
+   previous=date;principal+=p;interest+=ir;fees+=f;
+   if(!Number.isSafeInteger(principal)||!Number.isSafeInteger(interest)||!Number.isSafeInteger(fees))return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
+   schedule.push({installmentNumber:i+1,dueAt:new Date(date).toISOString(),principalDueMinor:p,interestDueMinor:ir,feeDueMinor:f,totalDueMinor:p+ir+f});
   }
-  if(previous!==issued+termDays*DAY||principal!==amountMinor||interest!==totalInterestMinor)return{accepted:false,code:"REPAYMENT_SCHEDULE_TOTAL_MISMATCH"};
+  if(previous!==issued+termDays*DAY||principal!==amountMinor||interest!==totalInterestMinor||fees!==feeMinor)return{accepted:false,code:"REPAYMENT_SCHEDULE_TOTAL_MISMATCH"};
  }
  return{accepted:true,offer:{version,applicationId:application.id,accountId:application.accountId,amountMinor,currency:normalizedCurrency,annualInterestRateBps,dayCountBasis,termDays,feeMinor,totalInterestMinor,totalRepayableMinor:amountMinor+totalInterestMinor+feeMinor,issuedAt:new Date(issued).toISOString(),expiresAt:new Date(expiry).toISOString(),agreementDueAt:dueAt,installments:schedule,status:"pending_investor_response",acceptedAt:null,declinedAt:null},moneyMovementPerformed:false};
 }
