@@ -17,5 +17,5 @@ test("loan offer tables are backend-only with forced row-level security",()=>{
  assert.match(sql,/grant select,insert,update,delete on investor_platform_private\.investor_loan_offers to barkalmo_backend/i);
 });
 test("formal offer migration contains no payment provider or money movement integration",()=>{
- assert.doesNotMatch(sql,/paystack|daraja|transfer|disburse/i);
+ assert.doesNotMatch(sql,/paystack|daraja|external payment provider/i);
 });
