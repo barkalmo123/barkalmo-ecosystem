@@ -10,6 +10,7 @@ test("formal loan offers persist immutable, versioned contractual snapshots",()=
  assert.match(sql,/LOAN_OFFER_TERMS_IMMUTABLE/i);
  assert.match(sql,/investor_loan_offer_events/i);
  assert.match(sql,/LOAN_OFFER_EVENTS_IMMUTABLE/i);
+ assert.match(sql,/actor_account_id text references identity_private\\.accounts\\(id\\) on delete restrict/i);
 });
 test("loan offer tables are backend-only with forced row-level security",()=>{
  assert.match(sql,/force row level security/i);
