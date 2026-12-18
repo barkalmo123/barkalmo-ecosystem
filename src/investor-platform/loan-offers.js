@@ -26,7 +26,7 @@ export function prepareInvestorLoanOffer({application,amountMinor,currency,annua
  if(!Number.isSafeInteger(amountMinor+totalInterestMinor+feeMinor))return{accepted:false,code:"OFFER_TOTAL_OUT_OF_RANGE"};
  let schedule;
  if(installments===undefined||installments===null){
-  schedule=[{installmentNumber:1,dueAt,principalDueMinor:amountMinor,interestDueMinor:totalInterestMinor,feeDueMinor,totalDueMinor:amountMinor+totalInterestMinor+feeMinor}];
+  schedule=[{installmentNumber:1,dueAt,principalDueMinor:amountMinor,interestDueMinor:totalInterestMinor,feeDueMinor:feeMinor,totalDueMinor:amountMinor+totalInterestMinor+feeMinor}];
  }else{
   if(!Array.isArray(installments)||installments.length<1||installments.length>termDays)return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
   schedule=[];let principal=0,interest=0,fees=0,previous=issued;
