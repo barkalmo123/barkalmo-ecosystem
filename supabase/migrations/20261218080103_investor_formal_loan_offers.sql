@@ -49,7 +49,7 @@ create table if not exists investor_platform_private.investor_loan_offer_events 
   offer_id uuid not null references investor_platform_private.investor_loan_offers(id) on delete restrict,
   application_id uuid not null references investor_platform_private.investor_loan_applications(id) on delete restrict,
   account_id text not null references identity_private.accounts(id) on delete restrict,
-  actor_account_id text references identity_private.accounts(id) on delete set null,
+  actor_account_id text references identity_private.accounts(id) on delete restrict,
   event_type text not null check (event_type in ('created','accepted','declined','withdrawn','expired')),
   offer_version integer not null check (offer_version > 0),
   event_data jsonb not null default '{}'::jsonb check (jsonb_typeof(event_data)='object'),
@@ -100,3 +100,8 @@ end $$;
 drop trigger if exists investor_loan_offer_events_immutable on investor_platform_private.investor_loan_offer_events;
 create trigger investor_loan_offer_events_immutable before update or delete on investor_platform_private.investor_loan_offer_events
 for each row execute function investor_platform_private.reject_loan_offer_event_mutation();
+
+revoke all on function investor_platform_private.guard_loan_offer_terms() from public,anon,authenticated,service_role;
+revoke all on function investor_platform_private.reject_loan_offer_event_mutation() from public,anon,authenticated,service_role;
+grant execute on function investor_platform_private.guard_loan_offer_terms() to barkalmo_backend;
+grant execute on function investor_platform_private.reject_loan_offer_event_mutation() to barkalmo_backend;
