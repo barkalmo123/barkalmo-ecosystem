@@ -33,7 +33,7 @@ test("only the intended investor can accept an unexpired offer",()=>{
  assert.equal(wrong.code,"LOAN_OFFER_ACCOUNT_MISMATCH");
  const accepted=decideInvestorLoanOffer({offer:prepared.offer,accountId:"investor-1",decision:"accept",now:"2027-01-02T00:00:00.000Z"});
  assert.equal(accepted.offer.status,"accepted");
- assert.equal(accepted.agreementCreated,true);
+ assert.equal(accepted.agreementCreated,false);\n assert.equal(accepted.agreementEligible,true);\n assert.equal(accepted.eligibleForDisbursement,false);
  assert.equal(accepted.disbursementAuthorized,false);
  assert.equal(accepted.moneyMovementPerformed,false);
 });
