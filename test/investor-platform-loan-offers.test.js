@@ -10,7 +10,7 @@ test("prepares a versioned offer with simple time-based interest and a maturity 
  assert.equal(result.offer.totalInterestMinor,2400);
  assert.equal(result.offer.totalRepayableMinor,82900);
  assert.equal(result.offer.installments[0].principalDueMinor,80000);
- assert.equal(result.offer.installments[0].interestDueMinor,2400);
+ assert.equal(result.offer.installments[0].interestDueMinor,2400);\n assert.equal(result.offer.installments[0].feeDueMinor,500);\n assert.equal(result.offer.installments[0].totalDueMinor,82900);
  assert.equal(result.moneyMovementPerformed,false);
 });
 
