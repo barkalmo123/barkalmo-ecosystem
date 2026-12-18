@@ -23,6 +23,7 @@ export function prepareInvestorLoanOffer({application,amountMinor,currency,annua
  if(issued===null||expiry===null||expiry<=issued)return{accepted:false,code:"INVALID_OFFER_EXPIRY"};
  const dueAt=new Date(issued+termDays*DAY).toISOString();
  const totalInterestMinor=simpleInterestMinor(amountMinor,annualInterestRateBps,termDays,dayCountBasis);
+ if(!Number.isSafeInteger(amountMinor+totalInterestMinor+feeMinor))return{accepted:false,code:"OFFER_TOTAL_OUT_OF_RANGE"};
  let schedule;
  if(installments===undefined||installments===null){
   schedule=[{installmentNumber:1,dueAt,principalDueMinor:amountMinor,interestDueMinor:totalInterestMinor,totalDueMinor:amountMinor+totalInterestMinor}];
@@ -36,7 +37,7 @@ export function prepareInvestorLoanOffer({application,amountMinor,currency,annua
    if(!Number.isSafeInteger(principal)||!Number.isSafeInteger(interest))return{accepted:false,code:"INVALID_REPAYMENT_SCHEDULE"};
    schedule.push({installmentNumber:i+1,dueAt:new Date(date).toISOString(),principalDueMinor:p,interestDueMinor:ir,totalDueMinor:p+ir});
   }
-  if(principal!==amountMinor||interest!==totalInterestMinor)return{accepted:false,code:"REPAYMENT_SCHEDULE_TOTAL_MISMATCH"};
+  if(previous!==issued+termDays*DAY||principal!==amountMinor||interest!==totalInterestMinor)return{accepted:false,code:"REPAYMENT_SCHEDULE_TOTAL_MISMATCH"};
  }
  return{accepted:true,offer:{version,applicationId:application.id,accountId:application.accountId,amountMinor,currency:normalizedCurrency,annualInterestRateBps,dayCountBasis,termDays,feeMinor,totalInterestMinor,totalRepayableMinor:amountMinor+totalInterestMinor+feeMinor,issuedAt:new Date(issued).toISOString(),expiresAt:new Date(expiry).toISOString(),agreementDueAt:dueAt,installments:schedule,status:"pending_investor_response",acceptedAt:null,declinedAt:null},moneyMovementPerformed:false};
 }
