@@ -12,6 +12,8 @@ export const investorPlatformRoutes=Object.freeze([
  Object.freeze({id:"investor-loan-requests",productId:"investor-platform",pathPrefix:"/api/investor/loan-requests",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-admin-loan-policy",productId:"investor-platform",pathPrefix:"/api/admin/investor/loan-policy",methods:["GET","PUT"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-admin-loan-review",productId:"investor-platform",pathPrefix:"/api/admin/investor/loan-requests",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
+ Object.freeze({id:"investor-loan-offers",productId:"investor-platform",pathPrefix:"/api/investor/loan-offers",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:[]}),
+ Object.freeze({id:"investor-admin-loan-offers",productId:"investor-platform",pathPrefix:"/api/admin/investor/loan-offers",methods:["GET","POST","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-contribution-evidence",productId:"investor-platform",pathPrefix:"/api/investor/contribution-evidence",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}),
  Object.freeze({id:"investor-admin-contribution-evidence",productId:"investor-platform",pathPrefix:"/api/admin/investor/contribution-evidence",methods:["GET","PATCH"],authenticationRequired:true,requiredCapabilities:["admin:products:manage"]}),
  Object.freeze({id:"investor-repayment-evidence",productId:"investor-platform",pathPrefix:"/api/investor/repayment-evidence",methods:["GET","POST"],authenticationRequired:true,requiredCapabilities:[]}),

@@ -82,3 +82,14 @@ test("investor realized earnings history is private and read-only",()=>{
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
 });
+
+test("formal loan-offer endpoints are authenticated and Super Admin scoped",()=>{
+ const investor=investorPlatformRoutes.find(x=>x.id==="investor-loan-offers");
+ const admin=investorPlatformRoutes.find(x=>x.id==="investor-admin-loan-offers");
+ assert.deepEqual(investor.methods,["GET","PATCH"]);
+ assert.equal(investor.authenticationRequired,true);
+ assert.deepEqual(admin.methods,["GET","POST","PATCH"]);
+ assert.deepEqual(admin.requiredCapabilities,["admin:products:manage"]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/loan-offers"},"PATCH"),true);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/admin/investor/loan-offers"},"POST"),true);
+});

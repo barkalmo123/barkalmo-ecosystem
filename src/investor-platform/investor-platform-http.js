@@ -1,6 +1,7 @@
 import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
 import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
 import {createInvestorLoanRequest} from "./loan-requests.js";
+import {prepareInvestorLoanOffer} from "./loan-offers.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
@@ -317,6 +318,55 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
    await audit(actor,"admin.loan_request."+b.status,"loan-application",q.rows[0].id,request.requestId);
    await notify({accountId:q.rows[0].accountId,productId:"investor-platform",eventType:"loan_application_status",eventId:request.requestId,title:"Loan request status updated",body:"Your loan request status is now "+q.rows[0].status.replaceAll("_"," ")+".",variables:{status:q.rows[0].status}});
    return reply(200,{data:{updated:true,id:q.rows[0].id,status:q.rows[0].status,loanApproved:false,fundsDisbursed:false}});
+  }
+
+
+  if(route.id==="investor-loan-offers"){
+   if(request.method==="GET"){
+    const q=await pool.query("select id,application_id as \"applicationId\",version,amount_minor as \"amountMinor\",currency,annual_interest_rate_bps as \"annualInterestRateBps\",day_count_basis as \"dayCountBasis\",term_days as \"termDays\",fee_minor as \"feeMinor\",total_interest_minor as \"totalInterestMinor\",total_repayable_minor as \"totalRepayableMinor\",issued_at as \"issuedAt\",expires_at as \"expiresAt\",agreement_due_at as \"agreementDueAt\",installments,status,accepted_at as \"acceptedAt\",declined_at as \"declinedAt\",created_at as \"createdAt\" from investor_platform_private.investor_loan_offers where account_id=$1 order by created_at desc limit 100",[actor]);
+    return reply(200,{data:{offers:q.rows||[],notice:"Accepting an offer records your decision and makes it eligible for a separate agreement process. It does not create a loan or authorize disbursement."}});
+   }
+   const b=await body(request.body);
+   if(!idPattern.test(str(b.offerId))||!["accept","decline"].includes(b.decision))return reply(400,{error:{code:"INVALID_LOAN_OFFER_DECISION",requestId:request.requestId}});
+   const q=await pool.query("with changed as (update investor_platform_private.investor_loan_offers set status=$3,accepted_at=case when $3='accepted' then now() else null end,declined_at=case when $3='declined' then now() else null end,decision_version=version,updated_at=now() where id=$1 and account_id=$2 and status='pending_investor_response' and expires_at>=now() returning id,application_id,account_id,version,status,accepted_at,declined_at,amount_minor,currency), logged as (insert into investor_platform_private.investor_loan_offer_events(offer_id,application_id,account_id,actor_account_id,event_type,offer_version,event_data) select id,application_id,account_id,account_id,$4,version,jsonb_build_object('decision',$5) from changed returning offer_id) select c.id,c.application_id as \"applicationId\",c.account_id as \"accountId\",c.version,c.status,c.accepted_at as \"acceptedAt\",c.declined_at as \"declinedAt\",c.amount_minor as \"amountMinor\",c.currency from changed c join logged l on l.offer_id=c.id",[b.offerId,actor,b.decision==="accept"?"accepted":"declined",b.decision==="accept"?"accepted":"declined",b.decision]);
+   if(!q.rowCount)return reply(409,{error:{code:"LOAN_OFFER_NOT_PENDING_OR_EXPIRED",requestId:request.requestId}});
+   const offer=q.rows[0];
+   await audit(actor,"investor.loan_offer."+b.decision,"application",offer.applicationId,request.requestId);
+   await notify({accountId:actor,productId:"investor-platform",eventType:"loan_offer_decision",eventId:offer.id,title:b.decision==="accept"?"Loan offer accepted":"Loan offer declined",body:b.decision==="accept"?"Your acceptance has been recorded. A separate agreement and approval process is still required.":"Your decision to decline the loan offer has been recorded.",variables:{offerId:offer.id,status:offer.status,version:offer.version}});
+   return reply(200,{data:{offer,agreementEligible:b.decision==="accept",agreementCreated:false,eligibleForDisbursement:false,disbursementAuthorized:false,moneyMovementPerformed:false}});
+  }
+  if(route.id==="investor-admin-loan-offers"){
+   const access=await resolveAccess({accountId:actor});
+   if(!access?.capabilities?.includes("admin:products:manage")||!access?.roles?.some(role=>role?.key==="super-admin"))return reply(403,{error:{code:"FORBIDDEN",requestId:request.requestId}});
+   if(request.method==="GET"){
+    const q=await pool.query("select o.id,o.application_id as \"applicationId\",o.account_id as \"accountId\",o.version,o.amount_minor as \"amountMinor\",o.currency,o.annual_interest_rate_bps as \"annualInterestRateBps\",o.day_count_basis as \"dayCountBasis\",o.term_days as \"termDays\",o.fee_minor as \"feeMinor\",o.total_interest_minor as \"totalInterestMinor\",o.total_repayable_minor as \"totalRepayableMinor\",o.issued_at as \"issuedAt\",o.expires_at as \"expiresAt\",o.agreement_due_at as \"agreementDueAt\",o.installments,o.status,o.created_by_account_id as \"createdByAccountId\",o.created_at as \"createdAt\",a.requested_amount_minor as \"requestedAmountMinor\",a.loan_limit_minor_at_request as \"loanLimitMinor\",a.status as \"applicationStatus\" from investor_platform_private.investor_loan_offers o join investor_platform_private.investor_loan_applications a on a.id=o.application_id order by o.created_at desc limit 200");
+    return reply(200,{data:{offers:q.rows||[]}});
+   }
+   const b=await body(request.body);
+   if(request.method==="POST"){
+    if(!idPattern.test(str(b.applicationId)))return reply(400,{error:{code:"INVALID_LOAN_APPLICATION_ID",requestId:request.requestId}});
+    const aq=await pool.query("select a.id,a.account_id as \"accountId\",a.requested_amount_minor as \"requestedAmountMinor\",a.currency,a.term_days as \"termDays\",a.loan_limit_minor_at_request as \"loanLimitMinor\",a.status,p.profile_status as \"profileStatus\",p.verification_status as \"verificationStatus\" from investor_platform_private.investor_loan_applications a join investor_platform_private.investor_profiles p on p.account_id=a.account_id where a.id=$1",[b.applicationId]);
+    const application=aq.rows?.[0];if(!application)return reply(404,{error:{code:"LOAN_APPLICATION_NOT_FOUND",requestId:request.requestId}});
+    if(application.profileStatus!=="active"||application.verificationStatus!=="verified")return reply(409,{error:{code:"VERIFIED_ACTIVE_INVESTOR_REQUIRED",requestId:request.requestId}});
+    await pool.query("with expired as (update investor_platform_private.investor_loan_offers set status='expired',updated_at=now() where application_id=$1 and status='pending_investor_response' and expires_at<now() returning id,application_id,account_id,version), logged as (insert into investor_platform_private.investor_loan_offer_events(offer_id,application_id,account_id,actor_account_id,event_type,offer_version,event_data) select id,application_id,account_id,$2,'expired',version,'{}'::jsonb from expired returning offer_id) select offer_id from logged",[b.applicationId,actor]);
+    const versionQ=await pool.query("select coalesce(max(version),0)::int as version from investor_platform_private.investor_loan_offers where application_id=$1",[b.applicationId]);
+    const expiresAt=str(b.expiresAt),issuedAt=new Date().toISOString();
+    const prepared=prepareInvestorLoanOffer({application,amountMinor:Number(b.amountMinor),currency:b.currency,annualInterestRateBps:Number(b.annualInterestRateBps),dayCountBasis:Number(b.dayCountBasis||365),termDays:Number(b.termDays),feeMinor:Number(b.feeMinor||0),expiresAt,installments:b.installments,issuedAt,version:Number(versionQ.rows?.[0]?.version||0)+1});
+    if(!prepared.accepted)return reply(400,{error:{code:prepared.code,requestId:request.requestId}});
+    const o=prepared.offer;
+    const q=await pool.query("with created as (insert into investor_platform_private.investor_loan_offers(application_id,account_id,version,amount_minor,currency,annual_interest_rate_bps,day_count_basis,term_days,fee_minor,total_interest_minor,total_repayable_minor,issued_at,expires_at,agreement_due_at,installments,created_by_account_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16) returning *), logged as (insert into investor_platform_private.investor_loan_offer_events(offer_id,application_id,account_id,actor_account_id,event_type,offer_version,event_data) select id,application_id,account_id,created_by_account_id,'created',version,jsonb_build_object('amountMinor',amount_minor,'currency',currency,'expiresAt',expires_at) from created returning offer_id) select c.id,c.application_id as \"applicationId\",c.account_id as \"accountId\",c.version,c.amount_minor as \"amountMinor\",c.currency,c.annual_interest_rate_bps as \"annualInterestRateBps\",c.day_count_basis as \"dayCountBasis\",c.term_days as \"termDays\",c.fee_minor as \"feeMinor\",c.total_interest_minor as \"totalInterestMinor\",c.total_repayable_minor as \"totalRepayableMinor\",c.issued_at as \"issuedAt\",c.expires_at as \"expiresAt\",c.agreement_due_at as \"agreementDueAt\",c.installments,c.status,c.created_at as \"createdAt\" from created c join logged l on l.offer_id=c.id",[o.applicationId,o.accountId,o.version,o.amountMinor,o.currency,o.annualInterestRateBps,o.dayCountBasis,o.termDays,o.feeMinor,o.totalInterestMinor,o.totalRepayableMinor,o.issuedAt,o.expiresAt,o.agreementDueAt,JSON.stringify(o.installments),actor]);
+    const offer=q.rows[0];
+    await audit(actor,"admin.loan_offer.created","application",offer.applicationId,request.requestId);
+    await notify({accountId:offer.accountId,productId:"investor-platform",eventType:"loan_offer_received",eventId:offer.id,title:"A loan offer is available",body:"A formal loan offer is available in your Investor Platform account. Review the complete terms and expiry before deciding.",variables:{offerId:offer.id,version:offer.version,amountMinor:offer.amountMinor,currency:offer.currency,expiresAt:offer.expiresAt}});
+    return reply(201,{data:{offer,agreementCreated:false,disbursementAuthorized:false,moneyMovementPerformed:false}});
+   }
+   if(!idPattern.test(str(b.offerId))||b.action!=="withdraw")return reply(400,{error:{code:"INVALID_LOAN_OFFER_ADMIN_ACTION",requestId:request.requestId}});
+   const q=await pool.query("with changed as (update investor_platform_private.investor_loan_offers set status='withdrawn',withdrawn_at=now(),updated_at=now() where id=$1 and status='pending_investor_response' and created_by_account_id<>$2 returning id,application_id,account_id,version,status), logged as (insert into investor_platform_private.investor_loan_offer_events(offer_id,application_id,account_id,actor_account_id,event_type,offer_version,event_data) select id,application_id,account_id,$2,'withdrawn',version,'{}'::jsonb from changed returning offer_id) select c.id,c.application_id as \"applicationId\",c.account_id as \"accountId\",c.version,c.status from changed c join logged l on l.offer_id=c.id",[b.offerId,actor]);
+   if(!q.rowCount)return reply(409,{error:{code:"LOAN_OFFER_NOT_WITHDRAWABLE_OR_SECOND_ADMIN_REQUIRED",requestId:request.requestId}});
+   const offer=q.rows[0];
+   await audit(actor,"admin.loan_offer.withdrawn","application",offer.applicationId,request.requestId);
+   await notify({accountId:offer.accountId,productId:"investor-platform",eventType:"loan_offer_withdrawn",eventId:offer.id,title:"Loan offer withdrawn",body:"A pending loan offer has been withdrawn by the Investor Platform administration team.",variables:{offerId:offer.id,status:"withdrawn"}});
+   return reply(200,{data:{offer,moneyMovementPerformed:false}});
   }
 
   if(route.id==="investor-contribution-evidence"){
