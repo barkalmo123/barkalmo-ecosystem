@@ -3,6 +3,7 @@ const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{c
 const platforms=new Set(["windows","macos","linux","android"]);
 const canonicalJson=value=>Array.isArray(value)?"["+value.map(canonicalJson).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+canonicalJson(value[key])).join(",")+"}":JSON.stringify(value);
 const architectures=new Set(["x64","arm64","armv7"]);
+const targetArchitectures={windows:new Set(["x64","arm64"]),macos:new Set(["x64","arm64"]),linux:new Set(["x64","arm64","armv7"]),android:new Set(["x64","arm64","armv7"])};
 const extensions={windows:new Set([".exe",".msi",".msix"]),macos:new Set([".dmg",".pkg",".zip"]),linux:new Set([".appimage",".deb",".rpm",".tar.gz"]),android:new Set([".apk",".aab"])};
 function validateArtifact(release,object){const name=release.fileName.toLowerCase();const ext=extensions[release.platform].find(value=>name.endsWith(value));if(!ext)fail("ARTIFACT_FORMAT_INVALID","Installer filename extension does not match the selected platform.");const first=Buffer.from(object.firstBytes||"","base64");const last=Buffer.from(object.lastBytes||"","base64");const zip=first.subarray(0,4).equals(Buffer.from([0x50,0x4b,0x03,0x04]));const valid=release.platform==="windows"?(ext===".exe"?first.subarray(0,2).toString()==="MZ":ext===".msi"?first.subarray(0,8).equals(Buffer.from([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])):zip):release.platform==="macos"?(ext===".dmg"?last.includes(Buffer.from("koly")):ext===".pkg"?first.subarray(0,4).toString()==="xar!":zip):release.platform==="linux"?(ext===".appimage"?first.subarray(0,4).equals(Buffer.from([0x7f,0x45,0x4c,0x46])):ext===".deb"?first.subarray(0,8).toString()==="!<arch>\n":ext===".rpm"?first.subarray(0,4).equals(Buffer.from([0xed,0xab,0xee,0xdb])):first.subarray(0,2).equals(Buffer.from([0x1f,0x8b]))):zip;if(!valid)fail("ARTIFACT_FORMAT_INVALID","Installer file signature does not match its selected platform and file type.",422);}
 
@@ -13,7 +14,7 @@ export function createOfflineCompanyReleaseService({repository,storage,authorize
   async createUpload({actor,version,platform,architecture,fileName,sizeBytes,sha256}={}){
    await requireManager(actor);
    if(typeof version!=="string"||!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.-]+)?$/i.test(version))fail("INVALID_RELEASE_VERSION","Use semantic versioning for the installer release.");
-   if(!platforms.has(platform)||!architectures.has(architecture))fail("INVALID_TARGET","The installer platform or architecture is not supported.");
+   if(!platforms.has(platform)||!architectures.has(architecture)||!targetArchitectures[platform]?.has(architecture))fail("INVALID_TARGET","The installer platform or architecture combination is not supported.");
    if(typeof fileName!=="string"||!/^[a-z0-9][a-z0-9._-]{0,119}$/i.test(fileName))fail("INVALID_FILENAME","Installer filename is invalid.");
    if(!Number.isSafeInteger(sizeBytes)||sizeBytes<1||sizeBytes>1024*1024*1024)fail("INVALID_SIZE","Installer size must be between 1 byte and 1 GiB.");
    if(typeof sha256!=="string"||!/^[a-f0-9]{64}$/i.test(sha256))fail("INVALID_CHECKSUM","A SHA-256 checksum is required.");
