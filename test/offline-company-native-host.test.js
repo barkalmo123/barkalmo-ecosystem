@@ -23,6 +23,7 @@ test("native host grants only core defaults and the device-key plugin capability
 
 test("native host bundles the shared Offline Company application and central auth bridge", async () => {
   const main = await read("frontend/src/main.js");
+  const app = await readFile(new URL("../../../../src/offline-company/app.js", root), "utf8");
   const html = await read("frontend/index.html");
   const vite = await read("vite.config.js");
   assert.match(main, /src\/auth\/supabase-browser\.js/);
