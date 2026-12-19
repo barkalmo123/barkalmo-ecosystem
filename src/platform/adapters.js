@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createPrivateKey,createPublicKey} from "node:crypto";
 import {createSupabaseAuthVerifier} from "./supabase-auth.js";
 import {createCommunityRuntimeServices} from "../community/community-runtime-services.js";
 import {createCommunityCentralDispatcher} from "../community/community-central-dispatch.js";
@@ -87,6 +87,9 @@ import {createCinemaGenerationWorker} from "../cinema-studio/cinema-generation-w
 import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-moderator.js";
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
 import {createOfflineCompanyDeviceService} from "../offline-company/device-registry-service.js";
+import {createOfflineCompanyLeaseService} from "../offline-company/offline-authorization-lease.js";
+import {createPostgresOfflineCompanyLeasePolicyRepository} from "../offline-company/postgres-lease-policy-repository.js";
+import {createOfflineCompanyLeasePolicyService} from "../offline-company/lease-policy-service.js";
 import {createPostgresOfflineCompanyDeviceRepository} from "../offline-company/postgres-device-registry-repository.js";
 import {createOfflineCompanyDeviceDispatch} from "../offline-company/device-registry-http.js";
 
@@ -96,7 +99,19 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  const offlineCompanyDeviceRepository=createPostgresOfflineCompanyDeviceRepository({pool});
- const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)}});
+ const offlineCompanyLeasePolicyRepository=createPostgresOfflineCompanyLeasePolicyRepository({pool});
+ const authorizeOfflineCompany=async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)};
+ const offlineCompanyLeasePolicyService=createOfflineCompanyLeasePolicyService({repository:offlineCompanyLeasePolicyRepository,authorize:authorizeOfflineCompany});
+ let offlineCompanyLeaseService=null;
+ const leasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY;
+ const leaseKeyId=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID;
+ if(leasePrivatePem||leaseKeyId){
+  if(typeof leasePrivatePem!=="string"||!leasePrivatePem.trim()||typeof leaseKeyId!=="string"||!leaseKeyId.trim())throw new Error("Offline Company lease signing requires both BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID.");
+  const leasePrivateKey=createPrivateKey(leasePrivatePem.replace(/\\n/g,"\n"));
+  const leasePublicKey=createPublicKey(leasePrivateKey);
+  offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
+ }
+ const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
  const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
