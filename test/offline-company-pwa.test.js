@@ -163,7 +163,7 @@ test("offline installer releases require Superadmin authorization and verified p
   let uploaded=null;
   const storage={
     async createUpload(input){uploaded=input;return{url:"https://private.example/upload",headers:{"x-amz-checksum-sha256":"test"},expiresAt:"2030-01-01T00:00:00.000Z"};},
-    async inspect(){return{sizeBytes:uploaded.sizeBytes,sha256:uploaded.sha256};},
+    async inspect(){return{sizeBytes:uploaded.sizeBytes,sha256:uploaded.sha256,firstBytes:Buffer.from([0x50,0x4b,0x03,0x04]).toString("base64")};},
     async createDownload(){return{url:"https://private.example/download",expiresAt:"2030-01-01T00:05:00.000Z"};}
   };
   const service=createOfflineCompanyReleaseService({repository,storage,authorize:async()=>allowed,signingKey:privateKey,keyId:"release-key-1",idFactory:()=>"11111111-1111-4111-8111-111111111111",clock:()=>new Date("2026-12-20T12:00:00.000Z")});
@@ -206,4 +206,10 @@ test("installer release verification keys are publicly discoverable without expo
  assert.match(dispatch,/route.id==="offline-company-release-keys"/);
  assert.match(adapters,/releasePublicKey\.export\(\{type:"spki",format:"pem"\}\)/);
  assert.doesNotMatch(adapters,/releasePrivateKey\.export/);
+});
+
+test("installer release upload rejects mismatched platform extensions before issuing a storage URL", async () => {
+ const {createOfflineCompanyReleaseService}=await import("../src/offline-company/release-service.js");
+ const service=createOfflineCompanyReleaseService({repository:{createDraft:async()=>{},getById:async()=>null},storage:{createUpload:async()=>({url:"https://example.invalid"})},authorize:async()=>true,signingKey:(await import("node:crypto")).generateKeyPairSync("ed25519").privateKey,keyId:"key"});
+ await assert.rejects(()=>service.createUpload({actor:{accountId:"admin"},version:"1.0.0",platform:"windows",architecture:"x64",fileName:"mobile.apk",sizeBytes:100,sha256:"a".repeat(64)}),{code:"INVALID_FILENAME"});
 });
