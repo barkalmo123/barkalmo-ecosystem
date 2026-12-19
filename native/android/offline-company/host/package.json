@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "tauri": "tauri",
     "dev": "vite --config vite.config.js",
     "build": "vite build --config vite.config.js",
     "android:init": "tauri android init",
