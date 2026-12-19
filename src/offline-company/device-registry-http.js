@@ -31,7 +31,11 @@ export function createOfflineCompanyDeviceDispatch({service,policyService,leaseK
    }
    if(route.id==="offline-company-activation-key-issue"){
     const b=await readBody(request.body);
-    const result=await service.issueActivationKey({actor,targetAccountId:text(b.accountId),releaseId:text(b.releaseId),platform:b.platform??null,expiresInHours:b.expiresInHours??24});
+    if(!releaseService)return reply(503,{error:{code:"RELEASE_SERVICE_UNAVAILABLE",message:"Published installer releases are not configured.",requestId:request.requestId}});
+    const releaseId=text(b.releaseId);
+    const published=(await releaseService.list({actor})).find(item=>item.releaseId===releaseId&&item.state==="published");
+    if(!published)return reply(409,{error:{code:"RELEASE_NOT_AVAILABLE",message:"Activation keys can only be issued for a published installer release.",requestId:request.requestId}});
+    const result=await service.issueActivationKey({actor,targetAccountId:text(b.accountId),releaseId,platform:published.platform,expiresInHours:b.expiresInHours??24});
     return reply(201,{data:result});
    }
    if(route.id==="offline-company-device-enroll"){
