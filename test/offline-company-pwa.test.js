@@ -23,3 +23,17 @@ test("offline company uses the central Barkalmo auth bridge", () => {
   assert.match(page, /src="\/src\/auth\/supabase-browser\.js"/);
   assert.match(app, /window\.barkalmoAuth/);
 });
+
+test("offline company session endpoint verifies the central account and permission", async () => {
+  const server = await readFile(new URL("../src/platform/server.js", import.meta.url), "utf8");
+  assert.match(server, /\/api\/offline-company\/session/);
+  assert.match(server, /adapters\.authenticate\(match\[1\],\{audience:"barkalmo-api"\}\)/);
+  assert.match(server, /capabilities\.includes\("offline-company:access"\)/);
+  assert.match(server, /role\.key==="super-admin"/);
+});
+test("offline company UI fails closed when account verification is unavailable", () => {
+  assert.match(app, /Protected company data remains unavailable/);
+  assert.match(app, /Access not granted/);
+  assert.match(app, /credentials:"omit"/);
+  assert.match(app, /cache:"no-store"/);
+});
