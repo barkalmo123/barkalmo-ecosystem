@@ -2,7 +2,7 @@
 
 ## Current state
 
-The existing web/PWA remains the shared product interface. The repository already includes the Tauri v2 JavaScript API dependency, but this does not mean native desktop or Android packages have been built, signed, or released. No native security plugin or device-key bridge is currently configured.
+The existing web/PWA remains the shared product interface. The repository includes the Tauri v2 JavaScript API dependency and now defines a frontend native-keystore bridge contract. The contract calls three Tauri commands for non-exportable Ed25519 key creation, signing and public-key retrieval. **The corresponding Rust/Android native command handlers are not yet registered**, so the contract is not an operational keystore implementation. No native desktop or Android packages have been built, signed, or released.
 
 ## Native client architecture
 
@@ -22,7 +22,7 @@ OS keystores can delete app-scoped credentials on uninstall or reset. The design
 ## Native release gates
 
 1. Tauri host configuration and reproducible builds for each target.
-2. Native secure-keystore bridge and tests proving private keys are non-exportable.
+2. Implement and register the native Rust/Android secure-keystore command handlers behind the bridge contract; add tests proving private keys are non-exportable.
 3. App identity, package signing and updater signing keys held outside source control.
 4. Device enrollment, lease verification, revocation and recovery tests on real OS devices.
 5. Superadmin release-library integration with verified signed artifacts.
@@ -30,4 +30,4 @@ OS keystores can delete app-scoped credentials on uninstall or reset. The design
 7. Offline/online transition, cache purge, rollback and upgrade tests.
 8. Explicit production approval after all platform artifacts have been built and tested.
 
-Until those gates pass, the PWA remains the only available client and native package downloads must remain unavailable.
+Until those gates pass, the PWA remains the only available client and native package downloads must remain unavailable. The current bridge deliberately fails closed when a Tauri command is missing; it must never fall back to IndexedDB for a native installation.
