@@ -10,7 +10,7 @@ export default defineConfig({
   envDir: repoRoot,
   base: "./",
   publicDir: false,
-  server: { host: "0.0.0.0", port: 1420, strictPort: true },
+  server: { host: "0.0.0.0", port: 1420, strictPort: true, fs: { allow: [repoRoot, hostDir] } },
   clearScreen: false,
   build: {
     outDir: resolve(hostDir, "dist"),
