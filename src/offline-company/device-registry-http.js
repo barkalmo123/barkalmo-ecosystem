@@ -7,9 +7,14 @@ export function createOfflineCompanyDeviceDispatch({service}={}){
  return async(route,request)=>{
   const actor={accountId:request.identity?.subject};
   try{
+   if(route.id==="offline-company-activation-key-issue"){
+    const b=await readBody(request.body);
+    const result=await service.issueActivationKey({actor,targetAccountId:text(b.accountId),releaseId:text(b.releaseId),platform:b.platform??null,expiresInHours:b.expiresInHours??24});
+    return reply(201,{data:result});
+   }
    if(route.id==="offline-company-device-enroll"){
     const b=await readBody(request.body);
-    const result=await service.enroll({actor,publicKey:b.publicKey,platform:b.platform,architecture:b.architecture,deviceLabel:b.deviceLabel,releaseId:b.releaseId});
+    const result=await service.enroll({actor,activationKey:text(b.activationKey),publicKey:b.publicKey,platform:b.platform,architecture:b.architecture,deviceLabel:b.deviceLabel,releaseId:b.releaseId});
     return reply(202,{data:result});
    }
    if(route.id==="offline-company-device-challenge"){
