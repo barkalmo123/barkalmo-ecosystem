@@ -1,9 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 const COMMANDS = Object.freeze({
-  create: "offline_company_device_key_create",
-  sign: "offline_company_device_key_sign",
-  publicKey: "offline_company_device_key_public"
+  create: "plugin:offline-company-device-keys|create_identity",
+  sign: "plugin:offline-company-device-keys|sign_challenge",
+  publicKey: "plugin:offline-company-device-keys|get_public_key"
 });
 
 function requireNativeRuntime() {
