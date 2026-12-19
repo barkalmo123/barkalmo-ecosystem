@@ -2,12 +2,16 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
 const text=value=>typeof value==="string"?value.trim():"";
 async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("A JSON body is required."),{status:400,code:"INVALID_BODY"});let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON body."),{status:400,code:"INVALID_JSON"});}if(!object(value))throw Object.assign(new Error("A JSON object is required."),{status:400,code:"INVALID_BODY"});return value;}
-export function createOfflineCompanyDeviceDispatch({service,policyService}={}){
+export function createOfflineCompanyDeviceDispatch({service,policyService,leaseKeySet=null}={}){
  if(!service)throw new TypeError("Offline Company device service is required.");
  if(!policyService)throw new TypeError("Offline Company lease policy service is required.");
  return async(route,request)=>{
   const actor={accountId:request.identity?.subject};
   try{
+   if(route.id==="offline-company-lease-keys"){
+    if(!leaseKeySet)return reply(503,{error:{code:"LEASE_KEYS_UNAVAILABLE",message:"Offline authorization keys are not configured.",requestId:request.requestId}});
+    return reply(200,{data:leaseKeySet});
+   }
    if(route.id==="offline-company-lease-policy"){
     if(request.method==="GET")return reply(200,{data:await policyService.get({actor})});
     if(request.method==="PUT"){const b=await readBody(request.body);return reply(200,{data:await policyService.update({actor,maxLifetimeSeconds:b.maxLifetimeSeconds,expectedVersion:b.expectedVersion})});}
