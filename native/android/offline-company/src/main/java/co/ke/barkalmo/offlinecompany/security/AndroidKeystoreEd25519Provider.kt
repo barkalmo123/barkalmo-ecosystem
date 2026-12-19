@@ -1,7 +1,6 @@
 package co.ke.barkalmo.offlinecompany.security
 
 import android.os.Build
-import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -107,7 +106,7 @@ class AndroidKeystoreEd25519Provider(
             check(privateKey.algorithm.equals(ALGORITHM, ignoreCase = true)) {
                 "Stored device key uses an unsupported algorithm."
             }
-            val signer = Signature.getInstance(ALGORITHM)
+            val signer = Signature.getInstance(ALGORITHM, ANDROID_KEYSTORE)
             signer.initSign(privateKey as java.security.PrivateKey)
             signer.update(challenge.toByteArray(Charsets.UTF_8))
             return Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign())
