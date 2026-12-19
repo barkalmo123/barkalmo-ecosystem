@@ -83,6 +83,19 @@ test("investor realized earnings history is private and read-only",()=>{
  assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/earnings"},"GET"),true);
 });
 
+test("investor loan-agreement endpoints are authenticated and separately Super Admin scoped",()=>{
+ const investor=investorPlatformRoutes.find(x=>x.id==="investor-loan-agreements");
+ const admin=investorPlatformRoutes.find(x=>x.id==="investor-admin-loan-agreements");
+ assert.deepEqual(investor.methods,["GET","PATCH"]);
+ assert.equal(investor.authenticationRequired,true);
+ assert.deepEqual(investor.requiredCapabilities,[]);
+ assert.deepEqual(admin.methods,["GET","POST","PATCH"]);
+ assert.equal(admin.authenticationRequired,true);
+ assert.deepEqual(admin.requiredCapabilities,["admin:products:manage"]);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/investor/loan-agreements"},"PATCH"),true);
+ assert.equal(isCentralModuleApiRoute({kind:"api",prefix:"/digital/investor-platform",targetPath:"/api/admin/investor/loan-agreements"},"POST"),true);
+});
+
 test("formal loan-offer endpoints are authenticated and Super Admin scoped",()=>{
  const investor=investorPlatformRoutes.find(x=>x.id==="investor-loan-offers");
  const admin=investorPlatformRoutes.find(x=>x.id==="investor-admin-loan-offers");

@@ -2,6 +2,7 @@ import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
 import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
 import {createInvestorLoanRequest} from "./loan-requests.js";
 import {prepareInvestorLoanOffer} from "./loan-offers.js";
+import {dispatchInvestorLoanAgreement} from "./investor-loan-agreement-http.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
@@ -20,6 +21,8 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
  const notify=async(payload)=>{if(typeof publishNotification==="function"){try{await publishNotification(payload);}catch{}}};
  return async(route,request)=>{const actor=request.identity?.subject;if(route.id!=="investor-public-opportunities"&&!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
  try{
+  const agreementResponse=await dispatchInvestorLoanAgreement({route,request,pool,actor,resolveAccess,notify,audit});
+  if(agreementResponse)return agreementResponse;
   if(route.id==="investor-public-opportunities"){
    const q=await pool.query("select "+opportunityFields+" from investor_platform_private.opportunities o join investor_platform_private.issuer_organizations i on i.id=o.issuer_id where o.status='published' and i.verification_status='verified' and (o.closes_at is null or o.closes_at>now()) order by o.published_at desc limit 100");
    return reply(200,{data:{opportunities:q.rows||[],notice:"Listings are informational. An application is an expression of interest, not an offer, allocation or investment transaction."}});
@@ -323,7 +326,7 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
 
   if(route.id==="investor-loan-offers"){
    if(request.method==="GET"){
-    const q=await pool.query("select id,application_id as \"applicationId\",version,amount_minor as \"amountMinor\",currency,annual_interest_rate_bps as \"annualInterestRateBps\",day_count_basis as \"dayCountBasis\",term_days as \"termDays\",fee_minor as \"feeMinor\",total_interest_minor as \"totalInterestMinor\",total_repayable_minor as \"totalRepayableMinor\",issued_at as \"issuedAt\",expires_at as \"expiresAt\",agreement_due_at as \"agreementDueAt\",installments,status,accepted_at as \"acceptedAt\",declined_at as \"declinedAt\",created_at as \"createdAt\" from investor_platform_private.investor_loan_offers where account_id=$1 order by created_at desc limit 100",[actor]);
+    const q=await pool.query("select id,application_id as \"applicationId\",version,amount_minor as \"amountMinor\",currency,annual_interest_rate_bps as \"annualInterestRateBps\",day_count_basis as \"dayCountBasis\",term_days as \"termDays\",fee_minor as \"feeMinor\",total_interest_minor as \"totalInterestMinor\",total_repayable_minor as \"totalRepayableMinor\",issued_at as \"issuedAt\",expires_at as \"expiresAt\",agreement_due_at as \"agreementDueAt\",installments,status,created_by_account_id as \"createdByAccountId\",accepted_at as \"acceptedAt\",declined_at as \"declinedAt\",created_at as \"createdAt\" from investor_platform_private.investor_loan_offers where account_id=$1 order by created_at desc limit 100",[actor]);
     return reply(200,{data:{offers:q.rows||[],notice:"Accepting an offer records your decision and makes it eligible for a separate agreement process. It does not create a loan or authorize disbursement."}});
    }
    const b=await body(request.body);
@@ -542,6 +545,6 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
   }
 
   return reply(404,{error:{code:"ROUTE_NOT_FOUND",requestId:request.requestId}});
- }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH","CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED","SOURCE_REFERENCE_MISMATCH"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE"].includes(raw);const status=["SETTLEMENT_NOT_FOUND","CONTRIBUTION_EVIDENCE_NOT_FOUND"].includes(raw)?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
+ }catch(error){const raw=String(error?.code||"");const conflict=["23505","NOT_YET_DUE","NO_ACTIVE_PRINCIPAL_HOLD","LOAN_NOT_SETTLEABLE","SETTLEMENT_NOT_PENDING","DUAL_APPROVAL_REQUIRED","HOLD_OWNERSHIP_MISMATCH","LOAN_OWNERSHIP_MISMATCH","CONTRIBUTION_EVIDENCE_ALREADY_REVIEWED","SOURCE_REFERENCE_MISMATCH","ACCEPTED_LOAN_OFFER_REQUIRED","AGREEMENT_NOT_AWAITING_INVESTOR_SIGNATURE","AGREEMENT_ACCOUNT_MISMATCH","AGREEMENT_EXPIRED","INVESTOR_SIGNATURE_REQUIRED","INDEPENDENT_COUNTERSIGN_REQUIRED","AGREEMENT_DOCUMENT_HASH_MISMATCH","AGREEMENT_NOT_EXPIRED","AGREEMENT_NOT_EXPIRABLE","INVESTOR_LOAN_AGREEMENT_INVALID_TRANSITION","INVESTOR_LOAN_AGREEMENT_SIGNATURE_IMMUTABLE"].includes(raw);const badRequest=raw.startsWith("INVALID_")||["AMOUNT_OUT_OF_RANGE","EXPLICIT_AGREEMENT_CONSENT_REQUIRED","REQUIRED_DISCLOSURES_NOT_ACKNOWLEDGED"].includes(raw);const status=["SETTLEMENT_NOT_FOUND","CONTRIBUTION_EVIDENCE_NOT_FOUND","AGREEMENT_NOT_FOUND"].includes(raw)?404:conflict?409:badRequest?400:500;const code=raw==="23505"?"DUPLICATE_RECORD":raw||"INVESTOR_PLATFORM_UNAVAILABLE";return reply(status,{error:{code,requestId:request.requestId}});}
  };
 }
