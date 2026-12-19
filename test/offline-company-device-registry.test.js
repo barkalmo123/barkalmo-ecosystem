@@ -63,12 +63,12 @@ test("invalid device keys are rejected",async()=>{
 
 test("enrollment requires an explicit capability",async()=>{
  const {service}=fixture({allowed:false});
- await assert.rejects(()=>service.enroll({actor,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"FORBIDDEN"});
+ await assert.rejects(()=>enroll(service,{actor,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"FORBIDDEN"});
 });
 
 test("only authorized device managers can approve; credential is returned once",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const result=await service.decide({actor,deviceId:pending.deviceId,decision:"approve",reason:"Verified company device"});
  assert.equal(result.state,"approved");
  assert.equal(result.deviceCredential,"one-time-device-credential");
@@ -77,14 +77,14 @@ test("only authorized device managers can approve; credential is returned once",
 
 test("revoked devices cannot rotate credentials",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"revoke"});
  await assert.rejects(()=>service.rotateCredential({actor,deviceId:pending.deviceId}),{code:"DEVICE_NOT_APPROVED"});
 });
 
 test("approved device must sign a one-time challenge before proof is accepted",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
  const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
@@ -95,7 +95,7 @@ test("approved device must sign a one-time challenge before proof is accepted",a
 
 test("wrong device credential cannot obtain a challenge",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:"wrong"}),{code:"INVALID_DEVICE_CREDENTIAL"});
 });
@@ -103,7 +103,7 @@ test("wrong device credential cannot obtain a challenge",async()=>{
 
 test("challenge proof rejects a signature from a different private key",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
  const other=generateKeyPairSync("ed25519");
@@ -113,7 +113,7 @@ test("challenge proof rejects a signature from a different private key",async()=
 
 test("challenge proof rejects a modified challenge value",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
  const changed=challenge.challenge.slice(0,-1)+(challenge.challenge.endsWith("A")?"B":"A");
@@ -123,7 +123,7 @@ test("challenge proof rejects a modified challenge value",async()=>{
 
 test("challenge cannot be used by a different Barkalmo account",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
  const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
@@ -132,7 +132,7 @@ test("challenge cannot be used by a different Barkalmo account",async()=>{
 
 test("suspended device cannot obtain a fresh challenge",async()=>{
  const {service}=fixture();
- const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"suspend",reason:"Security review"});
  await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential}),{code:"DEVICE_NOT_APPROVED"});
