@@ -157,3 +157,11 @@ test("lease issuance fails closed when the signing service is not configured",as
  const {service}=fixture();
  await assert.rejects(()=>service.issueLease({actor}),{code:"LEASE_SERVICE_UNAVAILABLE",status:503});
 });
+
+test("device release identity comes from the consumed activation key, not the client request",async()=>{
+ const {service,devices}=fixture();
+ const issued=await service.issueActivationKey({actor,targetAccountId:actor.accountId,releaseId:"published-release-7",platform:"windows"});
+ const result=await service.enroll({actor,activationKey:issued.activationKey,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"client-forged-release"});
+ assert.equal(result.releaseId,"published-release-7");
+ assert.equal(devices.get(result.deviceId).releaseId,"published-release-7");
+});
