@@ -1,3 +1,3 @@
 import "../../../../../../src/auth/supabase-browser.js";
-import "../../../../../../public/digital/offline-company/styles.css";
-import "../../../../../../public/digital/offline-company/app.js";
+import "../../../../../../src/offline-company/styles.css";
+import "../../../../../../src/offline-company/app.js";
