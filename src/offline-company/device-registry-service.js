@@ -56,7 +56,8 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    if(!result)fail("DEVICE_NOT_FOUND","The device was not found.",404);
    return Object.freeze({deviceId:result.deviceId,state:result.state,...(rawCredential?{deviceCredential:rawCredential}:{}),updatedAt:result.updatedAt});
   },
-  async createChallenge({actor,deviceId,deviceCredential}={}){\n   await requirePermission(actor,"offline-company:access");
+  async createChallenge({actor,deviceId,deviceCredential}={}){
+   await requirePermission(actor,"offline-company:access");
    if(!text(deviceId)||!text(deviceCredential)||deviceCredential.length>512)fail("INVALID_DEVICE_CREDENTIAL","A device ID and credential are required.",401);
    const device=await repository.getById({deviceId});
    if(!device||device.accountId!==actor.accountId||device.state!=="approved"||!device.credentialHash)fail("DEVICE_NOT_APPROVED","This device is not approved.",403);
@@ -67,7 +68,8 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,expiresAt].join("\n");
    return Object.freeze({challengeId,deviceId,challenge,expiresAt,signedPayload,algorithm:"Ed25519"});
   },
-  async verifyChallenge({actor,challengeId,deviceId,challenge,signature}={}){\n   await requirePermission(actor,"offline-company:access");
+  async verifyChallenge({actor,challengeId,deviceId,challenge,signature}={}){
+   await requirePermission(actor,"offline-company:access");
    if(!text(challengeId)||!text(deviceId)||!text(challenge)||challenge.length>128||!text(signature)||signature.length>256||!/^[A-Za-z0-9_-]+$/.test(signature))fail("INVALID_DEVICE_PROOF","A valid challenge signature is required.");
    const consumed=await repository.consumeChallenge({challengeId,deviceId,accountId:actor.accountId,consumedAt:clock().toISOString()});
    if(!consumed)fail("CHALLENGE_EXPIRED_OR_USED","The device challenge is expired, invalid, or already used.",401);
