@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const serviceWorker = await readFile(new URL("../public/digital/offline-company/sw.js", import.meta.url), "utf8");
-const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
-const cache = await readFile(new URL("../public/digital/offline-company/reference-cache.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/offline-company/app.js", import.meta.url), "utf8");
+const cache = await readFile(new URL("../src/offline-company/reference-cache.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../digital/offline-company/index.html", import.meta.url), "utf8");
 const syncQueue = await readFile(new URL("../public/digital/offline-company/sync-queue.js", import.meta.url), "utf8");
 
@@ -215,3 +215,6 @@ test("installer release upload rejects mismatched platform extensions before iss
  const service=createOfflineCompanyReleaseService({repository:{createDraft:async()=>{},getById:async()=>null},storage:{createUpload:async()=>({url:"https://example.invalid"})},authorize:async()=>true,signingKey:(await import("node:crypto")).generateKeyPairSync("ed25519").privateKey,keyId:"key"});
  await assert.rejects(()=>service.createUpload({actor:{accountId:"admin"},version:"1.0.0",platform:"windows",architecture:"x64",fileName:"mobile.apk",sizeBytes:100,sha256:"a".repeat(64)}),{code:"INVALID_FILENAME"});
 });
+
+test("approved public references refresh only after local device lease verification",()=>{const unlock=app.slice(app.indexOf("async function unlockIfLeaseValid"),app.indexOf("async function clearAccountCache"));assert.match(unlock,/verifyLocalLease\(record,keys\)/);assert.ok(unlock.indexOf("verifyLocalLease(record,keys)")<unlock.indexOf("api\(\"\/api\/offline-company\/references\"\)"));assert.match(unlock,/cachePublishedReferences\(record.accountId,feed.references\)/);});
+test("a malformed reference feed cannot replace the last valid local cache",()=>{assert.match(cache,/safe\.some\(item=>!item\)/);assert.match(cache,/duplicate records; the previous cache was preserved/);});
