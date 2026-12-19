@@ -245,6 +245,11 @@ function agreementSummary(a){
   "Agreement expires "+agreementDate(a.expiresAt)
  ].join(" | ");
 }
+function adminExpireAgreementButton(a,record){
+ const button=document.createElement("button");button.className="ip-btn secondary";button.type="button";button.textContent="Record agreement expiry";
+ button.addEventListener("click",async()=>{if(!confirm("Record that this agreement has passed its response deadline?"))return;try{await api("/api/admin/investor/loan-agreements","PATCH",{agreementId:a.agreementId||record.id,action:"expire"});message("Agreement expiry recorded.");await loadAdminAgreements();}catch(error){message(error.message,true);}});
+ return button;
+}
 function agreementCard(record,{admin=false}={}){
  const a=record.agreement||record,card=document.createElement("article");card.className="ip-card";
  const heading=document.createElement("h3");heading.textContent="Agreement v"+(a.version||a.agreementVersion||1);
@@ -268,13 +273,16 @@ function agreementCard(record,{admin=false}={}){
   form.addEventListener("submit",async event=>{event.preventDefault();if(!confirm("Sign this exact agreement version? The action will be recorded with its document hash and acknowledgements."))return;try{await api("/api/investor/loan-agreements","PATCH",{agreementId:a.agreementId||record.id,action:"sign",typedFullName:name.value,documentHash:a.documentHash,consent:consent.checked,disclosureAcknowledgements:[...form.querySelectorAll('input[name="disclosure"]:checked')].map(x=>x.value)});message("Agreement signature recorded. It now requires an independent Super Admin countersignature.");await loadInvestorAgreements();}catch(error){message(error.message,true);}});
   card.append(form);
  }else if(admin&&a.status==="investor_signed"){
+  if(Date.now()>Date.parse(a.expiresAt)){const note=document.createElement("p");note.className="ip-muted";note.textContent="The agreement deadline has passed; it cannot be countersigned.";card.append(note,adminExpireAgreementButton(a,record));}
+  else{
   const note=document.createElement("p");note.className="ip-muted";note.textContent="Investor signed "+agreementDate(a.investorSignedAt)+". Countersigning is permitted only for a different authorized Super Admin from the offer creator.";
   const button=document.createElement("button");button.className="ip-btn";button.type="button";button.textContent="Countersign as independent Super Admin";
   button.addEventListener("click",async()=>{if(!confirm("Countersign this exact agreement hash? This records agreement execution only; it does not create or disburse a loan."))return;try{await api("/api/admin/investor/loan-agreements","PATCH",{agreementId:a.agreementId||record.id,action:"countersign",documentHash:a.documentHash});message("Independent countersignature recorded. No loan was created or disbursed.");await loadAdminAgreements();}catch(error){message(error.message,true);}});
-  card.append(note,button);
+  card.append(note,button);}
  }else if(admin&&a.status==="pending_investor_signature"){
+  if(Date.now()>Date.parse(a.expiresAt)){const note=document.createElement("p");note.className="ip-muted";note.textContent="The investor response deadline has passed.";card.append(note,adminExpireAgreementButton(a,record));}else{
   const note=document.createElement("p");note.className="ip-muted";note.textContent="Awaiting investor signature. Offer creator account: "+(a.createdByAccountId||"unavailable")+".";
-  card.append(note);
+  card.append(note);}
  }else if(a.status==="executed"){
   const note=document.createElement("p");note.className="ip-status";note.textContent="Countersigned "+agreementDate(a.countersignedAt||a.executedAt)+". Agreement record only; separate loan approval and disbursement controls remain required.";
   card.append(note);
