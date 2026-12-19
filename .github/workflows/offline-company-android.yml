@@ -46,6 +46,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018
 
       - name: Set up Rust and Android target
         uses: dtolnay/rust-toolchain@stable
@@ -59,6 +61,9 @@ jobs:
         run: npx tauri android init
 
       - name: Build Android APK
+        env:
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: npm run android:build -- --apk
 
       - name: Upload Android APK build output
