@@ -30,7 +30,8 @@ const pem=publicKey.export({type:"spki",format:"pem"}).toString();
 test("enrollment creates a pending device bound to verified account and never activates it",async()=>{
  const {service,devices}=fixture();
  const result=await enroll(service,{actor,publicKey:pem,platform:"windows",architecture:"x64",deviceLabel:"Office PC",releaseId:"release-1"});
- assert.equal(result.state,"pending_approval");\n assert.equal(result.releaseId,"release-1");
+ assert.equal(result.state,"pending_approval");
+ assert.equal(result.releaseId,"release-1");
  assert.equal(result.activationConsumed,true);
  assert.equal(result.superadminApprovalRequired,true);
  assert.equal(devices.get(result.deviceId).accountId,actor.accountId);
