@@ -11,8 +11,8 @@ test("native wrapper must not silently fall back to browser IndexedDB for device
   assert.match(app, /window\.__TAURI_INTERNALS__\|\|window\.__TAURI__/);
   assert.match(app, /createNativeDeviceIdentity/);
   assert.match(bridge, /isTauri\(\)/);
-  assert.match(bridge, /plugin:offline-company-device-keys\\|create_identity/);
-  assert.match(bridge, /plugin:offline-company-device-keys\\|sign_challenge/);
+  assert.match(bridge, /plugin:offline-company-device-keys\|create_identity/);
+  assert.match(bridge, /plugin:offline-company-device-keys\|sign_challenge/);
   assert.match(bridge, /extractable: false/);
   assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
 });
@@ -31,7 +31,7 @@ test("native distribution is blocked until signed artifacts and secure keystore 
   assert.match(nativeDoc, /native package downloads must remain unavailable/);
 });
 
-test("repository already declares the Tauri API but does not imply packaged binaries exist", () => {
+test("repository declares Tauri API but does not imply packaged binaries exist", () => {
   assert.ok(packageJson.dependencies?.["@tauri-apps/api"]);
 });
 
