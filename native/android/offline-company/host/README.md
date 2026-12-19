@@ -8,7 +8,6 @@ This is a dedicated Tauri v2 application host. It does not reuse, modify, or reg
 - Rust toolchain supported by Tauri v2
 - Android Studio, Android SDK and NDK, Java 17
 - Android platform/API 28 or later on a supported device
-- Root Barkalmo repository dependencies installed
 
 ## Prepare and build Android
 
