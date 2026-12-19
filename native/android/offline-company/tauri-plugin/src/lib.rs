@@ -4,6 +4,9 @@ use tauri::{
     AppHandle, Manager, Runtime, State,
 };
 
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+mod desktop_provider;
+
 const ANDROID_PLUGIN_ID: &str = "co.ke.barkalmo.offlinecompany.security";
 const ANDROID_PLUGIN_CLASS: &str = "OfflineCompanyDeviceKeysPlugin";
 
@@ -68,7 +71,7 @@ fn initialize<R: Runtime>(
 
 #[tauri::command]
 async fn create_identity<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+    #[cfg(target_os = "android")] state: State<'_, DeviceKeyPluginState<R>>,
     algorithm: String,
     extractable: bool,
     storage: String,
@@ -83,16 +86,15 @@ async fn create_identity<R: Runtime>(
             CreateIdentityRequest { algorithm, extractable, storage },
         ).map_err(|error| error.to_string());
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = state;
-        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
-    }
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    { desktop_provider::create_identity() }
+    #[cfg(not(any(target_os = "android", target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { Err("The Offline Company secure-key provider is not implemented for this platform.".into()) }
 }
 
 #[tauri::command]
 async fn sign_challenge<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+    #[cfg(target_os = "android")] state: State<'_, DeviceKeyPluginState<R>>,
     key_handle: String,
     challenge: String,
 ) -> Result<SignatureResponse, String> {
@@ -106,16 +108,15 @@ async fn sign_challenge<R: Runtime>(
             SignChallengeRequest { key_handle, challenge },
         ).map_err(|error| error.to_string());
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = state;
-        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
-    }
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    { desktop_provider::sign_challenge(&key_handle, &challenge) }
+    #[cfg(not(any(target_os = "android", target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { Err("The Offline Company secure-key provider is not implemented for this platform.".into()) }
 }
 
 #[tauri::command]
 async fn get_public_key<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+    #[cfg(target_os = "android")] state: State<'_, DeviceKeyPluginState<R>>,
     key_handle: String,
 ) -> Result<PublicKeyResponse, String> {
     if key_handle.len() < 16 {
@@ -128,11 +129,10 @@ async fn get_public_key<R: Runtime>(
             PublicKeyRequest { key_handle },
         ).map_err(|error| error.to_string());
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = state;
-        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
-    }
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    { desktop_provider::get_public_key(&key_handle) }
+    #[cfg(not(any(target_os = "android", target_os = "windows", target_os = "macos", target_os = "linux")))]
+    { Err("The Offline Company secure-key provider is not implemented for this platform.".into()) }
 }
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
