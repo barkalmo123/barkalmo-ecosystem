@@ -22,7 +22,15 @@
       <div class="status-row">
         <span id="mode-chip" class="chip">Starting</span>
         <span id="auth-status" class="muted">Checking Barkalmo account…</span>
-        <a id="account-action" class="account-action" href="https://barkalmo.co.ke/login.html?returnTo=%2Fdigital%2Foffline-company%2F" hidden>Sign in</a>
+        <a id="account-action" class="account-action" href="https://barkalmo.co.ke/login.html?returnTo=%2Fdigital%2Foffline-company%2F" hidden>Open web sign-in</a>
+      <form id="central-signin-form" class="central-signin-form" hidden>
+        <label for="central-signin-email">Barkalmo account email</label>
+        <input id="central-signin-email" type="email" autocomplete="username" required>
+        <label for="central-signin-password">Password</label>
+        <input id="central-signin-password" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in securely</button>
+        <p id="central-signin-feedback" role="status" aria-live="polite"></p>
+      </form>
         <button id="signout-button" class="account-action secondary" type="button" hidden>Sign out</button>
       </div>
     </section>
