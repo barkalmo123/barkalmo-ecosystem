@@ -12,6 +12,16 @@ export function createOfflineCompanyDeviceDispatch({service}={}){
     const result=await service.enroll({actor,publicKey:b.publicKey,platform:b.platform,architecture:b.architecture,deviceLabel:b.deviceLabel,releaseId:b.releaseId});
     return reply(202,{data:result});
    }
+   if(route.id==="offline-company-device-challenge"){
+    const b=await readBody(request.body);
+    const result=await service.createChallenge({deviceId:text(b.deviceId),deviceCredential:text(b.deviceCredential)});
+    return reply(200,{data:result});
+   }
+   if(route.id==="offline-company-device-verify"){
+    const b=await readBody(request.body);
+    const result=await service.verifyChallenge({challengeId:text(b.challengeId),deviceId:text(b.deviceId),challenge:text(b.challenge),signature:text(b.signature)});
+    return reply(200,{data:result});
+   }
    if(route.id==="offline-company-device-self")return reply(200,{data:{devices:await service.listMine({actor})}});
    if(route.id==="offline-company-device-pending")return reply(200,{data:{devices:await service.listPending({actor})}});
    if(route.id==="offline-company-device-decision"){
