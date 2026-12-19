@@ -205,7 +205,7 @@ try {
    if(req.method==="GET"&&url.pathname==="/api/offline-company/session"){
     if(requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}},requestOrigin,cors);return;}
     try{
-     const match=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+     const match=/^Bearer (\S+)$/i.exec(String(req.headers.authorization||""));
      if(!match){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
      const identity=await adapters.authenticate(match[1],{audience:"barkalmo-api"});
      if(!identity||typeof identity.subject!=="string"||!identity.subject){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
