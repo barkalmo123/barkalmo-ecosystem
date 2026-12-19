@@ -25,8 +25,8 @@ test("native client design preserves central identity and server-side authorizat
 });
 
 test("native distribution is blocked until signed artifacts and secure keystore gates pass", () => {
-  assert.match(nativeDoc, /native secure-keystore bridge and tests/);
-  assert.match(nativeDoc, /not yet registered by a dedicated Offline Company application host/);
+  assert.match(nativeDoc, /frontend native bridge, a dedicated Tauri plugin crate/);
+  assert.match(nativeDoc, /not yet been registered by a dedicated Offline Company application host/);
   assert.match(nativeDoc, /signed artifacts/);
   assert.match(nativeDoc, /native package downloads must remain unavailable/);
 });
