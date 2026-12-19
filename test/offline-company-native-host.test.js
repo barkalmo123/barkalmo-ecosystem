@@ -26,6 +26,7 @@ test("native host bundles the shared Offline Company application and central aut
   const app = await readFile(new URL("../../../../src/offline-company/app.js", root), "utf8");
   const html = await read("frontend/index.html");
   const vite = await read("vite.config.js");
+  const pkg = JSON.parse(await read("package.json"));
   assert.match(main, /src\/auth\/supabase-browser\.js/);
   assert.match(main, /src\/offline-company\/app\.js/);
   assert.match(main, /src\/offline-company\/styles\.css/);
