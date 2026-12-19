@@ -6,7 +6,7 @@ const map=row=>row?({
  lastSeenAt:row.last_seen_at
 }):null;
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
-const columns="device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,requested_at,approved_at,updated_at,last_seen_at";
+const columns="device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,credential_hash,requested_at,approved_at,updated_at,last_seen_at";
 const transitions={approve:{from:["pending_approval"],to:"approved"},reject:{from:["pending_approval"],to:"rejected"},suspend:{from:["approved"],to:"suspended"},revoke:{from:["approved","suspended"],to:"revoked"}};
 export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
  if(!pool||typeof pool.connect!=="function"||typeof pool.query!=="function")throw new TypeError("A transaction-capable PostgreSQL pool is required.");
