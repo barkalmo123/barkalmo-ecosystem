@@ -40,7 +40,7 @@ test("offline company session endpoint verifies the central account and permissi
 });
 test("offline company UI fails closed when account verification is unavailable", () => {
   assert.match(app, /Device locked/);
-  assert.match(app, /authorization is unavailable/);
+  assert.match(app, /LOCKED · AUTHORIZATION REQUIRED/);
   assert.match(app, /credentials:"omit"/);
   assert.match(app, /cache:"no-store"/);
 });
