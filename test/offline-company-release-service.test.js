@@ -57,7 +57,7 @@ test("only verified installers can be published and only published installers ca
  const published=await service.publish({actor,releaseId:upload.releaseId});
  assert.equal(published.state,"published");
  const download=await service.getDownload({actor,releaseId:upload.releaseId});
- assert.match(download.downloadUrl,/private\\.example/);
+ assert.match(download.downloadUrl,/private\.example/);
  await service.withdraw({actor,releaseId:upload.releaseId});
  await assert.rejects(()=>service.getDownload({actor,releaseId:upload.releaseId}),{code:"RELEASE_NOT_AVAILABLE"});
 });
