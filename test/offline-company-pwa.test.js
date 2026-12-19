@@ -63,7 +63,7 @@ test("offline reference cache module is part of the shell allowlist", () => {
   assert.match(serviceWorker, /reference-cache\.js/);
 });
 test("revoked or signed-out accounts have their cached references purged", () => {
-  assert.match(app, /response\.status===404\)\{if\(currentAccountId\)\{await purgeCachedReferences/);
+  assert.match(app, /response\.status===404\)\{await clearAccountCache\(\)/);
   assert.match(app, /signOut\(\)/);
 });
 
