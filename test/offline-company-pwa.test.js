@@ -134,3 +134,15 @@ test("device private keys are generated non-extractable and one-time credentials
   assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
   assert.doesNotMatch(app, /deviceCredential:credential/);
 });
+
+test("Superadmin control centre exposes restricted Offline Company device governance", async () => {
+  const nav = await readFile(new URL("../src/admin/navigation.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../offline-company-admin.html", import.meta.url), "utf8");
+  const admin = await readFile(new URL("../public/digital/offline-company/admin.js", import.meta.url), "utf8");
+  assert.match(nav, /id:"offline-company-devices".*permission:"offline-company:devices:manage"/);
+  assert.match(page, /id="admin-workspace" hidden/);
+  assert.match(admin, /\/api\/admin\/offline-company\/activation-keys/);
+  assert.match(admin, /\/api\/admin\/offline-company\/devices\/pending/);
+  assert.match(admin, /\/api\/admin\/offline-company\/devices\/decision/);
+  assert.match(admin, /\/api\/admin\/offline-company\/lease-policy/);
+});
