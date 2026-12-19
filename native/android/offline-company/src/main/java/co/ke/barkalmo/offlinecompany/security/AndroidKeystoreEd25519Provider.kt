@@ -1,6 +1,8 @@
 package co.ke.barkalmo.offlinecompany.security
 
 import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import java.security.GeneralSecurityException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -9,7 +11,6 @@ import java.security.PrivateKey
 import android.security.keystore.KeyInfo
 import java.security.KeyStore
 import java.security.Signature
-import java.security.spec.NamedParameterSpec
 import java.util.Base64
 import java.util.UUID
 
@@ -59,7 +60,12 @@ class AndroidKeystoreEd25519Provider(
         try {
             val alias = aliasPrefix + UUID.randomUUID().toString()
             val generator = KeyPairGenerator.getInstance(ALGORITHM, ANDROID_KEYSTORE)
-            generator.initialize(NamedParameterSpec(ALGORITHM))
+            generator.initialize(
+                KeyGenParameterSpec.Builder(
+                    alias,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+                ).setDigests(KeyProperties.DIGEST_NONE).build()
+            )
             val pair: KeyPair = generator.generateKeyPair()
 
             // Confirm the Android Keystore can retrieve the public/private pair by alias.
