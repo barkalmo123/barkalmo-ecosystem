@@ -2,7 +2,7 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
 const text=value=>typeof value==="string"?value.trim():"";
 async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("A JSON body is required."),{status:400,code:"INVALID_BODY"});let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON body."),{status:400,code:"INVALID_JSON"});}if(!object(value))throw Object.assign(new Error("A JSON object is required."),{status:400,code:"INVALID_BODY"});return value;}
-export function createOfflineCompanyDeviceDispatch({service,policyService,leaseKeySet=null,releaseService=null}={}){
+export function createOfflineCompanyDeviceDispatch({service,policyService,leaseKeySet=null,releaseService=null,releaseKeySet=null}={}){
  if(!service)throw new TypeError("Offline Company device service is required.");
  if(!policyService)throw new TypeError("Offline Company lease policy service is required.");
  return async(route,request)=>{
@@ -15,6 +15,10 @@ export function createOfflineCompanyDeviceDispatch({service,policyService,leaseK
     if(route.id==="offline-company-release-publish"){const b=await readBody(request.body);return reply(200,{data:await releaseService.publish({actor,releaseId:text(b.releaseId)})});}
     if(route.id==="offline-company-release-list")return reply(200,{data:{releases:await releaseService.list({actor})}});
     if(route.id==="offline-company-release-download"){const b=await readBody(request.body);return reply(200,{data:await releaseService.getDownload({actor,releaseId:text(b.releaseId)})});}
+   }
+   if(route.id==="offline-company-release-keys"){
+    if(!releaseKeySet)return reply(503,{error:{code:"RELEASE_KEYS_UNAVAILABLE",message:"Installer release verification keys are not configured.",requestId:request.requestId}});
+    return reply(200,{data:releaseKeySet});
    }
    if(route.id==="offline-company-lease-keys"){
     if(!leaseKeySet)return reply(503,{error:{code:"LEASE_KEYS_UNAVAILABLE",message:"Offline authorization keys are not configured.",requestId:request.requestId}});
