@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../src/offline-company/app.js", import.meta.url), "utf8");
 const nativeDoc = await readFile(new URL("../docs/OFFLINE-COMPANY-NATIVE-CLIENT.md", import.meta.url), "utf8");
 const bridge = await readFile(new URL("../src/offline-company/native-security-bridge.js", import.meta.url), "utf8");
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
@@ -25,8 +25,8 @@ test("native client design preserves central identity and server-side authorizat
 });
 
 test("native distribution is blocked until signed artifacts and secure keystore gates pass", () => {
-  assert.match(nativeDoc, /frontend native bridge, a dedicated Tauri plugin crate/);
-  assert.match(nativeDoc, /not yet been registered by a dedicated Offline Company application host/);
+  assert.match(nativeDoc, /dedicated Tauri plugin crate/);
+  assert.match(nativeDoc, /registered by `native\/android\/offline-company\/host\/src-tauri\/src\/lib.rs`/);
   assert.match(nativeDoc, /signed artifacts/);
   assert.match(nativeDoc, /native package downloads must remain unavailable/);
 });
