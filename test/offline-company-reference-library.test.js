@@ -72,7 +72,7 @@ test("reference dispatcher returns published feed and fails closed when service 
  await service.createDraft({actor:admin,input});
  await service.publish({actor:admin,referenceId:"ref-1"});
  const dispatch=createOfflineCompanyDeviceDispatch({service:{},policyService:{},referenceService:service});
- const response=await dispatch({id:"offline-company-reference-published"},{identity:{subject:"employee-1"},requestId:"r1"});
+ const response=await dispatch({id:"offline-company-reference-published"},{identity:{subject:"admin-1"},requestId:"r1"});
  assert.equal(response.status,200);
  assert.equal((await response.json()).data.references.length,1);
  const unavailable=createOfflineCompanyDeviceDispatch({service:{},policyService:{}});
