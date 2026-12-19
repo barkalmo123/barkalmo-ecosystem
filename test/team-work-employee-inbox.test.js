@@ -39,3 +39,16 @@ test("offline task update operation IDs are passed through for persistent idempo
  assert.equal(calls[0].requestHash,calls[1].requestHash);
  assert.equal(calls[0].auditEvent.action,"team.work_item_updated");
 });
+
+test("offline operation fails closed when HR repository lacks persistent idempotency",async()=>{
+ let legacyUpdateCalls=0;
+ const repository={listForAssignee:async()=>[],list:async()=>[],create:async()=>{},get:async()=>({id:"w1",departmentId:"d1",version:1,status:"todo"}),update:async()=>{legacyUpdateCalls++;return {id:"w1",version:2};}};
+ const operations=createTeamWorkOperations({repository,employeeRepository:{get:async()=>null},authorization:async()=>true,scopeResolver:async()=>({allDepartments:false,departmentIds:["d1"]}),audit:async()=>{}});
+ await assert.rejects(()=>operations.update({actor:{accountId:"acct-1"},workItemId:"w1",status:"done",reason:"Completed",expectedVersion:1,operationId:"9e64f2d2-6d7a-4b0c-9f54-4d7b8c1e9f20"}),{code:"IDEMPOTENCY_UNAVAILABLE"});
+ assert.equal(legacyUpdateCalls,0);
+});
+test("HTTP maps unavailable persistent idempotency to 503",async()=>{
+ const dispatch=createTeamWorkDispatch({operations:{update:async()=>{throw Object.assign(new Error("Unavailable"),{code:"IDEMPOTENCY_UNAVAILABLE"});}}});
+ const response=await dispatch({id:"hr-team-work-item",productId:"hr"},{identity:{subject:"acct-1"},pathname:"/v1/hr/team/work-items/w1",method:"PATCH",body:new TextEncoder().encode(JSON.stringify({status:"done",reason:"Completed",expectedVersion:1,operationId:"9e64f2d2-6d7a-4b0c-9f54-4d7b8c1e9f20"})),requestId:"r2"});
+ assert.equal(response.status,503);
+});
