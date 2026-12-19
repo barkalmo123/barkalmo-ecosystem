@@ -13,7 +13,3 @@ revoke all on identity_private.offline_company_lease_policy from public,anon,aut
 grant select,insert,update on identity_private.offline_company_lease_policy to barkalmo_backend;
 create policy offline_company_lease_policy_backend_all on identity_private.offline_company_lease_policy
  for all to barkalmo_backend using (true) with check (true);
-
-insert into access_private.capability_catalog(capability_key,label,category,assignable) values
- ('offline-company:lease-policy:manage','Manage Offline Company authorization policy','offline-company',false)
-on conflict(capability_key) do update set label=excluded.label,category=excluded.category,assignable=excluded.assignable;
