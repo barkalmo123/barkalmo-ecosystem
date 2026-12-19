@@ -18,6 +18,8 @@ create table if not exists identity_private.offline_company_releases (
  finalized_at timestamptz,
  published_by text references identity_private.accounts(id) on delete restrict,
  published_at timestamptz,
+ withdrawn_by text references identity_private.accounts(id) on delete restrict,
+ withdrawn_at timestamptz,
  check((state='draft' and manifest is null and signature is null and signing_key_id is null) or (state<>'draft' and manifest is not null and signature is not null and signing_key_id is not null)),
  check((state in ('published','withdrawn') and published_at is not null and published_by is not null) or state in ('draft','verified'))
 );
