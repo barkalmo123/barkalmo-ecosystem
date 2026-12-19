@@ -1,0 +1,1 @@
+fn main() {\n    tauri_plugin::Builder::new(&[]).build();\n}\n
