@@ -146,3 +146,49 @@ test("Superadmin control centre exposes restricted Offline Company device govern
   assert.match(admin, /\/api\/admin\/offline-company\/devices\/decision/);
   assert.match(admin, /\/api\/admin\/offline-company\/lease-policy/);
 });
+
+test("offline installer releases require Superadmin authorization and verified private artifacts", async () => {
+  const {generateKeyPairSync,verify}=await import("node:crypto");
+  const {createOfflineCompanyReleaseService}=await import("../src/offline-company/release-service.js");
+  const {privateKey,publicKey}=generateKeyPairSync("ed25519");
+  const records=new Map();
+  let allowed=true;
+  const repository={
+    async createDraft(record){records.set(record.releaseId,{...record,state:"draft"});return records.get(record.releaseId);},
+    async getById(id){return records.get(id)||null;},
+    async finalize({releaseId,manifest,signature,keyId,finalizedBy,finalizedAt}){const row=records.get(releaseId);Object.assign(row,{state:"verified",manifest,signature,signingKeyId:keyId,finalizedBy,finalizedAt});return row;},
+    async publish({releaseId,publishedBy,publishedAt}){const row=records.get(releaseId);Object.assign(row,{state:"published",publishedBy,publishedAt});return row;},
+    async listAll(){return [...records.values()];}
+  };
+  let uploaded=null;
+  const storage={
+    async createUpload(input){uploaded=input;return{url:"https://private.example/upload",headers:{"x-amz-checksum-sha256":"test"},expiresAt:"2030-01-01T00:00:00.000Z"};},
+    async inspect(){return{sizeBytes:uploaded.sizeBytes,sha256:uploaded.sha256};},
+    async createDownload(){return{url:"https://private.example/download",expiresAt:"2030-01-01T00:05:00.000Z"};}
+  };
+  const service=createOfflineCompanyReleaseService({repository,storage,authorize:async()=>allowed,signingKey:privateKey,keyId:"release-key-1",idFactory:()=>"11111111-1111-4111-8111-111111111111",clock:()=>new Date("2026-12-20T12:00:00.000Z")});
+  const sha="a".repeat(64);
+  const draft=await service.createUpload({actor:{accountId:"admin"},version:"1.0.0",platform:"android",architecture:"arm64",fileName:"barkalmo.apk",sizeBytes:1234,sha256:sha});
+  assert.equal(draft.state,"draft");
+  assert.equal(draft.uploadUrl,"https://private.example/upload");
+  await assert.rejects(()=>service.publish({actor:{accountId:"admin"},releaseId:draft.releaseId}),{code:"RELEASE_NOT_VERIFIED"});
+  const verified=await service.finalize({actor:{accountId:"admin"},releaseId:draft.releaseId});
+  assert.equal(verified.state,"verified");
+  const bytes=Buffer.from(JSON.stringify(verified.manifest));
+  assert.equal(verify(null,bytes,publicKey,Buffer.from(verified.signature,"base64url")),true);
+  const published=await service.publish({actor:{accountId:"admin"},releaseId:draft.releaseId});
+  assert.equal(published.state,"published");
+  assert.equal((await service.getDownload({actor:{accountId:"admin"},releaseId:draft.releaseId})).downloadUrl,"https://private.example/download");
+  allowed=false;
+  await assert.rejects(()=>service.list({actor:{accountId:"intruder"}}),{code:"FORBIDDEN"});
+});
+test("installer release routes are Superadmin-gated and use the release dispatcher", async () => {
+  const routes=await readFile(new URL("../src/gateway/offline-company-device-routes.js",import.meta.url),"utf8");
+  const mapping=await readFile(new URL("../src/gateway/ecosystem-routes.js",import.meta.url),"utf8");
+  const admin=await readFile(new URL("../public/digital/offline-company/admin.js",import.meta.url),"utf8");
+  assert.match(routes,/offline-company-release-upload[\s\S]*authenticationRequired:true,requiredCapabilities:\["offline-company:devices:manage"\]/);
+  assert.match(mapping,/"offline-company-release-publish":"offlineCompanyDevices"/);
+  assert.match(admin,/crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(admin,/\/api\/admin\/offline-company\/releases\/finalize/);
+  assert.match(admin,/\/api\/admin\/offline-company\/releases\/publish/);
+});
