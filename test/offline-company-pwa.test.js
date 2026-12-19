@@ -179,6 +179,9 @@ test("offline installer releases require Superadmin authorization and verified p
   const published=await service.publish({actor:{accountId:"admin"},releaseId:draft.releaseId});
   assert.equal(published.state,"published");
   assert.equal((await service.getDownload({actor:{accountId:"admin"},releaseId:draft.releaseId})).downloadUrl,"https://private.example/download");
+  const withdrawn=await service.withdraw({actor:{accountId:"admin"},releaseId:draft.releaseId});
+  assert.equal(withdrawn.state,"withdrawn");
+  await assert.rejects(()=>service.getDownload({actor:{accountId:"admin"},releaseId:draft.releaseId}),{code:"RELEASE_NOT_AVAILABLE"});
   allowed=false;
   await assert.rejects(()=>service.list({actor:{accountId:"intruder"}}),{code:"FORBIDDEN"});
 });
