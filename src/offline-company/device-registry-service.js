@@ -13,7 +13,7 @@ const cleanLabel=value=>String(value||"").trim().replace(/[<>\u0000-\u001f]/g,""
  * central identity/security database (never the HR database). Repository
  * methods that mutate state must be transactional and append audit events.
  */
-export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url")}={}){
+export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url"),leaseService=null}={}){
  if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function"||typeof repository.markDeviceVerified!=="function"||typeof repository.issueActivationKey!=="function"||typeof repository.consumeActivationAndCreatePending!=="function")throw new TypeError("A complete persistent device registry repository is required.");
  if(typeof authorize!=="function")throw new TypeError("Trusted permission authorization is required.");
  async function requirePermission(actor,permission){
@@ -92,6 +92,13 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const verifiedAt=clock().toISOString();
    if(await repository.markDeviceVerified({deviceId,accountId:actor.accountId,verifiedAt})!==true)fail("DEVICE_NOT_APPROVED","The device is no longer approved.",403);
    return Object.freeze({deviceId,state:"approved",verified:true,verifiedAt});
+  },
+  async issueLease({actor,challengeId,deviceId,challenge,signature}={}){
+   if(!leaseService||typeof leaseService.issue!=="function")fail("LEASE_SERVICE_UNAVAILABLE","Offline authorization is not configured on this server.",503);
+   await this.verifyChallenge({actor,challengeId,deviceId,challenge,signature});
+   const device=await repository.getById({deviceId});
+   if(!device||device.accountId!==actor.accountId||device.state!=="approved")fail("DEVICE_NOT_APPROVED","The device is no longer approved.",403);
+   return leaseService.issue({device,accountId:actor.accountId,capabilities:["offline-company:access"],releaseId:device.releaseId});
   },
   async rotateCredential({actor,deviceId}={}){
    await requirePermission(actor,"offline-company:devices:manage");
