@@ -65,7 +65,7 @@ test("approved device must sign a one-time challenge before proof is accepted",a
  const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
  const verified=await service.verifyChallenge({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature});
  assert.equal(verified.verified,true);
- await assert.rejects(()=>service.verifyChallenge({challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"CHALLENGE_EXPIRED_OR_USED"});
+ await assert.rejects(()=>service.verifyChallenge({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"CHALLENGE_EXPIRED_OR_USED"});
 });
 
 test("wrong device credential cannot obtain a challenge",async()=>{
