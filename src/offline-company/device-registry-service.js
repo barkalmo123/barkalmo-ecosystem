@@ -14,7 +14,7 @@ const cleanLabel=value=>String(value||"").trim().replace(/[<>\u0000-\u001f]/g,""
  * methods that mutate state must be transactional and append audit events.
  */
 export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url")}={}){
- if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function"||typeof repository.markDeviceVerified!=="function")throw new TypeError("A complete persistent device registry repository is required.");
+ if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function"||typeof repository.markDeviceVerified!=="function"||typeof repository.issueActivationKey!=="function"||typeof repository.consumeActivationAndCreatePending!=="function")throw new TypeError("A complete persistent device registry repository is required.");
  if(typeof authorize!=="function")throw new TypeError("Trusted permission authorization is required.");
  async function requirePermission(actor,permission){
   if(!actor||!text(actor.accountId))fail("AUTHENTICATION_REQUIRED","A verified Barkalmo account is required.",401);
@@ -27,14 +27,24 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
   return {pem:key.export({type:"spki",format:"pem"}).toString(),fingerprint:fingerprint(key)};
  }
  return Object.freeze({
-  async enroll({actor,publicKey,platform,architecture,deviceLabel,releaseId}={}){
+  async issueActivationKey({actor,targetAccountId,releaseId,platform=null,expiresInHours=24}={}){
+   await requirePermission(actor,"offline-company:devices:manage");
+   if(!text(targetAccountId)||!text(releaseId)||releaseId.length>100|| (platform!==null&&!PLATFORMS.has(platform)))fail("INVALID_ACTIVATION_REQUEST","A target account, release, and supported optional platform are required.");
+   if(!Number.isInteger(expiresInHours)||expiresInHours<1||expiresInHours>168)fail("INVALID_ACTIVATION_EXPIRY","Activation keys may expire between 1 and 168 hours.");
+   const rawActivationKey="BKOC-"+randomBytes(32).toString("base64url");
+   const issuedAt=clock(),expiresAt=new Date(issuedAt.getTime()+expiresInHours*3600000);
+   const row=await repository.issueActivationKey({activationKeyId:idFactory(),accountId:targetAccountId,releaseId,platform,keyHash:sha256(rawActivationKey),issuedBy:actor.accountId,issuedAt:issuedAt.toISOString(),expiresAt:expiresAt.toISOString()});
+   return Object.freeze({activationKeyId:row.activationKeyId,activationKey:rawActivationKey,accountId:targetAccountId,releaseId,platform,issuedAt:row.issuedAt,expiresAt:row.expiresAt,displayOnce:true});
+  },
+  async enroll({actor,activationKey,publicKey,platform,architecture,deviceLabel,releaseId}={}){
    await requirePermission(actor,"offline-company:device:enroll");
    if(!PLATFORMS.has(platform))fail("INVALID_PLATFORM","The requested platform is not supported.");
-   if(!text(architecture)||architecture.length>40||!text(releaseId)||releaseId.length>100)fail("INVALID_ENROLLMENT","Device architecture and release are required.");
+   if(!text(architecture)||architecture.length>40||!text(releaseId)||releaseId.length>100||!text(activationKey)||activationKey.length>128)fail("INVALID_ENROLLMENT","Activation key, device architecture, and release are required.");
    const key=parsePublicKey(publicKey);
-   const deviceId=idFactory();
-   const row=await repository.createPending({deviceId,accountId:actor?.accountId,publicKey:key.pem,keyFingerprint:key.fingerprint,platform,architecture,deviceLabel:cleanLabel(deviceLabel)||"Barkalmo device",releaseId,requestedAt:clock().toISOString()});
-   return Object.freeze({deviceId:row.deviceId,state:"pending_approval",requestedAt:row.requestedAt,activationRequired:true});
+   const deviceId=idFactory(),requestedAt=clock().toISOString();
+   const row=await repository.consumeActivationAndCreatePending({activationKeyHash:sha256(activationKey),device:{deviceId,accountId:actor.accountId,publicKey:key.pem,keyFingerprint:key.fingerprint,platform,architecture,deviceLabel:cleanLabel(deviceLabel)||"Barkalmo device",releaseId,requestedAt}});
+   if(!row)fail("ACTIVATION_KEY_INVALID","This activation key is invalid, expired, already used, revoked, or not issued for this account, release, or platform.",403);
+   return Object.freeze({deviceId:row.deviceId,state:"pending_approval",requestedAt:row.requestedAt,activationConsumed:true,superadminApprovalRequired:true});
   },
   async listMine({actor}={}){
    await requirePermission(actor,"offline-company:device:self:read");
