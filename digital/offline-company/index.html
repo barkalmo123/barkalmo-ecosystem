@@ -70,6 +70,14 @@
       <button id="install-button" type="button" hidden>Install app</button>
     </section>
     <section id="reference-library" class="reference-library" hidden><h2>Offline reference library</h2><p id="reference-cache-count">Sign in online to view approved saved reference content.</p><div id="reference-list" aria-live="polite"></div><small>Only published, non-sensitive company references can be saved. Content expires automatically.</small></section>
+    <section id="employee-workspace" class="reference-library" hidden>
+      <h2>My employee work</h2>
+      <p>Work items are read from the central HR service. Online updates are checked immediately; offline updates are queued on this device and are not sent until you manually sync.</p>
+      <div class="status-row"><button id="refresh-employee-tasks" type="button" class="account-action">Refresh my work</button><button id="sync-task-updates" type="button" class="account-action">Sync queued updates</button></div>
+      <p id="task-sync-status" role="status" aria-live="polite">Task access requires a valid device lease and HR team collaboration permission.</p>
+      <div id="employee-task-list" aria-live="polite"></div>
+      <small>HR remains authoritative. Stale-version conflicts are not overwritten and must be reviewed before a new update is submitted.</small>
+    </section>
     <section class="privacy">
       <h2>Offline safety rules</h2>
       <ul>
