@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createOfflineCompanyReferenceService} from "../src/offline-company/reference-service.js";
 import {createOfflineCompanyDeviceDispatch} from "../src/offline-company/device-registry-http.js";
 import {offlineCompanyDeviceRoutes} from "../src/gateway/offline-company-device-routes.js";
+import {validateEcosystemRoutes} from "../src/gateway/ecosystem-routes.js";
 
 function fixture(){
  const rows=new Map(),events=[];
@@ -78,3 +79,4 @@ test("reference dispatcher returns published feed and fails closed when service 
  const denied=await unavailable({id:"offline-company-reference-published"},{identity:{subject:"employee-1"},requestId:"r2"});
  assert.equal(denied.status,503);
 });
+test("complete ecosystem gateway route set remains unambiguous after adding reference endpoints",()=>{assert.deepEqual(validateEcosystemRoutes(),[]);});
