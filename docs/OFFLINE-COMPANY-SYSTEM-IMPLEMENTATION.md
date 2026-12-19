@@ -136,3 +136,13 @@ The installable product must not be publicly downloadable as an unrestricted com
 7. Add security/integration tests before enabling installer publication or device activation.
 
 The current PR foundation is still a PWA shell and local reference-cache/queue foundation. It does not yet implement installer distribution, per-device encryption, enrollment, approval or device revocation. Those controls must be completed before the system is presented as an installable operational client.
+
+### Device registry service foundation (implemented; persistence/API pending)
+
+- Added `src/offline-company/device-registry-service.js` as an injected-repository service for enrollment, user's own device listing, pending-device listing, Superadmin decisions and credential rotation.
+- Enrollment requires a verified actor plus `offline-company:device:enroll`; device public keys are parsed and restricted to Ed25519. The service records a server-generated installation ID and a public-key fingerprint. New devices are always `pending_approval`.
+- Administrative listing, decisions and credential rotation require `offline-company:devices:manage`; self-listing requires `offline-company:device:self:read`.
+- Approval credentials are random, returned only in the approval response, and passed to persistence as a SHA-256 hash. Rejected/suspended/revoked states are represented explicitly.
+- Added unit-level contract tests in `test/offline-company-device-registry.test.js` for pending enrollment, invalid keys, capability denial, approval credential handling and revoked-device rotation denial.
+
+**Not yet connected:** no production repository implementation, database migration, gateway routes, Superadmin UI, challenge-signature middleware, installer artifacts or secure-key-store client exists yet. The service deliberately requires an injected persistent repository; its test fixture uses an in-memory fake only for unit tests. Before wiring routes, implement a transactional repository in the central identity/security database (the existing platform identity database, not the dedicated HR database), with unique installation IDs, hashed credentials, allowed state transitions and append-only audit events. Device authentication must additionally verify a fresh server challenge signed by the registered Ed25519 private key; a bearer credential alone is not sufficient proof of device possession.
