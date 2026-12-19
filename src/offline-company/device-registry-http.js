@@ -8,6 +8,10 @@ export function createOfflineCompanyDeviceDispatch({service,policyService,leaseK
  return async(route,request)=>{
   const actor={accountId:request.identity?.subject};
   try{
+   if(route.id==="offline-company-release-keys"){
+    if(!releaseKeySet)return reply(503,{error:{code:"RELEASE_KEYS_UNAVAILABLE",message:"Installer release verification keys are not configured.",requestId:request.requestId}});
+    return reply(200,{data:releaseKeySet});
+   }
    if(route.id.startsWith("offline-company-release-")){
     if(!releaseService)return reply(503,{error:{code:"RELEASE_SERVICE_UNAVAILABLE",message:"Installer release storage or signing is not configured.",requestId:request.requestId}});
     if(route.id==="offline-company-release-upload"){const b=await readBody(request.body);return reply(201,{data:await releaseService.createUpload({actor,version:b.version,platform:b.platform,architecture:b.architecture,fileName:b.fileName,sizeBytes:b.sizeBytes,sha256:b.sha256})});}
@@ -16,10 +20,6 @@ export function createOfflineCompanyDeviceDispatch({service,policyService,leaseK
     if(route.id==="offline-company-release-withdraw"){const b=await readBody(request.body);return reply(200,{data:await releaseService.withdraw({actor,releaseId:text(b.releaseId)})});}
     if(route.id==="offline-company-release-list")return reply(200,{data:{releases:await releaseService.list({actor})}});
     if(route.id==="offline-company-release-download"){const b=await readBody(request.body);return reply(200,{data:await releaseService.getDownload({actor,releaseId:text(b.releaseId)})});}
-   }
-   if(route.id==="offline-company-release-keys"){
-    if(!releaseKeySet)return reply(503,{error:{code:"RELEASE_KEYS_UNAVAILABLE",message:"Installer release verification keys are not configured.",requestId:request.requestId}});
-    return reply(200,{data:releaseKeySet});
    }
    if(route.id==="offline-company-lease-keys"){
     if(!leaseKeySet)return reply(503,{error:{code:"LEASE_KEYS_UNAVAILABLE",message:"Offline authorization keys are not configured.",requestId:request.requestId}});
