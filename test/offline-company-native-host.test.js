@@ -44,7 +44,7 @@ test("native host does not reuse Code Studio and keeps native distribution gated
 test("native host provides every DOM control required by the shared Offline Company runtime", async () => {
   const app = await readFile(new URL("../../../../src/offline-company/app.js", root), "utf8");
   const html = await read("frontend/index.html");
-  const referenced = new Set([...app.matchAll(/\\$\\("([^"]+)"\\)/g)].map(match => match[1]));
-  const provided = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(match => match[1]));
+  const referenced = new Set([...app.matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]));
+  const provided = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
   assert.deepEqual([...referenced].filter(id => !provided.has(id)), []);
 });
