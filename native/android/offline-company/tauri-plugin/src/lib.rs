@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tauri::{plugin::{Builder, PluginApi, TauriPlugin}, AppHandle, Runtime};
+use tauri::{plugin::{Builder, PluginApi, TauriPlugin}, AppHandle, Runtime, Wry};
 
 #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
 mod desktop_provider;
@@ -14,7 +14,7 @@ const ANDROID_PLUGIN_CLASS: &str = "OfflineCompanyDeviceKeysPlugin";
 
 #[cfg(target_os = "android")]
 #[derive(Clone)]
-struct DeviceKeyPluginState<R: Runtime>(PluginHandle<R>);
+struct DeviceKeyPluginState(PluginHandle<Wry>);
 
 #[cfg(target_os = "android")]
 #[derive(Serialize, Deserialize)]
@@ -59,9 +59,9 @@ struct PublicKeyResponse {
     public_key_pem: String,
 }
 
-fn initialize<R: Runtime>(
-    app: &AppHandle<R>,
-    api: PluginApi<R, ()>,
+fn initialize(
+    app: &AppHandle<Wry>,
+    api: PluginApi<Wry, ()>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "android")]
     {
@@ -77,8 +77,8 @@ fn initialize<R: Runtime>(
 
 #[cfg(target_os = "android")]
 #[tauri::command]
-async fn create_identity<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+async fn create_identity(
+    state: State<'_, DeviceKeyPluginState>,
     algorithm: String,
     extractable: bool,
     storage: String,
@@ -117,8 +117,8 @@ async fn create_identity(
 
 #[cfg(target_os = "android")]
 #[tauri::command]
-async fn sign_challenge<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+async fn sign_challenge(
+    state: State<'_, DeviceKeyPluginState>,
     key_handle: String,
     challenge: String,
 ) -> Result<SignatureResponse, String> {
@@ -154,8 +154,8 @@ async fn sign_challenge(
 
 #[cfg(target_os = "android")]
 #[tauri::command]
-async fn get_public_key<R: Runtime>(
-    state: State<'_, DeviceKeyPluginState<R>>,
+async fn get_public_key(
+    state: State<'_, DeviceKeyPluginState>,
     key_handle: String,
 ) -> Result<PublicKeyResponse, String> {
     if key_handle.len() < 16 {
@@ -186,7 +186,7 @@ async fn get_public_key(
     Err("The Offline Company secure-key provider is not implemented for this platform.".into())
 }
 
-pub fn init<R: Runtime>() -> TauriPlugin<R> {
+pub fn init() -> TauriPlugin<Wry> {
     Builder::new("offline-company-device-keys")
         .invoke_handler(tauri::generate_handler![
             create_identity,
