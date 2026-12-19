@@ -96,7 +96,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  const offlineCompanyDeviceRepository=createPostgresOfflineCompanyDeviceRepository({pool});
- const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission)});
+ const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)}});
  const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
