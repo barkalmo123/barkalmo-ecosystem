@@ -4,11 +4,16 @@ import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
 const nativeDoc = await readFile(new URL("../docs/OFFLINE-COMPANY-NATIVE-CLIENT.md", import.meta.url), "utf8");
+const bridge = await readFile(new URL("../src/offline-company/native-security-bridge.js", import.meta.url), "utf8");
 const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
 
 test("native wrapper must not silently fall back to browser IndexedDB for device private keys", () => {
   assert.match(app, /window\.__TAURI_INTERNALS__\|\|window\.__TAURI__/);
-  assert.match(app, /Native Barkalmo security storage is not yet connected/);
+  assert.match(app, /createNativeDeviceIdentity/);
+  assert.match(bridge, /isTauri\(\)/);
+  assert.match(bridge, /offline_company_device_key_create/);
+  assert.match(bridge, /offline_company_device_key_sign/);
+  assert.match(bridge, /extractable: false/);
   assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
 });
 
@@ -21,6 +26,7 @@ test("native client design preserves central identity and server-side authorizat
 
 test("native distribution is blocked until signed artifacts and secure keystore gates pass", () => {
   assert.match(nativeDoc, /Native secure-keystore bridge and tests/);
+  assert.match(nativeDoc, /native command handlers are not yet registered/);
   assert.match(nativeDoc, /signed artifacts/);
   assert.match(nativeDoc, /native package downloads must remain unavailable/);
 });
