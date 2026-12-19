@@ -28,6 +28,7 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
  }
  return Object.freeze({
   async enroll({actor,publicKey,platform,architecture,deviceLabel,releaseId}={}){
+   await requirePermission(actor,"offline-company:device:enroll");
    if(!PLATFORMS.has(platform))fail("INVALID_PLATFORM","The requested platform is not supported.");
    if(!text(architecture)||architecture.length>40||!text(releaseId)||releaseId.length>100)fail("INVALID_ENROLLMENT","Device architecture and release are required.");
    const key=parsePublicKey(publicKey);
