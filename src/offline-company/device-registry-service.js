@@ -36,15 +36,15 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const row=await repository.issueActivationKey({activationKeyId:idFactory(),accountId:targetAccountId,releaseId,platform,keyHash:sha256(rawActivationKey),issuedBy:actor.accountId,issuedAt:issuedAt.toISOString(),expiresAt:expiresAt.toISOString()});
    return Object.freeze({activationKeyId:row.activationKeyId,activationKey:rawActivationKey,accountId:targetAccountId,releaseId,platform,issuedAt:row.issuedAt,expiresAt:row.expiresAt,displayOnce:true});
   },
-  async enroll({actor,activationKey,publicKey,platform,architecture,deviceLabel,releaseId}={}){
+  async enroll({actor,activationKey,publicKey,platform,architecture,deviceLabel}={}){
    await requirePermission(actor,"offline-company:device:enroll");
    if(!PLATFORMS.has(platform))fail("INVALID_PLATFORM","The requested platform is not supported.");
-   if(!text(architecture)||architecture.length>40||!text(releaseId)||releaseId.length>100||!text(activationKey)||activationKey.length>128)fail("INVALID_ENROLLMENT","Activation key, device architecture, and release are required.");
+   if(!text(architecture)||architecture.length>40||!text(activationKey)||activationKey.length>128)fail("INVALID_ENROLLMENT","Activation key and device architecture are required.");
    const key=parsePublicKey(publicKey);
    const deviceId=idFactory(),requestedAt=clock().toISOString();
-   const row=await repository.consumeActivationAndCreatePending({activationKeyHash:sha256(activationKey),device:{deviceId,accountId:actor.accountId,publicKey:key.pem,keyFingerprint:key.fingerprint,platform,architecture,deviceLabel:cleanLabel(deviceLabel)||"Barkalmo device",releaseId,requestedAt}});
+   const row=await repository.consumeActivationAndCreatePending({activationKeyHash:sha256(activationKey),device:{deviceId,accountId:actor.accountId,publicKey:key.pem,keyFingerprint:key.fingerprint,platform,architecture,deviceLabel:cleanLabel(deviceLabel)||"Barkalmo device",requestedAt}});
    if(!row)fail("ACTIVATION_KEY_INVALID","This activation key is invalid, expired, already used, revoked, or not issued for this account, release, or platform.",403);
-   return Object.freeze({deviceId:row.deviceId,state:"pending_approval",requestedAt:row.requestedAt,activationConsumed:true,superadminApprovalRequired:true});
+   return Object.freeze({deviceId:row.deviceId,releaseId:row.releaseId,state:"pending_approval",requestedAt:row.requestedAt,activationConsumed:true,superadminApprovalRequired:true});
   },
   async listMine({actor}={}){
    await requirePermission(actor,"offline-company:device:self:read");
