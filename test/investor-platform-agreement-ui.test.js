@@ -20,7 +20,7 @@ test("investor workspace exposes full-document agreement review and explicit sig
 });
 
 test("Super Admin workspace issues accepted-offer agreements and requires review confirmation",()=>{
- for(const value of ['id="admin-agreement-form"','id="admin-agreement-offer"','id="admin-agreement-text"','id="admin-agreement-disclosures"','confirm that the agreement wording and disclosures have been reviewed','/api/admin/investor/loan-agreements','/api/admin/investor/loan-offers'])
+ for(const value of ['id="admin-agreement-form"','id="admin-agreement-offer"','id="admin-agreement-text"','id="admin-agreement-disclosures"','confirm that the agreement wording and disclosures have been reviewed','/api/admin/investor/loan-agreements','/api/admin/investor/loan-offers','Record agreement expiry'])
   assert.ok(html.includes(value),"missing admin agreement UI contract: "+value);
 });
 
