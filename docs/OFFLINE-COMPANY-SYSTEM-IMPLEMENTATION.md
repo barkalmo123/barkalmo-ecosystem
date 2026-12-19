@@ -80,3 +80,59 @@ No browser connection to Supabase is permitted. The browser must call the authen
 - Connection to the experimental Barkalmo Database project.
 - Unreviewed background writes or automatic conflict resolution.
 - Claims of production readiness before verified deployment and acceptance testing.
+
+
+### Phase 5 — Superadmin-controlled distribution and device authorization
+
+The installable product must not be publicly downloadable as an unrestricted company client. Distribution, activation and device lifecycle are controlled from the existing Superadmin control centre.
+
+#### Superadmin release library
+
+- Add an Offline Company distribution area to the existing Superadmin dashboard.
+- Show only published, signed release artifacts with platform, architecture, version, release notes, SHA-256 checksum, signing identity and publication status.
+- Support platform-specific installers only after reproducible build and signing pipelines exist (Windows, macOS, Linux and Android where supported). The PWA remains the web option.
+- Downloads must be delivered through an authenticated, short-lived, Superadmin-authorized download endpoint. Do not expose private object-storage URLs, signing keys or build secrets.
+- Only Superadmins with the explicit distribution capability may publish, revoke or distribute installers. All actions are audited.
+- A device installation package must be tied to a release version and must verify its signature before installation or update. Never distribute an unsigned or unverified package as production-ready.
+
+#### Per-installation identity and encryption
+
+- On first run, generate a cryptographically random device key pair and installation identifier locally. Never derive a device key from the user's password.
+- Protect private key material using the operating system secure credential/key store (Windows DPAPI/Windows Credential Manager, macOS Keychain, Linux Secret Service where available, Android Keystore). If secure storage is unavailable, fail closed for protected offline data rather than silently storing a plaintext key.
+- Use authenticated encryption (AES-256-GCM or an equivalent reviewed platform primitive) for permitted local data; use a unique nonce per encryption operation and versioned key metadata.
+- Keep user authentication separate from device identity. The user signs in with the central Barkalmo account; do not create a second local password database or store reusable passwords.
+- Local username/password prompts, if required by a desktop platform, must unlock the device's protected key store only; they must never bypass central account authentication or Superadmin device approval.
+
+#### Device enrollment and approval lifecycle
+
+- First launch creates an enrollment request containing the public device key, installation ID, release ID, platform/architecture and a human-readable device label. Do not send private keys, passwords or sensitive local records.
+- The server binds the request to the authenticated central account and records device state as `pending_approval`. The client remains in a restricted enrollment screen until approval.
+- The Superadmin dashboard lists pending devices with account, requested platform, device label, release version, request time and audit history. Superadmin can approve, reject, suspend, revoke or require re-enrollment.
+- Approval issues a revocable, device-bound credential/certificate. The server stores only public key and credential metadata; the client stores its private key only in secure platform storage.
+- Every protected API request and every sync batch must validate central user status, current role/capability, device credential, device status, release policy and request signature. A previously approved device must not retain access after revocation.
+- Offline use is limited to the approved public-reference cache. Because revocation cannot be learned while disconnected, show the last successful authorization time and enforce a configurable offline authorization lease; once expired, lock protected offline content until online revalidation.
+- Sign-out, account switching, device removal, key compromise or revocation must clear account-scoped keys and caches according to the approved data-retention policy. Preserve queued work for explicit recovery/export where policy permits; never silently discard it.
+
+#### Installer and device administration acceptance criteria
+
+- A non-Superadmin cannot view the release library, obtain installer download URLs, publish releases or approve devices.
+- A newly installed client cannot enter operational mode before server-confirmed Superadmin approval.
+- Approval is bound to one installation key and cannot be copied to another device.
+- Reinstalling, resetting secure storage or changing the device key requires a new enrollment and approval.
+- Revoked/suspended devices cannot authenticate, download protected data or submit queued operations.
+- Tampered/unsigned packages and invalid device signatures are rejected.
+- Encryption keys and passwords never appear in logs, analytics, IndexedDB, localStorage, Cache Storage, installer metadata or API responses.
+- Release publishing, device approval, rejection, suspension, revocation and re-enrollment emit immutable audit events.
+- Windows/macOS/Linux/Android installers are not marked available until signed build artifacts and platform-specific secure-storage tests pass.
+
+#### Delivery order and current implementation status
+
+1. Inspect and reuse the existing Superadmin dashboard authorization and audit conventions.
+2. Define the server-side release registry and device registry against an explicitly approved persistent database; do not assume the ecosystem database is the HR database.
+3. Add authenticated enrollment, approval, device challenge/signature verification and revocation APIs.
+4. Add the Superadmin release and device-management screens.
+5. Add platform packaging, signing, checksum publication and authenticated download delivery.
+6. Integrate encrypted storage and device approval into each client.
+7. Add security/integration tests before enabling installer publication or device activation.
+
+The current PR foundation is still a PWA shell and local reference-cache/queue foundation. It does not yet implement installer distribution, per-device encryption, enrollment, approval or device revocation. Those controls must be completed before the system is presented as an installable operational client.
