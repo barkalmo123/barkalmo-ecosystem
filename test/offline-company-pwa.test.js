@@ -97,8 +97,8 @@ test("offline sync queue is durable, account-scoped and bounded", () => {
 test("offline sync queue accepts only minimal allowlisted task status updates", () => {
   assert.match(syncQueue, /const ALLOWED_TYPES=new Set\(\["task-status"\]\)/);
   assert.match(syncQueue, /const ALLOWED_STATUSES=new Set/);
-  assert.match(syncQueue, /keys.length!==3/);
-  assert.match(syncQueue, /taskId/);
+  assert.match(syncQueue, /keys.length!==4/);
+  assert.match(syncQueue, /workItemId/);
   assert.match(syncQueue, /expectedVersion/);
   assert.match(syncQueue, /todo.*in_progress.*blocked.*done.*cancelled/);
   assert.doesNotMatch(syncQueue, /access_token|refresh_token|salary|payroll|paymentDestination/i);
