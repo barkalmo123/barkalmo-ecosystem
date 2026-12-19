@@ -202,6 +202,21 @@ try {
     res.end();return;
    }catch{sendJson(res,404,{error:{code:"NOT_FOUND"}});return;}
   }
+   if(req.method==="GET"&&url.pathname==="/api/offline-company/session"){
+    if(requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}},requestOrigin,cors);return;}
+    try{
+     const match=/^Bearer (\S+)$/i.exec(String(req.headers.authorization||""));
+     if(!match){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
+     const identity=await adapters.authenticate(match[1],{audience:"barkalmo-api"});
+     if(!identity||typeof identity.subject!=="string"||!identity.subject){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
+     const access=await adapters.resolveAccess({accountId:identity.subject});
+     const roles=Array.isArray(access?.roles)?access.roles.map(role=>({key:role?.key})).filter(role=>typeof role.key==="string"):[];
+     const capabilities=Array.isArray(access?.capabilities)?access.capabilities.filter(value=>typeof value==="string"):[];
+     const allowed=roles.some(role=>role.key==="super-admin")||capabilities.includes("offline-company:access");
+     if(!allowed){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
+     sendJson(res,200,{data:{access:"granted"}},requestOrigin,cors);return;
+    }catch{sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
+   }
    if(req.method==="POST"&&url.pathname==="/api/careers/sso/exchange"){
     if(requestOrigin&&!cors.isAllowed(requestOrigin)){sendJson(res,403,{error:{code:"ORIGIN_NOT_ALLOWED"}},requestOrigin,cors);return;}
     try{

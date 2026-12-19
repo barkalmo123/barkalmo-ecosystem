@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081a35">
+  <meta name="description" content="Barkalmo Offline Company System — secure company reference workspace.">
+  <meta name="barkalmo-api-base" content="https://barkalmo-ecosystem-api.onrender.com">
+  <title>Offline Company System · Barkalmo</title>
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Barkalmo Offline Company"><span class="brand-mark">B</span><span>BARKALMO <small>COMPANY SYSTEM</small></span></a>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label">Checking connection…</span></div>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">INTERNAL OPERATIONS · OFFLINE-FIRST</p>
+      <h1>Company operations, <span>connected.</span></h1>
+      <p class="intro">A secure workspace for approved company information, designed to remain useful when connectivity is interrupted.</p>
+      <div class="status-row">
+        <span id="mode-chip" class="chip">Starting</span>
+        <span id="auth-status" class="muted">Checking Barkalmo account…</span>
+        <a id="account-action" class="account-action" href="https://barkalmo.co.ke/login.html?returnTo=%2Fdigital%2Foffline-company%2F" hidden>Open web sign-in</a>
+      <form id="central-signin-form" class="central-signin-form" hidden>
+        <label for="central-signin-email">Barkalmo account email</label>
+        <input id="central-signin-email" type="email" autocomplete="username" required>
+        <label for="central-signin-password">Password</label>
+        <input id="central-signin-password" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in securely</button>
+        <p id="central-signin-feedback" role="status" aria-live="polite"></p>
+      </form>
+        <button id="signout-button" class="account-action secondary" type="button" hidden>Sign out</button>
+      </div>
+    </section>
+    <section id="activation-gate" class="activation-gate" aria-labelledby="activation-title">
+      <div class="gate-heading"><span class="gate-kicker">DEVICE SECURITY GATE</span><h2 id="activation-title">Activate this installation</h2><p id="gate-description">This device must be registered and approved by a Barkalmo Superadmin before company content can open.</p></div>
+      <div class="gate-state"><span id="gate-state-label">LOCKED · NOT ACTIVATED</span><span id="gate-state-detail">Internet connection required for first activation.</span></div>
+      <form id="activation-form" class="activation-form">
+        <label for="activation-key">One-time activation key</label>
+        <input id="activation-key" name="activationKey" autocomplete="one-time-code" maxlength="128" required placeholder="BKOC-…">
+        <label for="device-label">Device name</label>
+        <input id="device-label" name="deviceLabel" maxlength="80" value="My Barkalmo device" required>
+        <button id="activate-button" type="submit">Register this device</button>
+      </form>
+      <div id="approval-panel" class="approval-panel" hidden>
+        <p id="approval-message">Waiting for Superadmin approval.</p>
+        <button id="refresh-approval" type="button" class="account-action">Check approval status</button>
+        <label for="device-credential">One-time device credential supplied after approval</label>
+        <input id="device-credential" type="password" autocomplete="off" maxlength="512" placeholder="Paste the device credential">
+        <button id="complete-activation" type="button">Verify device and request offline authorization</button>
+      </div>
+      <p id="activation-feedback" class="activation-feedback" role="status" aria-live="polite">Protected workspace and saved references remain hidden until device authorization is verified.</p>
+    </section>
+    <section class="grid" aria-label="System status">
+      <article class="panel"><div class="panel-icon">⌁</div><h2>Offline workspace</h2><p>The installed application shell opens without a network connection. Only approved, non-sensitive reference content may be cached.</p><div class="panel-foot"><strong id="cache-status">Shell cache: checking</strong><span>Read-only</span></div></article>
+      <article class="panel"><div class="panel-icon">◈</div><h2>Ecosystem connection</h2><p>Central Barkalmo identity, role permissions and approved APIs remain authoritative. No separate company login is created.</p><div class="panel-foot"><strong id="ecosystem-status">Connection pending</strong><span>Central account</span></div></article>
+      <article class="panel"><div class="panel-icon">▤</div><h2>Company data boundary</h2><p>Employee and organizational records remain authoritative in the dedicated Barkalmo HR service. Sensitive HR data is not stored offline.</p><div class="panel-foot"><strong>HR source of truth</strong><span>Protected</span></div></article>
+    </section>
+    <section class="notice" role="status"><div><strong>Protected company workspace</strong><p>After device approval, this app can show assigned HR work and approved company references. Offline task changes remain queued until an authorized online sync.</p></div><button id="install-button" type="button" hidden>Install app</button></section>
+    <section id="employee-workspace" class="reference-library" hidden aria-labelledby="employee-workspace-title">
+      <h2 id="employee-workspace-title">Employee work inbox</h2>
+      <p id="task-sync-status" role="status" aria-live="polite">Employee work items remain locked until this device has a valid signed authorization lease.</p>
+      <div class="status-row">
+        <button id="refresh-employee-tasks" type="button" class="account-action">Refresh assigned work</button>
+        <button id="sync-task-updates" type="button" class="account-action" disabled>Sync queued updates</button>
+      </div>
+      <div id="employee-task-list" aria-live="polite"></div>
+      <h3>Updates requiring review</h3>
+      <div id="task-conflict-list" aria-live="polite"></div>
+      <small>Offline updates are queued locally with a reason and expected version. HR rechecks permissions and versions when an authorized user synchronizes.</small>
+    </section>
+    <section id="reference-library" class="reference-library" hidden><h2>Offline reference library</h2><p id="reference-cache-count">Sign in online to view approved saved reference content.</p><div id="reference-list" aria-live="polite"></div><small>Only published, non-sensitive company references can be saved. Content expires automatically.</small></section>
+    <section class="privacy"><h2>Offline safety rules</h2><ul><li>Offline access is limited to approved public references and account-scoped queued task updates.</li><li>No payroll, payslips, private employee records, attendance, leave, finance or payment data is cached.</li><li>Queued task updates are visible for review and are never treated as authoritative until HR accepts them.</li><li>Reconnection alone does not submit queued changes; the employee must choose Sync queued updates.</li></ul></section>
+  </main>
+  <footer><span>Barkalmo Digital Ecosystem</span><span>Offline Company System · Native foundation</span></footer>
+</body>
+</html>

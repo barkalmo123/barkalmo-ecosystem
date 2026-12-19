@@ -100,7 +100,7 @@ export async function packageFirstPartyModules({
       await cp(sourcePath, destination, { recursive: true, force: true });
     } else {
       const sourceDirectory = dirname(sourcePath);
-      if (relativeEntry.includes("/") && sourceDirectory !== distRoot && existsSync(sourceDirectory)) {
+      if (relativeEntry.includes("/") && sourceDirectory !== distRoot && existsSync(sourceDirectory) && resolve(sourceDirectory) !== resolve(destination)) {
         await cp(sourceDirectory, destination, { recursive: true, force: true });
       } else {
         await copyFile(sourcePath, join(destination, "index.html"));

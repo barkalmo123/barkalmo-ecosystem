@@ -6,6 +6,7 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/careers": "/careers/index.html",
   "/digital/ordering": "/ordering/index.html",
   "/digital/investor-platform": "/digital/investor-platform/index.html",
+  "/digital/offline-company": "/digital/offline-company/index.html",
   "/digital/lms-school": "/lms-school/index.html",
   "/digital/community": "/community/index.html",
   "/digital/ai": "/ai-assistant/",

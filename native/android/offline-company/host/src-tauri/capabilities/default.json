@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "offline-company-main",
+  "description": "Minimal main-window capability for the Offline Company application.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "offline-company-device-keys:default"
+  ]
+}

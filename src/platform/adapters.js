@@ -1,4 +1,4 @@
-import {randomUUID} from "node:crypto";
+import {randomUUID,createPrivateKey,createPublicKey} from "node:crypto";
 import {createSupabaseAuthVerifier} from "./supabase-auth.js";
 import {createCommunityRuntimeServices} from "../community/community-runtime-services.js";
 import {createCommunityCentralDispatcher} from "../community/community-central-dispatch.js";
@@ -86,12 +86,58 @@ import {createCinemaStorageRuntime} from "../cinema-studio/cinema-storage-runtim
 import {createCinemaGenerationWorker} from "../cinema-studio/cinema-generation-worker.js";
 import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-moderator.js";
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
+import {createOfflineCompanyDeviceService} from "../offline-company/device-registry-service.js";
+import {createOfflineCompanyLeaseService} from "../offline-company/offline-authorization-lease.js";
+import {createOfflineCompanyLeaseKeySet} from "../offline-company/lease-key-set.js";
+import {createPostgresOfflineCompanyLeasePolicyRepository} from "../offline-company/postgres-lease-policy-repository.js";
+import {createOfflineCompanyLeasePolicyService} from "../offline-company/lease-policy-service.js";
+import {createPostgresOfflineCompanyDeviceRepository} from "../offline-company/postgres-device-registry-repository.js";
+import {createOfflineCompanyDeviceDispatch} from "../offline-company/device-registry-http.js";
+import {createOfflineCompanyReleaseService} from "../offline-company/release-service.js";
+import {createPostgresOfflineCompanyReleaseRepository} from "../offline-company/postgres-release-repository.js";
+import {createOfflineCompanyReleaseStorage} from "../offline-company/release-storage.js";
+import {createOfflineCompanyReferenceService} from "../offline-company/reference-service.js";
+import {createPostgresOfflineCompanyReferenceRepository} from "../offline-company/postgres-reference-repository.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
  const companyPayoutProviders=await createCompanyPayoutProviderRegistry({env,fetchImpl});
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
+ const offlineCompanyDeviceRepository=createPostgresOfflineCompanyDeviceRepository({pool});
+ const offlineCompanyReferenceRepository=createPostgresOfflineCompanyReferenceRepository({pool});
+ const offlineCompanyReleaseRepository=createPostgresOfflineCompanyReleaseRepository({pool});
+ const offlineCompanyReleaseStorage=await createOfflineCompanyReleaseStorage({env});
+ const offlineCompanyLeasePolicyRepository=createPostgresOfflineCompanyLeasePolicyRepository({pool});
+ const authorizeOfflineCompany=async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)};
+ const offlineCompanyLeasePolicyService=createOfflineCompanyLeasePolicyService({repository:offlineCompanyLeasePolicyRepository,authorize:authorizeOfflineCompany});
+ let offlineCompanyLeaseService=null;
+ let offlineCompanyLeaseKeySet=null;
+ const leasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY;
+ const leaseKeyId=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID;
+ if(leasePrivatePem||leaseKeyId){
+  if(typeof leasePrivatePem!=="string"||!leasePrivatePem.trim()||typeof leaseKeyId!=="string"||!leaseKeyId.trim())throw new Error("Offline Company lease signing requires both BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID.");
+  const leasePrivateKey=createPrivateKey(leasePrivatePem.replace(/\\n/g,"\n"));
+  const leasePublicKey=createPublicKey(leasePrivateKey);
+  let previousLeaseKeys=[];
+  try{previousLeaseKeys=JSON.parse(env.BARKALMO_OFFLINE_COMPANY_LEASE_PREVIOUS_PUBLIC_KEYS_JSON||"[]");}catch{throw new Error("BARKALMO_OFFLINE_COMPANY_LEASE_PREVIOUS_PUBLIC_KEYS_JSON must contain a valid JSON array of public verification keys.");}
+  offlineCompanyLeaseKeySet=createOfflineCompanyLeaseKeySet({activeKeyId:leaseKeyId,activePublicKey:leasePublicKey,previousKeys:previousLeaseKeys});
+  offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
+ }
+ const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
+ let offlineCompanyReleaseService=null;
+ let offlineCompanyReleaseKeySet=null;
+ const releasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY;
+ const releaseKeyId=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID;
+ if(releasePrivatePem||releaseKeyId){
+  if(typeof releasePrivatePem!=="string"||!releasePrivatePem.trim()||typeof releaseKeyId!=="string"||!releaseKeyId.trim())throw new Error("Offline Company release signing requires both BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID.");
+  const releasePrivateKey=createPrivateKey(releasePrivatePem.replace(/\\n/g,"\n"));
+  const releasePublicKey=createPublicKey(releasePrivateKey);
+  offlineCompanyReleaseKeySet=Object.freeze({keys:[{keyId:releaseKeyId,algorithm:"Ed25519",publicKeyPem:releasePublicKey.export({type:"spki",format:"pem"}).toString()}]});
+  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:releasePrivateKey,keyId:releaseKeyId});
+ }
+ const offlineCompanyReferenceService=createOfflineCompanyReferenceService({repository:offlineCompanyReferenceRepository,authorize:authorizeOfflineCompany});
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService,releaseKeySet:offlineCompanyReleaseKeySet,referenceService:offlineCompanyReferenceService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
@@ -284,5 +330,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,offlineCompanyDevices,adminRolePermissions,adminDashboard,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
 }

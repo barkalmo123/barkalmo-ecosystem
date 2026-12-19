@@ -59,6 +59,7 @@ export default defineConfig({
         "accept-invitation.html",
         "account-security.html",
         "admin-dashboard.html",
+        "offline-company-admin.html",
         "admin-company-partners.html",
         "about-us/index.html",
         "admin-ai.html",
@@ -122,6 +123,7 @@ export default defineConfig({
         "studio.html",
         "cinema-studio/index.html",
         "digital/investor-platform/index.html",
+        "digital/offline-company/index.html",
         "services/cinema-studio/index.html",
         "services/hybrid-cyber/index.html",
         "src/auth/supabase-browser.js"

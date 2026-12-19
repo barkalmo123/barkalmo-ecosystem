@@ -1,0 +1,24 @@
+{
+  "name": "barkalmo-offline-company-native-host",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "vite --config vite.config.js",
+    "build": "vite build --config vite.config.js",
+    "android:init": "tauri android init",
+    "android:build": "tauri android build",
+    "android:dev": "tauri android dev",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "~2.11.0",
+    "@supabase/supabase-js": "2.119.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.0",
+    "vite": "^6.4.1"
+  }
+}
