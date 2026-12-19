@@ -15,7 +15,7 @@ function fixture(){
   async listAdmin(){return [...rows.values()];},
   async listPublished(){return [...rows.values()].filter(row=>row.publicationState==="published"&&row.offlinePolicy==="public-reference").map(row=>({id:row.referenceId,category:row.category,title:row.title,summary:row.summary,content:row.content,sourceVersion:String(row.sourceVersion),publishedAt:"2026-12-20T00:00:00.000Z",published:true,offlinePolicy:"public-reference"}));}
  };
- const service=createOfflineCompanyReferenceService({repository,authorize:async({actor,permission})=>actor.permissions?.includes(permission)===true,idFactory:()=>"ref-1",clock:()=>new Date("2026-12-20T00:00:00.000Z")});
+ const service=createOfflineCompanyReferenceService({repository,authorize:async({actor,permission})=>actor.accountId==="admin-1"?["offline-company:references:manage","offline-company:access"].includes(permission):actor.accountId==="employee-1"&&permission==="offline-company:access",idFactory:()=>"ref-1",clock:()=>new Date("2026-12-20T00:00:00.000Z")});
  return {service,repository,rows,events};
 }
 const admin={accountId:"admin-1",permissions:["offline-company:references:manage","offline-company:access"]};
