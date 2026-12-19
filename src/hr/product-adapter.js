@@ -61,18 +61,18 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
    to_regclass('hr_private.onboarding_documents') is not null as documents_schema,
    to_regclass('hr_private.onboarding_equipment') is not null as equipment_schema,
    to_regclass('hr_private.employee_exit_cases') is not null as exit_schema,
-   to_regclass('hr_private.domain_records') is not null as domain_records_schema,
+   to_regclass('hr_private.domain_records') is not null as domain_records_schema,\n   to_regclass('hr_private.team_work_update_operations') is not null as team_work_idempotency_schema,
    pg_has_role(current_user,'barkalmo_hr_app','member') as hr_role_membership,
    has_schema_privilege(current_user,'hr_private','USAGE') as schema_usage,
    has_table_privilege(current_user,'hr_private.employees','SELECT,INSERT,UPDATE,DELETE') as employee_access,
    has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT,INSERT,UPDATE,DELETE') as onboarding_access,
    has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT,INSERT,UPDATE,DELETE') as exit_access,
-   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,
+   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,\n   has_table_privilege(current_user,'hr_private.team_work_update_operations','SELECT,INSERT') as team_work_idempotency_access,
    (select bool_and(relrowsecurity) from pg_class where oid in (
     'hr_private.departments'::regclass,'hr_private.employees'::regclass,
     'hr_private.audit_events'::regclass,'hr_private.onboarding_cases'::regclass,
     'hr_private.onboarding_documents'::regclass,'hr_private.onboarding_equipment'::regclass,
-    'hr_private.employee_exit_cases'::regclass,'hr_private.domain_records'::regclass
+    'hr_private.employee_exit_cases'::regclass,'hr_private.domain_records'::regclass,\n    'hr_private.team_work_update_operations'::regclass
    )) as rls_enabled`);
   const health=probe.rows?.[0];
   if(!health||Object.values(health).some(value=>value!==true))throw Object.assign(new Error("Shared HR schema, RLS or least-privilege grants are incomplete."),{code:"HR_SCHEMA_NOT_READY"});
