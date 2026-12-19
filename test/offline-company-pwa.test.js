@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const serviceWorker = await readFile(new URL("../public/digital/offline-company/sw.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
+const cache = await readFile(new URL("../public/digital/offline-company/reference-cache.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../digital/offline-company/index.html", import.meta.url), "utf8");
 
 test("offline company service worker has an explicit shell allowlist", () => {
@@ -36,4 +37,24 @@ test("offline company UI fails closed when account verification is unavailable",
   assert.match(app, /Access not granted/);
   assert.match(app, /credentials:"omit"/);
   assert.match(app, /cache:"no-store"/);
+});
+
+test("offline reference cache is account-scoped, bounded and time-limited", () => {
+  assert.match(cache, /const DB_VERSION=1/);
+  assert.match(cache, /createIndex\("accountId"/);
+  assert.match(cache, /const MAX_ITEMS=100/);
+  assert.match(cache, /const MAX_BYTES=1024\*1024/);
+  assert.match(cache, /const MAX_AGE_MS=24\*60\*60\*1000/);
+  assert.match(cache, /export async function purgeCachedReferences/);
+});
+test("offline reference cache accepts only published non-sensitive allowlisted categories", () => {
+  assert.match(cache, /offlinePolicy!=="public-reference"/);
+  assert.match(cache, /item\.published!==true/);
+  assert.match(cache, /policy-summary/);
+  assert.match(cache, /department-guide/);
+  assert.match(cache, /operations-notice/);
+});
+test("offline reference cache never stores authentication credentials", () => {
+  assert.doesNotMatch(cache, /access_token|refresh_token|service_role|SUPABASE_URL|localStorage/i);
+  assert.match(app, /purgeCachedReferences/);
 });
