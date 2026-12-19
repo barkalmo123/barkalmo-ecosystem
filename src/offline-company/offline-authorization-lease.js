@@ -4,7 +4,7 @@ const text=value=>typeof value==="string"&&value.trim().length>0;
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
 const b64=value=>Buffer.from(value).toString("base64url");
 const decode=value=>Buffer.from(value,"base64url");
-const allowedCapabilities=new Set(["offline-company:read","offline-company:task:work","offline-company:reference:read"]);
+const allowedCapabilities=new Set(["offline-company:access","offline-company:read","offline-company:task:work","offline-company:reference:read"]);
 
 function canonicalJson(value){return JSON.stringify(value,Object.keys(value).sort());}
 function normalizeClaims(claims){
