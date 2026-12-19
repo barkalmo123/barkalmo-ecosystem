@@ -34,3 +34,15 @@ test("native distribution is blocked until signed artifacts and secure keystore 
 test("repository already declares the Tauri API but does not imply packaged binaries exist", () => {
   assert.ok(packageJson.dependencies?.["@tauri-apps/api"]);
 });
+
+test("native key creation fails closed when no Tauri OS-keystore runtime is present", async () => {
+  const bridgeModule = await import("../src/offline-company/native-security-bridge.js");
+  await assert.rejects(() => bridgeModule.createNativeDeviceIdentity(), /available only inside a signed Barkalmo native application/);
+  await assert.rejects(() => bridgeModule.signNativeDeviceChallenge("0123456789abcdef", "0123456789abcdef"), /available only inside a signed Barkalmo native application/);
+});
+
+test("native private key material is not copied into the browser identity record", () => {
+  assert.match(app, /nativeKeyHandle:keys\.nativeKeyHandle\|\|null/);
+  assert.match(app, /privateKey:keys\.privateKey\|\|null/);
+  assert.match(app, /deviceRecord\.nativeKeyHandle\?await signNativeDeviceChallenge/);
+});
