@@ -1,6 +1,6 @@
 # Central Barkalmo product SSO broker
 
-The central authorization-code broker is deployed. Community Hub and LMS School now use PKCE callbacks under the unified `/digital/` directory; the remaining acceptance item is a live browser sign-in/linking test for both products.
+The central authorization-code broker is deployed. Community Hub, LMS School, Code Studio, Careers and Barkalmo Connect are registered first-party clients. Connect uses its own callback and product session while retaining the shared Barkalmo Account Centre for login.
 
 ## Flow
 
@@ -11,6 +11,11 @@ The central authorization-code broker is deployed. Community Hub and LMS School 
 5. The product maps that ID to its own account through an explicit verified account-link or onboarding flow, then creates its own secure product session. Product roles and permissions remain authoritative in that product.
 
 ## Configuration
+
+Barkalmo Connect callback:
+- `https://barkalmo-connect.onrender.com/api/auth/barkalmo/callback`
+
+The Connect client uses `BARKALMO_SSO_REDIRECTS__CONNECT` and `BARKALMO_SSO_CLIENT_SECRET__CONNECT` on the central API service. The callback is allowlisted exactly; no wildcard is used.
 
 Unified directory callback URIs:
 - Community Hub: `https://barkalmo-ecosystem-api.onrender.com/digital/community/auth/barkalmo/callback` and `https://barkalmo.co.ke/digital/community/auth/barkalmo/callback`.
@@ -27,7 +32,7 @@ Set these secrets/values on the central Ecosystem API service (never in browser 
 
 The Community Hub service also needs `BARKALMO_SSO_API_URL` (defaults to the current Ecosystem API Render URL), `BARKALMO_SSO_CLIENT_SECRET` (same secret as the central `COMMUNITY_HUB` value), and `BARKALMO_SSO_REDIRECT_URI` (comma-separated exact callback URIs registered above, if the product is served from more than one approved host). The LMS School service needs the corresponding variables with the `LMS_SCHOOL` secret and its exact callback URI. Set the account-centre URL in each product page’s `barkalmo-account-centre` meta tag to the deployed central Account Centre URL if it is not `https://barkalmo-ecosystem-preview.onrender.com/account.html`.
 
-Apply migration `20261201120000_product_sso_authorization_codes.sql` to the central PostgreSQL database before enabling the endpoints. The authorization code table stores only SHA-256 hashes, expires after 90 seconds, and is consumed with one atomic DELETE. The raw code is never persisted.
+Apply migration `20261201120000_product_sso_authorization_codes.sql` to the central PostgreSQL database before enabling the endpoints. The authorization code table stores only SHA-256 hashes, expires after 90 seconds, and is consumed with one atomic DELETE. The raw code is never persisted. Migration `20261219150203_register_barkalmo_connect_product_sso.sql` registers Connect (and aligns the existing Careers source registration) without changing account records or Supabase Auth configuration.
 
 ## API
 
