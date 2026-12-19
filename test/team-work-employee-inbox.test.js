@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createTeamWorkOperations} from "../src/hr/team-work-operations.js";
 import {createTeamWorkDispatch} from "../src/hr/team-work-http.js";
+import {employeeOperationsRoutes} from "../src/gateway/employee-operations-routes.js";
 
 test("employee inbox resolves the signed-in employee and returns only assigned work",async()=>{
  const calls=[];
@@ -16,7 +17,10 @@ test("employee inbox resolves the signed-in employee and returns only assigned w
 
 test("employee inbox HTTP endpoint returns authenticated assigned work only",async()=>{
  const dispatch=createTeamWorkDispatch({operations:{myWork:async({actor,status,limit})=>{assert.equal(actor.accountId,"acct-1");assert.equal(status,"in_progress");assert.equal(limit,10);return [{id:"w1",title:"Prepare report",status:"in_progress"}];}}});
- const response=await dispatch({id:"hr-team-work-item",productId:"hr"},{identity:{subject:"acct-1"},pathname:"/v1/hr/team/my-work-items",method:"GET",search:"?status=in_progress&limit=10",requestId:"r1"});
+ const inboxRoute=employeeOperationsRoutes.find(route=>route.id==="hr-team-my-work-items");
+ assert.deepEqual(inboxRoute?.methods,["GET"]);
+ assert.equal(inboxRoute?.pathPrefix,"/v1/hr/team/my-work-items");
+ const response=await dispatch({id:"hr-team-my-work-items",productId:"hr"},{identity:{subject:"acct-1"},pathname:"/v1/hr/team/my-work-items",method:"GET",search:"?status=in_progress&limit=10",requestId:"r1"});
  assert.equal(response.status,200);
  assert.deepEqual((await response.json()).data.workItems.map(x=>x.id),["w1"]);
 });
