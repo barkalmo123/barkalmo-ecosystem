@@ -7,7 +7,7 @@ function fixture({allowed=true,leaseService=null}={}){
  const devices=new Map(),challenges=new Map(),activationKeys=new Map();
  const repository={
   async issueActivationKey(row){activationKeys.set(row.keyHash,{...row,state:"issued"});return {activationKeyId:row.activationKeyId,issuedAt:row.issuedAt,expiresAt:row.expiresAt};},
-  async consumeActivationAndCreatePending({activationKeyHash,device}){const key=activationKeys.get(activationKeyHash);if(!key||key.state!=="issued"||key.accountId!==device.accountId||key.releaseId!==device.releaseId||(key.platform&&key.platform!==device.platform)||new Date(key.expiresAt)<=new Date(device.requestedAt))return null;key.state="consumed";key.consumedBy=device.deviceId;devices.set(device.deviceId,{...device,state:"pending_approval"});return {deviceId:device.deviceId,requestedAt:device.requestedAt};},
+  async consumeActivationAndCreatePending({activationKeyHash,device}){const key=activationKeys.get(activationKeyHash);if(!key||key.state!=="issued"||key.accountId!==device.accountId||(key.platform&&key.platform!==device.platform)||new Date(key.expiresAt)<=new Date(device.requestedAt))return null;key.state="consumed";key.consumedBy=device.deviceId;device.releaseId=key.releaseId;devices.set(device.deviceId,{...device,state:"pending_approval"});return {deviceId:device.deviceId,requestedAt:device.requestedAt,releaseId:key.releaseId};},
   async createPending(row){devices.set(row.deviceId,{...row,state:"pending_approval"});return {deviceId:row.deviceId,requestedAt:row.requestedAt};},
   async listForAccount({accountId}){return [...devices.values()].filter(x=>x.accountId===accountId);},
   async listPending(){return [...devices.values()].filter(x=>x.state==="pending_approval");},
@@ -30,7 +30,7 @@ const pem=publicKey.export({type:"spki",format:"pem"}).toString();
 test("enrollment creates a pending device bound to verified account and never activates it",async()=>{
  const {service,devices}=fixture();
  const result=await enroll(service,{actor,publicKey:pem,platform:"windows",architecture:"x64",deviceLabel:"Office PC",releaseId:"release-1"});
- assert.equal(result.state,"pending_approval");
+ assert.equal(result.state,"pending_approval");\n assert.equal(result.releaseId,"release-1");
  assert.equal(result.activationConsumed,true);
  assert.equal(result.superadminApprovalRequired,true);
  assert.equal(devices.get(result.deviceId).accountId,actor.accountId);
