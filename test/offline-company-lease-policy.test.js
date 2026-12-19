@@ -6,7 +6,7 @@ test("only a Superadmin lease-policy manager can read or update policy",async()=
  let current={maxLifetimeSeconds:86400,policyVersion:"policy-1",version:1};
  const writes=[];
  const repository={async getCurrent(){return current;},async update(input){writes.push(input);current={maxLifetimeSeconds:input.maxLifetimeSeconds,policyVersion:"policy-2",version:2};return current;}};
- const service=createOfflineCompanyLeasePolicyService({repository,authorize:async({permission})=>permission==="offline-company:lease-policy:manage",clock:()=>new Date("2026-12-20T12:00:00.000Z")});
+ const service=createOfflineCompanyLeasePolicyService({repository,authorize:async({permission})=>permission==="offline-company:devices:manage",clock:()=>new Date("2026-12-20T12:00:00.000Z")});
  assert.equal((await service.get({actor:{accountId:"admin-1"}})).maxLifetimeSeconds,86400);
  const updated=await service.update({actor:{accountId:"admin-1"},maxLifetimeSeconds:3600,expectedVersion:1});
  assert.equal(updated.maxLifetimeSeconds,3600);
