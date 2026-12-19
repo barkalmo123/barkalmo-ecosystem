@@ -158,6 +158,7 @@ test("offline installer releases require Superadmin authorization and verified p
     async getById(id){return records.get(id)||null;},
     async finalize({releaseId,manifest,signature,keyId,finalizedBy,finalizedAt}){const row=records.get(releaseId);Object.assign(row,{state:"verified",manifest,signature,signingKeyId:keyId,finalizedBy,finalizedAt});return row;},
     async publish({releaseId,publishedBy,publishedAt}){const row=records.get(releaseId);Object.assign(row,{state:"published",publishedBy,publishedAt});return row;},
+    async withdraw({releaseId,withdrawnBy,withdrawnAt}){const row=records.get(releaseId);Object.assign(row,{state:"withdrawn",withdrawnBy,withdrawnAt});return row;},
     async listAll(){return [...records.values()];}
   };
   let uploaded=null;
