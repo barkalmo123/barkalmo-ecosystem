@@ -2,10 +2,12 @@ package co.ke.barkalmo.offlinecompany.security
 
 import android.os.Build
 import android.security.keystore.KeyProperties
-import android.security.keystore.KeyGenParameterSpec
 import java.security.GeneralSecurityException
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.KeyFactory
+import java.security.PrivateKey
+import android.security.keystore.KeyInfo
 import java.security.KeyStore
 import java.security.Signature
 import java.security.spec.NamedParameterSpec
@@ -62,9 +64,12 @@ class AndroidKeystoreEd25519Provider(
             val pair: KeyPair = generator.generateKeyPair()
 
             // Confirm the Android Keystore can retrieve the public/private pair by alias.
-            val stored = keyStore().getKey(alias, null)
-            check(stored != null && stored.algorithm.equals(ALGORITHM, ignoreCase = true)) {
-                "Android Keystore did not retain the generated Ed25519 private key."
+            val stored = keyStore().getKey(alias, null) as? PrivateKey
+                ?: throw GeneralSecurityException("Android Keystore did not retain the generated private key.")
+            val keyInfo = KeyFactory.getInstance(ALGORITHM, ANDROID_KEYSTORE)
+                .getKeySpec(stored, KeyInfo::class.java)
+            check(keyInfo.isInsideSecureHardware) {
+                "The generated device key is not protected by secure hardware."
             }
             return DeviceIdentity(alias, toPem(pair.public.encoded))
         } catch (error: Exception) {
