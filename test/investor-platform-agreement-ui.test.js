@@ -5,7 +5,7 @@ import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../digital/investor-platform/index.html",import.meta.url),"utf8");
 
 test("investor workspace can review, accept or decline formal loan offers",()=>{
- for(const value of ['id="investor-loan-offers"','/api/investor/loan-offers','Accept offer','Decline offer','agreement process'])
+ for(const value of ['id="investor-loan-offers"','/api/investor/loan-offers','Accept offer','Decline offer','Formal loan agreements'])
   assert.ok(html.includes(value),"missing formal offer UI contract: "+value);
 });
 
@@ -31,6 +31,6 @@ test("Super Admin cannot issue a generated agreement while legal-review placehol
 
 test("agreement UI keeps signing separate from loan creation and disbursement",()=>{
  assert.match(html,/does not create a loan or trigger disbursement/);
- assert.match(html,/does not itself create or disburse a loan/);
+ assert.match(html,/Signing records your acceptance only; it does not create a loan or trigger disbursement/);
  assert.match(html,/different authorized Super Admin/);
 });
