@@ -174,7 +174,7 @@ test("offline installer releases require Superadmin authorization and verified p
   await assert.rejects(()=>service.publish({actor:{accountId:"admin"},releaseId:draft.releaseId}),{code:"RELEASE_NOT_VERIFIED"});
   const verified=await service.finalize({actor:{accountId:"admin"},releaseId:draft.releaseId});
   assert.equal(verified.state,"verified");
-  const bytes=Buffer.from(JSON.stringify(verified.manifest));
+  const bytes=Buffer.from("{"+Object.keys(verified.manifest).sort().map(key=>JSON.stringify(key)+":"+JSON.stringify(verified.manifest[key])).join(",")+"}");
   assert.equal(verify(null,bytes,publicKey,Buffer.from(verified.signature,"base64url")),true);
   const published=await service.publish({actor:{accountId:"admin"},releaseId:draft.releaseId});
   assert.equal(published.state,"published");
