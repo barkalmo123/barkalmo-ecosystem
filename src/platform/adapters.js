@@ -120,13 +120,17 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  }
  const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
  let offlineCompanyReleaseService=null;
+ let offlineCompanyReleaseKeySet=null;
  const releasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY;
  const releaseKeyId=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID;
  if(releasePrivatePem||releaseKeyId){
   if(typeof releasePrivatePem!=="string"||!releasePrivatePem.trim()||typeof releaseKeyId!=="string"||!releaseKeyId.trim())throw new Error("Offline Company release signing requires both BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID.");
-  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:createPrivateKey(releasePrivatePem.replace(/\\n/g,"\n")),keyId:releaseKeyId});
+  const releasePrivateKey=createPrivateKey(releasePrivatePem.replace(/\\n/g,"\n"));
+  const releasePublicKey=createPublicKey(releasePrivateKey);
+  offlineCompanyReleaseKeySet=Object.freeze({keys:[{keyId:releaseKeyId,algorithm:"Ed25519",publicKeyPem:releasePublicKey.export({type:"spki",format:"pem"}).toString()}]});
+  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:releasePrivateKey,keyId:releaseKeyId});
  }
- const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService});
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService,releaseKeySet:offlineCompanyReleaseKeySet});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
