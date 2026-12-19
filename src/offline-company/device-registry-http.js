@@ -14,12 +14,12 @@ export function createOfflineCompanyDeviceDispatch({service}={}){
    }
    if(route.id==="offline-company-device-challenge"){
     const b=await readBody(request.body);
-    const result=await service.createChallenge({deviceId:text(b.deviceId),deviceCredential:text(b.deviceCredential)});
+    const result=await service.createChallenge({actor,deviceId:text(b.deviceId),deviceCredential:text(b.deviceCredential)});
     return reply(200,{data:result});
    }
    if(route.id==="offline-company-device-verify"){
     const b=await readBody(request.body);
-    const result=await service.verifyChallenge({challengeId:text(b.challengeId),deviceId:text(b.deviceId),challenge:text(b.challenge),signature:text(b.signature)});
+    const result=await service.verifyChallenge({actor,challengeId:text(b.challengeId),deviceId:text(b.deviceId),challenge:text(b.challenge),signature:text(b.signature)});
     return reply(200,{data:result});
    }
    if(route.id==="offline-company-device-self")return reply(200,{data:{devices:await service.listMine({actor})}});
