@@ -1,0 +1,74 @@
+name: Offline Company desktop build matrix
+
+on:
+  pull_request:
+    paths:
+      - "native/android/offline-company/**"
+      - "src/offline-company/**"
+      - "docs/OFFLINE-COMPANY-NATIVE-CLIENT.md"
+      - "test/offline-company-desktop-platforms.test.js"
+      - ".github/workflows/offline-company-desktop.yml"
+  push:
+    branches:
+      - feat/offline-company-system-foundation
+    paths:
+      - "native/android/offline-company/**"
+      - "src/offline-company/**"
+      - "docs/OFFLINE-COMPANY-NATIVE-CLIENT.md"
+      - "test/offline-company-desktop-platforms.test.js"
+      - ".github/workflows/offline-company-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-build:
+    name: Build desktop packages (\${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundle: Windows MSI and NSIS
+          - os: macos-latest
+            bundle: macOS app and DMG
+          - os: ubuntu-24.04
+            bundle: Linux DEB RPM and AppImage
+    runs-on: \${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: native/android/offline-company/host
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: native/android/offline-company/host/package-lock.json
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf libwebkit2gtk-4.1-dev libdbus-1-dev pkg-config
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build native desktop packages
+        run: npm run desktop:build
+
+      - name: Upload unsigned desktop build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-company-desktop-\${{ runner.os }}
+          path: native/android/offline-company/host/src-tauri/target/release/bundle/**
+          if-no-files-found: error
+          retention-days: 7
