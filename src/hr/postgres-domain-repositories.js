@@ -146,7 +146,7 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
    try{
     await client.query("begin");
     await client.query("select pg_advisory_xact_lock(hashtext($1))",["team-work-update:"+actorId+":"+operationId]);
-    const prior=await client.query("select request_hash,response_payload from hr_private.team_work_update_operations where actor_id=$1::uuid and operation_id=$2::uuid for update",[actorId,operationId]);
+    const prior=await client.query("select request_hash,response_payload from hr_private.team_work_update_operations where actor_id=$1::uuid and operation_id=$2::uuid",[actorId,operationId]);
     if(prior.rows?.[0]){const saved=replay(prior.rows[0]);await client.query("commit");return saved;}
     const current=await client.query("select * from hr_private.domain_records where domain_key='team_work_item' and record_id=$1::uuid for update",[workItemId]);
     if(!current.rows?.[0]){await client.query("commit");return null;}
