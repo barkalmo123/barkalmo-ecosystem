@@ -33,9 +33,7 @@
       "app",
       "deb",
       "rpm",
-      "appimage",
-      "apk",
-      "aab"
+      "appimage"
     ],
     "category": "Business",
     "shortDescription": "Secure Barkalmo company workspace",
