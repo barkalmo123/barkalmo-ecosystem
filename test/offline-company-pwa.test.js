@@ -66,3 +66,18 @@ test("revoked or signed-out accounts have their cached references purged", () =>
   assert.match(app, /response\.status===404\)\{if\(currentAccountId\)\{await purgeCachedReferences/);
   assert.match(app, /signOut\(\)/);
 });
+
+test("offline mode reads only the last verified account's public reference cache", () => {
+  assert.match(app, /sessionStorage\.getItem\(ACCOUNT_KEY\)/);
+  assert.match(app, /showCachedReferences\(cachedAccount\)/);
+  assert.match(app, /Offline read-only/);
+});
+test("offline sign-out purges account references and forgets the local account key", () => {
+  assert.match(app, /event==="SIGNED_OUT"\)\{clearAccountCache\(\)/);
+  assert.match(app, /sessionStorage\.removeItem\(ACCOUNT_KEY\)/);
+});
+test("reference cards are rendered with text nodes rather than HTML injection", () => {
+  assert.match(app, /heading\.textContent=item\.title/);
+  assert.match(app, /summary\.textContent=item\.summary/);
+  assert.doesNotMatch(app, /innerHTML/);
+});
