@@ -28,7 +28,8 @@ test("refuses leases for unapproved or differently bound devices",()=>{
 
 test("rejects altered signatures, unknown keys, expired leases and device substitution",()=>{
  const result=issue();
- const parts=result.lease.split(".");const signature=parts[2];const altered=parts[0]+"."+parts[1]+"."+(signature[0]==="A"?"B":"A")+signature.slice(1);\n assert.throws(()=>verifyOfflineCompanyLease({lease:altered,keys:{"lease-key-1":publicKey},clock:()=>now}),{code:"LEASE_SIGNATURE_INVALID"});
+ const parts=result.lease.split(".");const signature=parts[2];const altered=parts[0]+"."+parts[1]+"."+(signature[0]==="A"?"B":"A")+signature.slice(1);
+ assert.throws(()=>verifyOfflineCompanyLease({lease:altered,keys:{"lease-key-1":publicKey},clock:()=>now}),{code:"LEASE_SIGNATURE_INVALID"});
  assert.throws(()=>verifyOfflineCompanyLease({lease:result.lease,keys:{},clock:()=>now}),{code:"LEASE_KEY_UNKNOWN"});
  assert.throws(()=>verifyOfflineCompanyLease({lease:result.lease,keys:{"lease-key-1":publicKey},expectedDeviceId:"another-device",clock:()=>now}),{code:"LEASE_DEVICE_BINDING_MISMATCH"});
  assert.throws(()=>verifyOfflineCompanyLease({lease:result.lease,keys:{"lease-key-1":publicKey},clock:()=>new Date("2026-12-20T11:00:00.000Z")}),{code:"LEASE_EXPIRED_OR_NOT_YET_VALID"});
