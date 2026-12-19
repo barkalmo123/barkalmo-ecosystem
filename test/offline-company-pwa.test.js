@@ -58,3 +58,11 @@ test("offline reference cache never stores authentication credentials", () => {
   assert.doesNotMatch(cache, /access_token|refresh_token|service_role|SUPABASE_URL|localStorage/i);
   assert.match(app, /purgeCachedReferences/);
 });
+
+test("offline reference cache module is part of the shell allowlist", () => {
+  assert.match(serviceWorker, /reference-cache\.js/);
+});
+test("revoked or signed-out accounts have their cached references purged", () => {
+  assert.match(app, /response\.status===404\)\{if\(currentAccountId\)\{await purgeCachedReferences/);
+  assert.match(app, /signOut\(\)/);
+});
