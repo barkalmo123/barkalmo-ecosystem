@@ -1,4 +1,4 @@
-import {createHash,createPublicKey,randomBytes,randomUUID} from "node:crypto";
+import {createHash,createPublicKey,randomBytes,randomUUID,timingSafeEqual,verify as verifySignature} from "node:crypto";
 
 const text=value=>typeof value==="string"&&value.trim().length>0;
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
@@ -14,7 +14,7 @@ const cleanLabel=value=>String(value||"").trim().replace(/[<>\u0000-\u001f]/g,""
  * methods that mutate state must be transactional and append audit events.
  */
 export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url")}={}){
- if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function")throw new TypeError("A complete persistent device registry repository is required.");
+ if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function")throw new TypeError("A complete persistent device registry repository is required.");
  if(typeof authorize!=="function")throw new TypeError("Trusted permission authorization is required.");
  async function requirePermission(actor,permission){
   if(!actor||!text(actor.accountId))fail("AUTHENTICATION_REQUIRED","A verified Barkalmo account is required.",401);
@@ -55,6 +55,27 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const result=await repository.decide({deviceId,decision,actorAccountId:actor.accountId,reason:reason.trim(),credentialHash,decidedAt:clock().toISOString()});
    if(!result)fail("DEVICE_NOT_FOUND","The device was not found.",404);
    return Object.freeze({deviceId:result.deviceId,state:result.state,...(rawCredential?{deviceCredential:rawCredential}:{}),updatedAt:result.updatedAt});
+  },
+  async createChallenge({deviceId,deviceCredential}={}){
+   if(!text(deviceId)||!text(deviceCredential)||deviceCredential.length>512)fail("INVALID_DEVICE_CREDENTIAL","A device ID and credential are required.",401);
+   const device=await repository.getById({deviceId});
+   if(!device||device.state!=="approved"||!device.credentialHash)fail("DEVICE_NOT_APPROVED","This device is not approved.",403);
+   const supplied=Buffer.from(sha256(deviceCredential),"hex"),stored=Buffer.from(device.credentialHash,"hex");
+   if(stored.length!==supplied.length||!timingSafeEqual(stored,supplied))fail("INVALID_DEVICE_CREDENTIAL","The device credential is invalid.",401);
+   const challenge=randomBytes(32).toString("base64url"),challengeId=idFactory(),expiresAt=new Date(clock().getTime()+120000).toISOString();
+   await repository.createChallenge({challengeId,deviceId,challengeHash:sha256(challenge),expiresAt,createdAt:clock().toISOString()});
+   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,expiresAt].join("\\n");
+   return Object.freeze({challengeId,deviceId,challenge,expiresAt,signedPayload,algorithm:"Ed25519"});
+  },
+  async verifyChallenge({challengeId,deviceId,signature}={}){
+   if(!text(challengeId)||!text(deviceId)||!text(signature)||signature.length>256||!/^[A-Za-z0-9_-]+$/.test(signature))fail("INVALID_DEVICE_PROOF","A valid challenge signature is required.");
+   const consumed=await repository.consumeChallenge({challengeId,deviceId,consumedAt:clock().toISOString()});
+   if(!consumed)fail("CHALLENGE_EXPIRED_OR_USED","The device challenge is expired, invalid, or already used.",401);
+   const key=createPublicKey(consumed.publicKey);
+   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,consumed.challenge, new Date(consumed.expiresAt).toISOString()].join("\\n");
+   let valid=false;try{valid=verifySignature(null,Buffer.from(signedPayload,"utf8"),key,Buffer.from(signature,"base64url"));}catch{valid=false;}
+   if(!valid)fail("INVALID_DEVICE_PROOF","The device signature could not be verified.",401);
+   return Object.freeze({deviceId,state:"approved",verified:true,verifiedAt:clock().toISOString()});
   },
   async rotateCredential({actor,deviceId}={}){
    await requirePermission(actor,"offline-company:devices:manage");
