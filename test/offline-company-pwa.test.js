@@ -95,6 +95,8 @@ test("offline sync queue accepts only minimal allowlisted task status updates", 
   assert.match(syncQueue, /const ALLOWED_STATUSES=new Set/);
   assert.match(syncQueue, /keys.length!==2/);
   assert.match(syncQueue, /taskId/);
+  assert.match(syncQueue, /expectedVersion/);
+  assert.match(syncQueue, /todo.*in_progress.*blocked.*done.*cancelled/);
   assert.doesNotMatch(syncQueue, /access_token|refresh_token|salary|payroll|paymentDestination/i);
 });
 test("offline sync queue records idempotency identifiers and retry/conflict states", () => {
