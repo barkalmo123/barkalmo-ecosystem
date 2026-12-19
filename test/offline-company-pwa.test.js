@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const serviceWorker = await readFile(new URL("../public/digital/offline-company/sw.js", import.meta.url), "utf8");
-const app = await readFile(new URL("../digital/offline-company/app.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../digital/offline-company/index.html", import.meta.url), "utf8");
 
 test("offline company service worker has an explicit shell allowlist", () => {
