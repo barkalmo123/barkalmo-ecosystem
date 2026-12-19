@@ -80,3 +80,14 @@ test("reference dispatcher returns published feed and fails closed when service 
  assert.equal(denied.status,503);
 });
 test("complete ecosystem gateway route set remains unambiguous after adding reference endpoints",()=>{assert.deepEqual(validateEcosystemRoutes(),[]);});
+
+test("reference library migration keeps content in central identity schema and grants the new capability",async()=>{
+ const migration=await (await import("node:fs/promises")).readFile(new URL("../supabase/migrations/20261220170000_offline_company_public_reference_library.sql",import.meta.url),"utf8");
+ assert.match(migration,/identity_private\.offline_company_public_references/);
+ assert.match(migration,/offline-company:references:manage/);
+ assert.match(migration,/enable row level security/i);
+ assert.match(migration,/revoke all on identity_private\.offline_company_public_references from public,anon,authenticated/i);
+ assert.match(migration,/publication_state='published'/);
+ assert.match(migration,/offline_policy='public-reference'/);
+ assert.doesNotMatch(migration,/hr_private|payroll|salary|payment_destination/i);
+});
