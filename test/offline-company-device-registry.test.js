@@ -1,24 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {generateKeyPairSync} from "node:crypto";
+import {generateKeyPairSync,createHash,sign} from "node:crypto";
 import {createOfflineCompanyDeviceService} from "../src/offline-company/device-registry-service.js";
 
 function fixture({allowed=true}={}){
- const devices=new Map();
+ const devices=new Map(),challenges=new Map();
  const repository={
   async createPending(row){devices.set(row.deviceId,{...row,state:"pending_approval"});return {deviceId:row.deviceId,requestedAt:row.requestedAt};},
   async listForAccount({accountId}){return [...devices.values()].filter(x=>x.accountId===accountId);},
   async listPending(){return [...devices.values()].filter(x=>x.state==="pending_approval");},
   async getById({deviceId}){return devices.get(deviceId)||null;},
+  async createChallenge(row){challenges.set(row.challengeId,{...row,consumedAt:null});},
+  async consumeChallenge({challengeId,deviceId,consumedAt}){const row=challenges.get(challengeId),device=devices.get(deviceId);if(!row||row.deviceId!==deviceId||row.consumedAt||new Date(row.expiresAt)<=new Date(consumedAt)||device?.state!=="approved")return null;row.consumedAt=consumedAt;return {challengeHash:row.challengeHash,expiresAt:row.expiresAt,publicKey:device.publicKey};},
   async decide({deviceId,decision,credentialHash,decidedAt}){const row=devices.get(deviceId);if(!row)return null;row.state=({approve:"approved",reject:"rejected",suspend:"suspended",revoke:"revoked"})[decision];row.credentialHash=credentialHash;row.updatedAt=decidedAt;return {deviceId,state:row.state,updatedAt:decidedAt};},
   async rotateCredential({deviceId,credentialHash,rotatedAt}){const row=devices.get(deviceId);if(!row||row.state!=="approved")return null;row.credentialHash=credentialHash;row.updatedAt=rotatedAt;return {updatedAt:rotatedAt};}
  };
  let n=0;
  const service=createOfflineCompanyDeviceService({repository,authorize:async()=>allowed,clock:()=>new Date("2026-12-19T12:00:00.000Z"),idFactory:()=>"device-"+(++n),randomToken:()=>"one-time-device-credential"});
- return {service,devices};
+ return {service,devices,challenges};
 }
 const actor={accountId:"account-123"};
-const {publicKey}=generateKeyPairSync("ed25519");
+const {publicKey,privateKey}=generateKeyPairSync("ed25519");
 const pem=publicKey.export({type:"spki",format:"pem"}).toString();
 
 test("enrollment creates a pending device bound to verified account and never activates it",async()=>{
@@ -53,4 +55,22 @@ test("revoked devices cannot rotate credentials",async()=>{
  const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"revoke"});
  await assert.rejects(()=>service.rotateCredential({actor,deviceId:pending.deviceId}),{code:"DEVICE_NOT_APPROVED"});
+});
+
+test("approved device must sign a one-time challenge before proof is accepted",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ const challenge=await service.createChallenge({deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
+ const verified=await service.verifyChallenge({challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature});
+ assert.equal(verified.verified,true);
+ await assert.rejects(()=>service.verifyChallenge({challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"CHALLENGE_EXPIRED_OR_USED"});
+});
+
+test("wrong device credential cannot obtain a challenge",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
+ await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ await assert.rejects(()=>service.createChallenge({deviceId:pending.deviceId,deviceCredential:"wrong"}),{code:"INVALID_DEVICE_CREDENTIAL"});
 });
