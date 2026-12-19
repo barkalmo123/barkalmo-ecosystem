@@ -24,3 +24,12 @@ This phase introduces the agreement lifecycle as a separate legal-record stage a
 ## Legal and product boundary
 
 The generated agreement is a record of disclosed terms and consent, not a claim that a typed-name signature meets every electronic-transactions requirement in every jurisdiction. Before production use, have the final agreement wording, signature method, identity assurance, retention policy, dispute process, and applicable Kenya regulatory permissions reviewed by qualified counsel and the relevant compliance owner.
+
+## API and persistence implementation
+
+- Investor read/sign endpoints: `GET /api/investor/loan-agreements` and `PATCH /api/investor/loan-agreements` with `action: "sign"`.
+- Super Admin list/create/review endpoints: `GET|POST|PATCH /api/admin/investor/loan-agreements`. Creation requires an accepted offer; countersigning and expiry are explicit actions.
+- Admin access checks require both `admin:products:manage` and the central `super-admin` role. Investor reads and signature attempts are account-scoped in SQL.
+- Create, sign, countersign, expiry, and immutable event-history writes run in database transactions with row locks. The exact offer timestamp values are normalized before document hashing.
+- The migration creates private RLS-protected agreement and append-only event tables. The database trigger freezes the offer/document snapshot, prevents signature edits after investor signing, restricts lifecycle transitions, and rejects event updates/deletes.
+- These endpoints only store agreement records and notifications. They deliberately do not create loan ledger rows or authorize any funds movement.
