@@ -35,6 +35,18 @@ The repository's existing Tauri shell belongs to Code Studio and remains untouch
 - Use the same central account, existing permission resolver, Superadmin device approval and signed device-bound lease. A native shell must not grant new workspace permissions.
 - Installer downloads and updates must use published signed release manifests, checksum verification and platform code-signing verification. Do not auto-install an update until the signature, package identity, channel and version transition are validated.
 
+## Desktop secure device-key providers
+
+The shared native plugin now has desktop provider source for:
+
+- **Windows:** Windows Credential Store through the native keyring backend.
+- **macOS:** macOS Keychain through the native keyring backend.
+- **Linux:** kernel keyutils combined with persistent Secret Service storage (for example GNOME Keyring or KWallet); activation fails closed if the required credential service is unavailable.
+
+The desktop provider generates a random Ed25519 key pair and stores the 32-byte private seed only in the OS credential store. The app database receives only an opaque key handle and public key. Signing and public-key retrieval load the secret from the OS credential store; no private key is exported to browser storage or an ordinary file. Linux requires a working Secret Service session and keyutils support. Windows Credential Store and macOS Keychain are OS-protected stores, but this implementation does **not** claim that every device has TPM-backed or Secure Enclave-backed Ed25519 keys. Those hardware guarantees require separate platform-specific validation and must not be implied by a successful software-level credential-store operation.
+
+The Tauri bundle configuration now lists Windows MSI/NSIS, macOS DMG/app, Linux DEB/RPM/AppImage, and Android APK/AAB targets. A build can only produce the native packages for its configured host/target toolchain; release automation must build and test each OS on its own supported runner.
+
 ## Uninstall and recovery
 
 OS keystores can delete app-scoped credentials on uninstall or reset. The design must not promise that a device private key survives uninstall. If the key is lost, the device must be re-enrolled with a new key and explicit Superadmin approval; the old device credential must be revoked or superseded with an audit record.
