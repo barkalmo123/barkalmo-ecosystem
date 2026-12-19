@@ -26,7 +26,7 @@ test("Super Admin workspace issues accepted-offer agreements and requires review
 
 test("Super Admin cannot issue a generated agreement while legal-review placeholders remain",()=>{
  assert.match(html,/Complete and remove all legal-review placeholders before issuing the agreement/);
- assert.match(html,/DRAFT FOR LEGAL REVIEW\|COMPLETE THIS DRAFT\|PLACEHOLDER/);
+ assert.ok(html.includes("/DRAFT FOR LEGAL REVIEW|COMPLETE THIS DRAFT|PLACEHOLDER/i"));
 });
 
 test("agreement UI keeps signing separate from loan creation and disbursement",()=>{
