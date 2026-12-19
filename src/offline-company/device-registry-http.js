@@ -13,6 +13,7 @@ export function createOfflineCompanyDeviceDispatch({service,policyService,leaseK
     if(route.id==="offline-company-release-upload"){const b=await readBody(request.body);return reply(201,{data:await releaseService.createUpload({actor,version:b.version,platform:b.platform,architecture:b.architecture,fileName:b.fileName,sizeBytes:b.sizeBytes,sha256:b.sha256})});}
     if(route.id==="offline-company-release-finalize"){const b=await readBody(request.body);return reply(200,{data:await releaseService.finalize({actor,releaseId:text(b.releaseId)})});}
     if(route.id==="offline-company-release-publish"){const b=await readBody(request.body);return reply(200,{data:await releaseService.publish({actor,releaseId:text(b.releaseId)})});}
+    if(route.id==="offline-company-release-withdraw"){const b=await readBody(request.body);return reply(200,{data:await releaseService.withdraw({actor,releaseId:text(b.releaseId)})});}
     if(route.id==="offline-company-release-list")return reply(200,{data:{releases:await releaseService.list({actor})}});
     if(route.id==="offline-company-release-download"){const b=await readBody(request.body);return reply(200,{data:await releaseService.getDownload({actor,releaseId:text(b.releaseId)})});}
    }
