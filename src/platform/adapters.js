@@ -92,6 +92,9 @@ import {createPostgresOfflineCompanyLeasePolicyRepository} from "../offline-comp
 import {createOfflineCompanyLeasePolicyService} from "../offline-company/lease-policy-service.js";
 import {createPostgresOfflineCompanyDeviceRepository} from "../offline-company/postgres-device-registry-repository.js";
 import {createOfflineCompanyDeviceDispatch} from "../offline-company/device-registry-http.js";
+import {createOfflineCompanyReleaseService} from "../offline-company/release-service.js";
+import {createPostgresOfflineCompanyReleaseRepository} from "../offline-company/postgres-release-repository.js";
+import {createOfflineCompanyReleaseStorage} from "../offline-company/release-storage.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
@@ -99,6 +102,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  const offlineCompanyDeviceRepository=createPostgresOfflineCompanyDeviceRepository({pool});
+ const offlineCompanyReleaseRepository=createPostgresOfflineCompanyReleaseRepository({pool});
+ const offlineCompanyReleaseStorage=await createOfflineCompanyReleaseStorage({env});
  const offlineCompanyLeasePolicyRepository=createPostgresOfflineCompanyLeasePolicyRepository({pool});
  const authorizeOfflineCompany=async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)};
  const offlineCompanyLeasePolicyService=createOfflineCompanyLeasePolicyService({repository:offlineCompanyLeasePolicyRepository,authorize:authorizeOfflineCompany});
@@ -114,7 +119,14 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
  }
  const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
- const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet});
+ let offlineCompanyReleaseService=null;
+ const releasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY;
+ const releaseKeyId=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID;
+ if(releasePrivatePem||releaseKeyId){
+  if(typeof releasePrivatePem!=="string"||!releasePrivatePem.trim()||typeof releaseKeyId!=="string"||!releaseKeyId.trim())throw new Error("Offline Company release signing requires both BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID.");
+  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:createPrivateKey(releasePrivatePem.replace(/\\n/g,"\\n")),keyId:releaseKeyId});
+ }
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
