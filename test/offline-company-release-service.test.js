@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {generateKeyPairSync,createHash} from "node:crypto";
+import {generateKeyPairSync,createHash,verify} from "node:crypto";
 import {createOfflineCompanyReleaseService} from "../src/offline-company/release-service.js";
 
 const actor={accountId:"superadmin-account"};
 const checksum=bytes=>createHash("sha256").update(bytes).digest("hex");
 function fixture({allowed=true,artifact=Buffer.from("MZ-installer-binary")}={}){
- const {privateKey}=generateKeyPairSync("ed25519");
+ const {privateKey,publicKey}=generateKeyPairSync("ed25519");
  const rows=new Map(),objects=new Map();
  const repository={
   async createDraft(row){rows.set(row.releaseId,{...row,state:"draft"});return rows.get(row.releaseId);},
@@ -23,14 +23,14 @@ function fixture({allowed=true,artifact=Buffer.from("MZ-installer-binary")}={}){
  };
  let id=0;
  const service=createOfflineCompanyReleaseService({repository,storage,authorize:async({actor:a,permission})=>allowed&&a.accountId===actor.accountId&&permission==="offline-company:devices:manage",signingKey:privateKey,keyId:"release-key-1",clock:()=>new Date("2026-12-20T00:00:00.000Z"),idFactory:()=> "release-"+(++id)});
- return{service,rows,objects};
+ return{service,rows,objects,publicKey};
 }
 async function createDraft(service,bytes=Buffer.from("MZ-installer-binary")){
  return service.createUpload({actor,version:"1.2.3",platform:"windows",architecture:"x64",fileName:"Barkalmo-Setup.exe",sizeBytes:bytes.length,sha256:checksum(bytes)});
 }
 
 test("installer publication requires Superadmin authorization and verifies uploaded artifact",async()=>{
- const {service,rows}=fixture();
+ const {service,rows,publicKey}=fixture();\n const fixturePublicKey=publicKey;
  const upload=await createDraft(service);
  assert.equal(upload.state,"draft");
  const verified=await service.finalize({actor,releaseId:upload.releaseId});
@@ -45,7 +45,7 @@ test("wrong checksum and invalid installer signature cannot be finalized",async(
  const wrong=await f.service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"x64",fileName:"setup.exe",sizeBytes:8,sha256:checksum(Buffer.from("MZ-valid"))});
  await assert.rejects(()=>f.service.finalize({actor,releaseId:wrong.releaseId}),{code:"ARTIFACT_VERIFICATION_FAILED"});
  const g=fixture({artifact:Buffer.from("not-an-installer")});
- const upload=await g.service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"x64",fileName:"setup.exe",sizeBytes:17,sha256:checksum(Buffer.from("not-an-installer"))});
+ const upload=await g.service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"x64",fileName:"setup.exe",sizeBytes:Buffer.byteLength("not-an-installer"),sha256:checksum(Buffer.from("not-an-installer"))});
  await assert.rejects(()=>g.service.finalize({actor,releaseId:upload.releaseId}),{code:"ARTIFACT_FORMAT_INVALID"});
 });
 
