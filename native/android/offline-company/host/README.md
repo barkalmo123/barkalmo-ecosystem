@@ -31,7 +31,7 @@ npm run dev
 In another terminal, run the Tauri development command using the installed CLI:
 
 ```sh
-npx tauri dev
+npx tauri android dev
 ```
 
 ## Security and release gates
