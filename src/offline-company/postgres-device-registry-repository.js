@@ -65,6 +65,14 @@ export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
    const row=q.rows?.[0];
    return row?{challengeHash:row.challenge_hash,expiresAt:row.expires_at,publicKey:row.public_key_pem}:null;
   },
+  async markDeviceVerified({deviceId,accountId,verifiedAt}){
+   return transaction(async c=>{
+    const q=await c.query("update identity_private.offline_company_devices set last_seen_at=$3,updated_at=$3 where device_id=$1 and account_id=$2 and state='approved' returning account_id",[deviceId,accountId,verifiedAt]);
+    if(!q.rows?.length)return false;
+    await audit(c,{accountId,actorId:accountId,action:"offline_company.device.proof_verified",reason:"Device proof-of-possession verified",deviceId,metadata:{verified:true},at:verifiedAt});
+    return true;
+   });
+  },
   async rotateCredential({deviceId,actorAccountId,credentialHash,rotatedAt}){
    if(!/^[a-f0-9]{64}$/.test(credentialHash||""))fail("INVALID_CREDENTIAL_HASH","A SHA-256 credential hash is required.");
    return transaction(async c=>{
