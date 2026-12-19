@@ -29,6 +29,7 @@ export function createOfflineCompanyReleaseService({repository,storage,authorize
    return repository.finalize({releaseId,manifest,signature,keyId,finalizedBy:actor.accountId,finalizedAt:clock().toISOString()});
   },
   async publish({actor,releaseId}={}){await requireManager(actor);const release=await repository.getById(releaseId);if(!release||release.state!=="verified")fail("RELEASE_NOT_VERIFIED","Only a checksum-verified, signed release can be published.",409);return repository.publish({releaseId,publishedBy:actor.accountId,publishedAt:clock().toISOString()});},
+  async withdraw({actor,releaseId}={}){await requireManager(actor);const release=await repository.getById(releaseId);if(!release||release.state!=="published")fail("RELEASE_NOT_PUBLISHED","Only a published installer can be withdrawn.",409);return repository.withdraw({releaseId,withdrawnBy:actor.accountId,withdrawnAt:clock().toISOString()});},
   async list({actor}={}){await requireManager(actor);return repository.listAll();},
   async getDownload({actor,releaseId}={}){await requireManager(actor);const release=await repository.getById(releaseId);if(!release||release.state!=="published")fail("RELEASE_NOT_AVAILABLE","Only published installers can be downloaded.",404);const download=await storage.createDownload({storageKey:release.storageKey,fileName:release.fileName});return {release,downloadUrl:download.url,expiresAt:download.expiresAt};}
  });
