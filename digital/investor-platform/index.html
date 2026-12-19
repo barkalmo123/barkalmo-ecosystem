@@ -231,7 +231,7 @@ function populateAdminLoanOfferApplications(requests){
  const first=document.createElement("option");first.value="";first.textContent=eligible.length?"Select an application accepted for credit review":"No eligible applications";select.append(first);
  for(const item of eligible){const option=document.createElement("option");option.value=item.id;option.textContent=item.id+" · "+item.accountId+" · requested "+money(item.requestedAmountMinor,item.currency)+" · limit "+money(item.loanLimitMinorAtRequest??item.loanLimitMinor,item.currency);select.append(option);}
  const fill=()=>{const item=eligible.find(x=>x.id===select.value);const form=$("#admin-loan-offer-form");if(!item||!form)return;form.elements.amount.value=(Math.min(Number(item.requestedAmountMinor),Number(item.loanLimitMinorAtRequest??item.loanLimitMinor))/100).toFixed(2);form.elements.termDays.value=item.termDays;};
- select.addEventListener("change",fill);
+ select.onchange=fill;
 }
 function agreementDate(value){const d=new Date(value);return Number.isNaN(d.getTime())?"Not recorded":d.toLocaleString();}
 function agreementSummary(a){
