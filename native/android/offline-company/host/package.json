@@ -8,7 +8,9 @@
     "build": "vite build --config vite.config.js",
     "android:init": "tauri android init",
     "android:build": "tauri android build",
-    "android:dev": "tauri android dev"
+    "android:dev": "tauri android dev",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@tauri-apps/api": "~2.11.0",
