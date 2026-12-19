@@ -132,7 +132,8 @@ test("offline company fetches public lease keys from an explicit key endpoint", 
 });
 test("device private keys are generated non-extractable and one-time credentials are not persisted", () => {
   assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
-  assert.match(app, /body:\{deviceId:deviceRecord\.deviceId,deviceCredential:credential\}/);\n  assert.doesNotMatch(app, /saveRecord\([^)]*deviceCredential|privateKey:.*credential/);
+  assert.match(app, /body:\{deviceId:deviceRecord\.deviceId,deviceCredential:credential\}/);
+  assert.doesNotMatch(app, /saveRecord\([^)]*deviceCredential|privateKey:.*credential/);
 });
 
 test("Superadmin control centre exposes restricted Offline Company device governance", async () => {
