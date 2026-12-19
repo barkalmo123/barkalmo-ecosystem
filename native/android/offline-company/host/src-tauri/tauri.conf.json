@@ -26,7 +26,17 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["apk", "aab"],
+    "targets": [
+      "msi",
+      "nsis",
+      "dmg",
+      "app",
+      "deb",
+      "rpm",
+      "appimage",
+      "apk",
+      "aab"
+    ],
     "category": "Business",
     "shortDescription": "Secure Barkalmo company workspace",
     "longDescription": "An offline-first company reference workspace with device enrollment and centrally authorized access."
