@@ -1,0 +1,33 @@
+const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
+const text=value=>typeof value==="string"?value.trim():"";
+async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("A JSON body is required."),{status:400,code:"INVALID_BODY"});let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON body."),{status:400,code:"INVALID_JSON"});}if(!object(value))throw Object.assign(new Error("A JSON object is required."),{status:400,code:"INVALID_BODY"});return value;}
+export function createOfflineCompanyDeviceDispatch({service}={}){
+ if(!service)throw new TypeError("Offline Company device service is required.");
+ return async(route,request)=>{
+  const actor={accountId:request.identity?.subject};
+  try{
+   if(route.id==="offline-company-device-enroll"){
+    const b=await readBody(request.body);
+    const result=await service.enroll({actor,publicKey:b.publicKey,platform:b.platform,architecture:b.architecture,deviceLabel:b.deviceLabel,releaseId:b.releaseId});
+    return reply(202,{data:result});
+   }
+   if(route.id==="offline-company-device-self")return reply(200,{data:{devices:await service.listMine({actor})}});
+   if(route.id==="offline-company-device-pending")return reply(200,{data:{devices:await service.listPending({actor})}});
+   if(route.id==="offline-company-device-decision"){
+    const b=await readBody(request.body);
+    const result=await service.decide({actor,deviceId:text(b.deviceId),decision:b.decision,reason:typeof b.reason==="string"?b.reason:""});
+    return reply(200,{data:result});
+   }
+   if(route.id==="offline-company-device-credential-rotate"){
+    const b=await readBody(request.body);
+    const result=await service.rotateCredential({actor,deviceId:text(b.deviceId)});
+    return reply(200,{data:result});
+   }
+   return reply(404,{error:{code:"NOT_FOUND",requestId:request.requestId}});
+  }catch(error){
+   const status=Number.isInteger(error?.status)?error.status:500;
+   return reply(status,{error:{code:typeof error?.code==="string"?error.code:"OFFLINE_COMPANY_DEVICE_ERROR",message:status>=500?"The device operation could not be completed.":error.message,requestId:request.requestId}});
+  }
+ };
+}
