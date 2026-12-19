@@ -13,7 +13,9 @@ const env={
  BARKALMO_SSO_REDIRECTS__CAREERS:"https://barkalmo-ecosystem-preview.onrender.com/digital/careers/auth/barkalmo/callback,https://ecosystem.barkalmo.co.ke/digital/careers/auth/barkalmo/callback",
  BARKALMO_SSO_CLIENT_SECRET__CAREERS:"careers-secret-for-tests-that-is-long-enough-43chars",
  BARKALMO_SSO_REDIRECTS__CODE_STUDIO:"https://barkalmo-ecosystem-api.onrender.com/digital/code-studio/,https://ecosystem.barkalmo.co.ke/digital/code-studio/,https://barkalmo-code-studio-web-7s3t.onrender.com/",
- BARKALMO_SSO_CLIENT_SECRET__CODE_STUDIO:"code-studio-secret-for-tests-that-is-long-enough-43chars"
+ BARKALMO_SSO_CLIENT_SECRET__CODE_STUDIO:"code-studio-secret-for-tests-that-is-long-enough-43chars",
+ BARKALMO_SSO_REDIRECTS__CONNECT:"https://barkalmo-connect.onrender.com/api/auth/barkalmo/callback",
+ BARKALMO_SSO_CLIENT_SECRET__CONNECT:"connect-secret-for-tests-that-is-long-enough-43chars"
 };
 function fixture(){
  const queries=[];let consumed=false;
@@ -105,4 +107,21 @@ test("Careers SSO is registered only for its exact first-party callbacks",async(
  });
  assert.equal(exchanged.productId,"careers");
  assert.equal(queries[1].values[1],"careers");
+});
+
+test("Barkalmo Connect is registered as a first-party Account Centre client",async()=>{
+ const {service,queries}=fixture();
+ const callback="https://barkalmo-connect.onrender.com/api/auth/barkalmo/callback";
+ const result=await service.authorize({
+  accessToken:"valid",productId:"connect",redirectUri:callback,
+  codeChallenge:challenge,state:"connect-state-123456"
+ });
+ assert.equal(result.redirectUri,callback);
+ assert.equal(queries[0].values[2],"connect");
+ const authorization="Basic "+Buffer.from("connect:connect-secret-for-tests-that-is-long-enough-43chars").toString("base64");
+ const exchanged=await service.exchange({
+  authorization,code:"K".repeat(43),redirectUri:callback,codeVerifier:verifier
+ });
+ assert.equal(exchanged.productId,"connect");
+ assert.equal(queries[1].values[1],"connect");
 });
