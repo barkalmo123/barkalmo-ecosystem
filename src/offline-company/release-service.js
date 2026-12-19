@@ -1,10 +1,8 @@
-import {createHash,sign as cryptoSign} from "node:crypto";
+import {randomUUID,sign as cryptoSign} from "node:crypto";
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
 const platforms=new Set(["windows","macos","linux","android"]);
 const architectures=new Set(["x64","arm64","armv7"]);
-const sha256Hex=value=>createHash("sha256").update(value).digest("hex");
-const canonical=value=>JSON.stringify(value,Object.keys(value).sort());
-export function createOfflineCompanyReleaseService({repository,storage,authorize,signingKey,keyId,clock=()=>new Date(),idFactory=()=>crypto.randomUUID()}={}){
+export function createOfflineCompanyReleaseService({repository,storage,authorize,signingKey,keyId,clock=()=>new Date(),idFactory=randomUUID}={}){
  if(!repository||!storage||typeof authorize!=="function"||!signingKey||!keyId)throw new TypeError("Release repository, private storage, authorization and signing key are required.");
  async function requireManager(actor){if(!actor?.accountId||await authorize({actor,permission:"offline-company:devices:manage"})!==true)fail("FORBIDDEN","Only an authorized Superadmin can manage Offline Company releases.",403);}
  return Object.freeze({
