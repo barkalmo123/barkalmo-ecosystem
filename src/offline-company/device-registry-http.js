@@ -2,12 +2,21 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
 const text=value=>typeof value==="string"?value.trim():"";
 async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("A JSON body is required."),{status:400,code:"INVALID_BODY"});let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON body."),{status:400,code:"INVALID_JSON"});}if(!object(value))throw Object.assign(new Error("A JSON object is required."),{status:400,code:"INVALID_BODY"});return value;}
-export function createOfflineCompanyDeviceDispatch({service,policyService,leaseKeySet=null,releaseService=null,releaseKeySet=null}={}){
+export function createOfflineCompanyDeviceDispatch({service,policyService,leaseKeySet=null,releaseService=null,releaseKeySet=null,referenceService=null}={}){
  if(!service)throw new TypeError("Offline Company device service is required.");
  if(!policyService)throw new TypeError("Offline Company lease policy service is required.");
  return async(route,request)=>{
   const actor={accountId:request.identity?.subject};
   try{
+   if(route.id.startsWith("offline-company-reference-")){
+    if(!referenceService)return reply(503,{error:{code:"REFERENCE_SERVICE_UNAVAILABLE",message:"The approved company reference library is not configured.",requestId:request.requestId}});
+    if(route.id==="offline-company-reference-published")return reply(200,{data:{references:await referenceService.listPublished({actor})}});
+    if(route.id==="offline-company-reference-admin-list")return reply(200,{data:{references:await referenceService.listAdmin({actor})}});
+    if(route.id==="offline-company-reference-create"){const b=await readBody(request.body);return reply(201,{data:await referenceService.createDraft({actor,input:b})});}
+    if(route.id==="offline-company-reference-update"){const b=await readBody(request.body);return reply(200,{data:await referenceService.updateDraft({actor,referenceId:text(b.referenceId),input:b})});}
+    if(route.id==="offline-company-reference-publish"){const b=await readBody(request.body);return reply(200,{data:await referenceService.publish({actor,referenceId:text(b.referenceId)})});}
+    if(route.id==="offline-company-reference-withdraw"){const b=await readBody(request.body);return reply(200,{data:await referenceService.withdraw({actor,referenceId:text(b.referenceId)})});}
+   }
    if(route.id==="offline-company-release-keys"){
     if(!releaseKeySet)return reply(503,{error:{code:"RELEASE_KEYS_UNAVAILABLE",message:"Installer release verification keys are not configured.",requestId:request.requestId}});
     return reply(200,{data:releaseKeySet});
