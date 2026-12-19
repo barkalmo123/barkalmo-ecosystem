@@ -1,0 +1,49 @@
+# Barkalmo Offline Company native host
+
+This is a dedicated Tauri v2 application host. It does not reuse, modify, or register the device-key plugin in Code Studio.
+
+## Build prerequisites
+
+- Node.js 20 or later and npm
+- Rust toolchain supported by Tauri v2
+- Android Studio, Android SDK and NDK, Java 17
+- Android platform/API 28 or later on a supported device
+- Root Barkalmo repository dependencies installed
+
+## Prepare and build Android
+
+From this directory:
+
+```sh
+npm install
+npm run android:init
+npm run android:build -- --target aarch64
+```
+
+The Android init command generates the Tauri Android project under `src-tauri/gen/android`. The native device-key plugin is already registered by the host Rust entry point and is supplied as a local Cargo path dependency. Review the generated Android project and Gradle dependency resolution before building.
+
+## Development
+
+```sh
+npm run dev
+```
+
+In another terminal, run the Tauri development command using the installed CLI:
+
+```sh
+npx tauri dev
+```
+
+## Security and release gates
+
+- The application uses the existing central Barkalmo sign-in and server authorization endpoints.
+- Device approval does not grant workspace roles or permissions.
+- The plugin exposes only non-exportable Ed25519 device identity creation, challenge signing and public-key retrieval.
+- The capability file grants only Tauri core defaults and this plugin's generated default permission set.
+- No filesystem, shell, process, updater, or broad network plugin permissions are granted.
+- The web reference app remains the shared source of enrollment behavior; the host bundles the existing auth bridge, application logic and styles.
+- Native Windows, macOS and Linux secure-key providers are not included. The plugin intentionally fails closed outside Android.
+- Android Keystore Ed25519 and secure-hardware availability must be verified on each supported OS/vendor combination.
+- The package has not been generated, compiled, signed, installed or tested on a physical device by this source change. Do not publish APK/AAB artifacts until those checks, signing and release verification are complete.
+
+This host does not change workspace role assignments, permission catalogs, HR/finance access policies or Superadmin authorities.
