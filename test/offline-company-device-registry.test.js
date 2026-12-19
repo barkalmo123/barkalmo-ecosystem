@@ -45,6 +45,11 @@ test("activation keys are one-time, account-bound and release-bound",async()=>{
  await assert.rejects(()=>service.enroll({actor,activationKey:issued.activationKey,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"release-1"}),{code:"ACTIVATION_KEY_INVALID"});
  assert.equal(devices.size,1);
 });
+test("activation key cannot be used by another account",async()=>{
+ const {service}=fixture();
+ const issued=await service.issueActivationKey({actor,targetAccountId:actor.accountId,releaseId:"release-1",platform:"windows"});
+ await assert.rejects(()=>service.enroll({actor:{accountId:"other-account"},activationKey:issued.activationKey,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"release-1"}),{code:"ACTIVATION_KEY_INVALID"});
+});
 test("activation key cannot be used for another release or platform",async()=>{
  const {service}=fixture();
  const issued=await service.issueActivationKey({actor,targetAccountId:actor.accountId,releaseId:"release-1",platform:"windows"});
@@ -53,7 +58,7 @@ test("activation key cannot be used for another release or platform",async()=>{
 
 test("invalid device keys are rejected",async()=>{
  const {service}=fixture();
- await assert.rejects(()=>service.enroll({actor,publicKey:"not-a-key",platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"INVALID_DEVICE_KEY"});
+ await assert.rejects(()=>enroll(service,{actor,publicKey:"not-a-key",platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"INVALID_DEVICE_KEY"});
 });
 
 test("enrollment requires an explicit capability",async()=>{
