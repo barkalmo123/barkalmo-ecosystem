@@ -4,6 +4,16 @@
 
 The existing web/PWA remains the shared product interface. The repository includes the Tauri v2 JavaScript API dependency and now defines a frontend native-keystore bridge contract. The contract calls three Tauri commands for non-exportable Ed25519 key creation, signing and public-key retrieval. **The corresponding Rust/Android native command handlers are not yet registered**, so the contract is not an operational keystore implementation. No native desktop or Android packages have been built, signed, or released.
 
+## Android Tauri command plugin
+
+The dedicated plugin source is under `native/android/offline-company/tauri-plugin` with its Android library under `native/android/offline-company/android`. Its Rust command layer registers the Android plugin class and exposes three Tauri commands; the Kotlin adapter validates the request shape and delegates to the Keystore provider:
+
+- `create_identity`: only accepts non-exportable Ed25519 keys stored in the OS keystore.
+- `sign_challenge`: signs the server challenge using the opaque key handle.
+- `get_public_key`: returns the public key associated with that handle.
+
+The frontend bridge now invokes these plugin commands rather than the previous unimplemented raw command names. The plugin is a separately versioned source component; it is not yet registered by a dedicated Offline Company application host. The current Code Studio Tauri app must not be used as that host.
+
 ## Android Keystore provider foundation
 
 A Kotlin provider source now exists at
@@ -32,7 +42,7 @@ OS keystores can delete app-scoped credentials on uninstall or reset. The design
 ## Native release gates
 
 1. Tauri host configuration and reproducible builds for each target.
-2. Implement and register the native Rust/Android secure-keystore command handlers behind the bridge contract; add tests proving private keys are non-exportable.
+2. Integrate the new Tauri Android plugin crate into a dedicated Offline Company host, generate the Android project with the Tauri CLI, and register the plugin in that host. Add device-level tests proving private keys are non-exportable.
 3. App identity, package signing and updater signing keys held outside source control.
 4. Device enrollment, lease verification, revocation and recovery tests on real OS devices.
 5. Superadmin release-library integration with verified signed artifacts.
