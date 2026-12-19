@@ -124,7 +124,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const releaseKeyId=env.BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID;
  if(releasePrivatePem||releaseKeyId){
   if(typeof releasePrivatePem!=="string"||!releasePrivatePem.trim()||typeof releaseKeyId!=="string"||!releaseKeyId.trim())throw new Error("Offline Company release signing requires both BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID.");
-  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:createPrivateKey(releasePrivatePem.replace(/\\n/g,"\\n")),keyId:releaseKeyId});
+  if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:createPrivateKey(releasePrivatePem.replace(/\\n/g,"\n")),keyId:releaseKeyId});
  }
  const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
