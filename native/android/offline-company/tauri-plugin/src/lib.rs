@@ -62,10 +62,10 @@ struct PublicKeyResponse {
 fn initialize<R: Runtime>(
     app: &AppHandle<R>,
     api: PluginApi<R, ()>,
-) -> tauri::Result<()> {
+) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "android")]
     {
-        let handle = api.register_android_plugin(ANDROID_PLUGIN_ID, ANDROID_PLUGIN_CLASS)?;
+        let handle = api.register_android_plugin(ANDROID_PLUGIN_ID, ANDROID_PLUGIN_CLASS).map_err(|error| Box::new(error) as Box<dyn std::error::Error>)?;
         app.manage(DeviceKeyPluginState(handle));
     }
     #[cfg(not(target_os = "android"))]
