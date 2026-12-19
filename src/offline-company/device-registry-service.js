@@ -71,8 +71,10 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    if(!text(challengeId)||!text(deviceId)||!text(challenge)||challenge.length>128||!text(signature)||signature.length>256||!/^[A-Za-z0-9_-]+$/.test(signature))fail("INVALID_DEVICE_PROOF","A valid challenge signature is required.");
    const consumed=await repository.consumeChallenge({challengeId,deviceId,consumedAt:clock().toISOString()});
    if(!consumed)fail("CHALLENGE_EXPIRED_OR_USED","The device challenge is expired, invalid, or already used.",401);
+   const suppliedHash=Buffer.from(sha256(challenge),"hex"),storedHash=Buffer.from(consumed.challengeHash,"hex");
+   if(storedHash.length!==suppliedHash.length||!timingSafeEqual(storedHash,suppliedHash))fail("INVALID_DEVICE_PROOF","The device challenge does not match.",401);
    const key=createPublicKey(consumed.publicKey);
-   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,consumed.challenge, new Date(consumed.expiresAt).toISOString()].join("\\n");
+   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,new Date(consumed.expiresAt).toISOString()].join("\n");
    let valid=false;try{valid=verifySignature(null,Buffer.from(signedPayload,"utf8"),key,Buffer.from(signature,"base64url"));}catch{valid=false;}
    if(!valid)fail("INVALID_DEVICE_PROOF","The device signature could not be verified.",401);
    return Object.freeze({deviceId,state:"approved",verified:true,verifiedAt:clock().toISOString()});
