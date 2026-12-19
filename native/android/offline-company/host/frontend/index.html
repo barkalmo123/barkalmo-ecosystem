@@ -58,9 +58,21 @@
       <article class="panel"><div class="panel-icon">◈</div><h2>Ecosystem connection</h2><p>Central Barkalmo identity, role permissions and approved APIs remain authoritative. No separate company login is created.</p><div class="panel-foot"><strong id="ecosystem-status">Connection pending</strong><span>Central account</span></div></article>
       <article class="panel"><div class="panel-icon">▤</div><h2>Company data boundary</h2><p>Employee and organizational records remain authoritative in the dedicated Barkalmo HR service. Sensitive HR data is not stored offline.</p><div class="panel-foot"><strong>HR source of truth</strong><span>Protected</span></div></article>
     </section>
-    <section class="notice" role="status"><div><strong>Native foundation release</strong><p>This native package currently exposes the secure device-enrollment foundation. Company records and offline synchronization are not enabled.</p></div><button id="install-button" type="button" hidden>Install app</button></section>
+    <section class="notice" role="status"><div><strong>Protected company workspace</strong><p>After device approval, this app can show assigned HR work and approved company references. Offline task changes remain queued until an authorized online sync.</p></div><button id="install-button" type="button" hidden>Install app</button></section>
+    <section id="employee-workspace" class="reference-library" hidden aria-labelledby="employee-workspace-title">
+      <h2 id="employee-workspace-title">Employee work inbox</h2>
+      <p id="task-sync-status" role="status" aria-live="polite">Employee work items remain locked until this device has a valid signed authorization lease.</p>
+      <div class="status-row">
+        <button id="refresh-employee-tasks" type="button" class="account-action">Refresh assigned work</button>
+        <button id="sync-task-updates" type="button" class="account-action" disabled>Sync queued updates</button>
+      </div>
+      <div id="employee-task-list" aria-live="polite"></div>
+      <h3>Updates requiring review</h3>
+      <div id="task-conflict-list" aria-live="polite"></div>
+      <small>Offline updates are queued locally with a reason and expected version. HR rechecks permissions and versions when an authorized user synchronizes.</small>
+    </section>
     <section id="reference-library" class="reference-library" hidden><h2>Offline reference library</h2><p id="reference-cache-count">Sign in online to view approved saved reference content.</p><div id="reference-list" aria-live="polite"></div><small>Only published, non-sensitive company references can be saved. Content expires automatically.</small></section>
-    <section class="privacy"><h2>Offline safety rules</h2><ul><li>Offline mode is read-only.</li><li>No payroll, payslips, private employee records, attendance, leave, finance or payment data is cached.</li><li>There is no hidden offline write queue.</li><li>Reconnection does not overwrite company records.</li></ul></section>
+    <section class="privacy"><h2>Offline safety rules</h2><ul><li>Offline access is limited to approved public references and account-scoped queued task updates.</li><li>No payroll, payslips, private employee records, attendance, leave, finance or payment data is cached.</li><li>Queued task updates are visible for review and are never treated as authoritative until HR accepts them.</li><li>Reconnection alone does not submit queued changes; the employee must choose Sync queued updates.</li></ul></section>
   </main>
   <footer><span>Barkalmo Digital Ecosystem</span><span>Offline Company System · Native foundation</span></footer>
 </body>
