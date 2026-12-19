@@ -59,6 +59,7 @@ export default defineConfig({
         "accept-invitation.html",
         "account-security.html",
         "admin-dashboard.html",
+        "offline-company-admin.html",
         "admin-company-partners.html",
         "about-us/index.html",
         "admin-ai.html",
