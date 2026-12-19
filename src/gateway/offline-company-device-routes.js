@@ -1,6 +1,6 @@
 export const offlineCompanyDeviceRoutes=Object.freeze([
  Object.freeze({id:"offline-company-device-enroll",productId:"offline-company",pathPrefix:"/api/offline-company/devices/enroll",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:device:enroll"]}),
- Object.freeze({id:"offline-company-device-challenge",productId:"offline-company",pathPrefix:"/api/offline-company/devices/challenge",methods:["POST"],authenticationRequired:false,requiredCapabilities:[]}),
+ Object.freeze({id:"offline-company-device-challenge",productId:"offline-company",pathPrefix:"/api/offline-company/devices/challenge",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:access"]}),
  Object.freeze({id:"offline-company-device-verify",productId:"offline-company",pathPrefix:"/api/offline-company/devices/verify",methods:["POST"],authenticationRequired:false,requiredCapabilities:[]}),
  Object.freeze({id:"offline-company-device-self",productId:"offline-company",pathPrefix:"/api/offline-company/devices",methods:["GET"],authenticationRequired:true,requiredCapabilities:["offline-company:device:self:read"]}),
  Object.freeze({id:"offline-company-device-pending",productId:"offline-company",pathPrefix:"/api/admin/offline-company/devices/pending",methods:["GET"],authenticationRequired:true,requiredCapabilities:["offline-company:devices:manage"]}),
