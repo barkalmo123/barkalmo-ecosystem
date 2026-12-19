@@ -253,3 +253,16 @@ Added authenticated `POST /api/offline-company/devices/lease`. It requires the e
 - Added `/offline-company-admin.html`, protected by the existing admin-document authorization gate. It issues account/release/platform-bound activation keys, lists pending enrollments, approves or rejects devices with an audit reason, and displays the one-time device credential after approval.
 - The page also reads and updates the persistent maximum offline lease duration using optimistic policy versioning. Device management and policy actions remain server-authorized; hiding the page is not the security boundary.
 - Installer/package release management is still outstanding. No Windows, Android, Linux or macOS installer is currently published or downloadable from this page.
+
+
+### Superadmin-only signed installer release manager (implemented foundation)
+
+- Added a private installer registry and storage-backed release lifecycle for Windows, macOS, Linux and Android, with x64, ARM64 and ARMv7 target architectures.
+- Superadmin creates a draft with semantic version, platform, architecture, file name, exact size and SHA-256 digest. The API returns a short-lived pre-signed HTTPS upload URL for a private S3-compatible bucket. The browser uploads directly to object storage; no installer bytes are committed to GitHub or stored in the application database.
+- Finalization checks the object-store-reported byte size and SHA-256 checksum against the draft. Only matching artifacts receive a signed Ed25519 manifest. A separate release signing key ID and private key are read from server environment configuration; private signing material is never sent to the browser or committed to the repository.
+- A verified release remains unavailable until a Superadmin explicitly publishes it. Download links are generated only for published releases, only after Superadmin authorization, and expire after five minutes. Installer verification public keys are exposed through a read-only key-set endpoint for future native installer/updater verification.
+- The Superadmin page now supports artifact upload, checksum calculation, upload, finalization, publishing and temporary download-link generation. Activation keys can reference the release ID shown in the release registry.
+
+**Deployment prerequisites:** apply `20261220150000_offline_company_installer_releases.sql` only after reviewing it against the live identity schema; configure a dedicated private S3-compatible bucket and its CORS policy to allow the Superadmin origin to PUT signed uploads with the signed checksum header; configure `BARKALMO_OFFLINE_COMPANY_S3_ENDPOINT`, `BARKALMO_OFFLINE_COMPANY_S3_REGION`, `BARKALMO_OFFLINE_COMPANY_S3_BUCKET`, `BARKALMO_OFFLINE_COMPANY_S3_ACCESS_KEY_ID`, `BARKALMO_OFFLINE_COMPANY_S3_SECRET_ACCESS_KEY`, `BARKALMO_OFFLINE_COMPANY_S3_PRIVATE_BUCKET=true`, `BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_PRIVATE_KEY` and `BARKALMO_OFFLINE_COMPANY_RELEASE_SIGNING_KEY_ID`. Do not reuse the offline lease signing key. These secrets are not configured by this code change. S3 checksum support and browser CORS must be validated in the target object store.
+
+No installer binaries have been uploaded or published. The release API, database migration, storage bucket, signing keys, browser upload and actual download have not been deployed or integration-tested.
