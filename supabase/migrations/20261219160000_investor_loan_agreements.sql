@@ -78,6 +78,9 @@ create policy barkalmo_backend_access on investor_platform_private.investor_loan
 create or replace function investor_platform_private.guard_investor_loan_agreement_document()
 returns trigger language plpgsql set search_path = pg_catalog as $$
 begin
+  if old.status in ('executed','expired') then
+    raise exception 'INVESTOR_LOAN_AGREEMENT_TERMINAL';
+  end if;
   if row(new.offer_id,new.application_id,new.account_id,new.offer_version,new.agreement_version,
          new.created_by_account_id,new.agreement_document,new.agreement_text,new.disclosures,
          new.document_sha256,new.issued_at,new.expires_at)
@@ -87,11 +90,22 @@ begin
          old.document_sha256,old.issued_at,old.expires_at) then
     raise exception 'INVESTOR_LOAN_AGREEMENT_DOCUMENT_IMMUTABLE';
   end if;
-  if old.status in ('executed','expired') then
-    raise exception 'INVESTOR_LOAN_AGREEMENT_TERMINAL';
+  if old.status='pending_investor_signature'
+     and new.status not in ('pending_investor_signature','investor_signed','expired') then
+    raise exception 'INVESTOR_LOAN_AGREEMENT_INVALID_TRANSITION';
+  end if;
+  if old.status='investor_signed'
+     and new.status not in ('investor_signed','executed','expired') then
+    raise exception 'INVESTOR_LOAN_AGREEMENT_INVALID_TRANSITION';
+  end if;
+  if old.status in ('investor_signed','executed')
+     and row(new.investor_signed_at,new.investor_typed_full_name,new.investor_consent,new.investor_acknowledgements)
+       is distinct from
+         row(old.investor_signed_at,old.investor_typed_full_name,old.investor_consent,old.investor_acknowledgements) then
+    raise exception 'INVESTOR_LOAN_AGREEMENT_SIGNATURE_IMMUTABLE';
   end if;
   return new;
-end $$;
+end $;
 drop trigger if exists investor_loan_agreement_document_immutable
   on investor_platform_private.investor_loan_agreements;
 create trigger investor_loan_agreement_document_immutable
