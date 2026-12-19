@@ -19,7 +19,7 @@ function architecture(){return /arm|aarch64/i.test(navigator.userAgent)?"arm64":
 function showSignIn(){ $("account-action").hidden=false;$("signout-button").hidden=true;}
 function showSignOut(){$("account-action").hidden=true;$("signout-button").hidden=false;}
 function renderReferences(){ $("reference-library").hidden=true; $("reference-list").replaceChildren(); $("reference-cache-count").textContent="References remain locked until this installation has a valid signed authorization lease."; }
-function pemBytes(pem){const body=String(pem||"").replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\\s/g,"");const raw=atob(body);return Uint8Array.from(raw,ch=>ch.charCodeAt(0));}
+function pemBytes(pem){const body=String(pem||"").replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g,"");const raw=atob(body);return Uint8Array.from(raw,ch=>ch.charCodeAt(0));}
 function decodePart(value){const normalized=value.replace(/-/g,"+").replace(/_/g,"/");return JSON.parse(atob(normalized+"=".repeat((4-normalized.length%4)%4)));}
 async function verifyLocalLease(record,keySet){
  if(!record?.lease||!record?.privateKey||!record?.publicKey||!keySet?.keys?.length)return false;
@@ -34,7 +34,7 @@ async function verifyLocalLease(record,keySet){
   const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",pemBytes(record.publicKey)));
   const fingerprint=[...digest].map(value=>value.toString(16).padStart(2,"0")).join("");
   const now=Math.floor(Date.now()/1000);
-  return valid&&claims.iss===keySet.issuer&&claims.aud==="barkalmo-offline-company"&&claims.sub===record.accountId&&claims.account_id===record.accountId&&claims.device_id===record.deviceId&&claims.device_fingerprint===fingerprint&&claims.release_id===record.releaseId&&Array.isArray(claims.capabilities)&&claims.capabilities.includes("offline-company:access")&&Number.isSafeInteger(claims.exp)&&Number.isSafeInteger(claims.nbf)&&claims.nbf<=now&&claims.exp>now;
+  return valid&&claims.iss===keySet.issuer&&claims.aud==="barkalmo-offline-company"&&claims.sub===record.accountId&&claims.account_id===record.accountId&&claims.device_id===record.deviceId&&claims.device_fingerprint===fingerprint&&claims.release_id===record.releaseId&&Array.isArray(claims.capabilities)&&claims.capabilities.includes("offline-company:access")&&Number.isSafeInteger(claims.exp)&&Number.isSafeInteger(claims.nbf)&&claims.nbf<=now&&claims.iat<=now+60&&claims.exp>now&&claims.exp>claims.iat&&claims.nbf<=claims.exp;
  }catch{return false;}
 }
 async function revealReferences(record){const rows=await readCachedReferences(record.accountId);const root=$("reference-list");root.replaceChildren();for(const item of rows){const article=document.createElement("article");article.className="reference-item";const title=document.createElement("h3");title.textContent=item.title;const summary=document.createElement("p");summary.textContent=item.summary;const meta=document.createElement("small");meta.textContent=item.category.replaceAll("-"," ")+" · expires "+new Date(item.expiresAt).toLocaleString();article.append(title,summary,meta);root.append(article);} $("reference-library").hidden=false;$("reference-cache-count").textContent=rows.length+" approved public reference(s) available under the current signed lease."; $("mode-chip").textContent=navigator.onLine?"Online · authorized":"Offline · authorized read-only";}
