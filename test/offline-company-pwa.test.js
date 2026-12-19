@@ -15,8 +15,12 @@ test("offline company service worker has an explicit shell allowlist", () => {
   assert.match(serviceWorker, /const allowed=SHELL\.some/);
 });
 
-test("offline company first release does not queue offline writes", () => {
-  assert.doesNotMatch(app, /IndexedDB|indexedDB|syncQueue|queueWrite/i);
+test("offline company first release keeps all company content locked until device authorization", () => {
+  assert.match(page, /id="activation-gate"/);
+  assert.match(page, /id="reference-library" class="reference-library" hidden/);
+  assert.match(app, /const DB="barkalmo-offline-company-device"/);
+  assert.match(app, /state:"pending_approval"/);
+  assert.match(app, /workspace remains locked until device authorization is verified/);
   assert.match(page, /Offline mode is read-only/);
   assert.match(page, /no hidden offline write queue/i);
 });
@@ -68,18 +72,17 @@ test("revoked or signed-out accounts have their cached references purged", () =>
   assert.match(app, /signOut\(\)/);
 });
 
-test("offline mode reads only the last verified account's public reference cache", () => {
-  assert.match(app, /sessionStorage\.getItem\(ACCOUNT_KEY\)/);
-  assert.match(app, /showCachedReferences\(cachedAccount\)/);
-  assert.match(app, /Offline read-only/);
+test("offline mode never reveals cached company references before local lease verification", () => {
+  assert.match(app, /function renderReferences\(\)\{\s*\$\("reference-library"\)\.hidden=true/);
+  assert.match(app, /renderReferences\(\);if\(!navigator\.onLine\)/);
+  assert.match(app, /device locked/);
 });
-test("offline sign-out purges account references and forgets the local account key", () => {
+test("offline sign-out purges account references and keeps the device gate locked", () => {
   assert.match(app, /event==="SIGNED_OUT"\)\{clearAccountCache\(\)/);
-  assert.match(app, /sessionStorage\.removeItem\(ACCOUNT_KEY\)/);
+  assert.match(app, /LOCKED · SIGNED OUT/);
 });
-test("reference cards are rendered with text nodes rather than HTML injection", () => {
-  assert.match(app, /heading\.textContent=item\.title/);
-  assert.match(app, /summary\.textContent=item\.summary/);
+test("the activation gate renders status using safe text-only DOM operations", () => {
+  assert.match(app, /textContent/);
   assert.doesNotMatch(app, /innerHTML/);
 });
 
