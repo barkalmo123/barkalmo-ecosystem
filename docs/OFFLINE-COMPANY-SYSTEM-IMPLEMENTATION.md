@@ -201,3 +201,14 @@ Acceptance tests must cover clean installation locked state, activation-key sing
 - A successful activation creates only a pending device. It does not approve the device or unlock the application; Superadmin approval and signed device proof remain required.
 - Added unit-contract cases for single use and release/platform binding. The tests are authored but have not been executed in CI. Migration is not applied to the live database.
 - Remaining before production: implement attempt throttling/rate limits, Superadmin UI for issuing and securely handing off keys, first-launch locked activation screen, secure OS keystore clients, short-lived device sessions, integration tests against PostgreSQL, and a security review. The activation key must be delivered through a secure channel and must not be embedded in installers or logged.
+
+
+### Connectivity and offline authorization policy
+
+- Downloading and installing a signed installer does not require an internet connection. First launch activation does.
+- First activation requires an online central Barkalmo sign-in, a valid one-time activation key, server registration, and Superadmin approval. No operational workspace, cached company data, or synchronization is available before authorization.
+- After approval, the server must issue a cryptographically signed, device-bound offline authorization lease. The lease is verified locally and stored with the device's protected keystore material; it is not a reusable bearer token.
+- While the lease is valid, the installed client may use its explicitly permitted offline features without internet. The offline feature set and data cache are governed by the account's permissions and Superadmin policy.
+- On reconnection, the client must check device state, account permissions, release policy and lease renewal before syncing. Revoked or suspended devices must stop future sync and clear protected cached material as policy requires.
+- Offline revocation has an unavoidable delay: a disconnected device cannot learn about a server-side revocation until it reconnects. Therefore the offline lease must have a Superadmin-configurable maximum lifetime and the application must lock protected features when it expires. A revoked device is denied immediately on its next online check.
+- Installation is therefore one-time-online for activation, then offline-capable during a valid lease; periodic reconnection is required for renewal and synchronization. The actual lease issuance/verification and offline enforcement are not implemented yet.
