@@ -103,16 +103,18 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const authorizeOfflineCompany=async({actor,permission})=>{const resolved=await access.resolveAccess({accountId:actor.accountId});return Array.isArray(resolved?.capabilities)&&resolved.capabilities.includes(permission)};
  const offlineCompanyLeasePolicyService=createOfflineCompanyLeasePolicyService({repository:offlineCompanyLeasePolicyRepository,authorize:authorizeOfflineCompany});
  let offlineCompanyLeaseService=null;
+ let offlineCompanyLeaseKeySet=null;
  const leasePrivatePem=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY;
  const leaseKeyId=env.BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID;
  if(leasePrivatePem||leaseKeyId){
   if(typeof leasePrivatePem!=="string"||!leasePrivatePem.trim()||typeof leaseKeyId!=="string"||!leaseKeyId.trim())throw new Error("Offline Company lease signing requires both BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID.");
   const leasePrivateKey=createPrivateKey(leasePrivatePem.replace(/\\n/g,"\n"));
   const leasePublicKey=createPublicKey(leasePrivateKey);
+  offlineCompanyLeaseKeySet=Object.freeze({issuer:"https://api.barkalmo.co.ke",keys:[{keyId:leaseKeyId,publicKeyPem:leasePublicKey.export({type:"spki",format:"pem"}).toString()}]});
   offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
  }
  const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
- const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService});
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
