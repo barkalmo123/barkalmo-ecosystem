@@ -51,7 +51,7 @@ export async function dispatchInvestorLoanAgreement({route,request,pool,actor,re
     amount_minor as "amountMinor",currency,annual_interest_rate_bps as "annualInterestRateBps",
     day_count_basis as "dayCountBasis",term_days as "termDays",fee_minor as "feeMinor",
     total_interest_minor as "totalInterestMinor",total_repayable_minor as "totalRepayableMinor",
-    issued_at as "issuedAt",expires_at as "expiresAt",agreement_due_at as "agreementDueAt",
+    issued_at::text as "issuedAt",expires_at::text as "expiresAt",agreement_due_at::text as "agreementDueAt",
     installments,status,created_by_account_id as "createdByAccountId"
     from investor_platform_private.investor_loan_offers where id=$1 for update`,[b.offerId]);
    const offer=offerQ.rows[0];if(!offer)throw Object.assign(new Error("Accepted offer not found"),{code:"ACCEPTED_LOAN_OFFER_REQUIRED"});
