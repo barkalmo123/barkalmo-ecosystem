@@ -37,8 +37,12 @@ fn load_signing_key(handle: &str) -> Result<SigningKey, String> {
     let entry = entry_for(handle)?;
     let mut secret = entry.get_secret()
         .map_err(|e| format!("Device identity is unavailable in the OS credential store: {e}"))?;
-    let mut seed: [u8; 32] = secret.as_slice().try_into()
-        .map_err(|_| "Stored device identity has an invalid key length.".to_string())?;
+    if secret.len() != 32 {
+        secret.zeroize();
+        return Err("Stored device identity has an invalid key length.".into());
+    }
+    let mut seed = [0u8; 32];
+    seed.copy_from_slice(&secret);
     let signing_key = SigningKey::from_bytes(&seed);
     seed.zeroize();
     secret.zeroize();
