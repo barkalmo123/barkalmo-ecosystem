@@ -139,7 +139,29 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
   get:({workItemId})=>get("team_work_item",workItemId),
   list:({departmentId=null,departmentIds=null,status=null,limit=100}={})=>list("team_work_item",{departmentId,departmentIds,status,limit}),
   listForAssignee:async({assigneeId,status=null,limit=100})=>{const q=await pool.query("select * from hr_private.domain_records where domain_key=$1 and payload->>'assigneeId'=$2 and ($3::text is null or status=$3) order by created_at desc,record_id limit $4",["team_work_item",assigneeId,status,limit]);return (q.rows??[]).map(row);},
-  update:({workItemId,expectedVersion,patch})=>update("team_work_item",workItemId,expectedVersion,patch)
+  update:({workItemId,expectedVersion,patch})=>update("team_work_item",workItemId,expectedVersion,patch),
+  async updateIdempotently({actorId,operationId,requestHash,workItemId,expectedVersion,patch,auditEvent}={}){
+   const client=await pool.connect();
+   const replay=record=>{if(record.request_hash!==requestHash)throw Object.assign(new Error("This operation ID was already used for a different task update."),{code:"IDEMPOTENCY_KEY_REUSE"});return record.response_payload;};
+   try{
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext($1))",["team-work-update:"+actorId+":"+operationId]);
+    const prior=await client.query("select request_hash,response_payload from hr_private.team_work_update_operations where actor_id=$1::uuid and operation_id=$2::uuid for update",[actorId,operationId]);
+    if(prior.rows?.[0]){const saved=replay(prior.rows[0]);await client.query("commit");return saved;}
+    const current=await client.query("select * from hr_private.domain_records where domain_key='team_work_item' and record_id=$1::uuid for update",[workItemId]);
+    if(!current.rows?.[0]){await client.query("commit");return null;}
+    if(current.rows[0].version!==expectedVersion)throw Object.assign(new Error("Work item changed. Refresh and retry."),{code:"WORK_ITEM_VERSION_CONFLICT"});
+    const previous=current.rows[0],payload={...previous.payload,...patch,id:previous.record_id,version:expectedVersion+1};
+    const saved=await client.query("update hr_private.domain_records set employee_id=$3::uuid,department_id=$4::uuid,period_key=$5,status=$6,version=version+1,payload=$7::jsonb,updated_by=$8::uuid,updated_at=now() where domain_key='team_work_item' and record_id=$1::uuid and version=$2 returning *",[workItemId,expectedVersion,payload.employeeId??null,payload.departmentId??null,payload.period??null,payload.status??null,JSON.stringify(payload),actorId]);
+    if(!saved.rows?.[0])throw Object.assign(new Error("Work item changed. Refresh and retry."),{code:"WORK_ITEM_VERSION_CONFLICT"});
+    const response=row(saved.rows[0]);
+    await client.query("insert into hr_private.audit_events(actor_id,action,target_id,reason,occurred_at) values($1::uuid,$2,$3,$4,$5::timestamptz)",[auditEvent.actorId,auditEvent.action,String(auditEvent.targetId),auditEvent.reason,auditEvent.occurredAt]);
+    await client.query("insert into hr_private.team_work_update_operations(actor_id,operation_id,request_hash,response_payload) values($1::uuid,$2::uuid,$3,$4::jsonb)",[actorId,operationId,requestHash,JSON.stringify(response)]);
+    await client.query("commit");
+    return response;
+   }catch(error){await client.query("rollback").catch(()=>{});throw error;}
+   finally{client.release?.();}
+  }
  };
  return Object.freeze({workplaceRequestRepository,teamWorkRepository,workforceRepository,paymentDestinationRepository,paymentStatusRepository,payrollAmountRepository,payrollRepository,attendanceRepository,shiftRepository,leaveRepository,leaveBalanceRepository,assetRepository,assignmentRepository,performanceRepository,compensationRepository,attendanceApprovalRepository,payslipRepository,taxProfileRepository,onboardingChecklistRepository,lifecycleHistoryRepository,insert,get,list,update});
 }
