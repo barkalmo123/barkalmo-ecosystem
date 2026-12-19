@@ -28,3 +28,16 @@ The previous product decision permits only non-sensitive information to be avail
 - The product can later support carefully governed offline task or field workflows without weakening HR data ownership.
 - Cache invalidation, device revocation and security tests are release blockers.
 - A service-worker cache is not an authorization boundary; the API must enforce every protected operation.
+
+## Authorization continuity invariants
+
+The Offline Company client is an additional interface to existing Barkalmo services. It does not create, copy, elevate, or independently administer ecosystem roles.
+
+1. Central Barkalmo identity and the existing server-side authorization resolver remain authoritative. The offline client must not infer permissions from cached role names, UI visibility, device approval, activation keys, or possession of a valid offline lease.
+2. A device approval authorizes that device to enroll; it does not grant the account new workspace permissions. An activation key is an enrollment credential, not a role or permission grant.
+3. The offline lease can carry only the explicitly allowlisted offline capability. It must never contain or imply Superadmin, HR, finance, payroll, payment, identity-administration, or cross-tenant permissions.
+4. Existing module APIs continue to enforce their existing capabilities, account/tenant boundaries, department scope, and sensitive-data restrictions. Hiding a module in navigation is not an authorization control.
+5. A user sees only the same modules and actions their current central account is authorized to use. A role or permission change takes effect online immediately; an offline device can only enforce changes it has received, so the maximum lease lifetime bounds the stale-authorization window.
+6. The initial offline release remains limited to published, non-sensitive references. No payroll, compensation, employee private records, payments, credentials, security administration, or unrestricted workspace data is made available offline.
+7. Any future offline write operation must be separately approved and must be re-authorized by the owning service at synchronization time. Device enrollment or offline capability cannot bypass that check.
+8. Regression tests for this boundary are release blockers. Existing workspace modules, role assignments, and permission catalogs must not be rewritten as part of adding the offline client.
