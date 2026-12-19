@@ -1,0 +1,69 @@
+const map=row=>row?({
+ deviceId:row.device_id,accountId:row.account_id,publicKey:row.public_key_pem,
+ keyFingerprint:row.key_fingerprint,platform:row.platform,architecture:row.architecture,
+ deviceLabel:row.device_label,releaseId:row.release_id,state:row.state,
+ requestedAt:row.requested_at,approvedAt:row.approved_at,updatedAt:row.updated_at,
+ lastSeenAt:row.last_seen_at
+}):null;
+const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
+const columns="device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,requested_at,approved_at,updated_at,last_seen_at";
+const transitions={approve:{from:["pending_approval"],to:"approved"},reject:{from:["pending_approval"],to:"rejected"},suspend:{from:["approved"],to:"suspended"},revoke:{from:["approved","suspended"],to:"revoked"}};
+export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
+ if(!pool||typeof pool.connect!=="function"||typeof pool.query!=="function")throw new TypeError("A transaction-capable PostgreSQL pool is required.");
+ async function transaction(work){
+  const client=await pool.connect();
+  try{await client.query("begin");const value=await work(client);await client.query("commit");return value;}
+  catch(error){await client.query("rollback").catch(()=>{});throw error;}
+  finally{client.release?.();}
+ }
+ async function audit(client,{accountId,actorId,action,reason,deviceId,metadata={},at}){
+  await client.query("insert into identity_private.account_security_events(account_id,actor_id,action,reason,metadata,before_state,after_state,occurred_at) values($1,$2,$3,$4,$5::jsonb,null,$6::jsonb,$7)",
+   [accountId,actorId,action,reason||action,JSON.stringify({deviceId,...metadata}),JSON.stringify({deviceId,...metadata}),at]);
+ }
+ return Object.freeze({
+  async createPending(d){
+   return transaction(async c=>{
+    const q=await c.query("insert into identity_private.offline_company_devices(device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,requested_at,updated_at) values($1,$2,$3,$4,$5,$6,$7,$8,'pending_approval',$9,$9) returning device_id,requested_at",
+     [d.deviceId,d.accountId,d.publicKey,d.keyFingerprint,d.platform,d.architecture,d.deviceLabel,d.releaseId,d.requestedAt]);
+    await audit(c,{accountId:d.accountId,actorId:d.accountId,action:"offline_company.device.enrolled",reason:"Device enrollment requested",deviceId:d.deviceId,metadata:{platform:d.platform,releaseId:d.releaseId},at:d.requestedAt});
+    return {deviceId:q.rows[0].device_id,requestedAt:q.rows[0].requested_at};
+   });
+  },
+  async listForAccount({accountId}){
+   const q=await pool.query("select "+columns+" from identity_private.offline_company_devices where account_id=$1 order by requested_at desc,device_id",[accountId]);
+   return (q.rows||[]).map(map);
+  },
+  async listPending(){
+   const q=await pool.query("select "+columns+" from identity_private.offline_company_devices where state='pending_approval' order by requested_at,device_id");
+   return (q.rows||[]).map(map);
+  },
+  async getById({deviceId}){
+   const q=await pool.query("select "+columns+" from identity_private.offline_company_devices where device_id=$1",[deviceId]);
+   return map(q.rows?.[0]);
+  },
+  async decide({deviceId,decision,actorAccountId,reason,credentialHash,decidedAt}){
+   const transition=transitions[decision];if(!transition)fail("INVALID_DEVICE_DECISION","Unsupported device decision.");
+   return transaction(async c=>{
+    const q=await c.query("select "+columns+" from identity_private.offline_company_devices where device_id=$1 for update",[deviceId]);
+    const current=q.rows?.[0];if(!current)return null;
+    if(!transition.from.includes(current.state))fail("INVALID_DEVICE_TRANSITION","This device state cannot receive that decision.");
+    if(decision==="approve"&&(!credentialHash||!/^[a-f0-9]{64}$/.test(credentialHash)))fail("INVALID_CREDENTIAL_HASH","Approval requires a SHA-256 credential hash.");
+    const next=transition.to;
+    const updated=await c.query("update identity_private.offline_company_devices set state=$2,credential_hash=$3,approved_at=case when $2='approved' then $4 else null end,updated_at=$4,decided_by=$5,decision_reason=$6 where device_id=$1 returning "+columns,
+     [deviceId,next,decision==="approve"?credentialHash:null,decidedAt,actorAccountId,reason||null]);
+    await audit(c,{accountId:current.account_id,actorId:actorAccountId,action:"offline_company.device."+decision,reason:reason||("Device "+decision),deviceId,metadata:{from:current.state,to:next,keyFingerprint:current.key_fingerprint},at:decidedAt});
+    return map(updated.rows?.[0]);
+   });
+  },
+  async rotateCredential({deviceId,actorAccountId,credentialHash,rotatedAt}){
+   if(!/^[a-f0-9]{64}$/.test(credentialHash||""))fail("INVALID_CREDENTIAL_HASH","A SHA-256 credential hash is required.");
+   return transaction(async c=>{
+    const q=await c.query("select "+columns+" from identity_private.offline_company_devices where device_id=$1 for update",[deviceId]);
+    const current=q.rows?.[0];if(!current||current.state!=="approved")return null;
+    const updated=await c.query("update identity_private.offline_company_devices set credential_hash=$2,updated_at=$3 where device_id=$1 returning device_id,updated_at",[deviceId,credentialHash,rotatedAt]);
+    await audit(c,{accountId:current.account_id,actorId:actorAccountId,action:"offline_company.device.credential_rotated",reason:"Device credential rotated",deviceId,metadata:{keyFingerprint:current.key_fingerprint},at:rotatedAt});
+    return {deviceId:updated.rows[0].device_id,updatedAt:updated.rows[0].updated_at};
+   });
+  }
+ });
+}
