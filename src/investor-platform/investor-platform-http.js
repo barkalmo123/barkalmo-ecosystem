@@ -2,6 +2,7 @@ import {validateInvestorPlanPolicy} from "./investor-plan-policy.js";
 import {calculateInvestorLoanLimit} from "./borrower-eligibility.js";
 import {createInvestorLoanRequest} from "./loan-requests.js";
 import {prepareInvestorLoanOffer} from "./loan-offers.js";
+import {dispatchInvestorLoanAgreement} from "./investor-loan-agreement-http.js";
 import {buildInvestorAccountProgress} from "./account-progress.js";
 import {calculateLoanInterestForPeriod} from "./loan-repayment-controls.js";
 import {prepareRepaymentEvidenceSubmission,decideRepaymentReconciliation} from "./repayment-reconciliation.js";
@@ -20,6 +21,8 @@ export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotifi
  const notify=async(payload)=>{if(typeof publishNotification==="function"){try{await publishNotification(payload);}catch{}}};
  return async(route,request)=>{const actor=request.identity?.subject;if(route.id!=="investor-public-opportunities"&&!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
  try{
+  const agreementResponse=await dispatchInvestorLoanAgreement({route,request,pool,actor,resolveAccess,notify,audit});
+  if(agreementResponse)return agreementResponse;
   if(route.id==="investor-public-opportunities"){
    const q=await pool.query("select "+opportunityFields+" from investor_platform_private.opportunities o join investor_platform_private.issuer_organizations i on i.id=o.issuer_id where o.status='published' and i.verification_status='verified' and (o.closes_at is null or o.closes_at>now()) order by o.published_at desc limit 100");
    return reply(200,{data:{opportunities:q.rows||[],notice:"Listings are informational. An application is an expression of interest, not an offer, allocation or investment transaction."}});
