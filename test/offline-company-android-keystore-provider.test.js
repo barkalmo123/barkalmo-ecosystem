@@ -27,6 +27,6 @@ test("unsupported Android Keystore implementations fail closed without algorithm
 });
 
 test("Android provider is not represented as a packaged or registered native app yet", () => {
-  assert.match(docs, /not yet part of a built Android application/);
+  assert.match(docs, /neither are yet part of a built Android application/);
   assert.match(docs, /dedicated Offline Company Android\/Tauri host and plugin registration/);
 });
