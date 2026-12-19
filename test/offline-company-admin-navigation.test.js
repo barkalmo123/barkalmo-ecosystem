@@ -20,7 +20,12 @@ test("Offline Company Superadmin entry exposes every device and installer govern
     "offline-company-release-publish",
     "offline-company-release-withdraw",
     "offline-company-release-list",
-    "offline-company-release-download"
+    "offline-company-release-download",
+    "offline-company-reference-admin-list",
+    "offline-company-reference-create",
+    "offline-company-reference-update",
+    "offline-company-reference-publish",
+    "offline-company-reference-withdraw"
   ]) {
     assert.ok(entry.routeIds.includes(routeId), "missing Superadmin navigation route " + routeId);
     assert.ok(ecosystemRoutes.some(route => route.id === routeId), "missing gateway route " + routeId);
