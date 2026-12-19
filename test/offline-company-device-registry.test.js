@@ -75,3 +75,41 @@ test("wrong device credential cannot obtain a challenge",async()=>{
  await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:"wrong"}),{code:"INVALID_DEVICE_CREDENTIAL"});
 });
+
+
+test("challenge proof rejects a signature from a different private key",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const other=generateKeyPairSync("ed25519");
+ const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),other.privateKey).toString("base64url");
+ await assert.rejects(()=>service.verifyChallenge({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"INVALID_DEVICE_PROOF"});
+});
+
+test("challenge proof rejects a modified challenge value",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const changed=challenge.challenge.slice(0,-1)+(challenge.challenge.endsWith("A")?"B":"A");
+ const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
+ await assert.rejects(()=>service.verifyChallenge({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:changed,signature}),{code:"INVALID_DEVICE_PROOF"});
+});
+
+test("challenge cannot be used by a different Barkalmo account",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
+ await assert.rejects(()=>service.verifyChallenge({actor:{accountId:"another-account"},challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"CHALLENGE_EXPIRED_OR_USED"});
+});
+
+test("suspended device cannot obtain a fresh challenge",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ await service.decide({actor,deviceId:pending.deviceId,decision:"suspend",reason:"Security review"});
+ await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential}),{code:"DEVICE_NOT_APPROVED"});
+});
