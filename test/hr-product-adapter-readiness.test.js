@@ -19,3 +19,10 @@ test("HR adapter fails closed and closes its dedicated pool when schema readines
  assert.deepEqual(result.dispatchers,{});
  assert.equal(state.ended,true);
 });
+
+test("HR adapter fails closed until persistent offline-update idempotency storage is ready",async()=>{
+ const {pool,platform,state}=setup({...ready,team_work_idempotency_schema:false});
+ const result=await createProductAdapters({platform,env:{},hrPoolFactory:()=>pool});
+ assert.deepEqual(result.dispatchers,{});
+ assert.equal(state.ended,true);
+});
