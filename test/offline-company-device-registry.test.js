@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {generateKeyPairSync,createHash,sign} from "node:crypto";
 import {createOfflineCompanyDeviceService} from "../src/offline-company/device-registry-service.js";
 
-function fixture({allowed=true}={}){
+function fixture({allowed=true,leaseService=null}={}){
  const devices=new Map(),challenges=new Map(),activationKeys=new Map();
  const repository={
   async issueActivationKey(row){activationKeys.set(row.keyHash,{...row,state:"issued"});return {activationKeyId:row.activationKeyId,issuedAt:row.issuedAt,expiresAt:row.expiresAt};},
@@ -19,7 +19,7 @@ function fixture({allowed=true}={}){
   async rotateCredential({deviceId,credentialHash,rotatedAt}){const row=devices.get(deviceId);if(!row||row.state!=="approved")return null;row.credentialHash=credentialHash;row.updatedAt=rotatedAt;return {updatedAt:rotatedAt};}
  };
  let n=0;
- const service=createOfflineCompanyDeviceService({repository,authorize:async()=>allowed,clock:()=>new Date("2026-12-19T12:00:00.000Z"),idFactory:()=>"device-"+(++n),randomToken:()=>"one-time-device-credential"});
+ const service=createOfflineCompanyDeviceService({repository,authorize:async()=>allowed,clock:()=>new Date("2026-12-19T12:00:00.000Z"),idFactory:()=>"device-"+(++n),randomToken:()=>"one-time-device-credential",leaseService});
  return {service,devices,challenges};
 }
 const actor={accountId:"account-123"};
@@ -136,4 +136,24 @@ test("suspended device cannot obtain a fresh challenge",async()=>{
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"suspend",reason:"Security review"});
  await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential}),{code:"DEVICE_NOT_APPROVED"});
+});
+
+test("lease issuance requires fresh device proof and an enabled lease signer",async()=>{
+ const issuedLeases=[];
+ const leaseService={issue(input){issuedLeases.push(input);return {lease:"signed-device-lease",leaseId:"lease-1"};}};
+ const {service}=fixture({leaseService});
+ const pending=await enroll(service,{actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
+ const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
+ const result=await service.issueLease({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature});
+ assert.equal(result.lease,"signed-device-lease");
+ assert.equal(issuedLeases.length,1);
+ assert.equal(issuedLeases[0].device.deviceId,pending.deviceId);
+ assert.equal(issuedLeases[0].accountId,actor.accountId);
+ assert.deepEqual(issuedLeases[0].capabilities,["offline-company:access"]);
+});
+test("lease issuance fails closed when the signing service is not configured",async()=>{
+ const {service}=fixture();
+ await assert.rejects(()=>service.issueLease({actor}),{code:"LEASE_SERVICE_UNAVAILABLE",status:503});
 });
