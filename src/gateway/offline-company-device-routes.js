@@ -1,4 +1,5 @@
 export const offlineCompanyDeviceRoutes=Object.freeze([
+ Object.freeze({id:"offline-company-lease-policy",productId:"offline-company",pathPrefix:"/api/admin/offline-company/lease-policy",methods:["GET","PUT"],authenticationRequired:true,requiredCapabilities:["offline-company:lease-policy:manage"]}),
  Object.freeze({id:"offline-company-activation-key-issue",productId:"offline-company",pathPrefix:"/api/admin/offline-company/activation-keys",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:devices:manage"]}),
  Object.freeze({id:"offline-company-device-enroll",productId:"offline-company",pathPrefix:"/api/offline-company/devices/enroll",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:device:enroll"]}),
  Object.freeze({id:"offline-company-device-challenge",productId:"offline-company",pathPrefix:"/api/offline-company/devices/challenge",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:access"]}),
