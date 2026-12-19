@@ -1,0 +1,147 @@
+use serde::{Deserialize, Serialize};
+use tauri::{
+    plugin::{Builder, PluginApi, PluginHandle, TauriPlugin},
+    AppHandle, Manager, Runtime, State,
+};
+
+const ANDROID_PLUGIN_ID: &str = "co.ke.barkalmo.offlinecompany.security";
+const ANDROID_PLUGIN_CLASS: &str = "OfflineCompanyDeviceKeysPlugin";
+
+#[derive(Clone)]
+struct DeviceKeyPluginState<R: Runtime>(PluginHandle<R>);
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateIdentityRequest {
+    algorithm: String,
+    extractable: bool,
+    storage: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeviceIdentity {
+    key_handle: String,
+    public_key_pem: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SignChallengeRequest {
+    key_handle: String,
+    challenge: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SignatureResponse {
+    signature: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublicKeyRequest {
+    key_handle: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublicKeyResponse {
+    public_key_pem: String,
+}
+
+fn initialize<R: Runtime>(
+    app: &AppHandle<R>,
+    api: PluginApi<R, ()>,
+) -> tauri::Result<()> {
+    #[cfg(target_os = "android")]
+    {
+        let handle = api.register_android_plugin(ANDROID_PLUGIN_ID, ANDROID_PLUGIN_CLASS)?;
+        app.manage(DeviceKeyPluginState(handle));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (app, api);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn create_identity<R: Runtime>(
+    state: State<'_, DeviceKeyPluginState<R>>,
+    algorithm: String,
+    extractable: bool,
+    storage: String,
+) -> Result<DeviceIdentity, String> {
+    if algorithm != "Ed25519" || extractable || storage != "os-keystore" {
+        return Err("Only non-exportable Ed25519 OS-keystore identities are permitted.".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        return state.0.run_mobile_plugin(
+            "createIdentity",
+            CreateIdentityRequest { algorithm, extractable, storage },
+        ).map_err(|error| error.to_string());
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = state;
+        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
+    }
+}
+
+#[tauri::command]
+async fn sign_challenge<R: Runtime>(
+    state: State<'_, DeviceKeyPluginState<R>>,
+    key_handle: String,
+    challenge: String,
+) -> Result<SignatureResponse, String> {
+    if key_handle.len() < 16 || !(16..=8192).contains(&challenge.len()) {
+        return Err("Invalid device key handle or server challenge.".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        return state.0.run_mobile_plugin(
+            "signChallenge",
+            SignChallengeRequest { key_handle, challenge },
+        ).map_err(|error| error.to_string());
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = state;
+        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
+    }
+}
+
+#[tauri::command]
+async fn get_public_key<R: Runtime>(
+    state: State<'_, DeviceKeyPluginState<R>>,
+    key_handle: String,
+) -> Result<PublicKeyResponse, String> {
+    if key_handle.len() < 16 {
+        return Err("Invalid device key handle.".into());
+    }
+    #[cfg(target_os = "android")]
+    {
+        return state.0.run_mobile_plugin(
+            "getPublicKey",
+            PublicKeyRequest { key_handle },
+        ).map_err(|error| error.to_string());
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = state;
+        Err("The Offline Company secure-key provider is not implemented for this platform.".into())
+    }
+}
+
+pub fn init<R: Runtime>() -> TauriPlugin<R> {
+    Builder::new("offline-company-device-keys")
+        .invoke_handler(tauri::generate_handler![
+            create_identity,
+            sign_challenge,
+            get_public_key
+        ])
+        .setup(initialize)
+        .build()
+}
