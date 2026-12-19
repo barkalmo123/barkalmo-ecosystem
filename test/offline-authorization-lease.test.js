@@ -9,20 +9,20 @@ const now=new Date("2026-12-20T10:00:00.000Z");
 const device={deviceId:"device-123",accountId:"account-123",state:"approved",keyFingerprint:"a".repeat(64),releaseId:"desktop-1"};
 const policy=()=>({maxLifetimeSeconds:3600,requestedLifetimeSeconds:7200,policyVersion:"policy-v1"});
 const service=createOfflineCompanyLeaseService({keyId:"lease-key-1",privateKey,publicKey,policy,clock:()=>now,idFactory:()=>"lease-123"});
-const issue=()=>service.issue({device,accountId:"account-123",capabilities:["offline-company:read","offline-company:task:work"],releaseId:"desktop-1"});
+const issue=()=>service.issue({device,accountId:"account-123",capabilities:["offline-company:access"],releaseId:"desktop-1"});
 
 test("issues a signed device-bound lease capped by Superadmin policy",()=>{
  const result=issue();
  assert.equal(result.leaseId,"lease-123");
  assert.equal(result.lifetimeSeconds,3600);
  const claims=verifyOfflineCompanyLease({lease:result.lease,keys:{"lease-key-1":publicKey},expectedAccountId:"account-123",expectedDeviceId:"device-123",expectedDeviceFingerprint:"a".repeat(64),expectedReleaseId:"desktop-1",clock:()=>now});
- assert.deepEqual(claims.capabilities,["offline-company:read","offline-company:task:work"]);
+ assert.deepEqual(claims.capabilities,["offline-company:access"]);
  assert.equal(claims.exp-claims.iat,3600);
 });
 
 test("refuses leases for unapproved or differently bound devices",()=>{
- assert.throws(()=>service.issue({device:{...device,state:"suspended"},accountId:"account-123",capabilities:["offline-company:read"],releaseId:"desktop-1"}),{code:"DEVICE_NOT_APPROVED"});
- assert.throws(()=>service.issue({device,accountId:"other-account",capabilities:["offline-company:read"],releaseId:"desktop-1"}),{code:"DEVICE_NOT_APPROVED"});
+ assert.throws(()=>service.issue({device:{...device,state:"suspended"},accountId:"account-123",capabilities:["offline-company:access"],releaseId:"desktop-1"}),{code:"DEVICE_NOT_APPROVED"});
+ assert.throws(()=>service.issue({device,accountId:"other-account",capabilities:["offline-company:access"],releaseId:"desktop-1"}),{code:"DEVICE_NOT_APPROVED"});
  assert.throws(()=>service.issue({device,accountId:"account-123",capabilities:["admin:*"],releaseId:"desktop-1"}),{code:"INVALID_LEASE_CAPABILITIES"});
 });
 
