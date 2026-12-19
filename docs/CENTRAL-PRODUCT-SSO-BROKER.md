@@ -1,6 +1,6 @@
 # Central Barkalmo product SSO broker
 
-The central authorization-code broker is deployed. Community Hub, LMS School, Code Studio, Careers and Barkalmo Connect are registered first-party clients. Connect uses its own callback and product session while retaining the shared Barkalmo Account Centre for login.
+The central authorization-code broker is deployed for its existing first-party clients. Barkalmo Connect's source registration and database allowlist migration are committed and the migration is applied, but the central API has not yet redeployed the Connect registration: Render currently reports `pipeline_minutes_exhausted`. Keep Connect SSO disabled until the central API deployment succeeds and the new broker version is live.
 
 ## Flow
 
@@ -15,7 +15,7 @@ The central authorization-code broker is deployed. Community Hub, LMS School, Co
 Barkalmo Connect callback:
 - `https://barkalmo-connect.onrender.com/api/auth/barkalmo/callback`
 
-The Connect client uses `BARKALMO_SSO_REDIRECTS__CONNECT` and `BARKALMO_SSO_CLIENT_SECRET__CONNECT` on the central API service. The callback is allowlisted exactly; no wildcard is used.
+The Connect client values `BARKALMO_SSO_REDIRECTS__CONNECT` and `BARKALMO_SSO_CLIENT_SECRET__CONNECT` are saved on the central API service. The callback is allowlisted exactly; no wildcard is used. These values take effect only after a successful API deployment.
 
 Unified directory callback URIs:
 - Community Hub: `https://barkalmo-ecosystem-api.onrender.com/digital/community/auth/barkalmo/callback` and `https://barkalmo.co.ke/digital/community/auth/barkalmo/callback`.
@@ -56,4 +56,4 @@ Apply migration `20261201120000_product_sso_authorization_codes.sql` to the cent
 - Product-specific roles, memberships, tenant boundaries and local operational records are not merged.
 - Existing Community and LMS accounts must be linked only through a verified, explicit flow. Email matching alone is prohibited.
 - Remaining acceptance: perform a real browser SSO sign-in on the API-host `/digital/` routes for both products, verify existing-account linking and new superadmin provisioning, test logout/session revocation, and confirm cookies, redirects and email links stay under the unified directory. Keep each product's local login as the recovery/account-linking path until those tests pass.
-- The migration and API must be deployed/configured together. Until secrets, callback allowlists and the database migration are installed, the broker fails closed and product SSO is unavailable.
+- The migration and API must be deployed/configured together. Connect's migration and secret configuration are ready, but the API deployment remains blocked by exhausted Render pipeline minutes. Connect therefore keeps its sign-in button disabled until the broker deploy is live.
