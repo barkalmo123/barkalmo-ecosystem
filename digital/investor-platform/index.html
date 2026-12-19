@@ -21,6 +21,7 @@ body{margin:0;background:var(--ip-navy);color:var(--ip-text);font:15px/1.6 Inter
 <div class="ip-section"><h3>Investor loan limit</h3><div id="loan-account-summary" class="ip-muted">Loading verified investment and loan-limit information…</div>
 <form id="loan-request-form" class="ip-form ip-hidden"><label>Loan amount (KES)<input name="amount" type="number" min="1" step="0.01" required></label><label>Requested repayment term (days)<input name="termDays" type="number" min="1" max="3650" step="1" required></label><label>Purpose of the loan<textarea name="purpose" minlength="10" maxlength="2000" required></textarea></label><button class="ip-btn">Submit loan request for review</button></form>
 <h3>My loan requests</h3><div id="my-loan-requests" class="ip-list"><p class="ip-muted">No loan requests loaded.</p></div>
+<h3>Formal loan offers</h3><p class="ip-muted">Review each versioned offer and its complete repayment terms. Accepting an offer only makes it eligible for a separate agreement; it does not create a loan or authorize disbursement.</p><div id="investor-loan-offers" class="ip-list"><p class="ip-muted">Loading formal loan offers…</p></div>
 <h3>Formal loan agreements</h3><p class="ip-muted">Review the complete versioned document and every disclosure before signing. Signing records your acceptance only; it does not create a loan or trigger disbursement.</p>
 <div id="investor-loan-agreements" class="ip-list"><p class="ip-muted">Loading your formal agreements…</p></div></div><h3>Account progress</h3><div id="investor-account-progress" class="ip-list"><p class="ip-muted">Loading contributions, principal holds and repayment progress…</p></div><h3>Realized earnings history</h3><p class="ip-muted">A transparent record of borrower interest already credited to your internal savings ledger. Draft, pending and projected earnings are not counted.</p><div id="investor-earnings-summary" class="ip-grid"><p class="ip-muted">Loading realized earnings…</p></div><div id="investor-earnings-history" class="ip-list"></div>
 <h3>Submit loan repayment evidence</h3><p class="ip-muted">Record an already completed payment for independent reconciliation. This does not initiate a payment.</p>
@@ -46,6 +47,18 @@ body{margin:0;background:var(--ip-navy);color:var(--ip-text);font:15px/1.6 Inter
 <h3>Investor and investment verification</h3><div id="admin-investor-verification-queue" class="ip-list"></div>
 <h3>Additional contribution reconciliation</h3><p class="ip-muted">Verify each payment against the actual central payment/bank record before crediting principal.</p><div id="admin-contribution-evidence-queue" class="ip-list"></div>
 <h3>Repayment evidence reconciliation and posting</h3><div id="admin-repayment-evidence-queue" class="ip-list"></div>
+<h3>Issue a formal loan offer</h3><p class="ip-muted">Only applications accepted for credit review can receive an offer. Amount, rate, fees, term and expiry are captured as immutable offer terms. The investor must separately accept the offer.</p>
+<form id="admin-loan-offer-form" class="ip-form">
+<label>Accepted loan application<select name="applicationId" id="admin-loan-offer-application" required><option value="">Loading eligible applications…</option></select></label>
+<label>Offer amount (KES)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label>Annual simple interest rate (%)<input name="annualRate" type="number" min="0.01" max="1000" step="0.01" required></label>
+<label>Interest day-count basis<select name="dayCountBasis"><option value="365">Actual days / 365</option><option value="360">Actual days / 360</option></select></label>
+<label>Repayment term (days)<input name="termDays" type="number" min="1" max="3650" step="1" required></label>
+<label>Fee (KES)<input name="fee" type="number" min="0" step="0.01" value="0" required></label>
+<label>Offer response expiry<input name="expiresAt" type="datetime-local" required></label>
+<button class="ip-btn">Issue formal loan offer</button>
+</form>
+<h3>Formal loan offer history</h3><div id="admin-loan-offers" class="ip-list"><p class="ip-muted">Loading formal offers…</p></div>
 <h3>Loan applications for review</h3><div id="admin-loan-request-queue" class="ip-list"></div><h3>Due-date principal settlement</h3><p class="ip-muted">Reserved principal is only applied after the contractual due date. A different Super Admin must approve each request.</p><div id="admin-due-date-settlements" class="ip-list"><p class="ip-muted">Loading due-date settlement monitor…</p></div>
 <h3>Realized investor earnings policy</h3><p class="ip-muted">Only verified borrower interest already received and posted can be shared. This policy starts inactive. Posting credits internal investor savings ledgers; it does not transfer cash.</p>
 <form id="admin-earnings-policy-form" class="ip-form">
