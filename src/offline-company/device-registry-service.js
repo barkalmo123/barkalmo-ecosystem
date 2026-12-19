@@ -14,7 +14,7 @@ const cleanLabel=value=>String(value||"").trim().replace(/[<>\u0000-\u001f]/g,""
  * methods that mutate state must be transactional and append audit events.
  */
 export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url")}={}){
- if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function")throw new TypeError("A complete persistent device registry repository is required.");
+ if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function"||typeof repository.createChallenge!=="function"||typeof repository.consumeChallenge!=="function"||typeof repository.markDeviceVerified!=="function")throw new TypeError("A complete persistent device registry repository is required.");
  if(typeof authorize!=="function")throw new TypeError("Trusted permission authorization is required.");
  async function requirePermission(actor,permission){
   if(!actor||!text(actor.accountId))fail("AUTHENTICATION_REQUIRED","A verified Barkalmo account is required.",401);
@@ -77,7 +77,9 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,new Date(consumed.expiresAt).toISOString()].join("\n");
    let valid=false;try{valid=verifySignature(null,Buffer.from(signedPayload,"utf8"),key,Buffer.from(signature,"base64url"));}catch{valid=false;}
    if(!valid)fail("INVALID_DEVICE_PROOF","The device signature could not be verified.",401);
-   return Object.freeze({deviceId,state:"approved",verified:true,verifiedAt:clock().toISOString()});
+   const verifiedAt=clock().toISOString();
+   if(await repository.markDeviceVerified({deviceId,accountId:actor.accountId,verifiedAt})!==true)fail("DEVICE_NOT_APPROVED","The device is no longer approved.",403);
+   return Object.freeze({deviceId,state:"approved",verified:true,verifiedAt});
   },
   async rotateCredential({actor,deviceId}={}){
    await requirePermission(actor,"offline-company:devices:manage");
