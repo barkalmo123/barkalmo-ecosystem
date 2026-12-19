@@ -47,8 +47,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: native/android/offline-company/host/package-lock.json
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
