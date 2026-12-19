@@ -2,3 +2,5 @@
 .account-action{display:inline-block;border:1px solid #3b78a9;border-radius:10px;padding:6px 11px;color:#b9e4ff;text-decoration:none;font-size:12px;font-weight:750;background:#102e50}.account-action.secondary{cursor:pointer;color:var(--muted);background:transparent}.account-action[hidden]{display:none}
 
 .reference-library{margin-top:22px;padding:22px 24px;border:1px solid var(--line);border-radius:18px;background:#091b36}.reference-library h2{margin:0 0 6px;font-size:18px}.reference-library p{margin:0;color:#b9e4ff}.reference-library small{display:block;margin-top:6px;color:var(--muted)}
+
+.reference-item{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0d2443}.reference-item h3{margin:0 0 4px;font-size:15px}.reference-item p{color:var(--muted);margin:0}.reference-item small,.reference-library .empty{color:var(--muted);font-size:11px}.reference-library #reference-list{margin-top:10px}
