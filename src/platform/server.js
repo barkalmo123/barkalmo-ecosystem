@@ -214,8 +214,7 @@ try {
      const capabilities=Array.isArray(access?.capabilities)?access.capabilities.filter(value=>typeof value==="string"):[];
      const allowed=roles.some(role=>role.key==="super-admin")||capabilities.includes("offline-company:access");
      if(!allowed){sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
-     const scope=await adapters.resolveDepartmentScope({accountId:identity.subject});
-     sendJson(res,200,{data:{accountId:identity.subject,roles,capabilities,departmentIds:Array.isArray(scope?.departmentIds)?scope.departmentIds:[],access:"granted"}},requestOrigin,cors);return;
+     sendJson(res,200,{data:{access:"granted"}},requestOrigin,cors);return;
     }catch{sendJson(res,404,{error:{code:"NOT_FOUND"}},requestOrigin,cors);return;}
    }
    if(req.method==="POST"&&url.pathname==="/api/careers/sso/exchange"){
