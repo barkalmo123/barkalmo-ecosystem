@@ -11,7 +11,7 @@ function normalizeClaims(claims){
  if(!claims||typeof claims!=="object"||Array.isArray(claims))fail("INVALID_LEASE","Lease claims are invalid.");
  const required=["iss","sub","aud","jti","device_id","account_id","device_fingerprint","release_id","policy_version","iat","nbf","exp"];
  for(const key of required)if(!(key in claims))fail("INVALID_LEASE","A required lease claim is missing.");
- if(!text(claims.iss)||!text(claims.sub)||claims.aud!=="barkalmo-offline-company"||!text(claims.jti)||!text(claims.device_id)||!text(claims.account_id)||!/^[a-f0-9]{64}$/.test(claims.device_fingerprint)||!text(claims.release_id)||!text(claims.policy_version))fail("INVALID_LEASE","Lease identity claims are invalid.");
+ if(!text(claims.iss)||!text(claims.sub)||claims.sub!==claims.account_id||claims.aud!=="barkalmo-offline-company"||!text(claims.jti)||!text(claims.device_id)||!text(claims.account_id)||!/^[a-f0-9]{64}$/.test(claims.device_fingerprint)||!text(claims.release_id)||!text(claims.policy_version))fail("INVALID_LEASE","Lease identity claims are invalid.");
  if(!Number.isSafeInteger(claims.iat)||!Number.isSafeInteger(claims.nbf)||!Number.isSafeInteger(claims.exp)||claims.exp<=claims.iat||claims.nbf>claims.exp)fail("INVALID_LEASE","Lease time claims are invalid.");
  if(!Array.isArray(claims.capabilities)||claims.capabilities.some(value=>!allowedCapabilities.has(value))||new Set(claims.capabilities).size!==claims.capabilities.length)fail("INVALID_LEASE","Lease capabilities are invalid.");
  return claims;
