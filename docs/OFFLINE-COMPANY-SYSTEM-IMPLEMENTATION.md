@@ -157,3 +157,37 @@ The current PR foundation is still a PWA shell and local reference-cache/queue f
 - The challenge/verification endpoints require central account authentication and the `offline-company:access` capability.
 - Added unit-contract coverage for successful proof, replay rejection and invalid credentials. These tests have been authored but have not yet been executed in CI.
 - Successful proof is audited and updates the device last-seen timestamp only while the device remains approved. It currently returns a verification result only. A short-lived device session/token, middleware for protecting subsequent device API calls, secure OS key-store clients, and configurable offline authorization leases remain future work. This is not yet a complete device-authentication session or production-ready installer system.
+
+
+### Mandatory first-launch activation and persistent device identity
+
+The installation must open into a **locked activation screen**, not the company workspace. No dashboard, cached company content, operational route, sync function or module navigation is available until activation and device authorization have completed.
+
+#### First launch sequence
+
+1. The installer initializes a unique installation identity for that physical device. It generates a fresh asymmetric key pair locally using the platform's hardware-backed keystore where available (TPM, Secure Enclave, Android Keystore/StrongBox, or supported Linux secure store). The private key is non-exportable wherever supported; only the public key is submitted.
+2. The user must enter a one-time activation key supplied through the Superadmin-controlled release/device process. This is an activation credential, not a reusable account password. It is validated server-side over TLS, rate-limited, bound to the intended release/device enrollment, and consumed once. It must never be embedded in the installer, logged, or stored in plaintext.
+3. The user signs in with the central Barkalmo account. The client submits its public key and installation metadata and proves possession by signing a fresh server challenge.
+4. The device remains locked in pending_approval until Superadmin approval. A valid activation key alone does not bypass approval.
+5. Following approval, the client completes a fresh proof-of-possession exchange and receives only a short-lived device session. Only then may it open the authorized workspace.
+6. If activation, account authentication, key generation, signature verification, approval, session validation or policy checks fail, the application remains locked and displays a safe recovery/support path. No fallback mode may bypass these checks.
+
+#### Unique key per device
+
+- Each physical device/installation receives its own independently generated key pair; never clone keys across installers, users, backups or devices.
+- The private key must not be derived from a shared activation key, username, password, serial number or device identifier.
+- Bind the server-side device record to the public-key fingerprint, central account, installation identity, release and platform. A copied activation code cannot authorize a different public key after first use.
+- Encrypt permitted local data with a separate per-device data-encryption key protected by the device keystore. Rotate/wrap data keys as required by the platform; never reuse encryption nonces.
+- Device keys authenticate the device; central account credentials authenticate the person. Neither credential substitutes for the other.
+
+#### Uninstall, reinstall and device continuity
+
+The product should preserve device identity across ordinary app updates and, where the operating system securely supports it, app removal/reinstallation. This must use a hardware-backed, device-bound identity or platform-supported persistent credential store; never export the private key into a file, shared storage, browser storage or installer.
+
+**Platform limitation:** no cross-platform guarantee can be made that an application private key survives uninstall. Android may delete app-owned Android Keystore keys when the app is uninstalled; some platforms also remove app-scoped secrets. Therefore:
+- If the original hardware-backed key remains available after reinstall, the client may prove possession and resume the existing approved device record after fresh server validation.
+- If the operating system deletes or invalidates that key, the old private key cannot safely be reconstructed. The client must generate a new key and enter recovery/re-enrollment; Superadmin must approve the replacement key before access resumes.
+- The server must revoke or supersede the lost-key credential and retain an auditable link to the previous device record. The old credential must never be reactivated merely because the same device label or hardware identifier is presented.
+- Backups must not copy private keys to another device. Device replacement, secure-store reset, key compromise or unsupported persistence requires explicit recovery and approval.
+
+Acceptance tests must cover clean installation locked state, activation-key single use, per-device key uniqueness, invalid/wrong-device key rejection, key persistence where supported, uninstall/reinstall behavior per OS, secure-store loss recovery, and the fact that no operational screen or cached company content appears before authorization.
