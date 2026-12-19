@@ -1,7 +1,7 @@
 const map=row=>row?({
  deviceId:row.device_id,accountId:row.account_id,publicKey:row.public_key_pem,
  keyFingerprint:row.key_fingerprint,platform:row.platform,architecture:row.architecture,
- deviceLabel:row.device_label,releaseId:row.release_id,state:row.state,
+ deviceLabel:row.device_label,releaseId:row.release_id,state:row.state,credentialHash:row.credential_hash,
  requestedAt:row.requested_at,approvedAt:row.approved_at,updatedAt:row.updated_at,
  lastSeenAt:row.last_seen_at
 }):null;
@@ -54,6 +54,16 @@ export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
     await audit(c,{accountId:current.account_id,actorId:actorAccountId,action:"offline_company.device."+decision,reason:reason||("Device "+decision),deviceId,metadata:{from:current.state,to:next,keyFingerprint:current.key_fingerprint},at:decidedAt});
     return map(updated.rows?.[0]);
    });
+  },
+  async createChallenge({challengeId,deviceId,challengeHash,expiresAt,createdAt}){
+   await pool.query("insert into identity_private.offline_company_device_challenges(challenge_id,device_id,challenge_hash,expires_at,created_at) select $1,$2,$3,$4,$5 where exists(select 1 from identity_private.offline_company_devices where device_id=$2 and state='approved')",[challengeId,deviceId,challengeHash,expiresAt,createdAt]);
+   const q=await pool.query("select 1 from identity_private.offline_company_device_challenges where challenge_id=$1",[challengeId]);
+   if(!q.rows?.length)fail("DEVICE_NOT_APPROVED","Only an approved device can request a challenge.");
+  },
+  async consumeChallenge({challengeId,deviceId,consumedAt}){
+   const q=await pool.query("update identity_private.offline_company_device_challenges c set consumed_at=$3 from identity_private.offline_company_devices d where c.challenge_id=$1 and c.device_id=$2 and d.device_id=c.device_id and d.state='approved' and c.consumed_at is null and c.expires_at>$3 returning c.challenge_hash,c.expires_at,d.public_key_pem",[challengeId,deviceId,consumedAt]);
+   const row=q.rows?.[0];
+   return row?{challengeHash:row.challenge_hash,expiresAt:row.expires_at,publicKey:row.public_key_pem}:null;
   },
   async rotateCredential({deviceId,actorAccountId,credentialHash,rotatedAt}){
    if(!/^[a-f0-9]{64}$/.test(credentialHash||""))fail("INVALID_CREDENTIAL_HASH","A SHA-256 credential hash is required.");
