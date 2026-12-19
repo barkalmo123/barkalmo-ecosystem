@@ -24,8 +24,10 @@ export function prepareInvestorLoanAgreement({offer,agreementId,version=1,agreem
  const issued=instant(issuedAt),expiry=instant(expiresAt),offerExpiry=instant(offer.expiresAt);
  if(issued===null||expiry===null||offerExpiry===null||expiry<=issued||issued>offerExpiry)return{accepted:false,code:"INVALID_AGREEMENT_EXPIRY"};
  const offerSnapshot={};for(const field of OFFER_FIELDS)offerSnapshot[field]=offer[field];
+ const createdByAccountId=text(offer.createdByAccountId??offer.created_by_account_id);
+ if(!createdByAccountId)return{accepted:false,code:"OFFER_CREATOR_REQUIRED"};
  const document={agreementId,version,offer:offerSnapshot,agreementText:text(agreementText),disclosures:normalized,issuedAt:new Date(issued).toISOString(),expiresAt:new Date(expiry).toISOString()};
- return{accepted:true,agreement:{...document,documentHash:hash(document),accountId:offer.accountId,offerId:offer.id,offerVersion:offer.version,createdByAccountId:null,status:"pending_investor_signature",investorSignedAt:null,investorSignature:null,countersignedAt:null,countersignedByAccountId:null,executedAt:null},loanCreated:false,disbursementAuthorized:false,moneyMovementPerformed:false};
+ return{accepted:true,agreement:{...document,documentHash:hash(document),accountId:offer.accountId,offerId:offer.id,offerVersion:offer.version,createdByAccountId,status:"pending_investor_signature",investorSignedAt:null,investorSignature:null,countersignedAt:null,countersignedByAccountId:null,executedAt:null},loanCreated:false,disbursementAuthorized:false,moneyMovementPerformed:false};
 }
 
 export function signInvestorLoanAgreement({agreement,accountId,typedFullName,documentHash,consent,disclosureAcknowledgements,now=new Date().toISOString()}={}){
@@ -44,7 +46,7 @@ export function signInvestorLoanAgreement({agreement,accountId,typedFullName,doc
 export function countersignInvestorLoanAgreement({agreement,adminAccountId,adminAuthorized,documentHash,now=new Date().toISOString()}={}){
  if(!isObject(agreement)||agreement.status!=="investor_signed")return{accepted:false,code:"INVESTOR_SIGNATURE_REQUIRED"};
  if(adminAuthorized!==true||!text(adminAccountId))return{accepted:false,code:"SUPER_ADMIN_AUTHORIZATION_REQUIRED"};
- if(adminAccountId===agreement.createdByAccountId)return{accepted:false,code:"INDEPENDENT_COUNTERSIGN_REQUIRED"};
+ if(!agreement.createdByAccountId||adminAccountId===agreement.createdByAccountId)return{accepted:false,code:"INDEPENDENT_COUNTERSIGN_REQUIRED"};
  if(documentHash!==agreement.documentHash)return{accepted:false,code:"AGREEMENT_DOCUMENT_HASH_MISMATCH"};
  const timestamp=instant(now),expiry=instant(agreement.expiresAt);
  if(timestamp===null||expiry===null||timestamp>expiry)return{accepted:false,code:"AGREEMENT_EXPIRED"};
