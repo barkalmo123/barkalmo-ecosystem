@@ -188,6 +188,8 @@ test("installer release routes are Superadmin-gated and use the release dispatch
   const admin=await readFile(new URL("../public/digital/offline-company/admin.js",import.meta.url),"utf8");
   assert.match(routes,/offline-company-release-upload[\s\S]*authenticationRequired:true,requiredCapabilities:\["offline-company:devices:manage"\]/);
   assert.match(mapping,/"offline-company-release-publish":"offlineCompanyDevices"/);
+  assert.match(mapping,/"offline-company-release-withdraw":"offlineCompanyDevices"/);
+  assert.match(admin,/\/api\/admin\/offline-company\/releases\/withdraw/);
   assert.match(admin,/crypto\.subtle\.digest\("SHA-256"/);
   assert.match(admin,/\/api\/admin\/offline-company\/releases\/finalize/);
   assert.match(admin,/\/api\/admin\/offline-company\/releases\/publish/);
