@@ -1,6 +1,7 @@
 import {randomUUID,sign as cryptoSign} from "node:crypto";
 const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
 const platforms=new Set(["windows","macos","linux","android"]);
+const canonicalJson=value=>Array.isArray(value)?"["+value.map(canonicalJson).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+canonicalJson(value[key])).join(",")+"}":JSON.stringify(value);
 const architectures=new Set(["x64","arm64","armv7"]);
 const extensions={windows:new Set([".exe",".msi",".msix"]),macos:new Set([".dmg",".pkg",".zip"]),linux:new Set([".appimage",".deb",".rpm",".tar.gz"]),android:new Set([".apk",".aab"])};
 function validateArtifact(release,object){const name=release.fileName.toLowerCase();const ext=extensions[release.platform].find(value=>name.endsWith(value));if(!ext)fail("ARTIFACT_FORMAT_INVALID","Installer filename extension does not match the selected platform.");const first=Buffer.from(object.firstBytes||"","base64");const last=Buffer.from(object.lastBytes||"","base64");const zip=first.subarray(0,4).equals(Buffer.from([0x50,0x4b,0x03,0x04]));const valid=release.platform==="windows"?(ext===".exe"?first.subarray(0,2).toString()==="MZ":ext===".msi"?first.subarray(0,8).equals(Buffer.from([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])):zip):release.platform==="macos"?(ext===".dmg"?last.includes(Buffer.from("koly")):ext===".pkg"?first.subarray(0,4).toString()==="xar!":zip):release.platform==="linux"?(ext===".appimage"?first.subarray(0,4).equals(Buffer.from([0x7f,0x45,0x4c,0x46])):ext===".deb"?first.subarray(0,8).toString()==="!<arch>\n":ext===".rpm"?first.subarray(0,4).equals(Buffer.from([0xed,0xab,0xee,0xdb])):first.subarray(0,2).equals(Buffer.from([0x1f,0x8b]))):zip;if(!valid)fail("ARTIFACT_FORMAT_INVALID","Installer file signature does not match its selected platform and file type.",422);}
@@ -29,7 +30,7 @@ export function createOfflineCompanyReleaseService({repository,storage,authorize
    if(object.sizeBytes!==release.sizeBytes||object.sha256!==release.sha256)fail("ARTIFACT_VERIFICATION_FAILED","Uploaded installer size or SHA-256 checksum does not match the release record.",422);
    validateArtifact(release,object);
    const manifest={schema:"barkalmo.offline-company.release.v1",releaseId:release.releaseId,version:release.version,platform:release.platform,architecture:release.architecture,fileName:release.fileName,sizeBytes:release.sizeBytes,sha256:release.sha256,createdAt:release.createdAt};
-   const payload=Buffer.from(JSON.stringify(manifest));
+   const payload=Buffer.from(canonicalJson(manifest));
    const signature=cryptoSign(null,payload,signingKey).toString("base64url");
    return repository.finalize({releaseId,manifest,signature,keyId,finalizedBy:actor.accountId,finalizedAt:clock().toISOString()});
   },
