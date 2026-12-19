@@ -4,6 +4,16 @@ import {readFile} from "node:fs/promises";
 
 const html=await readFile(new URL("../digital/investor-platform/index.html",import.meta.url),"utf8");
 
+test("investor workspace can review, accept or decline formal loan offers",()=>{
+ for(const value of ['id="investor-loan-offers"','/api/investor/loan-offers','Accept offer','Decline offer','agreement process'])
+  assert.ok(html.includes(value),"missing formal offer UI contract: "+value);
+});
+
+test("Super Admin workspace can issue offers only from reviewed loan applications",()=>{
+ for(const value of ['id="admin-loan-offer-form"','id="admin-loan-offer-application"','accepted_for_credit_review','/api/admin/investor/loan-offers','Issue formal loan offer'])
+  assert.ok(html.includes(value),"missing formal offer administration UI contract: "+value);
+});
+
 test("investor workspace exposes full-document agreement review and explicit signature consent",()=>{
  for(const value of ['id="investor-loan-agreements"','Read the complete agreement','Your full legal name','I acknowledge: ','consent to sign this exact document version','/api/investor/loan-agreements'])
   assert.ok(html.includes(value),"missing investor agreement UI contract: "+value);
