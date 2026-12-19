@@ -117,6 +117,6 @@ class AndroidKeystoreEd25519Provider(
 
     private fun toPem(encoded: ByteArray): String {
         val body = Base64.getMimeEncoder(64, byteArrayOf(10)).encodeToString(encoded)
-        return "-----BEGIN PUBLIC KEY-----\\n$body\\n-----END PUBLIC KEY-----"
+        return "-----BEGIN PUBLIC KEY-----\n$body\n-----END PUBLIC KEY-----"
     }
 }
