@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081a35">
+  <meta name="description" content="Barkalmo Offline Company System — secure company reference workspace.">
+  <title>Offline Company System · Barkalmo</title>
+  <link rel="manifest" href="/digital/offline-company/manifest.webmanifest">
+  <link rel="stylesheet" href="/digital/offline-company/styles.css">
+  <script type="module" src="/src/auth/supabase-browser.js"></script>
+  <script type="module" src="/digital/offline-company/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/workspace.html" aria-label="Barkalmo workspace"><span class="brand-mark">B</span><span>BARKALMO <small>COMPANY SYSTEM</small></span></a>
+    <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-label">Checking connection…</span></div>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <p class="eyebrow">INTERNAL OPERATIONS · OFFLINE-FIRST</p>
+      <h1>Company operations, <span>connected.</span></h1>
+      <p class="intro">A secure workspace for approved company information, designed to remain useful when connectivity is interrupted.</p>
+      <div class="status-row">
+        <span id="mode-chip" class="chip">Starting</span>
+        <span id="auth-status" class="muted">Checking Barkalmo account…</span>
+      </div>
+    </section>
+    <section class="grid" aria-label="System status">
+      <article class="panel">
+        <div class="panel-icon">⌁</div>
+        <h2>Offline workspace</h2>
+        <p>The installable shell can open without a network connection. Only approved, non-sensitive reference content may be cached.</p>
+        <div class="panel-foot"><strong id="cache-status">Shell cache: checking</strong><span>Read-only</span></div>
+      </article>
+      <article class="panel">
+        <div class="panel-icon">◈</div>
+        <h2>Ecosystem connection</h2>
+        <p>Central Barkalmo identity, role permissions and approved APIs are the integration points. No separate company login is created.</p>
+        <div class="panel-foot"><strong id="ecosystem-status">Connection pending</strong><span>Central account</span></div>
+      </article>
+      <article class="panel">
+        <div class="panel-icon">▤</div>
+        <h2>Company data boundary</h2>
+        <p>Employee and organizational records remain authoritative in the dedicated Barkalmo HR service. Sensitive HR data is not stored offline.</p>
+        <div class="panel-foot"><strong>HR source of truth</strong><span>Protected</span></div>
+      </article>
+    </section>
+    <section class="notice" role="status">
+      <div><strong>Foundation release</strong><p>This first release provides the installable shell and safe offline foundation. Company records and offline synchronization are not enabled yet.</p></div>
+      <button id="install-button" type="button" hidden>Install app</button>
+    </section>
+    <section class="privacy">
+      <h2>Offline safety rules</h2>
+      <ul>
+        <li>Offline mode is read-only.</li>
+        <li>No payroll, payslips, private employee records, attendance, leave, finance or payment data is cached.</li>
+        <li>There is no hidden offline write queue.</li>
+        <li>Reconnection does not overwrite company records.</li>
+      </ul>
+    </section>
+  </main>
+  <footer><span>Barkalmo Digital Ecosystem</span><span>Offline Company System · Foundation</span></footer>
+</body>
+</html>
