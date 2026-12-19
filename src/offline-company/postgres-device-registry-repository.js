@@ -21,6 +21,26 @@ export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
    [accountId,actorId,action,reason||action,JSON.stringify({deviceId,...metadata}),JSON.stringify({deviceId,...metadata}),at]);
  }
  return Object.freeze({
+  async issueActivationKey(d){
+   return transaction(async c=>{
+    const q=await c.query("insert into identity_private.offline_company_activation_keys(activation_key_id,account_id,release_id,platform,key_hash,state,issued_by,issued_at,expires_at) values($1,$2,$3,$4,$5,'issued',$6,$7,$8) returning activation_key_id,issued_at,expires_at",
+     [d.activationKeyId,d.accountId,d.releaseId,d.platform,d.keyHash,d.issuedBy,d.issuedAt,d.expiresAt]);
+    await audit(c,{accountId:d.accountId,actorId:d.issuedBy,action:"offline_company.activation_key.issued",reason:"Offline Company activation key issued",metadata:{activationKeyId:d.activationKeyId,releaseId:d.releaseId,platform:d.platform},at:d.issuedAt});
+    return {activationKeyId:q.rows[0].activation_key_id,issuedAt:q.rows[0].issued_at,expiresAt:q.rows[0].expires_at};
+   });
+  },
+  async consumeActivationAndCreatePending({activationKeyHash,device:d}){
+   return transaction(async c=>{
+    const activation=await c.query("update identity_private.offline_company_activation_keys set state='consumed',consumed_at=$6,consumed_by_device_id=$7 where key_hash=$1 and account_id=$2 and release_id=$3 and (platform is null or platform=$4) and state='issued' and expires_at>$6 returning activation_key_id,issued_by",
+     [activationKeyHash,d.accountId,d.releaseId,d.platform,d.requestedAt,d.requestedAt,d.deviceId]);
+    const key=activation.rows?.[0];if(!key)return null;
+    const inserted=await c.query("insert into identity_private.offline_company_devices(device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,requested_at,updated_at) values($1,$2,$3,$4,$5,$6,$7,$8,'pending_approval',$9,$9) returning device_id,requested_at",
+     [d.deviceId,d.accountId,d.publicKey,d.keyFingerprint,d.platform,d.architecture,d.deviceLabel,d.releaseId,d.requestedAt]);
+    await audit(c,{accountId:d.accountId,actorId:d.accountId,action:"offline_company.device.enrolled",reason:"Device enrollment requested using a one-time activation key",deviceId:d.deviceId,metadata:{platform:d.platform,releaseId:d.releaseId,activationKeyId:key.activation_key_id},at:d.requestedAt});
+    await audit(c,{accountId:d.accountId,actorId:d.accountId,action:"offline_company.activation_key.consumed",reason:"Activation key consumed by device enrollment",deviceId:d.deviceId,metadata:{activationKeyId:key.activation_key_id},at:d.requestedAt});
+    return {deviceId:inserted.rows[0].device_id,requestedAt:inserted.rows[0].requested_at};
+   });
+  },
   async createPending(d){
    return transaction(async c=>{
     const q=await c.query("insert into identity_private.offline_company_devices(device_id,account_id,public_key_pem,key_fingerprint,platform,architecture,device_label,release_id,state,requested_at,updated_at) values($1,$2,$3,$4,$5,$6,$7,$8,'pending_approval',$9,$9) returning device_id,requested_at",
