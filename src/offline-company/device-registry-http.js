@@ -2,11 +2,16 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const object=value=>value&&typeof value==="object"&&!Array.isArray(value);
 const text=value=>typeof value==="string"?value.trim():"";
 async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw Object.assign(new Error("A JSON body is required."),{status:400,code:"INVALID_BODY"});let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw Object.assign(new Error("Invalid JSON body."),{status:400,code:"INVALID_JSON"});}if(!object(value))throw Object.assign(new Error("A JSON object is required."),{status:400,code:"INVALID_BODY"});return value;}
-export function createOfflineCompanyDeviceDispatch({service}={}){
+export function createOfflineCompanyDeviceDispatch({service,policyService}={}){
  if(!service)throw new TypeError("Offline Company device service is required.");
+ if(!policyService)throw new TypeError("Offline Company lease policy service is required.");
  return async(route,request)=>{
   const actor={accountId:request.identity?.subject};
   try{
+   if(route.id==="offline-company-lease-policy"){
+    if(request.method==="GET")return reply(200,{data:await policyService.get({actor})});
+    if(request.method==="PUT"){const b=await readBody(request.body);return reply(200,{data:await policyService.update({actor,maxLifetimeSeconds:b.maxLifetimeSeconds,expectedVersion:b.expectedVersion})});}
+   }
    if(route.id==="offline-company-activation-key-issue"){
     const b=await readBody(request.body);
     const result=await service.issueActivationKey({actor,targetAccountId:text(b.accountId),releaseId:text(b.releaseId),platform:b.platform??null,expiresInHours:b.expiresInHours??24});
