@@ -74,3 +74,29 @@ test("installer target, version, extension, size and checksum are validated",asy
  await assert.rejects(()=>service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"armv7",fileName:"setup.exe",sizeBytes:20,sha256:"a".repeat(64)}),{code:"INVALID_TARGET"});
  await assert.rejects(()=>service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"x64",fileName:"setup.apk",sizeBytes:20,sha256:"a".repeat(64)}),{code:"INVALID_FILENAME"});
 });
+test("activation endpoint refuses draft and withdrawn installer releases",async()=>{
+ const {createOfflineCompanyDeviceDispatch}=await import("../src/offline-company/device-registry-http.js");
+ let issued=false;
+ const dispatch=createOfflineCompanyDeviceDispatch({
+  service:{async issueActivationKey(input){issued=true;return{activationKey:"one-time",platform:input.platform};}},
+  policyService:{},
+  releaseService:{async list(){return[{releaseId:"release-1",state:"draft",platform:"windows"}];}}
+ });
+ const response=await dispatch({id:"offline-company-activation-key-issue"},{identity:{subject:actor.accountId},body:new TextEncoder().encode(JSON.stringify({accountId:"customer-1",releaseId:"release-1"}))});
+ assert.equal(response.status,409);
+ assert.equal(issued,false);
+});
+
+test("activation endpoint derives platform from the published release",async()=>{
+ const {createOfflineCompanyDeviceDispatch}=await import("../src/offline-company/device-registry-http.js");
+ let issuedInput;
+ const dispatch=createOfflineCompanyDeviceDispatch({
+  service:{async issueActivationKey(input){issuedInput=input;return{activationKey:"one-time"};}},
+  policyService:{},
+  releaseService:{async list(){return[{releaseId:"release-2",state:"published",platform:"android"}];}}
+ });
+ const response=await dispatch({id:"offline-company-activation-key-issue"},{identity:{subject:actor.accountId},body:new TextEncoder().encode(JSON.stringify({accountId:"customer-1",releaseId:"release-2",platform:"windows"}))});
+ assert.equal(response.status,201);
+ assert.equal(issuedInput.platform,"android");
+ assert.equal(issuedInput.releaseId,"release-2");
+});
