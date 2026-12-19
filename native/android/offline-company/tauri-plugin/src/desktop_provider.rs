@@ -9,6 +9,7 @@ use crate::{DeviceIdentity, PublicKeyResponse, SignatureResponse};
 
 const SERVICE: &str = "co.ke.barkalmo.offlinecompany.device-identity.v1";
 const KEY_PREFIX: &str = "barkalmo-offline-company-ed25519:";
+const PRIMARY_HANDLE_ACCOUNT: &str = "device-key-handle-v1";
 const ED25519_SPKI_PREFIX: [u8; 12] = [
     0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
 ];
@@ -41,7 +42,26 @@ fn load_signing_key(handle: &str) -> Result<SigningKey, String> {
     Ok(SigningKey::from_bytes(&seed))
 }
 
+fn read_primary_handle() -> Result<Option<String>, String> {
+    let pointer = Entry::new(SERVICE, PRIMARY_HANDLE_ACCOUNT)
+        .map_err(|e| format!("OS credential store unavailable: {e}"))?;
+    match pointer.get_password() {
+        Ok(handle) => Ok(Some(handle)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(format!("Could not read the device identity pointer from the OS credential store: {error}")),
+    }
+}
+
 pub fn create_identity() -> Result<DeviceIdentity, String> {
+    if let Some(existing_handle) = read_primary_handle()? {
+        let existing_key = load_signing_key(&existing_handle)
+            .map_err(|_| "A prior device identity is registered in the OS credential store but its private key is unavailable. Do not silently replace it; contact a Barkalmo Superadmin for device recovery.".to_string())?;
+        return Ok(DeviceIdentity {
+            key_handle: existing_handle,
+            public_key_pem: pem_for_public_key(&existing_key.verifying_key().to_bytes()),
+        });
+    }
+
     let signing_key = SigningKey::generate(&mut OsRng);
     let handle = format!("{KEY_PREFIX}{}", Uuid::new_v4());
     let entry = entry_for(&handle)?;
@@ -50,6 +70,12 @@ pub fn create_identity() -> Result<DeviceIdentity, String> {
         .map_err(|e| format!("Could not persist device identity in the OS credential store: {e}"));
     seed.zeroize();
     store_result?;
+    let pointer = Entry::new(SERVICE, PRIMARY_HANDLE_ACCOUNT)
+        .map_err(|e| format!("Could not access the OS credential store identity pointer: {e}"))?;
+    if let Err(error) = pointer.set_password(&handle) {
+        let _ = entry.delete_credential();
+        return Err(format!("Could not preserve the device identity handle across application reinstalls: {error}"));
+    }
     let public_key_pem = pem_for_public_key(&signing_key.verifying_key().to_bytes());
     Ok(DeviceIdentity { key_handle: handle, public_key_pem })
 }
