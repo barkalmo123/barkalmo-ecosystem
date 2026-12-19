@@ -11,7 +11,7 @@ function fixture({allowed=true}={}){
   async listPending(){return [...devices.values()].filter(x=>x.state==="pending_approval");},
   async getById({deviceId}){return devices.get(deviceId)||null;},
   async createChallenge(row){challenges.set(row.challengeId,{...row,consumedAt:null});},
-  async consumeChallenge({challengeId,deviceId,consumedAt}){const row=challenges.get(challengeId),device=devices.get(deviceId);if(!row||row.deviceId!==deviceId||row.consumedAt||new Date(row.expiresAt)<=new Date(consumedAt)||device?.state!=="approved")return null;row.consumedAt=consumedAt;return {challengeHash:row.challengeHash,expiresAt:row.expiresAt,publicKey:device.publicKey};},
+  async consumeChallenge({challengeId,deviceId,accountId,consumedAt}){const row=challenges.get(challengeId),device=devices.get(deviceId);if(!row||row.deviceId!==deviceId||device?.accountId!==accountId||row.consumedAt||new Date(row.expiresAt)<=new Date(consumedAt)||device?.state!=="approved")return null;row.consumedAt=consumedAt;return {challengeHash:row.challengeHash,expiresAt:row.expiresAt,publicKey:device.publicKey};},
   async decide({deviceId,decision,credentialHash,decidedAt}){const row=devices.get(deviceId);if(!row)return null;row.state=({approve:"approved",reject:"rejected",suspend:"suspended",revoke:"revoked"})[decision];row.credentialHash=credentialHash;row.updatedAt=decidedAt;return {deviceId,state:row.state,updatedAt:decidedAt};},
   async rotateCredential({deviceId,credentialHash,rotatedAt}){const row=devices.get(deviceId);if(!row||row.state!=="approved")return null;row.credentialHash=credentialHash;row.updatedAt=rotatedAt;return {updatedAt:rotatedAt};}
  };
@@ -61,9 +61,9 @@ test("approved device must sign a one-time challenge before proof is accepted",a
  const {service}=fixture();
  const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
  const approved=await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
- const challenge=await service.createChallenge({deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
+ const challenge=await service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:approved.deviceCredential});
  const signature=sign(null,Buffer.from(challenge.signedPayload,"utf8"),privateKey).toString("base64url");
- const verified=await service.verifyChallenge({challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature});
+ const verified=await service.verifyChallenge({actor,challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature});
  assert.equal(verified.verified,true);
  await assert.rejects(()=>service.verifyChallenge({challengeId:challenge.challengeId,deviceId:pending.deviceId,challenge:challenge.challenge,signature}),{code:"CHALLENGE_EXPIRED_OR_USED"});
 });
@@ -72,5 +72,5 @@ test("wrong device credential cannot obtain a challenge",async()=>{
  const {service}=fixture();
  const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
  await service.decide({actor,deviceId:pending.deviceId,decision:"approve"});
- await assert.rejects(()=>service.createChallenge({deviceId:pending.deviceId,deviceCredential:"wrong"}),{code:"INVALID_DEVICE_CREDENTIAL"});
+ await assert.rejects(()=>service.createChallenge({actor,deviceId:pending.deviceId,deviceCredential:"wrong"}),{code:"INVALID_DEVICE_CREDENTIAL"});
 });
