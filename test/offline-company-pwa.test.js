@@ -218,3 +218,5 @@ test("installer release upload rejects mismatched platform extensions before iss
 
 test("approved public references refresh only after local device lease verification",()=>{const unlock=app.slice(app.indexOf("async function unlockIfLeaseValid"),app.indexOf("async function clearAccountCache"));assert.match(unlock,/verifyLocalLease\(record,keys\)/);assert.ok(unlock.indexOf("verifyLocalLease(record,keys)")<unlock.indexOf("api\(\"\/api\/offline-company\/references\"\)"));assert.match(unlock,/cachePublishedReferences\(record.accountId,feed.references\)/);});
 test("a malformed reference feed cannot replace the last valid local cache",()=>{assert.match(cache,/safe\.some\(item=>!item\)/);assert.match(cache,/duplicate records; the previous cache was preserved/);});
+
+test("approved reference content is rendered as text after cache retrieval",()=>{assert.match(app,/content\.textContent=item\.content/);assert.match(app,/article\.append\(title,summary,content,meta\)/);assert.doesNotMatch(app,/innerHTML/);});
