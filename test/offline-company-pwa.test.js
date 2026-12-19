@@ -41,7 +41,7 @@ test("offline company UI fails closed when account verification is unavailable",
 });
 
 test("offline reference cache is account-scoped, bounded and time-limited", () => {
-  assert.match(cache, /const DB_VERSION=1/);
+  assert.match(cache, /const DB_VERSION=2/);
   assert.match(cache, /createIndex\("accountId"/);
   assert.match(cache, /const MAX_ITEMS=100/);
   assert.match(cache, /const MAX_BYTES=1024\*1024/);
@@ -93,7 +93,7 @@ test("offline sync queue is durable, account-scoped and bounded", () => {
 test("offline sync queue accepts only minimal allowlisted task status updates", () => {
   assert.match(syncQueue, /const ALLOWED_TYPES=new Set\(\["task-status"\]\)/);
   assert.match(syncQueue, /const ALLOWED_STATUSES=new Set/);
-  assert.match(syncQueue, /keys.length!==2/);
+  assert.match(syncQueue, /keys.length!==3/);
   assert.match(syncQueue, /taskId/);
   assert.match(syncQueue, /expectedVersion/);
   assert.match(syncQueue, /todo.*in_progress.*blocked.*done.*cancelled/);
