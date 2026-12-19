@@ -71,6 +71,27 @@ The values above are illustrative schema examples only; they are not real compan
 8. Sign-out and account switching purge the correct account's reference cache.
 9. Network failure leaves the last unexpired approved cache read-only; it never fabricates new references.
 
-## Decision required to proceed
+## Implementation status
 
-Identify the existing Barkalmo module/table that is the authoritative publisher for approved public company policies, department guides, and operations notices, or authorize a new Superadmin-managed public-reference content area. Do not connect a feed to an unrelated announcements or HR endpoint by assumption.
+The product direction is now a new Superadmin-managed Company Reference Library. The following foundations are present in this branch:
+
+- Central identity/security database migration: `20261220170000_offline_company_public_reference_library.sql`.
+- Superadmin-only draft creation, explicit publication, and withdrawal service.
+- Append-only lifecycle events and monotonic source revisions.
+- Authenticated employee feed that returns only rows explicitly marked published and `public-reference`.
+- Gateway routes and platform adapter wiring using the dedicated `offline-company:references:manage` capability for administration and `offline-company:access` for employee reads.
+- Client refresh after local signed-lease verification, account-scoped cache validation, expiry and full-feed replacement so withdrawn items are removed on successful refresh.
+- Superadmin page controls for drafting, publishing, withdrawing and reviewing reference records.
+
+No company policy text or sample company records have been fabricated. Superadmin must enter and approve actual company material after the migration is applied through the approved deployment process.
+
+## Remaining validation before release
+
+1. Run the new reference-library service, gateway and cache tests on the latest branch head.
+2. Apply and verify the migration in the intended central identity/security database; do not use the HR database.
+3. Confirm the `offline-company:references:manage` capability is granted to the intended Superadmin role by the existing trusted access policy.
+4. Create and explicitly publish approved company content; verify draft and withdrawn content never appear in the employee feed.
+5. Verify a device refresh removes withdrawn references and retains the previous cache on malformed feed responses.
+6. Complete account-switch, sign-out, expiry and offline real-device acceptance tests.
+
+The library must remain a read-only public-reference subset. Private HR, payroll, finance, payment, identity, credential and security records must never be added to it.
