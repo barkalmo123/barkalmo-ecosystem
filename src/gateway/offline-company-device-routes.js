@@ -1,7 +1,7 @@
 export const offlineCompanyDeviceRoutes=Object.freeze([
  Object.freeze({id:"offline-company-reference-published",productId:"offline-company",pathPrefix:"/api/offline-company/references",methods:["GET"],authenticationRequired:true,requiredCapabilities:["offline-company:access"]}),
  Object.freeze({id:"offline-company-reference-admin-list",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references",methods:["GET"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
- Object.freeze({id:"offline-company-reference-create",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
+ Object.freeze({id:"offline-company-reference-create",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references/draft",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
  Object.freeze({id:"offline-company-reference-update",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references/draft",methods:["PUT"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
  Object.freeze({id:"offline-company-reference-publish",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references/publish",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
  Object.freeze({id:"offline-company-reference-withdraw",productId:"offline-company",pathPrefix:"/api/admin/offline-company/references/withdraw",methods:["POST"],authenticationRequired:true,requiredCapabilities:["offline-company:references:manage"]}),
