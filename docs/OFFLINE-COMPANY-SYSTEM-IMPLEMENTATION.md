@@ -191,3 +191,13 @@ The product should preserve device identity across ordinary app updates and, whe
 - Backups must not copy private keys to another device. Device replacement, secure-store reset, key compromise or unsupported persistence requires explicit recovery and approval.
 
 Acceptance tests must cover clean installation locked state, activation-key single use, per-device key uniqueness, invalid/wrong-device key rejection, key persistence where supported, uninstall/reinstall behavior per OS, secure-store loss recovery, and the fact that no operational screen or cached company content appears before authorization.
+
+
+### One-time activation key service foundation (implemented in PR; validation pending)
+
+- Added a central identity-schema activation-key table in migration `20261220120000_offline_company_activation_keys.sql`. It stores only SHA-256 hashes, binds each key to one Barkalmo account and release, supports an optional platform restriction, and records expiry, consumption and revocation state.
+- Added Superadmin-only issuance through `POST /api/admin/offline-company/activation-keys`. The service generates a high-entropy random key, displays it only in the issuance response, and accepts expiry windows from 1 to 168 hours.
+- Device enrollment now requires the one-time activation key. The server hashes the submitted key and atomically consumes it while inserting the pending device record in the same PostgreSQL transaction. A failed insert rolls back consumption; replay, expiry, account mismatch, release mismatch, platform mismatch and revoked keys are rejected.
+- A successful activation creates only a pending device. It does not approve the device or unlock the application; Superadmin approval and signed device proof remain required.
+- Added unit-contract cases for single use and release/platform binding. The tests are authored but have not been executed in CI. Migration is not applied to the live database.
+- Remaining before production: implement attempt throttling/rate limits, Superadmin UI for issuing and securely handing off keys, first-launch locked activation screen, secure OS keystore clients, short-lived device sessions, integration tests against PostgreSQL, and a security review. The activation key must be delivered through a secure channel and must not be embedded in installers or logged.
