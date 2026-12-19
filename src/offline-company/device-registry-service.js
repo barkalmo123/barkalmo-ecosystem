@@ -64,7 +64,7 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    if(stored.length!==supplied.length||!timingSafeEqual(stored,supplied))fail("INVALID_DEVICE_CREDENTIAL","The device credential is invalid.",401);
    const challenge=randomBytes(32).toString("base64url"),challengeId=idFactory(),expiresAt=new Date(clock().getTime()+120000).toISOString();
    await repository.createChallenge({challengeId,deviceId,challengeHash:sha256(challenge),expiresAt,createdAt:clock().toISOString()});
-   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,expiresAt].join("\\n");
+   const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,expiresAt].join("\n");
    return Object.freeze({challengeId,deviceId,challenge,expiresAt,signedPayload,algorithm:"Ed25519"});
   },
   async verifyChallenge({challengeId,deviceId,challenge,signature}={}){
