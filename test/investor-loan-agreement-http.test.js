@@ -26,8 +26,8 @@ test("agreement administration requires product-management capability and Super 
 });
 
 test("investor signing cannot load an agreement owned by another account",async()=>{
- let sql="",params=[];
- const pool={connect:async()=>({query:async(q,p)=>{sql=q;params=p;if(q==="begin")return{rows:[]};if(q.includes("select id,offer_id"))return{rows:[]};return{rows:[]};},release(){}})};
+ let sql="",params=[],statements=[];
+ const pool={connect:async()=>({query:async(q,p)=>{sql=q;params=p;statements.push(q);if(q==="begin")return{rows:[]};if(q.includes("select id,offer_id"))return{rows:[]};return{rows:[]};},release(){}})};
  await assert.rejects(
   dispatchInvestorLoanAgreement({
    route:{id:routes.investor},request:request("PATCH",{agreementId:"11111111-1111-4111-8111-111111111111",action:"sign"}),
@@ -35,6 +35,6 @@ test("investor signing cannot load an agreement owned by another account",async(
   }),
   error=>error.code==="AGREEMENT_NOT_FOUND"
  );
- assert.match(sql,/and account_id=\\$2/);
+ assert.ok(statements.some(q=>q.includes("and account_id=$2")));
  assert.deepEqual(params,["11111111-1111-4111-8111-111111111111","investor-1"]);
 });
