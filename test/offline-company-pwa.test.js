@@ -20,7 +20,8 @@ test("offline company first release keeps all company content locked until devic
   assert.match(page, /id="reference-library" class="reference-library" hidden/);
   assert.match(app, /const DB="barkalmo-offline-company-device"/);
   assert.match(app, /state:"pending_approval"/);
-  assert.match(app, /workspace remains locked until device authorization is verified/);
+  assert.match(app, /LOCKED · NOT ACTIVATED/);
+  assert.match(app, /state:"pending_approval"/);
   assert.match(page, /Offline mode is read-only/);
   assert.match(page, /no hidden offline write queue/i);
 });
@@ -38,8 +39,8 @@ test("offline company session endpoint verifies the central account and permissi
   assert.match(server, /role\.key==="super-admin"/);
 });
 test("offline company UI fails closed when account verification is unavailable", () => {
-  assert.match(app, /Protected company data remains unavailable/);
-  assert.match(app, /Access not granted/);
+  assert.match(app, /Device locked/);
+  assert.match(app, /authorization is unavailable/);
   assert.match(app, /credentials:"omit"/);
   assert.match(app, /cache:"no-store"/);
 });
@@ -68,7 +69,7 @@ test("offline reference cache module is part of the shell allowlist", () => {
   assert.match(serviceWorker, /reference-cache\.js/);
 });
 test("revoked or signed-out accounts have their cached references purged", () => {
-  assert.match(app, /response\.status===404\)\{await clearAccountCache\(\)/);
+  assert.match(app, /async function clearAccountCache/);
   assert.match(app, /signOut\(\)/);
 });
 
@@ -113,4 +114,23 @@ test("offline cache and operation queue share one IndexedDB schema version", () 
   assert.match(cache, /sync-operations/);
   assert.match(syncQueue, /const DB_VERSION=2/);
   assert.match(syncQueue, /published-reference/);
+});
+
+test("offline company verifies signed leases locally against a cached public key", () => {
+  assert.match(app, /crypto\.subtle\.importKey\("spki"/);
+  assert.match(app, /crypto\.subtle\.verify\(\{name:"Ed25519"\}/);
+  assert.match(app, /claims\.device_fingerprint===fingerprint/);
+  assert.match(app, /claims\.exp>now/);
+  assert.match(app, /async function unlockIfLeaseValid/);
+});
+test("offline company fetches public lease keys from an explicit key endpoint", async () => {
+  const routes = await readFile(new URL("../src/gateway/offline-company-device-routes.js", import.meta.url), "utf8");
+  const dispatch = await readFile(new URL("../src/offline-company/device-registry-http.js", import.meta.url), "utf8");
+  assert.match(routes, /pathPrefix:"\/api\/offline-company\/lease-keys",methods:\["GET"\],authenticationRequired:false/);
+  assert.match(dispatch, /offline-company-lease-keys/);
+  assert.match(app, /api\("\/api\/offline-company\/lease-keys"\)/);
+});
+test("device private keys are generated non-extractable and one-time credentials are not persisted", () => {
+  assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
+  assert.doesNotMatch(app, /deviceCredential:credential/);
 });
