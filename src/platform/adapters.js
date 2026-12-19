@@ -96,6 +96,8 @@ import {createOfflineCompanyDeviceDispatch} from "../offline-company/device-regi
 import {createOfflineCompanyReleaseService} from "../offline-company/release-service.js";
 import {createPostgresOfflineCompanyReleaseRepository} from "../offline-company/postgres-release-repository.js";
 import {createOfflineCompanyReleaseStorage} from "../offline-company/release-storage.js";
+import {createOfflineCompanyReferenceService} from "../offline-company/reference-service.js";
+import {createPostgresOfflineCompanyReferenceRepository} from "../offline-company/postgres-reference-repository.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
@@ -103,6 +105,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const auth=createSupabaseAuthVerifier({supabaseUrl:env.SUPABASE_URL,publishableKey:env.SUPABASE_PUBLISHABLE_KEY,fetchImpl,isSessionActive:async({sessionId,subject})=>{const q=await pool.query("select identity_private.is_auth_session_active($1::uuid,$2::uuid) as active",[sessionId,subject]);return q.rows?.[0]?.active===true;}});
  const access=createPostgresAccessRepository({pool});
  const offlineCompanyDeviceRepository=createPostgresOfflineCompanyDeviceRepository({pool});
+ const offlineCompanyReferenceRepository=createPostgresOfflineCompanyReferenceRepository({pool});
  const offlineCompanyReleaseRepository=createPostgresOfflineCompanyReleaseRepository({pool});
  const offlineCompanyReleaseStorage=await createOfflineCompanyReleaseStorage({env});
  const offlineCompanyLeasePolicyRepository=createPostgresOfflineCompanyLeasePolicyRepository({pool});
@@ -133,7 +136,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   offlineCompanyReleaseKeySet=Object.freeze({keys:[{keyId:releaseKeyId,algorithm:"Ed25519",publicKeyPem:releasePublicKey.export({type:"spki",format:"pem"}).toString()}]});
   if(offlineCompanyReleaseStorage)offlineCompanyReleaseService=createOfflineCompanyReleaseService({repository:offlineCompanyReleaseRepository,storage:offlineCompanyReleaseStorage,authorize:authorizeOfflineCompany,signingKey:releasePrivateKey,keyId:releaseKeyId});
  }
- const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService,releaseKeySet:offlineCompanyReleaseKeySet});
+ const offlineCompanyReferenceService=createOfflineCompanyReferenceService({repository:offlineCompanyReferenceRepository,authorize:authorizeOfflineCompany});
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService,leaseKeySet:offlineCompanyLeaseKeySet,releaseService:offlineCompanyReleaseService,releaseKeySet:offlineCompanyReleaseKeySet,referenceService:offlineCompanyReferenceService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
