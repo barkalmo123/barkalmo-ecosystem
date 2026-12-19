@@ -112,7 +112,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
  }
  const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
- const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService});
+ const offlineCompanyDevices=createOfflineCompanyDeviceDispatch({service:offlineCompanyDeviceService,policyService:offlineCompanyLeasePolicyService});
  const websiteAssetRuntime=await createWebsiteAssetRuntime({pool,env,fetchImpl});
  const communityAuthorization=createCommunityRuntimeServices({pool,authenticate:auth,fileStorage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner});
  const communityCentral=createCommunityCentralDispatcher({authorization:communityAuthorization});
