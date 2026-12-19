@@ -45,7 +45,7 @@ The shared native plugin now has desktop provider source for:
 
 The desktop provider generates a random Ed25519 key pair and stores the 32-byte private seed only in the OS credential store. The app database receives only an opaque key handle and public key. Signing and public-key retrieval load the secret from the OS credential store; no private key is exported to browser storage or an ordinary file. Linux requires a working Secret Service session and keyutils support. Windows Credential Store and macOS Keychain are OS-protected stores, but this implementation does **not** claim that every device has TPM-backed or Secure Enclave-backed Ed25519 keys. Those hardware guarantees require separate platform-specific validation and must not be implied by a successful software-level credential-store operation.
 
-The Tauri bundle configuration now lists Windows MSI/NSIS, macOS DMG/app, Linux DEB/RPM/AppImage, and Android APK/AAB targets. A build can only produce the native packages for its configured host/target toolchain; release automation must build and test each OS on its own supported runner.
+The Tauri desktop bundle configuration now lists Windows MSI/NSIS, macOS DMG/app, and Linux DEB/RPM/AppImage targets. Android APK/AAB builds remain a separate Tauri Android CLI flow, not desktop bundle target values. A build can only produce the native packages for its configured host/target toolchain; release automation must build and test each OS on its own supported runner.
 
 ## Uninstall and recovery
 
