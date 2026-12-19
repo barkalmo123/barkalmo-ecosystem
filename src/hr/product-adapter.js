@@ -67,7 +67,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
    has_table_privilege(current_user,'hr_private.employees','SELECT,INSERT,UPDATE,DELETE') as employee_access,
    has_table_privilege(current_user,'hr_private.onboarding_cases','SELECT,INSERT,UPDATE,DELETE') as onboarding_access,
    has_table_privilege(current_user,'hr_private.employee_exit_cases','SELECT,INSERT,UPDATE,DELETE') as exit_access,
-   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,\n   has_table_privilege(current_user,'hr_private.team_work_update_operations','SELECT,INSERT') as team_work_idempotency_access,
+   has_table_privilege(current_user,'hr_private.domain_records','SELECT,INSERT,UPDATE,DELETE') as domain_records_access,\n   has_table_privilege(current_user,'hr_private.team_work_update_operations','SELECT,INSERT') as team_work_idempotency_access,\n   has_table_privilege(current_user,'hr_private.audit_events','INSERT') as audit_append_access,
    (select bool_and(relrowsecurity) from pg_class where oid in (
     'hr_private.departments'::regclass,'hr_private.employees'::regclass,
     'hr_private.audit_events'::regclass,'hr_private.onboarding_cases'::regclass,
