@@ -18,6 +18,9 @@ test("desktop device-key provider selects OS credential stores and never uses br
   assert.match(provider, /Entry::new\(SERVICE, handle\)/);
   assert.match(provider, /entry\.set_secret\(&seed\)/);
   assert.match(provider, /entry\.get_secret\(\)/);
+  assert.match(provider, /PRIMARY_HANDLE_ACCOUNT/);
+  assert.match(provider, /pointer\.set_password\(&handle\)/);
+  assert.match(provider, /Do not silently replace it/);
   assert.match(provider, /SigningKey::generate\(&mut OsRng\)/);
   assert.doesNotMatch(provider, /std::fs|File::create|localStorage|IndexedDB/);
 });
