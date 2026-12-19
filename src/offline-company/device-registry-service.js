@@ -67,8 +67,8 @@ export function createOfflineCompanyDeviceService({repository,authorize,clock=()
    const signedPayload=["barkalmo-offline-device-v1",challengeId,deviceId,challenge,expiresAt].join("\\n");
    return Object.freeze({challengeId,deviceId,challenge,expiresAt,signedPayload,algorithm:"Ed25519"});
   },
-  async verifyChallenge({challengeId,deviceId,signature}={}){
-   if(!text(challengeId)||!text(deviceId)||!text(signature)||signature.length>256||!/^[A-Za-z0-9_-]+$/.test(signature))fail("INVALID_DEVICE_PROOF","A valid challenge signature is required.");
+  async verifyChallenge({challengeId,deviceId,challenge,signature}={}){
+   if(!text(challengeId)||!text(deviceId)||!text(challenge)||challenge.length>128||!text(signature)||signature.length>256||!/^[A-Za-z0-9_-]+$/.test(signature))fail("INVALID_DEVICE_PROOF","A valid challenge signature is required.");
    const consumed=await repository.consumeChallenge({challengeId,deviceId,consumedAt:clock().toISOString()});
    if(!consumed)fail("CHALLENGE_EXPIRED_OR_USED","The device challenge is expired, invalid, or already used.",401);
    const key=createPublicKey(consumed.publicKey);
