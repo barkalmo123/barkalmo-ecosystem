@@ -1,5 +1,5 @@
 import {readCachedReferences,cachePublishedReferences,purgeCachedReferences} from "./reference-cache.js";
-import {enqueueOfflineOperation,listPendingOfflineOperations,listOfflineOperationConflicts,discardOfflineOperation,markOfflineOperationResult,purgeOfflineOperations} from "/digital/offline-company/sync-queue.js";
+import {enqueueOfflineOperation,listPendingOfflineOperations,listOfflineOperationConflicts,discardOfflineOperation,markOfflineOperationResult,purgeOfflineOperations} from "./sync-queue.js";
 import {createNativeDeviceIdentity,signNativeDeviceChallenge} from "./native-security-bridge.js";
 import {isTauri} from "@tauri-apps/api/core";
 const $=id=>document.getElementById(id);
