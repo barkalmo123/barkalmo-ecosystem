@@ -60,8 +60,8 @@ export function createPostgresOfflineCompanyDeviceRepository({pool}={}){
    const q=await pool.query("select 1 from identity_private.offline_company_device_challenges where challenge_id=$1",[challengeId]);
    if(!q.rows?.length)fail("DEVICE_NOT_APPROVED","Only an approved device can request a challenge.");
   },
-  async consumeChallenge({challengeId,deviceId,consumedAt}){
-   const q=await pool.query("update identity_private.offline_company_device_challenges c set consumed_at=$3 from identity_private.offline_company_devices d where c.challenge_id=$1 and c.device_id=$2 and d.device_id=c.device_id and d.state='approved' and c.consumed_at is null and c.expires_at>$3 returning c.challenge_hash,c.expires_at,d.public_key_pem",[challengeId,deviceId,consumedAt]);
+  async consumeChallenge({challengeId,deviceId,accountId,consumedAt}){
+   const q=await pool.query("update identity_private.offline_company_device_challenges c set consumed_at=$3 from identity_private.offline_company_devices d where c.challenge_id=$1 and c.device_id=$2 and d.device_id=c.device_id and d.account_id=$4 and d.state='approved' and c.consumed_at is null and c.expires_at>$3 returning c.challenge_hash,c.expires_at,d.public_key_pem",[challengeId,deviceId,consumedAt,accountId]);
    const row=q.rows?.[0];
    return row?{challengeHash:row.challenge_hash,expiresAt:row.expires_at,publicKey:row.public_key_pem}:null;
   },
