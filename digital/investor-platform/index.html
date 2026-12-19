@@ -348,7 +348,9 @@ $("#admin-agreement-form").addEventListener("submit",async event=>{
  event.preventDefault();const form=event.currentTarget,offerId=form.elements.offerId.value;
  try{const disclosures=JSON.parse(form.elements.disclosures.value);if(!Array.isArray(disclosures))throw new Error("Disclosures must be a JSON array.");
   const expiresAt=new Date(form.elements.expiresAt.value).toISOString();
-  await api("/api/admin/investor/loan-agreements","POST",{offerId,agreementVersion:Number(form.dataset.version||1),agreementText:form.elements.agreementText.value,disclosures,expiresAt});
+  const agreementText=form.elements.agreementText.value;
+  if(/DRAFT FOR LEGAL REVIEW|COMPLETE THIS DRAFT|PLACEHOLDER/i.test(agreementText))throw new Error("Complete and remove all legal-review placeholders before issuing the agreement.");
+  await api("/api/admin/investor/loan-agreements","POST",{offerId,agreementVersion:Number(form.dataset.version||1),agreementText,disclosures,expiresAt});
   message("Versioned agreement issued to the investor for review and signature. No loan was created or disbursed.");await loadAdminAgreements();
  }catch(error){message(error.message,true);}
 });
