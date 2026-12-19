@@ -6,6 +6,7 @@ const serviceWorker = await readFile(new URL("../public/digital/offline-company/
 const app = await readFile(new URL("../public/digital/offline-company/app.js", import.meta.url), "utf8");
 const cache = await readFile(new URL("../public/digital/offline-company/reference-cache.js", import.meta.url), "utf8");
 const page = await readFile(new URL("../digital/offline-company/index.html", import.meta.url), "utf8");
+const syncQueue = await readFile(new URL("../public/digital/offline-company/sync-queue.js", import.meta.url), "utf8");
 
 test("offline company service worker has an explicit shell allowlist", () => {
   assert.match(serviceWorker, /const SHELL=\[/);
@@ -80,4 +81,31 @@ test("reference cards are rendered with text nodes rather than HTML injection", 
   assert.match(app, /heading\.textContent=item\.title/);
   assert.match(app, /summary\.textContent=item\.summary/);
   assert.doesNotMatch(app, /innerHTML/);
+});
+
+test("offline sync queue is durable, account-scoped and bounded", () => {
+  assert.match(syncQueue, /const STORE="sync-operations"/);
+  assert.match(syncQueue, /const MAX_PENDING=250/);
+  assert.match(syncQueue, /export async function enqueueOfflineOperation/);
+  assert.match(syncQueue, /export async function listPendingOfflineOperations/);
+  assert.match(syncQueue, /export async function purgeOfflineOperations/);
+});
+test("offline sync queue accepts only minimal allowlisted task status updates", () => {
+  assert.match(syncQueue, /const ALLOWED_TYPES=new Set\(\["task-status"\]\)/);
+  assert.match(syncQueue, /const ALLOWED_STATUSES=new Set/);
+  assert.match(syncQueue, /keys.length!==2/);
+  assert.match(syncQueue, /taskId/);
+  assert.doesNotMatch(syncQueue, /access_token|refresh_token|salary|payroll|paymentDestination/i);
+});
+test("offline sync queue records idempotency identifiers and retry/conflict states", () => {
+  assert.match(syncQueue, /operationId:idFactory\(\)/);
+  assert.match(syncQueue, /\["accepted","retry","conflict","rejected"\]/);
+  assert.match(syncQueue, /nextAttemptAt/);
+  assert.match(syncQueue, /requiresOnlineServerValidation:true/);
+});
+test("offline cache and operation queue share one IndexedDB schema version", () => {
+  assert.match(cache, /const DB_VERSION=2/);
+  assert.match(cache, /sync-operations/);
+  assert.match(syncQueue, /const DB_VERSION=2/);
+  assert.match(syncQueue, /published-reference/);
 });
