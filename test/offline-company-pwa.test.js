@@ -192,3 +192,13 @@ test("installer release routes are Superadmin-gated and use the release dispatch
   assert.match(admin,/\/api\/admin\/offline-company\/releases\/finalize/);
   assert.match(admin,/\/api\/admin\/offline-company\/releases\/publish/);
 });
+
+test("installer release verification keys are publicly discoverable without exposing private signing material", async () => {
+ const routes=await readFile(new URL("../src/gateway/offline-company-device-routes.js",import.meta.url),"utf8");
+ const dispatch=await readFile(new URL("../src/offline-company/device-registry-http.js",import.meta.url),"utf8");
+ const adapters=await readFile(new URL("../src/platform/adapters.js",import.meta.url),"utf8");
+ assert.match(routes,/pathPrefix:"\/api\/offline-company\/release-keys",methods:\["GET"\],authenticationRequired:false/);
+ assert.match(dispatch,/route.id==="offline-company-release-keys"/);
+ assert.match(adapters,/releasePublicKey\.export\(\{type:"spki",format:"pem"\}\)/);
+ assert.doesNotMatch(adapters,/releasePrivateKey\.export/);
+});
