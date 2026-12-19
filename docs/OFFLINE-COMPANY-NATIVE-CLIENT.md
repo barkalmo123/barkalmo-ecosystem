@@ -49,7 +49,9 @@ The Tauri desktop bundle configuration now lists Windows MSI/NSIS, macOS DMG/app
 
 ## Uninstall and recovery
 
-OS keystores can delete app-scoped credentials on uninstall or reset. The design must not promise that a device private key survives uninstall. If the key is lost, the device must be re-enrolled with a new key and explicit Superadmin approval; the old device credential must be revoked or superseded with an audit record.
+Desktop identity continuity: the provider stores both the private seed and a stable opaque-handle pointer in the OS credential store, not in the app's data directory. The installer must not delete these OS credential entries during ordinary app removal. On reinstall under the same OS user profile, the native create-identity command recovers the existing handle and public key; if the pointer exists but the private key is missing, the app fails closed rather than silently generating a replacement. OS account reset, credential-store cleanup, profile migration or device reset can still remove these entries and require Superadmin-assisted re-enrollment.
+
+Android identity continuity is different: Android Keystore keys are app-scoped and may be removed on uninstall. The product must not promise private-key survival on Android uninstall. If the key is lost, re-enroll a new key and require explicit Superadmin approval; revoke or supersede the old device credential with an audit record.
 
 ## Native release gates
 
