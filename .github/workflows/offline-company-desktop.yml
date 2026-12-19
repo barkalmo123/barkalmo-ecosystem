@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   desktop-build:
-    name: Build desktop packages (\${{ matrix.os }})
+    name: Build desktop packages (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +35,7 @@ jobs:
             bundle: macOS app and DMG
           - os: ubuntu-24.04
             bundle: Linux DEB RPM and AppImage
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: native/android/offline-company/host
@@ -66,7 +66,7 @@ jobs:
       - name: Upload unsigned desktop build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: offline-company-desktop-\${{ runner.os }}
+          name: offline-company-desktop-${{ runner.os }}
           path: native/android/offline-company/host/src-tauri/target/release/bundle/**
           if-no-files-found: error
           retention-days: 7
