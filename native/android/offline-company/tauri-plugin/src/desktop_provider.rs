@@ -35,11 +35,14 @@ fn pem_for_public_key(public_key: &[u8; 32]) -> String {
 
 fn load_signing_key(handle: &str) -> Result<SigningKey, String> {
     let entry = entry_for(handle)?;
-    let secret = entry.get_secret()
+    let mut secret = entry.get_secret()
         .map_err(|e| format!("Device identity is unavailable in the OS credential store: {e}"))?;
-    let seed: [u8; 32] = secret.as_slice().try_into()
+    let mut seed: [u8; 32] = secret.as_slice().try_into()
         .map_err(|_| "Stored device identity has an invalid key length.".to_string())?;
-    Ok(SigningKey::from_bytes(&seed))
+    let signing_key = SigningKey::from_bytes(&seed);
+    seed.zeroize();
+    secret.zeroize();
+    Ok(signing_key)
 }
 
 fn read_primary_handle() -> Result<Option<String>, String> {
