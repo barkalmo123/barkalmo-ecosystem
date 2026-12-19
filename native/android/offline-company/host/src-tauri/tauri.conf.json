@@ -37,6 +37,12 @@
     ],
     "category": "Business",
     "shortDescription": "Secure Barkalmo company workspace",
-    "longDescription": "An offline-first company reference workspace with device enrollment and centrally authorized access."
+    "longDescription": "An offline-first company reference workspace with device enrollment and centrally authorized access.",
+    "icon": [
+      "../../../../../products/code-studio/source/src-tauri/icons/icon.ico",
+      "../../../../../products/code-studio/source/src-tauri/icons/icon.icns",
+      "../../../../../products/code-studio/source/src-tauri/icons/32x32.png",
+      "../../../../../products/code-studio/source/src-tauri/icons/128x128.png"
+    ]
   }
 }
