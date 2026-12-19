@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { adminModules } from "../src/admin/navigation.js";
+import { ADMIN_MODULES } from "../src/admin/navigation.js";
 import { ecosystemRoutes } from "../src/gateway/ecosystem-routes.js";
 
 test("Offline Company Superadmin entry exposes every device and installer governance operation", () => {
-  const entry = adminModules.find(item => item.id === "offline-company-devices");
+  const entry = ADMIN_MODULES.find(item => item.id === "offline-company-devices");
   assert.ok(entry);
   assert.equal(entry.permission, "offline-company:devices:manage");
   assert.equal(entry.href, "/offline-company-admin.html");
