@@ -24,3 +24,18 @@ test("employee inbox HTTP endpoint returns authenticated assigned work only",asy
  assert.equal(response.status,200);
  assert.deepEqual((await response.json()).data.workItems.map(x=>x.id),["w1"]);
 });
+
+test("offline task update operation IDs are passed through for persistent idempotent replay",async()=>{
+ const operationId="9e64f2d2-6d7a-4b0c-9f54-4d7b8c1e9f20",calls=[];
+ let current={id:"w1",title:"Prepare report",assigneeId:"e1",departmentId:"d1",status:"todo",version:1};
+ const saved={...current,status:"done",version:2};
+ const repository={listForAssignee:async()=>[],list:async()=>[],create:async()=>{},get:async()=>current,update:async()=>null,updateIdempotently:async input=>{calls.push(input);current=saved;return saved;}};
+ const operations=createTeamWorkOperations({repository,employeeRepository:{get:async()=>null,getByAccountId:async()=>({id:"e1",status:"active"})},authorization:async()=>true,scopeResolver:async()=>({allDepartments:false,departmentIds:["d1"]}),audit:async()=>{throw new Error("transactional repository must own audit writes");}});
+ const input={actor:{accountId:"acct-1"},workItemId:"w1",status:"done",reason:"Completed task",expectedVersion:1,operationId};
+ assert.deepEqual(await operations.update(input),saved);
+ assert.deepEqual(await operations.update(input),saved);
+ assert.equal(calls.length,2);
+ assert.equal(calls[0].operationId,operationId);
+ assert.equal(calls[0].requestHash,calls[1].requestHash);
+ assert.equal(calls[0].auditEvent.action,"team.work_item_updated");
+});
