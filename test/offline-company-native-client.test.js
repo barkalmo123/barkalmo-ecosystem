@@ -11,8 +11,8 @@ test("native wrapper must not silently fall back to browser IndexedDB for device
   assert.match(app, /window\.__TAURI_INTERNALS__\|\|window\.__TAURI__/);
   assert.match(app, /createNativeDeviceIdentity/);
   assert.match(bridge, /isTauri\(\)/);
-  assert.match(bridge, /offline_company_device_key_create/);
-  assert.match(bridge, /offline_company_device_key_sign/);
+  assert.match(bridge, /plugin:offline-company-device-keys\\|create_identity/);
+  assert.match(bridge, /plugin:offline-company-device-keys\\|sign_challenge/);
   assert.match(bridge, /extractable: false/);
   assert.match(app, /generateKey\(\{name:"Ed25519"\},false/);
 });
