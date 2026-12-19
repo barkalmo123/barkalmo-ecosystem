@@ -29,7 +29,8 @@ test("native host bundles the shared Offline Company application and central aut
   assert.match(main, /src\/offline-company\/app\.js/);
   assert.match(main, /src\/offline-company\/styles\.css/);
   assert.match(html, /barkalmo-ecosystem-api\.onrender\.com/);
-  assert.match(vite, /envDir: repoRoot/);\n  assert.match(vite, /fs: \\{ allow: \\[repoRoot, hostDir\\] \\}/);
+  assert.match(vite, /envDir: repoRoot/);
+  assert.match(vite, /fs: \{ allow: \[repoRoot, hostDir\] \}/);
 });
 
 test("native host does not reuse Code Studio and keeps native distribution gated", async () => {
