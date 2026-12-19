@@ -1,0 +1,67 @@
+import {createHash,createPublicKey,randomBytes,randomUUID} from "node:crypto";
+
+const text=value=>typeof value==="string"&&value.trim().length>0;
+const fail=(code,message,status=400)=>{throw Object.assign(new Error(message),{code,status});};
+const PLATFORMS=new Set(["windows","macos","linux","android","web"]);
+const STATES=new Set(["pending_approval","approved","rejected","suspended","revoked"]);
+const sha256=value=>createHash("sha256").update(value).digest("hex");
+const fingerprint=key=>createHash("sha256").update(key.export({type:"spki",format:"der"})).digest("hex");
+const cleanLabel=value=>String(value||"").trim().replace(/[<>\u0000-\u001f]/g,"").slice(0,80);
+
+/**
+ * Device lifecycle orchestration. Persistence is injected and must use the
+ * central identity/security database (never the HR database). Repository
+ * methods that mutate state must be transactional and append audit events.
+ */
+export function createOfflineCompanyDeviceService({repository,authorize,clock=()=>new Date(),idFactory=randomUUID,randomToken=()=>randomBytes(32).toString("base64url")}={}){
+ if(!repository||typeof repository.createPending!=="function"||typeof repository.listForAccount!=="function"||typeof repository.listPending!=="function"||typeof repository.decide!=="function"||typeof repository.getById!=="function"||typeof repository.rotateCredential!=="function")throw new TypeError("A complete persistent device registry repository is required.");
+ if(typeof authorize!=="function")throw new TypeError("Trusted permission authorization is required.");
+ async function requirePermission(actor,permission){
+  if(!actor||!text(actor.accountId))fail("AUTHENTICATION_REQUIRED","A verified Barkalmo account is required.",401);
+  if(await authorize({actor,permission})!==true)fail("FORBIDDEN","This device operation is not permitted.",403);
+ }
+ function parsePublicKey(value){
+  if(!text(value)||value.length>4096)fail("INVALID_DEVICE_KEY","A valid device public key is required.");
+  let key;try{key=createPublicKey(value);}catch{fail("INVALID_DEVICE_KEY","The device public key is invalid.");}
+  if(key.asymmetricKeyType!=="ed25519")fail("UNSUPPORTED_DEVICE_KEY","Only Ed25519 device keys are accepted.");
+  return {pem:key.export({type:"spki",format:"pem"}).toString(),fingerprint:fingerprint(key)};
+ }
+ return Object.freeze({
+  async enroll({actor,publicKey,platform,architecture,deviceLabel,releaseId}={}){
+   if(!PLATFORMS.has(platform))fail("INVALID_PLATFORM","The requested platform is not supported.");
+   if(!text(architecture)||architecture.length>40||!text(releaseId)||releaseId.length>100)fail("INVALID_ENROLLMENT","Device architecture and release are required.");
+   const key=parsePublicKey(publicKey);
+   const deviceId=idFactory();
+   const row=await repository.createPending({deviceId,accountId:actor?.accountId,publicKey:key.pem,keyFingerprint:key.fingerprint,platform,architecture,deviceLabel:cleanLabel(deviceLabel)||"Barkalmo device",releaseId,requestedAt:clock().toISOString()});
+   return Object.freeze({deviceId:row.deviceId,state:"pending_approval",requestedAt:row.requestedAt,activationRequired:true});
+  },
+  async listMine({actor}={}){
+   await requirePermission(actor,"offline-company:device:self:read");
+   const rows=await repository.listForAccount({accountId:actor.accountId});
+   return rows.map(row=>({deviceId:row.deviceId,deviceLabel:row.deviceLabel,platform:row.platform,architecture:row.architecture,state:STATES.has(row.state)?row.state:"pending_approval",releaseId:row.releaseId,requestedAt:row.requestedAt,approvedAt:row.approvedAt,lastSeenAt:row.lastSeenAt}));
+  },
+  async listPending({actor}={}){
+   await requirePermission(actor,"offline-company:devices:manage");
+   const rows=await repository.listPending();
+   return rows.map(row=>({deviceId:row.deviceId,accountId:row.accountId,deviceLabel:row.deviceLabel,platform:row.platform,architecture:row.architecture,releaseId:row.releaseId,requestedAt:row.requestedAt,keyFingerprint:row.keyFingerprint}));
+  },
+  async decide({actor,deviceId,decision,reason=""}={}){
+   await requirePermission(actor,"offline-company:devices:manage");
+   if(!text(deviceId)||!["approve","reject","suspend","revoke"].includes(decision))fail("INVALID_DEVICE_DECISION","The device decision is invalid.");
+   if(typeof reason!=="string"||reason.length>500)fail("INVALID_REASON","The decision reason is invalid.");
+   const rawCredential=decision==="approve"?randomToken():null;
+   const credentialHash=rawCredential?sha256(rawCredential):null;
+   const result=await repository.decide({deviceId,decision,actorAccountId:actor.accountId,reason:reason.trim(),credentialHash,decidedAt:clock().toISOString()});
+   if(!result)fail("DEVICE_NOT_FOUND","The device was not found.",404);
+   return Object.freeze({deviceId:result.deviceId,state:result.state,...(rawCredential?{deviceCredential:rawCredential}:{}),updatedAt:result.updatedAt});
+  },
+  async rotateCredential({actor,deviceId}={}){
+   await requirePermission(actor,"offline-company:devices:manage");
+   if(!text(deviceId))fail("INVALID_DEVICE_ID","A device ID is required.");
+   const rawCredential=randomToken();
+   const result=await repository.rotateCredential({deviceId,actorAccountId:actor.accountId,credentialHash:sha256(rawCredential),rotatedAt:clock().toISOString()});
+   if(!result)fail("DEVICE_NOT_APPROVED","Only an approved device can rotate its credential.",409);
+   return Object.freeze({deviceId,deviceCredential:rawCredential,updatedAt:result.updatedAt});
+  }
+ });
+}
