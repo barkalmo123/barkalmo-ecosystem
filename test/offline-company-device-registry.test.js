@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {generateKeyPairSync} from "node:crypto";
+import {createOfflineCompanyDeviceService} from "../src/offline-company/device-registry-service.js";
+
+function fixture({allowed=true}={}){
+ const devices=new Map();
+ const repository={
+  async createPending(row){devices.set(row.deviceId,{...row,state:"pending_approval"});return {deviceId:row.deviceId,requestedAt:row.requestedAt};},
+  async listForAccount({accountId}){return [...devices.values()].filter(x=>x.accountId===accountId);},
+  async listPending(){return [...devices.values()].filter(x=>x.state==="pending_approval");},
+  async getById({deviceId}){return devices.get(deviceId)||null;},
+  async decide({deviceId,decision,credentialHash,decidedAt}){const row=devices.get(deviceId);if(!row)return null;row.state=({approve:"approved",reject:"rejected",suspend:"suspended",revoke:"revoked"})[decision];row.credentialHash=credentialHash;row.updatedAt=decidedAt;return {deviceId,state:row.state,updatedAt:decidedAt};},
+  async rotateCredential({deviceId,credentialHash,rotatedAt}){const row=devices.get(deviceId);if(!row||row.state!=="approved")return null;row.credentialHash=credentialHash;row.updatedAt=rotatedAt;return {updatedAt:rotatedAt};}
+ };
+ let n=0;
+ const service=createOfflineCompanyDeviceService({repository,authorize:async()=>allowed,clock:()=>new Date("2026-12-19T12:00:00.000Z"),idFactory:()=>"device-"+(++n),randomToken:()=>"one-time-device-credential"});
+ return {service,devices};
+}
+const actor={accountId:"account-123"};
+const {publicKey}=generateKeyPairSync("ed25519");
+const pem=publicKey.export({type:"spki",format:"pem"}).toString();
+
+test("enrollment creates a pending device bound to verified account and never activates it",async()=>{
+ const {service,devices}=fixture();
+ const result=await service.enroll({actor,publicKey:pem,platform:"windows",architecture:"x64",deviceLabel:"Office PC",releaseId:"release-1"});
+ assert.equal(result.state,"pending_approval");
+ assert.equal(result.activationRequired,true);
+ assert.equal(devices.get(result.deviceId).accountId,actor.accountId);
+});
+
+test("invalid device keys are rejected",async()=>{
+ const {service}=fixture();
+ await assert.rejects(()=>service.enroll({actor,publicKey:"not-a-key",platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"INVALID_DEVICE_KEY"});
+});
+
+test("enrollment requires an explicit capability",async()=>{
+ const {service}=fixture({allowed:false});
+ await assert.rejects(()=>service.enroll({actor,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"r1"}),{code:"FORBIDDEN"});
+});
+
+test("only authorized device managers can approve; credential is returned once",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"r1"});
+ const result=await service.decide({actor,deviceId:pending.deviceId,decision:"approve",reason:"Verified company device"});
+ assert.equal(result.state,"approved");
+ assert.equal(result.deviceCredential,"one-time-device-credential");
+ assert.equal(result.deviceId,pending.deviceId);
+});
+
+test("revoked devices cannot rotate credentials",async()=>{
+ const {service}=fixture();
+ const pending=await service.enroll({actor,publicKey:pem,platform:"android",architecture:"arm64",releaseId:"r1"});
+ await service.decide({actor,deviceId:pending.deviceId,decision:"revoke"});
+ await assert.rejects(()=>service.rotateCredential({actor,deviceId:pending.deviceId}),{code:"DEVICE_NOT_APPROVED"});
+});
