@@ -2,7 +2,7 @@
 
 ## Current state
 
-The existing web/PWA remains the shared product interface. The repository includes the Tauri v2 JavaScript API dependency and now defines a frontend native-keystore bridge contract. The contract calls three Tauri commands for non-exportable Ed25519 key creation, signing and public-key retrieval. **The corresponding Rust/Android native command handlers are not yet registered**, so the contract is not an operational keystore implementation. No native desktop or Android packages have been built, signed, or released.
+The existing web/PWA remains the shared product interface. The repository now contains the frontend native bridge, a dedicated Tauri plugin crate, a Kotlin Android command adapter, and an Android Keystore provider. The plugin source exposes three commands for device-key creation, challenge signing and public-key retrieval. It has not yet been registered by a dedicated Offline Company application host. No native desktop or Android packages have been built, signed, or released.
 
 ## Android Tauri command plugin
 
@@ -20,9 +20,9 @@ A Kotlin provider source now exists at
 `native/android/offline-company/src/main/java/co/ke/barkalmo/offlinecompany/security/AndroidKeystoreEd25519Provider.kt`.
 It requests Ed25519 directly from the Android Keystore provider, stores only an opaque alias in the app record, returns the public key, and signs the server challenge without exporting private-key bytes. It also checks that Android reports the key as protected by secure hardware.
 
-This is intentionally **fail-closed**. Android devices and vendor Keystore implementations do not all expose Ed25519 or the same key-inspection APIs. If key generation, secure-hardware verification, public-key retrieval or signing is unsupported, activation must stop; there is no software, file, IndexedDB, RSA or ECDSA fallback. The provider source is not yet part of a built Android application and is not yet connected to the Tauri command bridge.
+This is intentionally **fail-closed**. Android devices and vendor Keystore implementations do not all expose Ed25519 or the same key-inspection APIs. If key generation, secure-hardware verification, public-key retrieval or signing is unsupported, activation must stop; there is no software, file, IndexedDB, RSA or ECDSA fallback. The provider source is connected to the Kotlin Tauri command adapter, but neither is yet part of a built Android application.
 
-The repository's existing Tauri shell belongs to Code Studio, not Offline Company. It must not be repurposed as the Offline Company native host. A dedicated Offline Company Android/Tauri host and plugin registration are still required before these operations can be invoked by the app.
+The repository's existing Tauri shell belongs to Code Studio, not Offline Company. It must not be repurposed as the Offline Company native host. A dedicated Offline Company Android/Tauri host and plugin registration are still required before these operations can be invoked by a packaged app.
 
 ## Native client architecture
 
