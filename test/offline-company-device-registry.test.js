@@ -4,8 +4,10 @@ import {generateKeyPairSync,createHash,sign} from "node:crypto";
 import {createOfflineCompanyDeviceService} from "../src/offline-company/device-registry-service.js";
 
 function fixture({allowed=true}={}){
- const devices=new Map(),challenges=new Map();
+ const devices=new Map(),challenges=new Map(),activationKeys=new Map();
  const repository={
+  async issueActivationKey(row){activationKeys.set(row.keyHash,{...row,state:"issued"});return {activationKeyId:row.activationKeyId,issuedAt:row.issuedAt,expiresAt:row.expiresAt};},
+  async consumeActivationAndCreatePending({activationKeyHash,device}){const key=activationKeys.get(activationKeyHash);if(!key||key.state!=="issued"||key.accountId!==device.accountId||key.releaseId!==device.releaseId||(key.platform&&key.platform!==device.platform)||new Date(key.expiresAt)<=new Date(device.requestedAt))return null;key.state="consumed";key.consumedBy=device.deviceId;devices.set(device.deviceId,{...device,state:"pending_approval"});return {deviceId:device.deviceId,requestedAt:device.requestedAt};},
   async createPending(row){devices.set(row.deviceId,{...row,state:"pending_approval"});return {deviceId:row.deviceId,requestedAt:row.requestedAt};},
   async listForAccount({accountId}){return [...devices.values()].filter(x=>x.accountId===accountId);},
   async listPending(){return [...devices.values()].filter(x=>x.state==="pending_approval");},
@@ -21,15 +23,32 @@ function fixture({allowed=true}={}){
  return {service,devices,challenges};
 }
 const actor={accountId:"account-123"};
+async function enroll(service,options){const activation=await service.issueActivationKey({actor:options.actor,targetAccountId:options.actor.accountId,releaseId:options.releaseId,platform:options.platform});return service.enroll({...options,activationKey:activation.activationKey});}
 const {publicKey,privateKey}=generateKeyPairSync("ed25519");
 const pem=publicKey.export({type:"spki",format:"pem"}).toString();
 
 test("enrollment creates a pending device bound to verified account and never activates it",async()=>{
  const {service,devices}=fixture();
- const result=await service.enroll({actor,publicKey:pem,platform:"windows",architecture:"x64",deviceLabel:"Office PC",releaseId:"release-1"});
+ const result=await enroll(service,{actor,publicKey:pem,platform:"windows",architecture:"x64",deviceLabel:"Office PC",releaseId:"release-1"});
  assert.equal(result.state,"pending_approval");
- assert.equal(result.activationRequired,true);
+ assert.equal(result.activationConsumed,true);
+ assert.equal(result.superadminApprovalRequired,true);
  assert.equal(devices.get(result.deviceId).accountId,actor.accountId);
+});
+
+
+test("activation keys are one-time, account-bound and release-bound",async()=>{
+ const {service,devices}=fixture();
+ const issued=await service.issueActivationKey({actor,targetAccountId:actor.accountId,releaseId:"release-1",platform:"windows"});
+ const first=await service.enroll({actor,activationKey:issued.activationKey,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"release-1"});
+ assert.equal(first.state,"pending_approval");
+ await assert.rejects(()=>service.enroll({actor,activationKey:issued.activationKey,publicKey:pem,platform:"windows",architecture:"x64",releaseId:"release-1"}),{code:"ACTIVATION_KEY_INVALID"});
+ assert.equal(devices.size,1);
+});
+test("activation key cannot be used for another release or platform",async()=>{
+ const {service}=fixture();
+ const issued=await service.issueActivationKey({actor,targetAccountId:actor.accountId,releaseId:"release-1",platform:"windows"});
+ await assert.rejects(()=>service.enroll({actor,activationKey:issued.activationKey,publicKey:pem,platform:"linux",architecture:"x64",releaseId:"release-1"}),{code:"ACTIVATION_KEY_INVALID"});
 });
 
 test("invalid device keys are rejected",async()=>{
