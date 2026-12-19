@@ -29,17 +29,17 @@ async function createDraft(service,bytes=Buffer.from("MZ-installer-binary")){
  return service.createUpload({actor,version:"1.2.3",platform:"windows",architecture:"x64",fileName:"Barkalmo-Setup.exe",sizeBytes:bytes.length,sha256:checksum(bytes)});
 }
 
-test("installer publication requires Superadmin authorization and verifies uploaded artifact",async()=>{
- const {service,rows,publicKey}=fixture();\n const fixturePublicKey=publicKey;
+test("installer publication requires Superadmin authorization and verifies the signed manifest",async()=>{
+ const {service,rows,publicKey}=fixture();
  const upload=await createDraft(service);
  assert.equal(upload.state,"draft");
  const verified=await service.finalize({actor,releaseId:upload.releaseId});
  assert.equal(verified.state,"verified");
  assert.equal(verified.signingKeyId,"release-key-1");
- assert.ok(verified.signature);
+ const canonical=value=>Array.isArray(value)?"["+value.map(canonical).join(",")+"]":value&&typeof value==="object"?"{"+Object.keys(value).sort().map(key=>JSON.stringify(key)+":"+canonical(value[key])).join(",")+"}":JSON.stringify(value);
+ assert.equal(verify(null,Buffer.from(canonical(verified.manifest)),publicKey,Buffer.from(verified.signature,"base64url")),true);
  assert.ok(rows.has(upload.releaseId));
 });
-
 test("wrong checksum and invalid installer signature cannot be finalized",async()=>{
  const f=fixture({artifact:Buffer.from("not-an-installer")});
  const wrong=await f.service.createUpload({actor,version:"1.0.0",platform:"windows",architecture:"x64",fileName:"setup.exe",sizeBytes:8,sha256:checksum(Buffer.from("MZ-valid"))});
