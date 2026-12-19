@@ -8,6 +8,9 @@ This is a dedicated Tauri v2 application host. It does not reuse, modify, or reg
 - Rust toolchain supported by Tauri v2
 - Android Studio, Android SDK and NDK, Java 17
 - Android platform/API 28 or later on a supported device
+- For Windows: Microsoft C++ Build Tools and WebView2 Runtime
+- For macOS: Xcode Command Line Tools
+- For Linux: WebKitGTK 4.1 development packages, appindicator and librsvg development packages, plus a Secret Service provider (GNOME Keyring or KWallet) at runtime
 
 ## Prepare and build Android
 
