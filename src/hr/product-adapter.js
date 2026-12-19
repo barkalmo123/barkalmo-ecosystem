@@ -164,7 +164,7 @@ export async function createProductAdapters({env=process.env,platform,pool:ecosy
   if(route.id==="hr-payment-destination-vault-callback")return paymentDestinationVaultCallbackDispatch(route,request);
   if(route.id==="hr-payroll-disbursement-request"&&payrollDisbursementDispatch)return payrollDisbursementDispatch(route,request);
   if(route.id.startsWith("hr-departments-"))return departmentDispatch(route,request);
-  if(route.id==="hr-team-work-item")return teamWorkDispatch(route,request);
+  if(route.id==="hr-team-work-item"||route.id==="hr-team-my-work-items")return teamWorkDispatch(route,request);
   return employeeDispatch(route,request);
  };
  const dispatchers={hrEmployeeOperations:dispatch};
