@@ -14,7 +14,7 @@ export function createOfflineCompanyLeaseKeySet({issuer="https://api.barkalmo.co
  const entries=[{keyId:activeKeyId,publicKey:activePublicKey},...previousKeys];
  const seen=new Set();
  const keys=entries.map(entry=>{
-  if(!entry||typeof entry.keyId!=="string"||!entry.keyId.trim()||entry.keyId.length>80||!entry.publicKeyPem)fail("A previous offline lease key entry is invalid.");
+  if(!entry||typeof entry.keyId!=="string"||!entry.keyId.trim()||entry.keyId.length>80||!(entry.publicKeyPem||entry.publicKey))fail("A previous offline lease key entry is invalid.");
   if(seen.has(entry.keyId))fail("Offline lease verification key IDs must be unique.");
   seen.add(entry.keyId);
   let key;try{key=entry.publicKey?.type==="public"?entry.publicKey:createPublicKey(entry.publicKeyPem||entry.publicKey);}catch{fail("An offline lease verification key is invalid.");}
