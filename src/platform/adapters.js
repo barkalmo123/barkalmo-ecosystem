@@ -88,6 +88,7 @@ import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-modera
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
 import {createOfflineCompanyDeviceService} from "../offline-company/device-registry-service.js";
 import {createOfflineCompanyLeaseService} from "../offline-company/offline-authorization-lease.js";
+import {createOfflineCompanyLeaseKeySet} from "../offline-company/lease-key-set.js";
 import {createPostgresOfflineCompanyLeasePolicyRepository} from "../offline-company/postgres-lease-policy-repository.js";
 import {createOfflineCompanyLeasePolicyService} from "../offline-company/lease-policy-service.js";
 import {createPostgresOfflineCompanyDeviceRepository} from "../offline-company/postgres-device-registry-repository.js";
@@ -115,7 +116,9 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   if(typeof leasePrivatePem!=="string"||!leasePrivatePem.trim()||typeof leaseKeyId!=="string"||!leaseKeyId.trim())throw new Error("Offline Company lease signing requires both BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_PRIVATE_KEY and BARKALMO_OFFLINE_COMPANY_LEASE_SIGNING_KEY_ID.");
   const leasePrivateKey=createPrivateKey(leasePrivatePem.replace(/\\n/g,"\n"));
   const leasePublicKey=createPublicKey(leasePrivateKey);
-  offlineCompanyLeaseKeySet=Object.freeze({issuer:"https://api.barkalmo.co.ke",keys:[{keyId:leaseKeyId,publicKeyPem:leasePublicKey.export({type:"spki",format:"pem"}).toString()}]});
+  let previousLeaseKeys=[];
+  try{previousLeaseKeys=JSON.parse(env.BARKALMO_OFFLINE_COMPANY_LEASE_PREVIOUS_PUBLIC_KEYS_JSON||"[]");}catch{throw new Error("BARKALMO_OFFLINE_COMPANY_LEASE_PREVIOUS_PUBLIC_KEYS_JSON must contain a valid JSON array of public verification keys.");}
+  offlineCompanyLeaseKeySet=createOfflineCompanyLeaseKeySet({activeKeyId:leaseKeyId,activePublicKey:leasePublicKey,previousKeys:previousLeaseKeys});
   offlineCompanyLeaseService=createOfflineCompanyLeaseService({keyId:leaseKeyId,privateKey:leasePrivateKey,publicKey:leasePublicKey,policy:()=>offlineCompanyLeasePolicyRepository.getCurrent()});
  }
  const offlineCompanyDeviceService=createOfflineCompanyDeviceService({repository:offlineCompanyDeviceRepository,authorize:authorizeOfflineCompany,leaseService:offlineCompanyLeaseService});
