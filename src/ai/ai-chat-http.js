@@ -12,6 +12,7 @@ export function createAiChatDispatch({client,pool,helpResponder,resolveFeatureLi
    const secret=env.BARKALMO_CONNECT_AI_SHARED_SECRET;
    const timestamp=request.headers?.get("x-barkalmo-connect-timestamp")||"";
    const signature=request.headers?.get("x-barkalmo-connect-signature")||"";
+   const signedRequestId=request.requestId||"";
    const bodyBytes=Buffer.from(request.body||new Uint8Array());
    const expected=typeof secret==="string"&&secret.length>=32&&/^\d{10}$/.test(timestamp)
     ? createHmac("sha256",secret).update(timestamp+".").update(bodyBytes).digest()
