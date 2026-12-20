@@ -7,14 +7,15 @@ import {createPostgresHrDomainRepositories} from "../src/hr/postgres-domain-repo
 const databaseUrl=process.env.HR_POSTGRES_TEST_URL;
 
 test("HR task updates commit once under duplicate, retry and conflicting requests",{skip:!databaseUrl},async()=>{
- const pool=new Pool({connectionString:databaseUrl,max:8});
+ const adminPool=new Pool({connectionString:databaseUrl,max:8});
+ let appPool;
  const actorId="10000000-0000-4000-8000-000000000001";
  const otherActorId="10000000-0000-4000-8000-000000000002";
  const workItemId="20000000-0000-4000-8000-000000000001";
  const operationId="30000000-0000-4000-8000-000000000001";
  const secondOperationId="30000000-0000-4000-8000-000000000002";
  try{
-  await pool.query("drop schema if exists hr_private cascade");
+  await adminPool.query("drop schema if exists hr_private cascade");
   await pool.query("do $$ begin if not exists(select 1 from pg_roles where rolname='barkalmo_hr_app') then create role barkalmo_hr_app nologin; end if; end $$");
   await pool.query("create schema hr_private");
   await pool.query(`create table hr_private.domain_records(
@@ -25,6 +26,11 @@ test("HR task updates commit once under duplicate, retry and conflicting request
   await pool.query(`create table hr_private.audit_events(
    id bigserial primary key,actor_id uuid not null,action text not null,target_id text not null,
    reason text not null,occurred_at timestamptz not null)`);
+  await adminPool.query("alter table hr_private.domain_records enable row level security");
+  await adminPool.query("create policy hr_app_domain_records_all on hr_private.domain_records for all to barkalmo_hr_app using(true) with check(true)");
+  await adminPool.query("alter table hr_private.audit_events enable row level security");
+  await adminPool.query("create policy hr_app_audit_events_insert on hr_private.audit_events for insert to barkalmo_hr_app with check(true)");
+  await adminPool.query("grant select,update on hr_private.domain_records to barkalmo_hr_app");
   const migration=await readFile(new URL("../database/hr/migrations/20261220190000_hr_team_work_update_idempotency.sql",import.meta.url),"utf8");
   assert.equal(migration.includes("\\n"),false,"migration must contain real line breaks, not escaped newline text");
   await pool.query(migration);
@@ -35,7 +41,10 @@ test("HR task updates commit once under duplicate, retry and conflicting request
    (select relrowsecurity from pg_class where oid='hr_private.team_work_update_operations'::regclass) as rls_enabled`);
   assert.deepEqual(grants.rows[0],{schema_usage:true,operation_access:true,audit_access:true,rls_enabled:true});
   await pool.query("insert into hr_private.domain_records(domain_key,record_id,department_id,status,version,payload,created_by) values('team_work_item',$1::uuid,$2::uuid,'todo',1,$3::jsonb,$4::uuid)",[workItemId,"40000000-0000-4000-8000-000000000001",JSON.stringify({id:workItemId,title:"Prepare report",departmentId:"40000000-0000-4000-8000-000000000001",status:"todo",version:1}),actorId]);
-  const repositories=createPostgresHrDomainRepositories({pool});
+  appPool=new Pool({connectionString:databaseUrl,user:"barkalmo_hr_app",password:"hr-test-only",max:8});
+  const identity=await appPool.query("select current_user as role_name, current_setting('row_security') as row_security");
+  assert.deepEqual(identity.rows[0],{role_name:"barkalmo_hr_app",row_security:"on"});
+  const repositories=createPostgresHrDomainRepositories({pool:appPool});
   const input={
    actorId,operationId,requestHash:"a".repeat(64),workItemId,expectedVersion:1,
    patch:{status:"done",updatedBy:actorId,updatedAt:"2026-12-20T12:00:00.000Z"},
