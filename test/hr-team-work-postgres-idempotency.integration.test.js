@@ -26,7 +26,7 @@ test("HR task updates commit once under duplicate, retry and conflicting request
    id bigserial primary key,actor_id uuid not null,action text not null,target_id text not null,
    reason text not null,occurred_at timestamptz not null)`);
   const migration=await readFile(new URL("../database/hr/migrations/20261220190000_hr_team_work_update_idempotency.sql",import.meta.url),"utf8");
-  assert.equal(migration.includes("\\\\n"),false,"migration must contain real line breaks, not escaped newline text");
+  assert.equal(migration.includes("\\n"),false,"migration must contain real line breaks, not escaped newline text");
   await pool.query(migration);
   const grants=await pool.query(`select
    has_schema_privilege('barkalmo_hr_app','hr_private','USAGE') as schema_usage,
