@@ -112,7 +112,7 @@ const routeDispatcherIds = Object.freeze({
   "community-file-delete":"communityCentral",
   "careers-public-vacancies":"careers","careers-public-updates":"careers","careers-public-alerts":"careers","careers-public-jobs-compat":"careers","careers-candidate-api":"careers","careers-admin-api":"careers",
   "admin-operational-dashboard":"adminDashboard","admin-workspace-bootstrap":"adminWorkspace","workspace-home":"workspaceHome",
-  "ai-chat":"aiChat","ai-subscriptions":"aiSubscriptions","ai-subscription-paystack-webhook":"aiSubscriptions","ai-admin":"aiAdmin","ai-conversations":"aiConversations","ai-artifacts":"aiArtifacts","ai-python":"aiArtifacts","code-studio-runtime-jobs":"codeStudioRuntime",
+  "ai-chat":"aiChat","ai-connect-delegated":"aiChat","ai-subscriptions":"aiSubscriptions","ai-subscription-paystack-webhook":"aiSubscriptions","ai-admin":"aiAdmin","ai-conversations":"aiConversations","ai-artifacts":"aiArtifacts","ai-python":"aiArtifacts","code-studio-runtime-jobs":"codeStudioRuntime",
   "admin-role-permissions":"adminRolePermissions","admin-account-directory":"adminAccountAdministration","admin-account-administration":"adminAccountAdministration",
   "identity-invitation-accept":"identityAdministration","audit-event-ingest":"auditSecurity","admin-audit-events":"auditSecurity","admin-security-overview":"auditSecurity",
   "hr-onboarding-receive-hire":"hrEmployeeOnboarding","hr-onboarding-departments":"hrEmployeeOnboarding","hr-onboarding-approve-create-employee":"hrEmployeeOnboarding",
