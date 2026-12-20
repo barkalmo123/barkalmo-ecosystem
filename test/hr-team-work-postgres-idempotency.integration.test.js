@@ -16,7 +16,7 @@ test("HR task updates commit once under duplicate, retry and conflicting request
  const secondOperationId="30000000-0000-4000-8000-000000000002";
  try{
   await adminPool.query("drop schema if exists hr_private cascade");
-  await adminPool.query("do $ begin if not exists(select 1 from pg_roles where rolname='barkalmo_hr_app') then create role barkalmo_hr_app login password 'hr-test-only'; else alter role barkalmo_hr_app login password 'hr-test-only'; end if; end $");
+  await adminPool.query("do $role$ begin if not exists(select 1 from pg_roles where rolname='barkalmo_hr_app') then create role barkalmo_hr_app login password 'hr-test-only'; else alter role barkalmo_hr_app login password 'hr-test-only'; end if; end $role$");
   await adminPool.query("create schema hr_private");
   await adminPool.query(`create table hr_private.domain_records(
    domain_key text not null,record_id uuid not null,employee_id uuid,department_id uuid,
