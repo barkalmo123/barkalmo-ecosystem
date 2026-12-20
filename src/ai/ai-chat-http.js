@@ -15,12 +15,13 @@ export function createAiChatDispatch({client,pool,helpResponder,resolveFeatureLi
    const signedRequestId=request.requestId||"";
    const bodyBytes=Buffer.from(request.body||new Uint8Array());
    const expected=typeof secret==="string"&&secret.length>=32&&/^\d{10}$/.test(timestamp)
-    ? createHmac("sha256",secret).update(timestamp+".").update(bodyBytes).digest()
+    ? createHmac("sha256",secret).update(timestamp+"."+signedRequestId+".").update(bodyBytes).digest()
     : Buffer.alloc(32);
    let supplied;try{supplied=Buffer.from(signature,"hex");}catch{supplied=Buffer.alloc(0);}
+   const requestIdValid=/^[a-zA-Z0-9._:-]{8,128}$/.test(signedRequestId);
    const timeValid=/^\d{10}$/.test(timestamp)&&Math.abs(Math.floor(clock()/1000)-Number(timestamp))<=60;
    const signatureValid=supplied.length===expected.length&&timingSafeEqual(supplied,expected);
-   if(!timeValid||!signatureValid||typeof secret!=="string"||secret.length<32)return reply(401,{error:{code:"INVALID_CONNECT_SIGNATURE",requestId:request.requestId}});
+   if(!requestIdValid||!timeValid||!signatureValid||typeof secret!=="string"||secret.length<32)return reply(401,{error:{code:"INVALID_CONNECT_SIGNATURE",requestId:request.requestId}});
    const accountId=typeof payload.accountId==="string"?payload.accountId.trim():"";
    if(!accountId||accountId.length>200||payload.consent!==true||!text(payload.message)||payload.message.length>8000)return reply(400,{error:{code:"INVALID_CONNECT_AI_REQUEST",requestId:request.requestId}});
    if(typeof resolveAccess!=="function"||typeof resolveFeatureLimits!=="function")return reply(503,{error:{code:"AI_CONNECT_AUTHORIZATION_UNAVAILABLE",requestId:request.requestId}});
