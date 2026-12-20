@@ -1,0 +1,54 @@
+name: HR offline task idempotency PostgreSQL integration
+
+on:
+  pull_request:
+    paths:
+      - "src/hr/postgres-domain-repositories.js"
+      - "database/hr/migrations/20261220190000_hr_team_work_update_idempotency.sql"
+      - "test/hr-team-work-postgres-idempotency.integration.test.js"
+      - ".github/workflows/hr-offline-idempotency-postgres.yml"
+  push:
+    branches:
+      - feat/offline-company-system-foundation
+    paths:
+      - "src/hr/postgres-domain-repositories.js"
+      - "database/hr/migrations/20261220190000_hr_team_work_update_idempotency.sql"
+      - "test/hr-team-work-postgres-idempotency.integration.test.js"
+      - ".github/workflows/hr-offline-idempotency-postgres.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    name: PostgreSQL transaction and replay acceptance
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hr_idempotency_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hr_idempotency_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      HR_POSTGRES_TEST_URL: postgres://postgres:postgres@localhost:5432/hr_idempotency_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run real PostgreSQL idempotency tests
+        run: node --test --test-reporter=spec test/hr-team-work-postgres-idempotency.integration.test.js
