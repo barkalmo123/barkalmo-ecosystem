@@ -13,5 +13,7 @@ drop policy if exists hr_app_team_work_update_operations_all on hr_private.team_
 create policy hr_app_team_work_update_operations_all
  on hr_private.team_work_update_operations for all to barkalmo_hr_app
  using(true) with check(true);
-revoke all on hr_private.team_work_update_operations from public;\ngrant usage on schema hr_private to barkalmo_hr_app;\ngrant insert on hr_private.audit_events to barkalmo_hr_app;
+revoke all on hr_private.team_work_update_operations from public;
+grant usage on schema hr_private to barkalmo_hr_app;
+grant insert on hr_private.audit_events to barkalmo_hr_app;
 grant select,insert on hr_private.team_work_update_operations to barkalmo_hr_app;
