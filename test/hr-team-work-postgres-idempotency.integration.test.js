@@ -68,6 +68,7 @@ test("HR task updates commit once under duplicate, retry and conflicting request
   assert.deepEqual(final.rows[0],{audit_count:2,operation_count:2});
  }finally{
   await adminPool.query("drop schema if exists hr_private cascade").catch(()=>{});
-  await pool.end();
+  await appPool?.end();
+  await adminPool.end();
  }
 });
