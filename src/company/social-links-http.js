@@ -1,6 +1,6 @@
 const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
 const object=v=>v&&typeof v==="object"&&!Array.isArray(v);
-const platforms=new Set(["facebook","instagram","x","linkedin","youtube","tiktok","whatsapp"]);
+const platforms=new Set(["facebook","instagram","x","linkedin","youtube","tiktok","whatsapp","barkalmo-connect"]);
 const clean=v=>typeof v==="string"?v.trim():"";
 const validUrl=value=>{try{const u=new URL(value);return u.protocol==="https:"&&Boolean(u.hostname)&&!u.username&&!u.password;}catch{return false;}};
 async function readBody(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let value;try{value=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!object(value))throw new Error("JSON object required");return value;}
@@ -38,7 +38,7 @@ export function createCompanySocialLinksDispatch({pool,resolveAccess}={}){
        on conflict(platform_key) do update set display_label=excluded.display_label,handle=excluded.handle,destination_url=excluded.destination_url,enabled=excluded.enabled,sort_order=excluded.sort_order,updated_by=excluded.updated_by,updated_at=now()`,
        [item.platformKey,clean(item.displayLabel),clean(item.handle),clean(item.destinationUrl),item.enabled,item.sortOrder,request.identity.subject]);
      }
-     await client.query("delete from public.company_social_links where not (platform_key = any($1::text[]))",[b.links.map(item=>item.platformKey)]);
+     await client.query("delete from public.company_social_links where platform_key <> 'barkalmo-connect' and not (platform_key = any($1::text[]))",[b.links.map(item=>item.platformKey)]);
      await client.query("commit");
     }catch(error){await client.query("rollback");throw error;}finally{client.release();}
     const q=await pool.query("select id,"+publicFields+",enabled from public.company_social_links order by sort_order,platform_key");
