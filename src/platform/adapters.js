@@ -236,7 +236,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }catch(error){console.warn("Barkalmo AI plan metering disabled",{code:"AI_BILLING_CONFIGURATION_INVALID"});}
  }else console.warn("Barkalmo AI plan metering disabled",{code:"AI_PLAN_CATALOGUE_NOT_CONFIGURED"});
  aiArtifacts=createAiArtifactsDispatch({client:sharedAiClient,resolveProjectLimits:resolveAiProjectLimits,resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
- aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering});
+ aiChat=createAiChatDispatch({client:sharedAiClient,pool,helpResponder:createEcosystemHelpResponder(),resolveFeatureLimits:resolveAiFeatureLimits,metering:aiProjectMetering,resolveAccess:access.resolveAccess,env});
  const aiSubscriptions=createAiSubscriptionDispatch({pool,env,fetchImpl,resolveCentralPaystackAccount});
  const codeStudioRuntime=createCodeStudioRuntimeDispatch({env,fetchImpl});
  const cinemaProvider=createFalQueueProvider({apiKey:env.BARKALMO_CINEMA_FAL_API_KEY,modelId:env.BARKALMO_CINEMA_FAL_VIDEO_MODEL_ID||env.BARKALMO_CINEMA_FAL_MODEL_ID||"fal-ai/wan/v2.7/text-to-video",fetchImpl,fieldMap:{prompt:env.BARKALMO_CINEMA_FAL_PROMPT_FIELD,duration:env.BARKALMO_CINEMA_FAL_DURATION_FIELD,aspectRatio:env.BARKALMO_CINEMA_FAL_ASPECT_RATIO_FIELD,referenceImage:env.BARKALMO_CINEMA_FAL_REFERENCE_IMAGE_FIELD,resolution:env.BARKALMO_CINEMA_FAL_RESOLUTION_FIELD,audio:env.BARKALMO_CINEMA_FAL_AUDIO_URL_FIELD,generateAudio:env.BARKALMO_CINEMA_FAL_GENERATE_AUDIO_FIELD,safetyChecker:env.BARKALMO_CINEMA_FAL_SAFETY_FIELD||"enable_safety_checker"}});
