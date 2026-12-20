@@ -41,7 +41,10 @@ test("HR task updates commit once under duplicate, retry and conflicting request
    (select relrowsecurity from pg_class where oid='hr_private.team_work_update_operations'::regclass) as rls_enabled`);
   assert.deepEqual(grants.rows[0],{schema_usage:true,operation_access:true,audit_access:true,rls_enabled:true});
   await adminPool.query("insert into hr_private.domain_records(domain_key,record_id,department_id,status,version,payload,created_by) values('team_work_item',$1::uuid,$2::uuid,'todo',1,$3::jsonb,$4::uuid)",[workItemId,"40000000-0000-4000-8000-000000000001",JSON.stringify({id:workItemId,title:"Prepare report",departmentId:"40000000-0000-4000-8000-000000000001",status:"todo",version:1}),actorId]);
-  appPool=new Pool({connectionString:databaseUrl,user:"barkalmo_hr_app",password:"hr-test-only",max:8});
+  const appDatabaseUrl=new URL(databaseUrl);
+  appDatabaseUrl.username="barkalmo_hr_app";
+  appDatabaseUrl.password="hr-test-only";
+  appPool=new Pool({connectionString:appDatabaseUrl.toString(),max:8});
   const identity=await appPool.query("select current_user as role_name, current_setting('row_security') as row_security");
   assert.deepEqual(identity.rows[0],{role_name:"barkalmo_hr_app",row_security:"on"});
   const repositories=createPostgresHrDomainRepositories({pool:appPool});
