@@ -17,3 +17,10 @@ revoke all on hr_private.team_work_update_operations from public;
 grant usage on schema hr_private to barkalmo_hr_app;
 grant insert on hr_private.audit_events to barkalmo_hr_app;
 grant select,insert on hr_private.team_work_update_operations to barkalmo_hr_app;
+
+-- A BIGSERIAL audit identity uses a separate sequence; grant only when that sequence exists.
+do $grant$ begin
+ if to_regclass('hr_private.audit_events_id_seq') is not null then
+  grant usage, select on sequence hr_private.audit_events_id_seq to barkalmo_hr_app;
+ end if;
+end $grant$;
