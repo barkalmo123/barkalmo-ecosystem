@@ -154,7 +154,8 @@ export function createPostgresHrDomainRepositories({pool,idFactory=randomUUID}={
     const previous=current.rows[0],payload={...previous.payload,...patch,id:previous.record_id,version:expectedVersion+1};
     const saved=await client.query("update hr_private.domain_records set employee_id=$3::uuid,department_id=$4::uuid,period_key=$5,status=$6,version=version+1,payload=$7::jsonb,updated_by=$8::uuid,updated_at=now() where domain_key='team_work_item' and record_id=$1::uuid and version=$2 returning *",[workItemId,expectedVersion,payload.employeeId??null,payload.departmentId??null,payload.period??null,payload.status??null,JSON.stringify(payload),actorId]);
     if(!saved.rows?.[0])throw Object.assign(new Error("Work item changed. Refresh and retry."),{code:"WORK_ITEM_VERSION_CONFLICT"});
-    // Store and return the exact JSON representation so first responses and JSONB replays have identical types.\n    const response=JSON.parse(JSON.stringify(row(saved.rows[0])));
+    // Store and return the exact JSON representation so first responses and JSONB replays have identical types.
+    const response=JSON.parse(JSON.stringify(row(saved.rows[0])));
     await client.query("insert into hr_private.audit_events(actor_id,action,target_id,reason,occurred_at) values($1::uuid,$2,$3,$4,$5::timestamptz)",[auditEvent.actorId,auditEvent.action,String(auditEvent.targetId),auditEvent.reason,auditEvent.occurredAt]);
     await client.query("insert into hr_private.team_work_update_operations(actor_id,operation_id,request_hash,response_payload) values($1::uuid,$2::uuid,$3,$4::jsonb)",[actorId,operationId,requestHash,JSON.stringify(response)]);
     await client.query("commit");
