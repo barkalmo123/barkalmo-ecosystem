@@ -61,10 +61,27 @@ export function createProductSsoService({pool,authenticate,env=process.env,now=(
     );
     if(result.rowCount!==1)throw Object.assign(new Error("The authorization code is invalid, expired, or already used."),{status:400,code:"INVALID_OR_EXPIRED_CODE"});
     const accountId=result.rows[0].account_id;
-    const profile=await pool.query("select lower(coalesce(u.email,a.email)) as email, coalesce(u.raw_user_meta_data->>'display_name', u.raw_user_meta_data->>'full_name', a.display_name, '') as display_name, coalesce(bool_or(r.role_key='super-admin') filter (where ra.revoked_at is null),false) as is_super_admin from auth.users u join identity_private.accounts a on a.id=u.id::text left join access_private.role_assignments ra on ra.account_id=a.id left join access_private.roles r on r.id=ra.role_id where u.id=$1::uuid and a.status='active' group by u.id,a.email,a.display_name",[accountId]);
+    const profile=await pool.query(`select lower(coalesce(u.email,a.email)) as email,
+      coalesce(u.raw_user_meta_data->>'display_name',u.raw_user_meta_data->>'full_name',a.display_name,'') as display_name,
+      coalesce(bool_or(r.role_key='super-admin') filter(where ra.revoked_at is null),false) as is_super_admin,
+      coalesce(jsonb_agg(distinct jsonb_build_object('key',r.role_key,'name',r.name)) filter(where ra.revoked_at is null and r.role_key is not null),'[]'::jsonb) as roles,
+      coalesce(array_agg(distinct rc.capability_key) filter(where ra.revoked_at is null and rc.capability_key is not null),array[]::text[]) as capabilities
+      from auth.users u
+      join identity_private.accounts a on a.id=u.id::text
+      left join access_private.role_assignments ra on ra.account_id=a.id
+      left join access_private.roles r on r.id=ra.role_id
+      left join access_private.role_capabilities rc on rc.role_id=r.id
+      where u.id=$1::uuid and a.status='active'
+      group by u.id,a.email,a.display_name`,[accountId]);
     const email=String(profile.rows?.[0]?.email||"").trim().toLowerCase();
     if(profile.rowCount!==1||!email)throw Object.assign(new Error("The verified account profile is unavailable."),{status:401,code:"ACCOUNT_PROFILE_UNAVAILABLE"});
-    return Object.freeze({accountId,productId:clientId,email,displayName:String(profile.rows[0].display_name||"").slice(0,100),isSuperAdmin:profile.rows[0].is_super_admin===true});
+    return Object.freeze({
+      accountId,productId:clientId,email,
+      displayName:String(profile.rows[0].display_name||"").slice(0,100),
+      isSuperAdmin:profile.rows[0].is_super_admin===true,
+      roles:Object.freeze(Array.isArray(profile.rows[0].roles)?profile.rows[0].roles:[]),
+      capabilities:Object.freeze(Array.isArray(profile.rows[0].capabilities)?profile.rows[0].capabilities:[])
+    });
   }
   return Object.freeze({authorize,exchange});
 }
