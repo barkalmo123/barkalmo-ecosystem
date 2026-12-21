@@ -41,7 +41,7 @@ The Connect Control Centre provides privacy-safe operational counts and links to
 
 ## Activation and release checks
 
-1. Apply migration `20261221130000_connect_workspace_authority` to the Ecosystem Supabase project.
+1. Apply migration `20261221123658_connect_workspace_authority` to the Ecosystem Supabase project.
 2. Deploy the updated Ecosystem SSO API so the Connect exchange returns the central authority claims.
 3. Deploy the updated Connect service.
 4. Privately verify the existing `BARKALMO_SSO_CLIENT_SECRET__CONNECT` and Connect SSO redirect allowlist on the Ecosystem host, and the matching `CONNECT_SSO_CLIENT_SECRET`, `CONNECT_SSO_API_URL`, `CONNECT_SSO_REDIRECT_URI` and `CONNECT_SESSION_SECRET` on Connect.
