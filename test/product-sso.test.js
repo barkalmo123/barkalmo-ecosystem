@@ -19,7 +19,7 @@ const env={
 };
 function fixture(){
  const queries=[];let consumed=false;
- const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"11111111-1111-4111-8111-111111111111"}]};}if(sql.startsWith("select lower(coalesce(u.email"))return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User",is_super_admin:true}]};return{rowCount:1,rows:[]};}};
+ const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"11111111-1111-4111-8111-111111111111"}]};}if(sql.startsWith("select lower(coalesce(u.email"))return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User",is_super_admin:true,roles:[{key:"super-admin",name:"Super Administrator"}],capabilities:["connect:workspace:read","connect:workspace:manage"]}]};return{rowCount:1,rows:[]};}};
  const service=createProductSsoService({pool,env,authenticate:async(token)=>token==="valid"?{subject:"11111111-1111-4111-8111-111111111111"}:null,now:()=>1_800_000_000_000,random:()=>Buffer.alloc(32,7)});
  return{service,queries};
 }
@@ -67,7 +67,7 @@ test("exchange requires registered client credentials and PKCE verifier",async()
  const code="A".repeat(43);
  const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64");
  const result=await service.exchange({authorization,code,redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
- assert.deepEqual(result,{accountId:"11111111-1111-4111-8111-111111111111",productId:"community-hub",email:"verified@example.test",displayName:"Verified User",isSuperAdmin:true});
+ assert.deepEqual(result,{accountId:"11111111-1111-4111-8111-111111111111",productId:"community-hub",email:"verified@example.test",displayName:"Verified User",isSuperAdmin:true,roles:[{key:"super-admin",name:"Super Administrator"}],capabilities:["connect:workspace:read","connect:workspace:manage"]});
  assert.equal(queries[0].values[3],challenge);
 });
 
