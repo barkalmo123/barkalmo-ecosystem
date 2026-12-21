@@ -70,7 +70,7 @@ See:
 - [Website builder cloud asset client](docs/WEBSITE-BUILDER-CLOUD-ASSET-CLIENT.md)
 - [Ecosystem-wide upgrade programme](docs/ECOSYSTEM-UPGRADE-PLAN.md)
 - [Delivery roadmap](docs/ROADMAP.md)
-- [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
+- [Barkalmo Connect central workspace governance](docs/CONNECT-WORKSPACE-GOVERNANCE.md)\n- [Observability and audit](docs/OBSERVABILITY-AND-AUDIT.md)
 - [Security principles](SECURITY.md)
 - [Decision records](docs/decisions/README.md)
 
