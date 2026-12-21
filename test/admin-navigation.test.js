@@ -35,3 +35,11 @@ test("Control Centre overview is excluded unless trusted caller explicitly enabl
 test("malformed permission input fails closed", () => {
   assert.deepEqual(buildAdminNavigation(null), []);
 });
+
+test("Connect workspace is visible only with its dedicated central capability", () => {
+  const nav = buildAdminNavigation(["connect:workspace:read"]);
+  const item = nav.flatMap(group => group.items).find(entry => entry.id === "connect-workspace");
+  assert.ok(item);
+  assert.equal(item.href, "https://barkalmo-connect.onrender.com/superadmin/control-center");
+  assert.ok(item.requiredCapabilities.includes("connect:authorities:manage"));
+});
