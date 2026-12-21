@@ -30,7 +30,7 @@ The central administrator directory exposes Barkalmo Connect at:
 
 `https://barkalmo-connect.onrender.com/superadmin/control-center`
 
-The Connect Control Centre provides privacy-safe operational counts and links to the account, moderation, community ownership, Page ownership and settings workspaces. It never returns private message bodies or media contents in the overview. Each sensitive action remains authorized by the Connect API and is audited by its owning feature.
+The central Control Centre also registers an authenticated read-only monitor at `/v1/admin/connect/workspace/status`, which checks the Connect `/api/health` endpoint over HTTPS. The Connect Control Centre provides privacy-safe operational counts and links to the account, moderation, community ownership, Page ownership and settings workspaces. It never returns private message bodies or media contents in the overview. Each sensitive action remains authorized by the Connect API and is audited by its owning feature.
 
 ## Database boundaries
 
