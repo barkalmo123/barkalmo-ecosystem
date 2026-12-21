@@ -67,7 +67,7 @@ test("exchange requires registered client credentials and PKCE verifier",async()
  const code="A".repeat(43);
  const authorization="Basic "+Buffer.from("community-hub:community-secret-for-tests-that-is-long-enough-43chars").toString("base64");
  const result=await service.exchange({authorization,code,redirectUri:env.BARKALMO_SSO_REDIRECTS__COMMUNITY_HUB,codeVerifier:verifier});
- assert.deepEqual(result,{accountId:"11111111-1111-4111-8111-111111111111",productId:"community-hub",email:"verified@example.test",displayName:"Verified User",isSuperAdmin:true,roles:[{key:"super-admin",name:"Super Administrator"}],capabilities:["connect:workspace:read","connect:workspace:manage"]});
+ assert.deepEqual(result,{accountId:"11111111-1111-4111-8111-111111111111",productId:"community-hub",email:"verified@example.test",displayName:"Verified User",isSuperAdmin:true,roles:[],capabilities:[]});
  assert.equal(queries[0].values[3],challenge);
 });
 
@@ -124,4 +124,14 @@ test("Barkalmo Connect is registered as a first-party Account Centre client",asy
  });
  assert.equal(exchanged.productId,"connect");
  assert.equal(queries[1].values[1],"connect");
+});
+
+test("Connect receives only its own centrally assigned roles and capabilities",async()=>{
+ const {service}=fixture();
+ const authorization="Basic "+Buffer.from("connect:connect-secret-for-tests-that-is-long-enough-43chars").toString("base64");
+ const result=await service.exchange({authorization,code:"Z".repeat(43),redirectUri:env.BARKALMO_SSO_REDIRECTS__CONNECT,codeVerifier:verifier});
+ assert.equal(result.productId,"connect");
+ assert.equal(result.isSuperAdmin,true);
+ assert.deepEqual(result.roles,[{key:"super-admin",name:"Super Administrator"}]);
+ assert.deepEqual(result.capabilities,["connect:workspace:read","connect:workspace:manage"]);
 });
