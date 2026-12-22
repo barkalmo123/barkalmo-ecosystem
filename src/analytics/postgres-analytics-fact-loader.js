@@ -25,8 +25,8 @@ const definitions=Object.freeze({
   {sourceId:"professional-service-requests",metricKey:"requests.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from professional_services_private.service_requests group by 1"}
  ],
  "hybrid-cyber":[
-  {sourceId:"cyber-requests",metricKey:"requests.created",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from cyber_private.service_requests group by 1"},
-  {sourceId:"cyber-payments",metricKey:"payments.paid_amount",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from cyber_private.service_payments where status='paid' and paid_at is not null group by 1,currency"}
+  {sourceId:"cyber-requests",metricKey:"requests.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from cyber_private.service_requests group by 1"},
+  {sourceId:"cyber-payments",metricKey:"payments.paid_amount",timeColumn:"paid_at",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from cyber_private.service_payments where status='paid' and paid_at is not null group by 1,currency"}
  ],
  ride:[
   {sourceId:"ride-requests",metricKey:"rides.requested",timeColumn:"requested_at",sql:"select date_trunc('day',requested_at) observed_at,count(*)::numeric value,null::text currency from ride_private.ride_requests group by 1"},
