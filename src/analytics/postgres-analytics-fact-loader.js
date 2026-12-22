@@ -59,7 +59,7 @@ export function createPostgresAnalyticsFactLoader({pool}={}){
      const separator=source.sql.toLowerCase().includes(" where ")?" and ":" where ";
      const datePredicate=separator+source.timeColumn+" >= coalesce($1::timestamptz, '-infinity'::timestamptz) and "+source.timeColumn+" <= coalesce($2::timestamptz, 'infinity'::timestamptz)";
      const sql=source.sql.slice(0,groupAt)+datePredicate+source.sql.slice(groupAt);
-     const upperTo=typeof to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
+     const upperTo=typeof to==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
      const result=await pool.query(sql,[from,upperTo]);
      const rows=factRows(result.rows||[],{moduleId,sourceId:source.sourceId,metricKey:source.metricKey});
      facts.push(...rows);observations+=rows.length;
