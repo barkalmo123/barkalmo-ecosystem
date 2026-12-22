@@ -95,19 +95,22 @@ $("#payNow").onclick=async()=>{
 };
 $("#toTracking").onclick=async()=>{if(!order)return;show("tracking");await refreshOrderStatus();};
 $("#refreshTracking").onclick=refreshOrderStatus;
-async function refreshOrderStatus(){if(!order)return;const box=$("#trackingDetails");box.textContent="Refreshing…";try{const result=await api.request("/v1/checkout/orders/"+encodeURIComponent(order.orderId));order=result.data?.order||order;box.textContent="Order "+order.orderId+" · Payment: "+order.paymentStatus+" · Fulfilment: "+order.fulfilmentStatus+" · Total: "+fmt(order.totalMinor,order.currency);renderTrackingTimeline();}catch(e){box.textContent=e.message||"Order status could not be refreshed.";}}
+async function refreshOrderStatus(){if(!order)return;const box=$("#trackingDetails");box.textContent="Refreshing…";try{const result=await api.request("/v1/checkout/orders/"+encodeURIComponent(order.orderId));order=result.data?.order||order;box.textContent="Order "+order.orderId+" · Payment: "+paymentLabel(order.paymentStatus)+" · Fulfilment: "+fulfilmentLabel(order.fulfilmentStatus)+" · Total: "+fmt(order.totalMinor,order.currency);renderTrackingTimeline();}catch(e){box.textContent=e.message||"Order status could not be refreshed.";}}
+function paymentLabel(status){return ({unpaid:"Awaiting payment",pending:"Payment verification pending",paid:"Paid", "partially-refunded":"Partially refunded",refunded:"Refunded",failed:"Payment failed"})[String(status||"").toLowerCase()]||String(status||"Unknown").replaceAll("-"," ").replaceAll("_"," ");}
+function fulfilmentLabel(status){return ({new:"Order received",processing:"Processing",ready:"Ready for collection",dispatched:"Dispatched",completed:"Completed",cancelled:"Cancelled",returned:"Returned"})[String(status||"").toLowerCase()]||String(status||"Unknown").replaceAll("-"," ").replaceAll("_"," ");}
 function renderTrackingTimeline(){
  const host=$("#trackingTimeline");if(!host||!order)return;host.replaceChildren();
  const payment=String(order.paymentStatus||"unpaid").toLowerCase(),fulfilment=String(order.fulfilmentStatus||"new").toLowerCase();
  const stages=[
   ["Order received",true,"Your order has been recorded by Barkalmo."],
-  ["Payment confirmed",payment==="paid",payment==="paid"?"Payment was verified by the merchant or payment provider.":payment==="pending"?"Payment is awaiting provider or merchant verification.":"Payment has not yet been confirmed."],
-  ["Merchant processing",["processing","ready","dispatched","completed"].includes(fulfilment),"The merchant begins preparation after verified payment."],
-  ["Ready / dispatched",["ready","dispatched","completed"].includes(fulfilment),"The merchant has marked the order ready for collection or dispatched."],
+  ["Payment",payment==="paid"||payment==="partially-refunded"||payment==="refunded",payment==="paid"?"Payment was verified by the merchant or payment provider.":payment==="pending"?"Payment is awaiting provider or merchant verification.":payment==="refunded"?"The order payment has been fully refunded.":payment==="partially-refunded"?"A partial refund has been recorded.":"Payment has not yet been confirmed."],
+  ["Processing",["processing","ready","dispatched","completed"].includes(fulfilment),"The merchant is preparing your order."],
+  ["Ready for collection",["ready","dispatched","completed"].includes(fulfilment),"The merchant has marked your order ready."],
+  ["Dispatched",["dispatched","completed"].includes(fulfilment),"The merchant has dispatched your delivery."],
   ["Completed",fulfilment==="completed","The merchant has marked this order completed."]
  ];
  for(const [label,done,detail] of stages){const item=document.createElement("div"),title=document.createElement("b"),small=document.createElement("small");title.textContent=(done?"✓ ":"○ ")+label;small.textContent=detail;item.append(title,small);host.append(item);}
- if(["cancelled","returned"].includes(fulfilment)){const item=document.createElement("div"),title=document.createElement("b"),small=document.createElement("small");title.textContent=fulfilment==="cancelled"?"Order cancelled":"Order returned";small.textContent="The current fulfilment state is "+fulfilment+".";item.append(title,small);host.append(item);}
+ if(["cancelled","returned"].includes(fulfilment)){const item=document.createElement("div"),title=document.createElement("b"),small=document.createElement("small");title.textContent=fulfilmentLabel(fulfilment);small.textContent="The current fulfilment state is "+fulfilment+".";item.append(title,small);host.append(item);}
 }
 $("#newOrder").onclick=()=>{cart={};order=null;renderCart();show("shop");};
 loadStore();
