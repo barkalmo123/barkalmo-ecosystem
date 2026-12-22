@@ -48,3 +48,7 @@ All exports and control changes require audit records. Backend authorization is 
 6. Connect each module's existing analytics endpoints/adapters incrementally and display coverage gaps.
 
 The first code layer contains deterministic contracts and tests only. It does not claim that every module's sales or customer data is already connected.
+
+
+## Assigned analytics workspace permissions
+Ecosystem Intelligence is not granted to employees by default. Superadmin explicitly assigns capabilities to individual staff accounts or approved Data Analytics Team roles through the existing central roles/workspace assignment process. Department membership alone does not grant access. Capabilities are separate for read, analyze, export, upload, review and access administration; upload permission never implies review/approval permission. Each grant is scoped to approved module IDs and department IDs. Backend handlers must call the shared analytics access policy using identity, capabilities and scopes resolved from trusted server-side access records; never trust client-supplied roles, module lists or scopes. Superadmin receives cross-ecosystem access. Revocation must take effect on subsequent requests and be audit logged.
