@@ -12,7 +12,7 @@ test("denied visitors receive a countdown only for a valid future return time",(
 
 test("non-additive active-customer snapshots use last-value aggregation rather than summing",()=>{
  const snapshot=(day,value)=>({...fact(day,value),metricKey:"customers.active",aggregation:"last"});
- const r=buildAnalyticsReport({facts:[snapshot("2026-12-01",120),snapshot("2026-12-02",135)]});
- assert.equal(r.series.length,2);
+ const r=buildAnalyticsReport({facts:[snapshot("2026-12-01",120),snapshot("2026-12-01",135)]});
+ assert.equal(r.series.length,1);
  assert.equal(r.series.at(-1).value,135);
 });
