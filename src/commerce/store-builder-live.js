@@ -19,11 +19,16 @@ function theme(value){
  section.style.color=selected==="dark"?"#fff":"#211b32";
  $("theme").value=selected;
 }
+function safeBrandImage(value){try{const url=new URL(value);return url.protocol==="https:"?url.href:null;}catch{return null;}}
 function syncPreview(){
- text($("previewName"),$("storeName").value||"YOUR STORE");
+ const storeName=$("storeName").value||"YOUR STORE";
+ const logo=safeBrandImage($("storeLogoUrl")?.value||"");
+ const nameNode=$("previewName");nameNode.replaceChildren();if(logo){const img=document.createElement("img");img.src=logo;img.alt=storeName+" logo";img.style.cssText="width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px";nameNode.append(img);}nameNode.append(document.createTextNode(storeName));
  text($("footerName"),$("storeName").value||"YOUR STORE");
  text($("previewHeadline"),$("headline").value||$("storeName").value||"Your shop");
  text($("previewIntro"),$("intro").value);
+ const heroImage=safeBrandImage($("heroImageUrl")?.value||"");const art=$("heroSection")?.querySelector(".hero-art");if(art){art.style.backgroundImage=heroImage?`linear-gradient(#17132622,#17132622),url("${heroImage}")`:"";art.style.backgroundSize="cover";art.style.backgroundPosition="center";art.textContent=heroImage?"":"✦";}
+ const announcement=$("announcement")?.value?.trim()||"";const banner=$("previewAnnouncement");if(banner){banner.textContent=announcement;banner.classList.toggle("hidden",!announcement);}
  text($("previewCta"),$("cta").value||"Shop now");
  text($("year"),String(new Date().getFullYear()));
  theme($("theme").value);
@@ -66,6 +71,9 @@ function populate(storefront){
  $("headline").value=content.headline||store.name||"";
  $("intro").value=content.intro||"";
  $("cta").value=content.cta||"Shop now";
+ $("storeLogoUrl").value=content.storeLogoUrl||"";
+ $("heroImageUrl").value=content.heroImageUrl||"";
+ $("announcement").value=content.announcement||"";
  $("theme").value=store.themeId||"orange";
  $("seoTitle").value=seo.title||store.name||"";
  $("seoDescription").value=seo.description||content.intro||"";
@@ -100,7 +108,7 @@ async function save(){
  if(!store)return;const reason=$("changeReason").value.trim();if(reason.length<12){notice("Enter a design-change reason of at least 12 characters.");$("changeReason").focus();return;}
  const button=$("save");button.disabled=true;button.textContent="Saving…";
  try{
-  const result=await api.request("/v1/merchant/stores/"+encodeURIComponent(store.storefrontId)+"/design",{method:"PATCH",body:{name:$("storeName").value.trim(),headline:$("headline").value.trim(),intro:$("intro").value.trim(),cta:$("cta").value.trim(),themeId:$("theme").value,seoTitle:$("seoTitle").value.trim(),seoDescription:$("seoDescription").value.trim(),reason}});
+  const result=await api.request("/v1/merchant/stores/"+encodeURIComponent(store.storefrontId)+"/design",{method:"PATCH",body:{name:$("storeName").value.trim(),headline:$("headline").value.trim(),intro:$("intro").value.trim(),cta:$("cta").value.trim(),themeId:$("theme").value,storeLogoUrl:$("storeLogoUrl").value.trim(),heroImageUrl:$("heroImageUrl").value.trim(),announcement:$("announcement").value.trim(),seoTitle:$("seoTitle").value.trim(),seoDescription:$("seoDescription").value.trim(),reason}});
   const updated=result.data?.storefront;if(updated){const index=stores.findIndex(x=>x.storefrontId===updated.storefrontId);if(index>=0)stores[index]={...stores[index],...updated,publicUrl:store.publicUrl};populate(stores[index]||{...store,...updated});}
   notice("Storefront design saved to Barkalmo Commerce and audit logged. "+(store.status==="published"?"Changes are live.":"Your shop remains subject to publication review."));
  }catch(e){notice(e.message||"Storefront design could not be saved.");}
@@ -114,7 +122,7 @@ async function publish(){
 }
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));["design","products","settings"].forEach(id=>$(id).classList.toggle("hidden",id!==b.dataset.tab));}));
 document.querySelectorAll("[data-device]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-device]").forEach(x=>x.classList.toggle("active",x===b));$("store").classList.toggle("mobile",b.dataset.device==="mobile");}));
-["storeName","headline","intro","cta","theme"].forEach(id=>$(id).addEventListener("input",syncPreview));
+["storeName","headline","intro","cta","theme","storeLogoUrl","heroImageUrl","announcement"].forEach(id=>$(id).addEventListener("input",syncPreview));
 ["previewSearch","previewCategory","previewSort","previewStock"].forEach(id=>$(id)?.addEventListener(id==="previewSearch"?"input":"change",renderProducts));
 $("previewCta").addEventListener("click",()=> $("productSection").scrollIntoView({behavior:"smooth",block:"start"}));
 $("save").addEventListener("click",save);$("publish").addEventListener("click",publish);
