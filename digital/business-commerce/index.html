@@ -17,12 +17,13 @@ main{max-width:1120px;margin:auto;padding:28px 20px 60px}header{display:flex;ali
 </style>
 </head>
 <body><main>
-<header><a class="brand" href="/">barkalmo<span>.</span></a><a href="/portal.html">All modules ↗</a></header>
+<header><a class="brand" href="/">barkalmo<span>.</span></a><nav><a id="accountLink" href="/account.html?mode=signin&returnTo=%2Fdigital%2Fbusiness-commerce%2F">Sign in</a> · <a href="/portal.html">All modules ↗</a></nav></header>
 <section class="hero"><div class="eyebrow">One commerce module · Two connected experiences</div><h1>Business Commerce</h1><p>Discover and shop approved businesses, or sign in to manage your own merchant storefront. Both experiences belong to one Barkalmo commerce module and use the shared commerce foundation.</p></section>
 <section class="grid" aria-label="Business Commerce workspaces">
-<a class="card" href="/business-eshops.html"><span class="icon" aria-hidden="true">⌕</span><h2>Shop the marketplace</h2><p>Discover merchant storefronts and products, compare offers, add items to your basket and continue through customer checkout and order tracking.</p><span class="action">Explore shops and products →</span></a>
-<a class="card" href="/merchant-workspace.html"><span class="icon" aria-hidden="true">▦</span><h2>Merchant workspace</h2><p>Approved businesses manage their profile, storefront, products, stock, customer orders, fulfilment, reviews and financial records.</p><span class="action">Open merchant workspace →</span></a>
+<a class="card" id="customerWorkspace" href="/business-eshops.html"><span class="icon" aria-hidden="true">⌕</span><h2>Customer marketplace</h2><p>Discover approved merchant storefronts, compare products and offers, manage your basket, checkout and track orders.</p><span class="action">Explore shops and products →</span></a>
+<a class="card" id="merchantWorkspace" href="/merchant-workspace.html" hidden><span class="icon" aria-hidden="true">▦</span><h2>Merchant workspace</h2><p>Manage your approved business, branded storefront, products, stock, customer orders, fulfilment, reviews and financial records.</p><span class="action">Open merchant workspace →</span></a>
+<a class="card" id="merchantApply" href="/merchant-onboarding.html"><span class="icon" aria-hidden="true">＋</span><h2>Become a merchant</h2><p>Apply to sell through Barkalmo. Approved merchants receive a secure workspace for their business operations.</p><span class="action">Start merchant onboarding →</span></a>
 </section>
-<div class="note">Merchant tools are available only to approved, authenticated merchant accounts. Payment collection and settlements remain subject to provider verification and Barkalmo's authorization controls.</div>
-<footer>One Barkalmo commerce module · <a href="/merchant-onboarding.html">Apply to become a merchant</a> · <a href="/">Barkalmo home</a></footer>
-</main></body></html>
+<div class="note" id="workspaceStatus" role="status" aria-live="polite">Checking your Barkalmo account access…</div>
+<footer>One Barkalmo commerce module · <a href="/merchant-onboarding.html">Merchant onboarding</a> · <a href="/">Barkalmo home</a></footer>
+</main><script type="module" src="/src/commerce/business-commerce-entry.js"></script></body></html>
