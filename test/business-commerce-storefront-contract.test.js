@@ -89,7 +89,7 @@ test("Business Commerce entry routes merchants using server-verified access",asy
  assert.match(html,/business-commerce-entry\.js/);
  assert.match(script,/getAccessToken/);assert.match(script,/\/v1\/merchant\/stores/);
  assert.match(script,/merchantWorkspace.*hidden=true/s);assert.match(script,/merchantWorkspace.*hidden=false/s);
- assert.match(script,/account\.html\?mode=signin/);assert.match(script,/merchant-onboarding\.html/);
+ assert.match(script,/account\.html\?mode=signin/);assert.match(html,/merchant-onboarding\.html/);
 });
 
 
@@ -139,7 +139,7 @@ test("merchant order actions and customer tracking share the supported fulfilmen
 
 test("customer order history displays readable payment, fulfilment and event labels with notifications",async()=>{
  const page=await readFile(new URL("../customer-orders.html",import.meta.url),"utf8");
- assert.match(page,/function paymentLabel\(/);assert.match(page,/function fulfilmentLabel\(/);assert.match(page,/function eventLabel\(/);
+ assert.match(page,/const paymentLabel=/);assert.match(page,/const fulfilmentLabel=/);assert.match(page,/function eventLabel\(/);
  for(const label of ["Awaiting payment","Payment verification pending","Order received","Ready for collection","Dispatched","Completed","Partially refunded","Refunded"])assert.ok(page.includes(label),"missing customer-facing label: "+label);
  assert.match(page,/\/v1\/customer\/notifications/);assert.match(page,/\/v1\/customer\/notifications\/read-all/);assert.match(page,/\/v1\/customer\/orders/);assert.match(page,/\/events/);
  assert.match(page,/Mark read/);assert.match(page,/View order/);assert.match(page,/unreadCount/);
