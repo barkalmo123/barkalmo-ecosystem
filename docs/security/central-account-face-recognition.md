@@ -95,4 +95,10 @@ The feature is not complete until all of the following are true:
 
 ## Cost position
 
-The software components may be open source and can avoid per-scan commercial API charges. This does **not** guarantee zero cost: inference consumes CPU/RAM, encrypted biometric storage and backups consume resources, and robust liveness testing, security review, monitoring, and legal/privacy work require effort. Do not add a paid provider or change Render/Supabase plans without an explicit cost review and approval.
+**Hard budget constraint: zero additional user spend.** Do not add a paid face-recognition API, per-scan service, commercial model licence, paid SDK, new hosting plan, paid database tier, or paid monitoring product. Do not enable billing, upgrade a plan, or incur a charge on the user's behalf.
+
+Use only software and exact model artifacts whose licences explicitly permit the intended commercial use at no charge. A free code licence does not automatically make pretrained weights free for commercial use. If a model requires a paid licence or its rights are unclear, reject it and continue screening alternatives; never silently substitute it.
+
+Use existing Barkalmo infrastructure only if its current plan has enough spare CPU, memory, storage, bandwidth, and backup capacity. Before deployment, measure resource use and confirm that the implementation stays within existing included quotas. If it cannot meet security and reliability requirements at zero additional spend, keep the feature disabled and report the constraint rather than charging or shipping an unsafe compromise.
+
+Open-source software can avoid per-scan API charges, but it cannot guarantee unlimited free compute or storage. Security, privacy, independent attack testing, and operational readiness remain mandatory even under this budget constraint.
