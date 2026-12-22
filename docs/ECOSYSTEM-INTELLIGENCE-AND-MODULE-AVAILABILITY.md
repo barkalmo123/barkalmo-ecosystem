@@ -90,3 +90,18 @@ The submission workflow reuses the existing private S3-compatible bucket and Bou
 - `20261222120000_analytics_analysis_submissions.sql`
 
 Neither migration has been applied to the live database, and no deployment has been performed.
+
+## Central module availability enforcement
+
+The Superadmin Control Centre now includes a Public Module Availability page. Each registered module has a persisted mode: `public`, `preview`, `admin_only` or `off`. The Superadmin-only capability `admin:module-availability:manage` is deliberately non-assignable to delegated roles. Policy updates use optimistic version checks and append before/after audit events.
+
+The gateway maps module-owned dispatchers to their module policy. Static module entry paths and legacy module API proxies are checked too. Public mode permits normal access; Preview permits read-only GET/HEAD operations; Admin only permits Superadmin access; Off denies module access. The central Control Centre remains reachable to restore service availability.
+
+Denied visitors are redirected to the interactive maintenance page. It polls the public status endpoint, shows the Superadmin message and scheduled countdown, and returns visitors to the original page when the module is explicitly re-enabled. Reaching the scheduled return time does not change the stored mode or automatically reopen the module. Code Studio is registered as its own availability module, separate from Barkalmo AI.
+
+Apply the migrations in timestamp order before deployment:
+- `20261222103000_ecosystem_analytics_access_scopes.sql`
+- `20261222120000_analytics_analysis_submissions.sql`
+- `20261222130000_module_availability_control.sql`
+
+The availability table is seeded to `public` for every active module at migration time. No migrations have been applied to the live Supabase project, and no deployment has been performed.
