@@ -27,7 +27,7 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
   if(!MODULE.test(moduleId))fail("INVALID_MODULE","A valid analytics module is required.");
   const actor=await resolveActor({accountId});
   evaluateEcosystemAnalyticsAccess({actor,action,moduleId,departmentId});
-  if(!actor.isSuperAdmin&&(!departmentId||!actor.scope.departmentIds.includes(departmentId)))fail("DEPARTMENT_SCOPE_DENIED","This submission must belong to one of your assigned departments.");
+  if(!actor.isSuperAdmin&&(!departmentId||(!actor.scope.departmentIds.includes("*")&&!actor.scope.departmentIds.includes(departmentId))))fail("DEPARTMENT_SCOPE_DENIED","This submission must belong to one of your assigned departments.");
   return actor;
  }
  async function tx(work){const client=await pool.connect();try{await client.query("BEGIN");const result=await work(client);await client.query("COMMIT");return result;}catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}finally{client.release?.();}}
@@ -100,9 +100,9 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
    if(moduleId){if(!MODULE.test(moduleId)||(!actor.isSuperAdmin&&!modules.includes(moduleId)))fail("MODULE_SCOPE_DENIED","Requested module is outside your assigned scope.");}
    if(status&&!["pending_upload","pending_review","approved","rejected","quarantined","withdrawn"].includes(status))fail("INVALID_QUERY","Submission status is invalid.");
    const canReview=actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:review");
-   const sql="select * from analytics_private.analysis_submissions where ($1::boolean or module_id=any($2::text[])) and ($3::text is null or module_id=$3) and ($4::text is null or status=$4) and ($5::boolean or uploader_account_id=$6) and ($7::boolean or department_id=any($8::text[])) order by created_at desc limit 200";
+   const sql="select * from analytics_private.analysis_submissions where ($1::boolean or module_id=any($2::text[])) and ($3::text is null or module_id=$3) and ($4::text is null or status=$4) and ($5::boolean or uploader_account_id=$6) and ($7::boolean or $8::text[] @> array['*']::text[] or department_id=any($8::text[])) order by created_at desc limit 200";
    const q=await pool.query(sql,[actor.isSuperAdmin,modules||[],moduleId,status,canReview,accountId,actor.isSuperAdmin,actor.scope.departmentIds||[]]);
-   return {submissions:(q.rows||[]).map(rowShape),canReview,canUpload:(actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:upload"))&&Boolean(storage&&scanner),moduleIds:modules,departmentIds:actor.isSuperAdmin?null:actor.scope.departmentIds};
+   return {submissions:(q.rows||[]).map(rowShape),canReview,canUpload:(actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:upload"))&&Boolean(storage&&scanner)&&(actor.isSuperAdmin||!actor.scope.departmentIds.includes("*")),moduleIds:modules,departmentIds:actor.isSuperAdmin||actor.scope.departmentIds.includes("*")?null:actor.scope.departmentIds};
   },
   async downloadSubmission({accountId,submissionId}={}){
    const row=await getRow(submissionId);
