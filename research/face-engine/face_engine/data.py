@@ -46,13 +46,14 @@ def load_manifest(manifest_path: str | Path, data_root: str | Path) -> pd.DataFr
             raise ValueError(f"image file does not exist: {raw}")
         try:
             with Image.open(candidate) as image:
-                if image.size != (112, 112):
-                    raise ValueError("aligned face crops must be exactly 112x112 pixels")
+                dimensions = image.size
                 image.verify()
             with Image.open(candidate) as image:
                 image.convert("RGB").load()
         except Exception as exc:
             raise ValueError(f"image is not a readable RGB image: {raw}") from exc
+        if dimensions != (112, 112):
+            raise ValueError(f"aligned face crops must be exactly 112x112 pixels: {raw}")
         resolved.append(candidate)
     frame = frame.copy()
     frame["resolved_path"] = resolved
