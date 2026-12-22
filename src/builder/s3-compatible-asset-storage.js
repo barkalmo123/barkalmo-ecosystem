@@ -1,3 +1,6 @@
+function isPrivateObjectKey(value) { return typeof value === "string" && (value.startsWith("community-files/") || value.startsWith("analytics-submissions/")) && !value.includes(".."); }
+function isSignedObjectKey(value) { return typeof value === "string" && (value.startsWith("website-assets/") || value.startsWith("analytics-submissions/")) && !value.includes(".."); }
+
 function requireFunction(value, name) {
   if (typeof value !== "function") throw new TypeError(name + " must be a function.");
 }
@@ -22,7 +25,7 @@ export function createS3CompatibleWebsiteAssetStorage({
   }
 
   async function createUploadUrl({ objectKey, contentType, maxBytes, expiresInSeconds: requestedExpiry }) {
-    if (typeof objectKey !== "string" || !objectKey.startsWith("website-assets/")) throw new TypeError("A server-generated website asset key is required.");
+    if (!isSignedObjectKey(objectKey)) throw new TypeError("A server-generated website or analytics asset key is required.");
     if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new TypeError("maxBytes must be a positive safe integer.");
     const expiry = requestedExpiry ?? expiresInSeconds;
@@ -32,7 +35,7 @@ export function createS3CompatibleWebsiteAssetStorage({
       Key: objectKey,
       ContentType: contentType,
       ContentLength: maxBytes,
-      Metadata: { "barkalmo-upload-policy": "website-asset-v1" }
+      Metadata: { "barkalmo-upload-policy": objectKey.startsWith("analytics-submissions/") ? "analytics-submission-v1" : "website-asset-v1" }
     });
     const url = await getSignedUrl(client, command, { expiresIn: expiry });
     const parsed = new URL(url);
@@ -41,7 +44,7 @@ export function createS3CompatibleWebsiteAssetStorage({
   }
 
   async function createReadUrl({ objectKey, fileName, contentType, expiresInSeconds: requestedExpiry = 120 }) {
-    if (typeof objectKey !== "string" || !objectKey.startsWith("website-assets/")) throw new TypeError("A server-generated website asset key is required.");
+    if (!isSignedObjectKey(objectKey)) throw new TypeError("A server-generated website or analytics asset key is required.");
     if (typeof fileName !== "string" || !/^[A-Za-z0-9._-]{1,160}$/.test(fileName)) throw new TypeError("A safe asset file name is required.");
     if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
     if (!Number.isInteger(requestedExpiry) || requestedExpiry < 30 || requestedExpiry > 300) throw new TypeError("Preview URL expiry must be between 30 and 300 seconds.");
@@ -59,18 +62,18 @@ export function createS3CompatibleWebsiteAssetStorage({
   }
 
   async function putPrivateObject({ objectKey, bytes, contentType }) {
-    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    if (!isPrivateObjectKey(objectKey)) throw new TypeError("A server-generated private file key is required.");
     if (!(bytes instanceof Uint8Array) || bytes.byteLength < 1) throw new TypeError("Community file bytes are required.");
     if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
     await client.send(new commands.PutObjectCommand({
       Bucket: bucket, Key: objectKey, Body: bytes, ContentType: contentType,
-      ContentLength: bytes.byteLength, Metadata: { "barkalmo-file-policy": "community-private-v1" }
+      ContentLength: bytes.byteLength, Metadata: { "barkalmo-file-policy": objectKey.startsWith("analytics-submissions/") ? "analytics-submission-v1" : "community-private-v1" }
     }));
     return { objectKey, sizeBytes: bytes.byteLength };
   }
 
   async function createDownloadUrl({ objectKey, fileName, contentType, inline = false, expiresInSeconds: requestedExpiry = 120 }) {
-    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    if (!isPrivateObjectKey(objectKey)) throw new TypeError("A server-generated private file key is required.");
     if (typeof fileName !== "string" || !/^[A-Za-z0-9._ -]{1,120}$/.test(fileName)) throw new TypeError("A safe Community file name is required.");
     if (typeof contentType !== "string" || !contentType.trim()) throw new TypeError("contentType is required.");
     if (typeof inline !== "boolean" || (inline && !/^(image|video|audio)\//.test(contentType))) throw new TypeError("Only safe media may be previewed inline.");
