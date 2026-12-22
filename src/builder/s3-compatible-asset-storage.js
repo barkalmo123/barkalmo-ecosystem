@@ -89,7 +89,7 @@ export function createS3CompatibleWebsiteAssetStorage({
   }
 
   async function deletePrivateObject({ objectKey }) {
-    if (typeof objectKey !== "string" || !objectKey.startsWith("community-files/") || objectKey.includes("..")) throw new TypeError("A server-generated Community file key is required.");
+    if (!isPrivateObjectKey(objectKey)) throw new TypeError("A server-generated private file key is required.");
     await client.send(new commands.DeleteObjectCommand({ Bucket: bucket, Key: objectKey }));
     return true;
   }
