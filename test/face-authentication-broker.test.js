@@ -32,6 +32,23 @@ test("face broker requires all trusted server adapters", () => {
   assert.throws(() => createFaceAuthenticationBroker(), /must implement/);
 });
 
+test("challenge and assertion TTLs are constrained to short bounded windows", () => {
+  const { broker } = fixture();
+  assert.ok(broker);
+  assert.throws(() => createFaceAuthenticationBroker({
+    repository: { createChallenge() {}, consumeChallenge() {}, storeCredential() {}, revokeCredential() {}, hasActiveCredential() {} },
+    recognitionProvider: { enroll() {}, match() {} },
+    sessionIssuer: { issueOneTimeCode() {} },
+    challengeTtlMs: 1_000
+  }), /Challenge TTL/);
+  assert.throws(() => createFaceAuthenticationBroker({
+    repository: { createChallenge() {}, consumeChallenge() {}, storeCredential() {}, revokeCredential() {}, hasActiveCredential() {} },
+    recognitionProvider: { enroll() {}, match() {} },
+    sessionIssuer: { issueOneTimeCode() {} },
+    assertionTtlMs: 120_000
+  }), /Assertion TTL/);
+});
+
 test("enrollment requires recent authentication and explicit biometric consent", async () => {
   const { broker } = fixture();
   await assert.rejects(broker.beginEnrollment({ accountId: "account-123", recentlyAuthenticated: false, consent: true }), { code: "RECENT_AUTHENTICATION_REQUIRED" });
@@ -45,6 +62,17 @@ test("enrollment stores only the opaque provider template reference after livene
   assert.deepEqual(result, { enrolled: true });
   assert.equal(credentials.get("account-123").templateRef, "encrypted-template:account-123");
   assert.equal(calls.enroll, 1);
+});
+
+test("oversized camera captures are rejected before challenge consumption or provider calls", async () => {
+  const { broker, calls } = fixture();
+  const challenge = await broker.beginSignIn();
+  await assert.rejects(
+    broker.completeSignIn({ challengeId: challenge.challengeId, capture: new Uint8Array(2 * 1024 * 1024 + 1) }),
+    { code: "INVALID_CAPTURE" }
+  );
+  assert.equal(calls.match, 0);
+  assert.equal(calls.issue, 0);
 });
 
 test("enrollment challenge is single-use and expired challenges fail closed", async () => {
@@ -74,7 +102,6 @@ test("failed liveness never issues a central account code", async () => {
   const enrollment = await broker.beginEnrollment({ accountId: "account-123", recentlyAuthenticated: true, consent: true });
   await broker.completeEnrollment({ accountId: "account-123", challengeId: enrollment.challengeId, capture: new Uint8Array([1]), consent: true });
   const challenge = await broker.beginSignIn();
-  // A provider result without liveness approval must be rejected.
   const badProvider = { enroll: async () => ({}), match: async () => ({ accountId: "account-123", livenessPassed: false, qualityPassed: true }) };
   const badBroker = createFaceAuthenticationBroker({
     repository: { createChallenge: async () => {}, consumeChallenge: async () => ({ purpose: "face-sign-in", accountId: null, nonce: "nonce" }), storeCredential: async () => {}, hasActiveCredential: async () => true, revokeCredential: async () => {} },
@@ -83,6 +110,18 @@ test("failed liveness never issues a central account code", async () => {
   });
   await assert.rejects(badBroker.completeSignIn({ challengeId: challenge.challengeId, capture: new Uint8Array([7]) }), { code: "FACE_VERIFICATION_FAILED" });
   assert.equal(calls.issue, 0);
+});
+
+test("inactive or unknown matched credentials never receive a central account code", async () => {
+  let issued = 0;
+  const broker = createFaceAuthenticationBroker({
+    repository: { createChallenge: async () => {}, consumeChallenge: async () => ({ purpose: "face-sign-in", accountId: null, nonce: "nonce" }), storeCredential: async () => {}, hasActiveCredential: async () => false, revokeCredential: async () => {} },
+    recognitionProvider: { enroll: async () => ({}), match: async () => ({ accountId: "unknown-account", livenessPassed: true, qualityPassed: true }) },
+    sessionIssuer: { issueOneTimeCode: async () => { issued++; return { code: "must-not-issue" }; } }
+  });
+  const challenge = await broker.beginSignIn();
+  await assert.rejects(broker.completeSignIn({ challengeId: challenge.challengeId, capture: new Uint8Array([1]) }), { code: "FACE_VERIFICATION_FAILED" });
+  assert.equal(issued, 0);
 });
 
 test("revocation requires recent authentication", async () => {
