@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+
+const html = await readFile(new URL("../storefront.html", import.meta.url), "utf8");
+const script = await readFile(new URL("../src/commerce/public-storefront.js", import.meta.url), "utf8");
+
+test("unified merchant storefront exposes advanced responsive shopping controls", () => {
+  for (const id of ["search", "productSearch", "sort", "stockFilter", "categoryFilters", "products", "openCart", "drawer", "checkout", "productDialog", "detailReviews", "businessInfo"]) {
+    assert.match(html, new RegExp('id="' + id + '"'), "missing storefront control: " + id);
+  }
+  assert.match(html, /@media\(max-width:650px\)/);
+  assert.match(html, /prefers-reduced-motion:reduce/);
+  assert.match(html, /aria-modal="true"/);
+});
+
+test("storefront loads only the published merchant catalogue through the commerce API", () => {
+  assert.match(script, /\/v1\/marketplace\/storefronts\//);
+  assert.match(script, /data\.data\?\.storefront/);
+  assert.match(script, /data\.data\?\.products/);
+  assert.match(script, /\/v1\/marketplace\/product-reviews/);
+});
+
+test("product discovery supports categories, availability and price sorting", () => {
+  assert.match(script, /function renderCategories\(/);
+  assert.match(script, /function renderProducts\(/);
+  assert.match(script, /activeCategory/);
+  assert.match(script, /price-low/);
+  assert.match(script, /price-high/);
+  assert.match(script, /stockFilter/);
+});
+
+test("basket persists per shop and enforces known stock limits before checkout", () => {
+  assert.match(script, /barkalmo\.cart\./);
+  assert.match(script, /available\(p\)/);
+  assert.match(script, /function addToCart\(/);
+  assert.match(script, /barkalmo\.checkout\.cart/);
+  assert.match(script, /customer-checkout\.html\?store=/);
+});
+
+test("wishlist remains authenticated and customer-owned", () => {
+  assert.match(script, /\/v1\/customer\/wishlist/);
+  assert.match(script, /getAccessToken/);
+  assert.match(script, /returnTo=/);
+});
+
+test("external merchant images and websites are protocol-validated", () => {
+  assert.match(script, /\["https:", "http:"\]/);
+  assert.match(script, /u\.protocol==="https:"/);
+});
