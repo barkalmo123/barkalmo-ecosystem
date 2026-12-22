@@ -112,6 +112,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   loadFacts:createPostgresAnalyticsFactLoader({pool})
  });
  const analyticsSubmissionService=createAnalyticsSubmissionService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,resolveActor:analyticsActorResolver,fetchImpl});
+ const moduleAvailabilityService=createModuleAvailabilityService({pool,resolveAccess});
  const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService,submissionsService:analyticsSubmissionService});
 
  const aiBillingHealth=createAiBillingOperationalHealth({pool});
