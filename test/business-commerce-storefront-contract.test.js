@@ -12,7 +12,7 @@ test("unified merchant storefront exposes advanced responsive shopping controls"
   for (const id of ["search", "productSearch", "sort", "stockFilter", "categoryFilters", "products", "openCart", "drawer", "checkout", "productDialog", "detailReviews", "businessInfo"]) {
     assert.match(html, new RegExp('id="' + id + '"'), "missing storefront control: " + id);
   }
-  assert.match(html, /@media\(max-width:650px\)/);
+  assert.match(styles, /@media\(max-width:650px\)/);
   assert.match(styles, /prefers-reduced-motion:reduce/);
   assert.match(html, /aria-modal="true"/);
 });
