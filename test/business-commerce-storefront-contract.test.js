@@ -58,6 +58,8 @@ test("merchant store builder provides customer-style discovery preview without c
   assert.match(builderScript, /function renderProducts\(/);
   assert.match(builderScript, /availableQuantity\?\?p\.stockQuantity/);
   assert.match(builderScript, /Preview only: basket interaction is not an order/);
+  assert.match(builderScript, /items\[p\.productId\]/, "preview basket quantities must be tracked per product");
+  assert.match(builderScript, /Object\.values\(items\)\.reduce/);
   assert.match(builderScript, /\/v1\/merchant\/stores/);
   assert.match(builderScript, /\/design/);
   assert.match(builderScript, /changeReason/);
