@@ -19,5 +19,6 @@ test("department-wide assignments retain upload access for central submissions",
  const {service}=fixture({actor:wildcardActor});
  const listing=await service.listSubmissions({accountId:uploader});
  assert.equal(listing.canUpload,true);
- const initialized=await service.initUpload({accountId:uploader,submission:{moduleId:"business-commerce",periodStart:"2026-12-01",periodEnd:"2026-12-22",title:"December report",fileName:"analysis.json",mimeType:"application/json",sizeBytes:jsonBytes.length}});\n assert.equal(initialized.status,"pending_upload");
+ const initialized=await service.initUpload({accountId:uploader,submission:{moduleId:"business-commerce",periodStart:"2026-12-01",periodEnd:"2026-12-22",title:"December report",fileName:"analysis.json",mimeType:"application/json",sizeBytes:jsonBytes.length}});
+ assert.equal(initialized.status,"pending_upload");
 });
