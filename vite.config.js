@@ -70,6 +70,7 @@ export default defineConfig({
         "admin-accounts.html",
         "admin-audit.html",
         "admin-permissions.html",
+        "admin-ecosystem-intelligence.html",
         "admin-products.html",
         "admin-organization.html",
         "admin-employees.html",
