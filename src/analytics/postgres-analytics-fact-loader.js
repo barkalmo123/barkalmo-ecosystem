@@ -4,6 +4,7 @@ const factRows=(rows,{moduleId,sourceId,metricKey,aggregation="sum",quality="ver
  observedAt:new Date(row.observed_at).toISOString(),quality,aggregation,
  dimensions:row.dimension_key&&row.dimension_value?{[row.dimension_key]:row.dimension_value}:{}
 })).filter(row=>Number.isFinite(row.value)&&Number.isFinite(Date.parse(row.observedAt)));
+const ALL_MODULES=Object.freeze(["business-commerce","academy","barkalmo-ai","cinema-studio","community","barkalmo-connect","careers","investor-platform","lms-school","professional-services","hybrid-cyber","ride","website-builder","finance","hr"]);
 const definitions=Object.freeze({
  "business-commerce":[
   {sourceId:"commerce-orders",metricKey:"orders.count",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from commerce.orders group by 1"},
@@ -45,7 +46,7 @@ const definitions=Object.freeze({
 export function createPostgresAnalyticsFactLoader({pool}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL query pool is required.");
  return async function loadAnalyticsFacts({moduleIds=null}={}){
-  const requested=moduleIds===null?Object.keys(definitions):moduleIds;
+  const requested=moduleIds===null?ALL_MODULES:moduleIds;
   if(!Array.isArray(requested))throw Object.assign(new Error("Module scope must be an array."),{code:"INVALID_MODULE_SCOPE"});
   const facts=[],coverage=[];
   for(const moduleId of requested){
