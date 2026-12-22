@@ -19,7 +19,7 @@ const env={
 };
 function fixture(){
  const queries=[];let consumed=false;
- const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"11111111-1111-4111-8111-111111111111"}]};}if(sql.startsWith("select lower(coalesce(u.email"))return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User",is_super_admin:true,roles:[{key:"super-admin",name:"Super Administrator"}],capabilities:["connect:workspace:read","connect:workspace:manage"]}]};return{rowCount:1,rows:[]};}};
+ const pool={query:async(sql,values)=>{queries.push({sql,values});if(sql.startsWith("delete")){if(consumed)return{rowCount:0,rows:[]};consumed=true;return{rowCount:1,rows:[{account_id:"11111111-1111-4111-8111-111111111111"}]};}if(sql.startsWith("select lower(coalesce(u.email")){const isConnect=values[1]==="connect";return{rowCount:1,rows:[{email:"verified@example.test",display_name:"Verified User",is_super_admin:true,roles:isConnect?[{key:"super-admin",name:"Super Administrator"}]:[],capabilities:isConnect?["connect:workspace:read","connect:workspace:manage"]:[]}]};}return{rowCount:1,rows:[]};}};
  const service=createProductSsoService({pool,env,authenticate:async(token)=>token==="valid"?{subject:"11111111-1111-4111-8111-111111111111"}:null,now:()=>1_800_000_000_000,random:()=>Buffer.alloc(32,7)});
  return{service,queries};
 }
