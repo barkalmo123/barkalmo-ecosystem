@@ -20,14 +20,15 @@ Python 3.11 is recommended. Create an isolated environment and install the pinne
 
 The CSV manifest must be created only after privacy approval and informed consent. Required columns:
 
-`image_path,subject_id,consent,split`
+`image_path,subject_id,consent,split,aligned_face_crop`
 
 - `image_path`: relative path beneath the dataset root; absolute paths and path traversal are rejected.
 - `subject_id`: random pseudonymous identifier, never a name, email, phone, account ID, or national ID.
 - `consent`: literal `true` for every row.
 - `split`: one of `train`, `validation`, or `test`.
+- `aligned_face_crop`: literal `true` only after the crop has been reviewed and aligned to the model's required 112x112 input. The loader rejects other sizes; it does not detect or align faces.
 - Every identity must occur in exactly one split. The split is by person, not by image.
-- Images must be RGB-readable and contain one consented participant under an approved collection protocol.
+- Images must be RGB-readable, exactly 112x112, and contain one consented participant's already aligned face crop under an approved collection protocol. The repository does not yet implement face detection or landmark-based alignment.
 
 The loader checks manifest structure and split leakage. It cannot verify that consent is genuine; that remains a governance responsibility. Keep the manifest and dataset in restricted storage.
 
@@ -43,7 +44,7 @@ The loader checks manifest structure and split leakage. It cannot verify that co
 6. Export only after evaluation:
    `python export_onnx.py --checkpoint ./artifacts/face-engine.pt --output ./artifacts/face-engine.onnx`
 
-Training requires enough distinct consenting identities and images. The loader preflights image decoding and fails closed on missing consent, malformed manifests, split leakage, unsafe paths, and unreadable images. Small datasets can overfit badly; a successful training run is not evidence of secure identity verification.
+Training requires enough distinct consenting identities and images. The loader preflights image decoding and fails closed on missing consent, unverified alignment, wrong crop dimensions, malformed manifests, split leakage, unsafe paths, and unreadable images. Small datasets can overfit badly; a successful training run is not evidence of secure identity verification.
 
 ## What is deliberately missing
 
