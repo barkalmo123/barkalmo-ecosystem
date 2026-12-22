@@ -15,7 +15,8 @@ const definitions=Object.freeze({
   {sourceId:"academy-billing",metricKey:"payments.paid_amount",timeColumn:"paid_at",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from academy_private.billing_payments where status='paid' and paid_at is not null group by 1,currency"}
  ],
  "barkalmo-ai":[
-  {sourceId:"ai-usage",metricKey:"usage.units",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(units)::numeric value,null::text currency from ai_billing_private.usage_events where product_id='barkalmo-ai' group by 1"}
+  {sourceId:"ai-usage",metricKey:"usage.committed_units",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(units)::numeric value,null::text currency from ai_billing_private.usage_events where product_id='barkalmo-ai' and event_type='usage_committed' group by 1"},
+  {sourceId:"ai-usage",metricKey:"usage.adjusted_units",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(units)::numeric value,null::text currency from ai_billing_private.usage_events where product_id='barkalmo-ai' and event_type='usage_adjusted' group by 1"}
  ],
  careers:[
   {sourceId:"careers-applications",metricKey:"applications.submitted",timeColumn:"submitted_at",sql:"select date_trunc('day',submitted_at) observed_at,count(*)::numeric value,null::text currency from careers_private.applications where submitted_at is not null group by 1"}
