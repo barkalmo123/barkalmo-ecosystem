@@ -31,6 +31,21 @@
   <article class="panel"><h2>Trend projections</h2><p class="small">Directional estimates only; require at least three historical periods.</p><div class="table-wrap"><table><thead><tr><th>Metric</th><th>Status</th><th>Next estimate</th></tr></thead><tbody id="projections"><tr><td colspan="3" class="empty">Waiting for report data…</td></tr></tbody></table></div></article>
  </section>
  <section class="panel"><h2>Metric details</h2><div class="table-wrap"><table><thead><tr><th>Module</th><th>Metric</th><th>Period</th><th>Value</th><th>Currency</th><th>Quality</th><th>Observations</th></tr></thead><tbody id="series"><tr><td colspan="7" class="empty">Waiting for report data…</td></tr></tbody></table></div></section>
+ <section class="grid">
+  <article class="panel" id="submission-upload-panel" hidden><h2>Submit revised analysis for review</h2><p class="small">Accepted: CSV, XLSX, JSON or PDF · Maximum 8 MiB · Files are malware-scanned before entering the review queue.</p>
+   <form id="analysis-upload-form">
+    <div class="field"><label for="analysis-module">Module</label><select id="analysis-module" required></select></div>
+    <div class="field"><label for="analysis-department">Department ID</label><select id="analysis-department" required></select></div>
+    <div class="field"><label for="analysis-period-start">Report period start</label><input id="analysis-period-start" type="date" required></div>
+    <div class="field"><label for="analysis-period-end">Report period end</label><input id="analysis-period-end" type="date" required></div>
+    <div class="field"><label for="analysis-title">Analysis title</label><input id="analysis-title" maxlength="160" required></div>
+    <div class="field"><label for="analysis-description">Review context</label><input id="analysis-description" maxlength="2000" placeholder="Describe the changes and source methodology"></div>
+    <div class="field"><label for="analysis-file">Revised analysis file</label><input id="analysis-file" type="file" accept=".csv,.xlsx,.json,.pdf" required></div>
+    <div class="actions"><button id="analysis-submit" type="submit">Upload for review</button></div>
+   </form>
+  </article>
+  <article class="panel"><div class="row"><h2>Submitted analyses & review queue</h2><button id="refresh-submissions" class="secondary" type="button">Refresh</button></div><p class="small">Uploaded analyses remain separate from live metrics until an authorized reviewer approves them. Uploaders cannot approve their own submissions.</p><div class="table-wrap"><table><thead><tr><th>Title</th><th>Module</th><th>Period</th><th>Status</th><th>File</th><th>Actions</th></tr></thead><tbody id="submissions"><tr><td colspan="6" class="empty">Loading submissions…</td></tr></tbody></table></div></article>
+ </section>
  <p class="small" style="margin:14px 4px">Access is enforced by central role permissions and assigned module scopes. Export permissions are checked separately from report access. Forecasts are not guarantees.</p>
 </main>
 <script type="module" src="/src/admin/ecosystem-intelligence.js"></script></body></html>
