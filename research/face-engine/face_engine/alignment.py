@@ -20,9 +20,19 @@ def align_face(image: Image.Image, landmarks: np.ndarray) -> Image.Image:
     """
     if not isinstance(image, Image.Image):
         raise TypeError("image must be a PIL Image")
+    if image.width < 2 or image.height < 2:
+        raise ValueError("source image is too small for face alignment")
     points = np.asarray(landmarks, dtype=np.float64)
     if points.shape != (5, 2) or not np.isfinite(points).all():
         raise ValueError("landmarks must be five finite (x, y) points")
+    if (
+        np.any(points[:, 0] < 0)
+        or np.any(points[:, 1] < 0)
+        or np.any(points[:, 0] >= image.width)
+        or np.any(points[:, 1] >= image.height)
+    ):
+        raise ValueError("landmarks must lie within the source image bounds")
+
     design = np.column_stack((points, np.ones(5, dtype=np.float64)))
     if np.linalg.matrix_rank(design) < 3:
         raise ValueError("landmarks are degenerate and cannot define an affine transform")
