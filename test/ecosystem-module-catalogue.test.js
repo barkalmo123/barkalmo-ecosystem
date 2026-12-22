@@ -55,7 +55,7 @@ test("Academy catalogue stays in foundation until lessons, assessments and enrol
  assert.equal(commerce[0].name,"Business Commerce");
  assert.equal(commerce[0].status,"live");
  assert.equal(commerce[0].publicPath,"/services/business-commerce/");
- assert.ok(readFileSync(resolve(root,"vite.config.js"),"utf8").includes('"business-commerce.html"'));
+ assert.ok(readFileSync(resolve(root,"vite.config.js"),"utf8").includes('"digital/business-commerce/index.html"'));
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
  for(const page of ["academy.html","academy-operations.html","academy-enrolments.html","academy-learning.html","academy-certificate.html","academy-sessions.html","academy-billing.html","academy-finance.html","academy-billing-admin.html"]){
   assert.ok(existsSync(resolve(root,page)),`missing Academy page: ${page}`);
