@@ -51,7 +51,7 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
-async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false){
+async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false,readOnlyAdmin=null,checkModuleAvailability=null){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
@@ -59,6 +59,17 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  if(pathname.startsWith("/api/")||pathname==="/api"||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
  const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
  if(moduleRoute?.kind==="api")return false;
+ if(moduleRoute?.moduleId&&typeof checkModuleAvailability==="function"){
+  let state;
+  try{state=await checkModuleAvailability(req,moduleRoute.moduleId);}catch{state={allowed:false,mode:"off",returnAt:null};}
+  if(state&&!state.allowed){
+   const query=new URLSearchParams({module:moduleRoute.moduleId,returnTo:req.url||"/digital/"});
+   if(state.returnAt)query.set("returnAt",state.returnAt);
+   if(state.mode)query.set("mode",state.mode);
+   res.writeHead(302,{"location":"/digital/module-maintenance.html?"+query.toString(),"cache-control":"no-store"});res.end();return true;
+  }
+  if(state?.experience==="preview")res.setHeader("x-barkalmo-module-mode","preview");
+ }
  if(moduleRoute)pathname=moduleRoute.targetPath;
  if(isProtectedAdminDocument(pathname)&&!(await authorizeAdminDocument(req,pathname))){res.writeHead(404,{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end("Not found");return true;}
  let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
