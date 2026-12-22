@@ -89,6 +89,12 @@ import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-modera
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
 import {createConnectAnalyticsSource} from "../analytics/connect-analytics-source.js";
 import {createPostgresAnalyticsFactLoader} from "../analytics/postgres-analytics-fact-loader.js";
+import {createTrustedAnalyticsActorResolver} from "../analytics/analytics-actor-resolver.js";
+import {createEcosystemAnalyticsService} from "../analytics/analytics-service.js";
+import {createAnalyticsSubmissionService} from "../analytics/analytics-submission-service.js";
+import {createModuleAvailabilityService} from "../analytics/module-availability-service.js";
+import {createEcosystemAnalyticsDispatch} from "../admin/ecosystem-analytics-http.js";
+import {createModuleAvailabilityDispatch} from "../admin/module-availability-http.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
