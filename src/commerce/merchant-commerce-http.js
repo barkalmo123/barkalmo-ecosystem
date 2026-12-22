@@ -165,7 +165,7 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
    }
    const designPath=/^\/v1\/merchant\/stores\/([a-zA-Z0-9._:-]{3,128})\/design$/.exec(request.pathname);
    if(designPath&&request.method==="PATCH"){
-    const input=body(request.body),allowed=new Set(["name","headline","intro","cta","themeId","seoTitle","seoDescription","reason"]);
+    const input=body(request.body),allowed=new Set(["name","headline","intro","cta","themeId","seoTitle","seoDescription","storeLogoUrl","heroImageUrl","announcement","reason"]);
     if(Object.keys(input).some(k=>!allowed.has(k)))fail("UNKNOWN_DESIGN_FIELD","The storefront design contains an unsupported field.");
     const reason=text(input.reason,"Change reason",500);if(reason.length<12)fail("CHANGE_REASON_REQUIRED","A design change reason of at least 12 characters is required.");
     const client=await pool.connect();let began=false;
@@ -178,11 +178,14 @@ export function createMerchantCommerceDispatch({pool,idFactory=randomUUID}={}){
      if(Object.hasOwn(input,"headline"))content.headline=text(input.headline,"Hero headline",100);
      if(Object.hasOwn(input,"intro"))content.intro=text(input.intro,"Store introduction",500);
      if(Object.hasOwn(input,"cta"))content.cta=text(input.cta,"Call-to-action",32);
+     if(Object.hasOwn(input,"storeLogoUrl")){const value=input.storeLogoUrl===""?"":text(input.storeLogoUrl,"Store logo URL",1000);if(value&&!httpsUrl(value))fail("INVALID_BRAND_IMAGE_URL","Store logo must use an HTTPS image URL.");content.storeLogoUrl=value;}
+     if(Object.hasOwn(input,"heroImageUrl")){const value=input.heroImageUrl===""?"":text(input.heroImageUrl,"Hero image URL",1000);if(value&&!httpsUrl(value))fail("INVALID_BRAND_IMAGE_URL","Promotional hero image must use an HTTPS image URL.");content.heroImageUrl=value;}
+     if(Object.hasOwn(input,"announcement")){const value=input.announcement===""?"":text(input.announcement,"Announcement",140);content.announcement=value;}
      const themeId=Object.hasOwn(input,"themeId")?input.themeId:(current.theme_id||"lilac");
      if(!["orange","lilac","dark","warm"].includes(themeId))fail("INVALID_THEME","Choose one of the approved storefront themes.");
      if(Object.hasOwn(input,"seoTitle"))seo.title=text(input.seoTitle,"SEO title",70);
      if(Object.hasOwn(input,"seoDescription"))seo.description=text(input.seoDescription,"SEO description",160);
-     if(!Object.keys(input).some(k=>["name","headline","intro","cta","themeId","seoTitle","seoDescription"].includes(k)))fail("EMPTY_DESIGN_UPDATE","Change at least one storefront design field.");
+     if(!Object.keys(input).some(k=>["name","headline","intro","cta","themeId","seoTitle","seoDescription","storeLogoUrl","heroImageUrl","announcement"].includes(k)))fail("EMPTY_DESIGN_UPDATE","Change at least one storefront design field.");
      const updated=await client.query("update commerce.storefronts set name=$2,theme_id=$3,content=$4::jsonb,seo=$5::jsonb,updated_at=now() where storefront_id=$1 returning storefront_id as \"storefrontId\",slug,name,subdomain,theme_id as \"themeId\",content,seo,status,updated_at as \"updatedAt\"",
       [current.storefront_id,name,themeId,JSON.stringify(content),JSON.stringify(seo)]);
      await client.query("insert into commerce.merchant_audit_events(audit_id,tenant_id,actor_account_id,action,reason,metadata) values($1,$2,$3,'storefront-design-updated',$4,$5::jsonb)",
