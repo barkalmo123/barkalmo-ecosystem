@@ -2,11 +2,32 @@ from __future__ import annotations
 
 import argparse
 import itertools
+import random
 import torch
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from face_engine.data import ConsentedFaceDataset, load_manifest
 from face_engine.model import BarkalmoFaceEmbedding
+
+
+def select_pairs(labels: list[int], max_pairs: int, seed: int = 42):
+    """Select deterministic, balanced genuine/impostor pairs across all identities."""
+    if max_pairs < 2:
+        raise ValueError("max_pairs must be at least 2")
+    genuine, impostor = [], []
+    for i, j in itertools.combinations(range(len(labels)), 2):
+        (genuine if labels[i] == labels[j] else impostor).append((i, j))
+    if not genuine or not impostor:
+        raise ValueError("test set must provide both genuine and impostor pairs")
+    rng = random.Random(seed)
+    per_class = max(1, max_pairs // 2)
+    if len(genuine) > per_class:
+        genuine = rng.sample(genuine, per_class)
+    if len(impostor) > per_class:
+        impostor = rng.sample(impostor, per_class)
+    pairs = [(i, j, True) for i, j in genuine] + [(i, j, False) for i, j in impostor]
+    rng.shuffle(pairs)
+    return pairs
 
 
 def main() -> None:
@@ -15,7 +36,10 @@ def main() -> None:
     parser.add_argument("--data-root", required=True)
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--max-pairs", type=int, default=20000)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+    if args.max_pairs < 2:
+        parser.error("--max-pairs must be at least 2")
 
     frame = load_manifest(args.manifest, args.data_root)
     test_data = ConsentedFaceDataset(frame, "test")
@@ -34,12 +58,15 @@ def main() -> None:
             embeddings.append(model(images.to(device)).cpu())
             labels.extend(targets.tolist())
     vectors = torch.cat(embeddings)
+    try:
+        pairs = select_pairs(labels, args.max_pairs, args.seed)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+
     scores, same = [], []
-    for i, j in itertools.islice(itertools.combinations(range(len(labels)), 2), args.max_pairs):
+    for i, j, is_genuine in pairs:
         scores.append(F.cosine_similarity(vectors[i:i+1], vectors[j:j+1]).item())
-        same.append(labels[i] == labels[j])
-    if not scores or not any(same) or all(same):
-        raise SystemExit("test set must provide both genuine and impostor pairs")
+        same.append(is_genuine)
     score_tensor = torch.tensor(scores)
     same_tensor = torch.tensor(same)
     print("Research metrics only; do not use these scores for authentication.")
