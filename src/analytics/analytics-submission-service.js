@@ -36,6 +36,8 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
  function requireStorage(){if(!storage||typeof storage.createUploadUrl!=="function"||typeof storage.headObject!=="function"||typeof storage.createReadUrl!=="function"||typeof storage.createDownloadUrl!=="function"||typeof storage.deleteObject!=="function")fail("STORAGE_UNAVAILABLE","Private analytics submission storage is not configured.");}
  return Object.freeze({
   async initUpload({accountId,submission={}}={}){
+   if(!submission||typeof submission!=="object"||Array.isArray(submission)||Object.keys(submission).some(key=>!["moduleId","departmentId","periodStart","periodEnd","title","description","fileName","mimeType","sizeBytes"].includes(key)))fail("INVALID_SUBMISSION","Submission metadata is invalid.");
+   if(submission.departmentId!==undefined&&submission.departmentId!==null&&(typeof submission.departmentId!=="string"||submission.departmentId.trim().length>128))fail("INVALID_SUBMISSION","Department scope is invalid.");
    const moduleId=submission.moduleId,departmentId=submission.departmentId??null,actor=await actorFor(accountId,"upload",moduleId,departmentId);
    requireStorage();
    const title=typeof submission.title==="string"?submission.title.trim():"",description=typeof submission.description==="string"?submission.description.trim():"";
