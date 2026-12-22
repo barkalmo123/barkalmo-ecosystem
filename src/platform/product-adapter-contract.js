@@ -45,7 +45,8 @@ export const PRODUCT_DISPATCHER_ALLOWLIST = Object.freeze([
   "academyFiles",
   "cinemaStudio",
   "investorPlatform",
-  "connectWorkspaceAdmin"
+  "connectWorkspaceAdmin",
+  "ecosystemAnalytics"
 ]);
 
 export function validateProductAdapters(adapters) {
