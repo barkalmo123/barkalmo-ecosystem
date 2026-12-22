@@ -120,3 +120,18 @@ test("customer checkout basket respects available stock, including active reserv
  assert.match(checkout,/Only .*unit\(s\) are currently available/);
  assert.match(checkout,/\/v1\/checkout\/orders/);
 });
+
+
+test("merchant order actions and customer tracking share the supported fulfilment lifecycle labels",async()=>{
+ const [merchant,checkout]=await Promise.all([
+  readFile(new URL("../src/commerce/merchant-workspace-live.js",import.meta.url),"utf8"),
+  readFile(new URL("../customer-checkout.html",import.meta.url),"utf8")
+ ]);
+ for(const status of ["new","processing","ready","dispatched","completed","cancelled","returned"]){
+  assert.ok(merchant.includes(status+':"')||merchant.includes(status+': "'),"merchant label missing "+status);
+  assert.ok(checkout.includes(status+':"')||checkout.includes(status+': "'),"customer label missing "+status);
+ }
+ for(const action of ["Start processing","Mark ready","Mark dispatched","Complete order"])assert.ok(merchant.includes(action));
+ assert.match(checkout,/\["Dispatched",\["dispatched","completed"\]\.includes\(fulfilment\)/);
+ assert.match(checkout,/paymentLabel\(order\.paymentStatus\)/);
+});
