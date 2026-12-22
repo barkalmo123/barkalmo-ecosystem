@@ -60,3 +60,19 @@ The central Control Centre navigation now includes the Ecosystem Intelligence wo
 The analytics service resolves the actor from trusted account, role, department and module-scope adapters. It never accepts capabilities or scope from request parameters. Non-Superadmin report and export requests are restricted to the actor's assigned modules and departments; facts without the assigned department dimension are excluded. Superadmin scope is global. The source loader is injected so each module can provide approved, privacy-minimized facts; absent or malformed adapters fail closed rather than presenting fabricated zeroes.
 
 The gateway route and dispatcher mapping, HTTP handler, service, and focused tests are included in this PR. Production activation still requires wiring the `ecosystemAnalytics` dispatcher into the application's existing dispatcher composition and supplying trusted module-scope and real module fact-loader adapters. Until that wiring is complete, the workspace is a foundation and not a live production analytics feed.
+
+## Runtime, module scopes and dashboard
+
+The platform adapter composition now wires the analytics actor resolver, PostgreSQL fact loader, report/export service and HTTP dispatcher into the existing `ecosystemAnalytics` dispatcher key. The gateway route is registered in the same central route registry and the new reporting page is included in the Vite multi-page production build.
+
+The central Roles & Permissions workspace now exposes the six analytics capabilities and a module-scope selector. Module scopes are stored against roles in `access_private.role_module_scopes`; the trusted resolver derives them from active role assignments and active module catalogue entries. Delegated role managers cannot grant modules outside their own module scope. Analytics roles require at least one module scope, and normal department scope remains required as a separate employee boundary.
+
+A first set of PostgreSQL readers supplies privacy-minimized aggregates for Business eShop, Academy, Barkalmo AI usage, Careers, Professional Services, Cyber Services, Ride Services, Investor Platform, Website Builder and Cinema Studio. Unsupported module readers and failed source queries are marked unavailable in the coverage report; they are never converted to fabricated zeroes. Revenue remains currency-separated. These readers are initial operational measures, not yet a complete inventory of every business KPI.
+
+The new central workspace page provides daily/monthly/yearly filters, date range and module selection, KPI cards, SVG trend and module charts, source coverage, projections, metric detail tables, CSV/JSON export, print and configurable auto-refresh. The server still checks export permission independently of report-read permission.
+
+## Database migration prerequisite
+
+Before deploying this branch, apply `supabase/migrations/20261222103000_ecosystem_analytics_access_scopes.sql` to the ecosystem Supabase project. It registers the analytics capabilities, seeds the module catalogue, creates role-to-module scopes, grants the private tables only to the `barkalmo_backend` role and assigns the capabilities to the system Superadmin role. The migration is committed in this PR but has not been applied to the live database. Until it is applied, analytics role listing and module-scope resolution will fail closed because the new private scope tables do not yet exist.
+
+The module readers and dashboard are wired in code but remain unverified against a deployed runtime. No live deployment or database mutation has been performed.
