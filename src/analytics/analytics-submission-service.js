@@ -6,7 +6,7 @@ const MODULE=/^[a-z0-9][a-z0-9-]{1,79}$/;
 const MAX_BYTES=8*1024*1024;
 const TYPES=Object.freeze({csv:"text/csv",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",json:"application/json",pdf:"application/pdf"});
 const safeName=value=>{if(typeof value!=="string")fail("INVALID_FILE","A file name is required.");const name=value.normalize("NFKC").trim().replace(/[^A-Za-z0-9._-]/g,"_").replace(/^\.+/,"").slice(0,160);if(!name||name==="."||name==="..")fail("INVALID_FILE","The file name is invalid.");return name;};
-const dateOnly=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"));
+const dateOnly=value=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=new Date(value+"T00:00:00Z");return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;};
 const mimeFor=name=>TYPES[name.split(".").pop().toLowerCase()]||null;
 function validateFileBytes(bytes,mimeType){
  if(!(bytes instanceof Uint8Array)||bytes.byteLength<1||bytes.byteLength>MAX_BYTES)fail("INVALID_FILE","Files must be between 1 byte and 8 MiB.");
