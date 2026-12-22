@@ -1,6 +1,6 @@
 const params=new URLSearchParams(location.search);
 const moduleId=params.get("module")||"";
-const returnTo=params.get("returnTo")||"/digital/";
+let returnTo="/digital/";try{const candidate=new URL(params.get("returnTo")||"/digital/",location.origin);if(candidate.origin===location.origin)returnTo=candidate.pathname+candidate.search+candidate.hash;}catch{}
 const API_BASE=(window.BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com").replace(/\/$/,"");
 let returnAt=params.get("returnAt")||null,lastState=null;
 const $=id=>document.getElementById(id);
