@@ -95,6 +95,7 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
   async listSubmissions({accountId,moduleId=null,status=null}={}){
    const actor=await resolveActor({accountId});
    evaluateEcosystemAnalyticsAccess({actor,action:"read"});
+   if(!actor.isSuperAdmin&&(!actor.scope.departmentIds||actor.scope.departmentIds.length===0))fail("DEPARTMENT_SCOPE_DENIED","A trusted department assignment is required to view analysis submissions.");
    const modules=actor.isSuperAdmin?null:actor.scope.moduleIds;
    if(moduleId){if(!MODULE.test(moduleId)||(!actor.isSuperAdmin&&!modules.includes(moduleId)))fail("MODULE_SCOPE_DENIED","Requested module is outside your assigned scope.");}
    if(status&&!["pending_upload","pending_review","approved","rejected","quarantined","withdrawn"].includes(status))fail("INVALID_QUERY","Submission status is invalid.");
