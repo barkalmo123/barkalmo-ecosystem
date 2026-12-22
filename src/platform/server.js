@@ -59,6 +59,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  if(pathname.startsWith("/api/")||pathname==="/api"||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
  const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
  if(moduleRoute?.kind==="api")return false;
+ let modulePreview=false;
  if(moduleRoute?.moduleId&&typeof checkModuleAvailability==="function"){
   let state;
   try{state=await checkModuleAvailability(req,moduleRoute.moduleId);}catch{state={allowed:false,mode:"off",returnAt:null};}
@@ -68,7 +69,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
    if(state.mode)query.set("mode",state.mode);
    res.writeHead(302,{"location":"/digital/module-maintenance.html?"+query.toString(),"cache-control":"no-store"});res.end();return true;
   }
-  if(state?.experience==="preview")res.setHeader("x-barkalmo-module-mode","preview");
+  if(state?.experience==="preview"){modulePreview=true;res.setHeader("x-barkalmo-module-mode","preview");}
  }
  if(moduleRoute)pathname=moduleRoute.targetPath;
  if(isProtectedAdminDocument(pathname)&&!(await authorizeAdminDocument(req,pathname))){res.writeHead(404,{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end("Not found");return true;}
@@ -88,6 +89,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
  const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
+ if(modulePreview&&extension===".html"){const banner="<div role=\"status\" style=\"position:sticky;top:0;z-index:99999;padding:9px 14px;text-align:center;background:#fff4d8;color:#694b12;font:600 13px system-ui;border-bottom:1px solid #e7d39a\">Preview mode — read-only. Some actions are disabled.</div>";let html=body.toString("utf8");html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,match=>match+banner):banner+html;body=Buffer.from(html);}
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
  if(req.method==="HEAD"){res.end();return true;}
