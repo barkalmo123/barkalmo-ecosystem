@@ -111,7 +111,8 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   resolveActor:analyticsActorResolver,
   loadFacts:createPostgresAnalyticsFactLoader({pool})
  });
- const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService});
+ const analyticsSubmissionService=createAnalyticsSubmissionService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,resolveActor:analyticsActorResolver,fetchImpl});
+ const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService,submissionsService:analyticsSubmissionService});
 
  const aiBillingHealth=createAiBillingOperationalHealth({pool});
  const dashboardService=createOperationalDashboardService({
