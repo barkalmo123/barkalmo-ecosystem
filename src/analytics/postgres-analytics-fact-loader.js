@@ -4,7 +4,7 @@ const factRows=(rows,{moduleId,sourceId,metricKey,aggregation="sum",quality="ver
  observedAt:new Date(row.observed_at).toISOString(),quality,aggregation,
  dimensions:row.dimension_key&&row.dimension_value?{[row.dimension_key]:row.dimension_value}:{}
 })).filter(row=>Number.isFinite(row.value)&&Number.isFinite(Date.parse(row.observedAt)));
-const ALL_MODULES=Object.freeze(["business-commerce","academy","barkalmo-ai","cinema-studio","community","barkalmo-connect","careers","investor-platform","lms-school","professional-services","hybrid-cyber","ride","website-builder","finance","hr"]);
+const ALL_MODULES=Object.freeze(["business-commerce","academy","barkalmo-ai","code-studio","cinema-studio","community","barkalmo-connect","careers","investor-platform","lms-school","professional-services","hybrid-cyber","ride","website-builder","finance","hr"]);
 const definitions=Object.freeze({
  "business-commerce":[
   {sourceId:"commerce-orders",metricKey:"orders.count",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from commerce.orders group by 1"},
