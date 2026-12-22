@@ -26,11 +26,13 @@ def main() -> None:
     validation_data = ConsentedFaceDataset(frame, "validation")
     if len(train_data.classes) < 2:
         raise SystemExit("training requires at least two distinct consenting training identities")
+    if len(train_data) < args.batch_size:
+        raise SystemExit("training dataset must contain at least one full batch; lower --batch-size if appropriate")
     if len(validation_data.classes) < 1:
         raise SystemExit("validation split must contain at least one identity-disjoint participant")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, num_workers=0)
+    loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, num_workers=0, drop_last=True)
     model = BarkalmoFaceEmbedding().to(device)
     objective = AdditiveAngularMarginLoss(128, len(train_data.classes)).to(device)
     optimizer = torch.optim.AdamW(
