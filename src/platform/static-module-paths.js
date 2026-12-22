@@ -59,7 +59,8 @@ export function resolveStaticModulePath(pathname) {
   const moduleId = prefix.slice("/digital/".length);
   const entryPath = "/digital/" + moduleId + "/index.html";
   if (!suffix || suffix === "/") {
-    return { prefix, kind: "entry", targetPath: entryPath, entryPath, suffix };
+    const mappedEntry = STATIC_MODULE_ALIASES[prefix] || entryPath;
+    return { prefix, kind: "entry", targetPath: mappedEntry, entryPath: mappedEntry, suffix };
   }
   return { prefix, kind: "file", targetPath: "/digital/" + moduleId + suffix, entryPath, suffix };
 }
