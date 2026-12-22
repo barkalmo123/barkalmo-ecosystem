@@ -51,7 +51,8 @@ test("passes department scope to the aggregate boundary and preserves attributio
 test("uses only the fixed source registry and excludes Connect from PostgreSQL sources",()=>{
  assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("investor-platform"));
  assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("business-commerce"));
- assert.equal(POSTGRES_ANALYTICS_SOURCE_MODULES.length,15);
+ assert.equal(POSTGRES_ANALYTICS_SOURCE_MODULES.length,14);
+ assert.ok(!POSTGRES_ANALYTICS_SOURCE_MODULES.includes("hr"));
  assert.ok(!POSTGRES_ANALYTICS_SOURCE_MODULES.includes("barkalmo-connect"));
 });
 
@@ -66,4 +67,13 @@ test("invalid external Connect facts fail closed",async()=>{
  const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})},externalLoaders:{"barkalmo-connect":async()=>({facts:[{moduleId:"barkalmo-connect",metricKey:"posts.approved",value:Infinity,observedAt:"2026-12-21T00:00:00.000Z"}]})}});
  const facts=await load({moduleIds:["barkalmo-connect"]});
  assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");
+});
+
+test("keeps the isolated HR database outside ecosystem analytics",async()=>{
+ let calls=0;
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>{calls++;return {rows:[]};}}});
+ const facts=await load({moduleIds:["hr"]});
+ assert.equal(calls,0);
+ assert.equal(facts.coverage[0].status,"unavailable");
+ assert.equal(facts.coverage[0].reason,"SOURCE_ISOLATED_HR_DATABASE");
 });
