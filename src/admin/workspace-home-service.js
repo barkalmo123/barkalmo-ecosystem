@@ -19,7 +19,7 @@ const WORKSPACES=Object.freeze([
  {id:"community-member",roles:["community-member"],capability:"community:workspace:use",label:"Community Hub",group:"Community",href:null,status:"setup_pending",description:"Community membership role is provisioned. A verified Community Hub dashboard is not connected yet."},
  {id:"partner",roles:["partner"],capability:"partner:portal:read",label:"Partner portal",group:"Partnerships",href:null,status:"setup_pending",description:"Partner role is provisioned. Partner portal workflows are pending integration."}
 ]);
-export function createWorkspaceHomeService({resolveAccess}={}){
+export function createWorkspaceHomeService({resolveAccess,resolveModuleScope,resolveDepartmentScope}={}){
  if(typeof resolveAccess!=="function")throw new TypeError("Trusted resolveAccess adapter is required.");
  return Object.freeze({async getHome({actor}={}){
   if(!actor||typeof actor.accountId!=="string"||!actor.accountId.trim())fail("AUTH_REQUIRED","Verified account identity is required.");
@@ -27,10 +27,14 @@ export function createWorkspaceHomeService({resolveAccess}={}){
   if(!access||!Array.isArray(access.capabilities)||!Array.isArray(access.roles))fail("ACCESS_UNAVAILABLE","Authoritative role and capability grants are unavailable.");
   const granted=new Set(access.capabilities.filter(value=>typeof value==="string"));
   const roleKeys=new Set(access.roles.filter(role=>role&&typeof role.key==="string").map(role=>role.key));
-  const workspaces=WORKSPACES.filter(item=>(item.roles===null||item.roles.some(role=>roleKeys.has(role)))&&granted.has(item.capability)).map(({id,label,group,href,status,description})=>({id,label,group,href,status,description}));
+  let hasAnalyticsScope=roleKeys.has("super-admin")&&granted.has("admin:dashboard:read");
+  if(!hasAnalyticsScope&&granted.has("analytics:ecosystem:read")&&typeof resolveModuleScope==="function"&&typeof resolveDepartmentScope==="function"){
+   try{const [modules,departments]=await Promise.all([resolveModuleScope({accountId:actor.accountId}),resolveDepartmentScope({accountId:actor.accountId})]);hasAnalyticsScope=Array.isArray(modules?.moduleIds)&&modules.moduleIds.length>0&&(departments?.allDepartments===true||(Array.isArray(departments?.departmentIds)&&departments.departmentIds.length>0));}catch{hasAnalyticsScope=false;}
+  }
+  const workspaces=WORKSPACES.filter(item=>(item.roles===null||item.roles.some(role=>roleKeys.has(role)))&&granted.has(item.capability)&&(item.id!=="ecosystem-analytics"||hasAnalyticsScope)).map(({id,label,group,href,status,description})=>({id,label,group,href,status,description}));
   // The directory is informational only. It never adds a capability or changes
   // the permission-filtered navigation and every product API still authorizes independently.
-  const administratorDirectory=ADMIN_MODULES.filter(({id,permission})=>granted.has(permission)&&(id!=="overview"||roleKeys.has("super-admin")) ).map(({id,label,group,permission,href,status,sensitive})=>({
+  const administratorDirectory=ADMIN_MODULES.filter(({id,permission})=>granted.has(permission)&&(id!=="overview"||roleKeys.has("super-admin"))&&(id!=="ecosystem-intelligence"||hasAnalyticsScope)).map(({id,label,group,permission,href,status,sensitive})=>({
    id,label,group,href,status,sensitive:Boolean(sensitive),accessible:true
   }));
   const roleList=access.roles.filter(role=>role&&typeof role.key==="string").map(role=>({key:role.key,name:typeof role.name==="string"?role.name:role.key}));
