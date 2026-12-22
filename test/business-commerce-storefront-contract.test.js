@@ -182,3 +182,10 @@ test("merchant refund records notify customers and enqueue a delivery event tran
  assert.match(api,/refundEventKey/);
  assert.match(api,/External refund recorded\. Barkalmo has not initiated a payment-provider refund\./);
 });
+
+
+test("first-party module packaging safely handles a route already emitted at its destination",async()=>{
+ const packaging=await readFile(new URL("../scripts/package-first-party-modules.js",import.meta.url),"utf8");
+ assert.match(packaging,/resolve\(sourcePath\) !== resolve\(destination\)/);
+ assert.match(packaging,/resolve\(sourceDirectory\) !== resolve\(destination\)/);
+});
