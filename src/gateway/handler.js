@@ -43,7 +43,8 @@ export function createGatewayHandler({
   routes, authenticate, authorize, rateLimit, dispatch,
   audit = () => {},
   requestIdFactory = () => globalThis.crypto.randomUUID(),
-  maxBodyBytes = DEFAULT_MAX_BODY_BYTES
+  maxBodyBytes = DEFAULT_MAX_BODY_BYTES,
+  moduleAvailability = null
 }) {
   if (!Array.isArray(routes)) throw new TypeError("Gateway routes must be an array.");
   if (typeof authenticate !== "function" || typeof authorize !== "function" ||
@@ -76,6 +77,25 @@ export function createGatewayHandler({
           record({ outcome: "denied", routeId: route.id, reason: "invalid_identity" });
           return json(401, "INVALID_TOKEN", "The access token is invalid or expired.", requestId, { "www-authenticate": "Bearer" });
         }
+      }
+    }
+
+    if (typeof moduleAvailability === "function") {
+      let availability;
+      try { availability = await moduleAvailability({ route, identity, method: request.method }); }
+      catch (error) {
+        record({ outcome: "error", routeId: route.id, reason: "module_availability_unavailable", code: error?.code || "UNKNOWN" });
+        return json(503, "MODULE_AVAILABILITY_UNAVAILABLE", "Module availability could not be verified. Please try again shortly.", requestId);
+      }
+      if (availability && !availability.allowed) {
+        record({ outcome: "denied", routeId: route.id, moduleId: availability.moduleId, reason: availability.reason || "module_unavailable" });
+        const maintenanceUrl = "/module-maintenance.html?module=" + encodeURIComponent(availability.moduleId) + (availability.returnAt ? "&returnAt=" + encodeURIComponent(availability.returnAt) : "");
+        return json(503, "MODULE_UNAVAILABLE", availability.message || "This module is temporarily unavailable.", requestId, {
+          "x-barkalmo-module-mode": availability.mode || "off",
+          "x-barkalmo-return-at": availability.returnAt || "",
+          "x-barkalmo-countdown-ms": availability.countdownMs === null ? "" : String(availability.countdownMs),
+          "x-barkalmo-maintenance-url": maintenanceUrl
+        });
       }
     }
 
