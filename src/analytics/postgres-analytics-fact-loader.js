@@ -38,10 +38,10 @@ const definitions=Object.freeze({
   {sourceId:"investor-earnings",metricKey:"earnings.distributable_minor",timeColumn:"posted_at",sql:"select date_trunc('day',posted_at) observed_at,sum(distributable_minor)::numeric value,currency from investor_platform_private.investor_earnings_batches where status='posted' and posted_at is not null group by 1,currency"}
  ],
  "finance":[
-  {sourceId:"company-ledger",metricKey:"finance.cashflow_minor",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(amount_minor)::numeric value,currency,department_id as dimension_value,'department_id'::text dimension_key,case when entry_type='income' then 'finance.income_minor' else 'finance.outflow_minor' end as metric_key from finance.company_entries where status='paid' and entry_type in ('income','expense','supplier_invoice','expense_claim') group by 1,currency,department_id,entry_type"}
+  {sourceId:"company-ledger",metricKey:"finance.cashflow_minor",timeColumn:"occurred_at",departmentColumn:"department_id",sql:"select date_trunc('day',occurred_at) observed_at,sum(amount_minor)::numeric value,currency,department_id as dimension_value,'department_id'::text dimension_key,case when entry_type='income' then 'finance.income_minor' else 'finance.outflow_minor' end as metric_key from finance.company_entries where status='paid' and entry_type in ('income','expense','supplier_invoice','expense_claim') group by 1,currency,department_id,entry_type"}
  ],
  hr:[
-  {sourceId:"hr-employees",metricKey:"employees.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency,department_id::text dimension_value,'department_id'::text dimension_key from hr_private.employees group by 1,department_id"}
+  {sourceId:"hr-employees",metricKey:"employees.created",timeColumn:"created_at",departmentColumn:"department_id::text",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency,department_id::text dimension_value,'department_id'::text dimension_key from hr_private.employees group by 1,department_id"}
  ],
  "lms-school":[
   {sourceId:"lms-schools",metricKey:"schools.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from lms_school_private.schools group by 1"},
@@ -56,7 +56,7 @@ const definitions=Object.freeze({
 });
 export function createPostgresAnalyticsFactLoader({pool}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL query pool is required.");
- return async function loadAnalyticsFacts({moduleIds=null,from=null,to=null}={}){
+ return async function loadAnalyticsFacts({moduleIds=null,from=null,to=null,departmentIds=null}={}){
   const requested=moduleIds===null?ALL_MODULES:moduleIds;
   if(!Array.isArray(requested))throw Object.assign(new Error("Module scope must be an array."),{code:"INVALID_MODULE_SCOPE"});
   const facts=[],coverage=[];
@@ -68,10 +68,12 @@ export function createPostgresAnalyticsFactLoader({pool}={}){
     for(const source of sources){
      const groupAt=source.sql.toLowerCase().indexOf(" group by ");if(groupAt<0)throw new Error("Analytics source query is missing a grouping clause.");
      const separator=source.sql.toLowerCase().includes(" where ")?" and ":" where ";
-     const datePredicate=separator+source.timeColumn+" >= coalesce($1::timestamptz, '-infinity'::timestamptz) and "+source.timeColumn+" <= coalesce($2::timestamptz, 'infinity'::timestamptz)";
+     let datePredicate=separator+source.timeColumn+" >= coalesce($1::timestamptz, '-infinity'::timestamptz) and "+source.timeColumn+" <= coalesce($2::timestamptz, 'infinity'::timestamptz)";
+     const upperTo=typeof to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
+     const params=[from,upperTo];
+     if(source.departmentColumn&&Array.isArray(departmentIds)){datePredicate+=" and "+source.departmentColumn+" = any($3::text[])";params.push(departmentIds);}
      const sql=source.sql.slice(0,groupAt)+datePredicate+source.sql.slice(groupAt);
-     const upperTo=typeof to==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
-     const result=await pool.query(sql,[from,upperTo]);
+     const result=await pool.query(sql,params);
      const rows=factRows(result.rows||[],{moduleId,sourceId:source.sourceId,metricKey:source.metricKey,aggregation:source.aggregation??"sum"});
      facts.push(...rows);observations+=rows.length;
     }
