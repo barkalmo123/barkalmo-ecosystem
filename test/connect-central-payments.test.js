@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createConnectCentralPaymentsDispatch} from "../src/billing/connect-central-payments-http.js";
 import {ecosystemRoutes,validateEcosystemRoutes,ecosystemDispatcherMap} from "../src/gateway/ecosystem-routes.js";
+import {createGatewayHandler} from "../src/gateway/handler.js";
 const enc=x=>new TextEncoder().encode(JSON.stringify(x));
 const request=(pathname,body,authorization="Bearer test-service",headers={})=>({method:"POST",pathname,body:enc(body),rawBody:enc(body),headers:new Headers({"x-barkalmo-service-authorization":authorization,...headers})});
 function setup({rows=[],env={BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_ACCOUNT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_PUBLIC_URL:"https://barkalmo-connect.onrender.com"},fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/session",reference:"BKC-test-ref"}}),{status:200}),account={accountId:"11111111-1111-4111-8111-111111111111",credentials:{secretKey:"sk_test_fake"}}}={}){
@@ -38,4 +39,12 @@ test("creator payout request is queued for review and never silently transferred
  const res=await dispatch({id:"connect-creator-payout-request"},request("/v1/connect/creator-payouts",body,"Bearer test-service",{"idempotency-key":"payout-test-1"}));
  assert.equal(res.status,202);const result=await res.json();assert.equal(result.status,"review");assert.match(result.message,/no transfer has been initiated/i);
  assert.ok(calls.some(x=>x.sql.includes("values('payout','connect'")));
+});
+
+test("gateway forwards service bearer only to Connect internal adapters",async()=>{
+ let seen;
+ const route=ecosystemRoutes.find(x=>x.id==="connect-account-email-resolve");
+ const gateway=createGatewayHandler({routes:[route],authenticate:async()=>null,authorize:async()=>true,rateLimit:async()=>({allowed:true}),dispatch:async(_route,req)=>{seen=req.headers;return new Response("ok");}});
+ const response=await gateway(new Request("https://api.barkalmo.co.ke/v1/internal/accounts/resolve-email",{method:"POST",headers:{authorization:"Bearer secret","content-type":"application/json"},body:JSON.stringify({centralSubject:"11111111-1111-4111-8111-111111111111"})}));
+ assert.equal(response.status,200);assert.equal(seen.get("authorization"),null);assert.equal(seen.get("x-barkalmo-service-authorization"),"Bearer secret");
 });
