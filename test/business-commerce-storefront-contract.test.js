@@ -163,3 +163,22 @@ test("merchant order history presents readable payment and transition labels whi
  assert.match(api,/order-fulfilment-updated/);
  assert.match(api,/merchant_memberships/);
 });
+
+
+test("merchant return transitions enqueue outbox and in-app notifications with a shared idempotency key",async()=>{
+ const api=await readFile(new URL("../src/commerce/merchant-commerce-http.js",import.meta.url),"utf8");
+ assert.match(api,/const returnEventKey=/);
+ assert.match(api,/commerce\.notification_outbox[\s\S]*return_updated/);
+ assert.match(api,/commerce\.customer_notifications[\s\S]*return_updated/);
+ assert.match(api,/returnEventKey/);
+ assert.match(api,/on conflict\(event_key\) do nothing/);
+});
+
+test("merchant refund records notify customers and enqueue a delivery event transactionally",async()=>{
+ const api=await readFile(new URL("../src/commerce/merchant-commerce-http.js",import.meta.url),"utf8");
+ assert.match(api,/const refundEventKey="commerce:refund:"/);
+ assert.match(api,/commerce\.notification_outbox[\s\S]*refund_recorded/);
+ assert.match(api,/commerce\.customer_notifications[\s\S]*refund_recorded/);
+ assert.match(api,/refundEventKey/);
+ assert.match(api,/External refund recorded\. Barkalmo has not initiated a payment-provider refund\./);
+});
