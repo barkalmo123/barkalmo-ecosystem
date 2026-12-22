@@ -39,36 +39,31 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/software-development": "/services/software-development/index.html",
   "/digital/professional-services": "/services/professional-services/index.html"
 });
-
-const MODULE_ID_BY_PREFIX=Object.freeze({
+const MODULE_ID_BY_PREFIX = Object.freeze({
  "/digital/hybrid-cyber":"hybrid-cyber","/digital/academy":"academy","/digital/code-studio":"barkalmo-ai","/digital/careers":"careers","/digital/ordering":"business-commerce","/digital/investor-platform":"investor-platform","/digital/lms-school":"lms-school","/digital/community":"community","/digital/ai":"barkalmo-ai","/digital/website-builder":"website-builder","/digital/ecommerce-builder":"website-builder","/digital/portfolio-builder":"website-builder","/digital/cinema-studio":"cinema-studio","/digital/business-commerce":"business-commerce","/digital/business-eshops":"business-commerce","/digital/merchant-portal":"business-commerce","/digital/hr-workspace":"hr","/digital/payroll":"hr","/digital/company-finance":"finance","/digital/employee-self-service":"hr","/digital/cybersecurity":"hybrid-cyber","/digital/professional-services":"professional-services","/digital/web-development":"website-builder"
 });
-const DIRECT_MODULE_PREFIXES=Object.freeze([
- ["/academy.html","academy"],["/hybrid-cyber.html","hybrid-cyber"],["/careers","careers"],["/ordering","business-commerce"],["/digital/investor-platform","investor-platform"],["/lms-school","lms-school"],["/community","community"],["/ai-assistant","barkalmo-ai"],["/builder.html","website-builder"],["/cinema-studio","cinema-studio"],["/business-eshops.html","business-commerce"],["/merchant-workspace.html","business-commerce"],["/hr-workspace.html","hr"],["/finance-dashboard.html","finance"],["/employee-dashboard.html","hr"],["/services/cybersecurity","hybrid-cyber"],["/services/professional-services","professional-services"]
+const DIRECT_MODULE_PREFIXES = Object.freeze([
+ ["/academy.html","academy"],["/hybrid-cyber.html","hybrid-cyber"],["/careers","careers"],["/ordering","business-commerce"],["/lms-school","lms-school"],["/community","community"],["/ai-assistant","barkalmo-ai"],["/builder.html","website-builder"],["/cinema-studio","cinema-studio"],["/business-eshops.html","business-commerce"],["/merchant-workspace.html","business-commerce"],["/hr-workspace.html","hr"],["/finance-dashboard.html","finance"],["/employee-dashboard.html","hr"],["/services/cybersecurity","hybrid-cyber"],["/services/professional-services","professional-services"]
 ]);
-\nconst PREFIXES = Object.keys(STATIC_MODULE_ALIASES).sort((a, b) => b.length - a.length);
-
+const PREFIXES = Object.keys(STATIC_MODULE_ALIASES).sort((a,b)=>b.length-a.length);
 export function resolveStaticModulePath(pathname) {
-  if (typeof pathname !== "string") return null;
-  const prefix = PREFIXES.find(candidate => pathname === candidate || pathname.startsWith(candidate + "/"));
-  if (!prefix) {\n  const direct=DIRECT_MODULE_PREFIXES.find(([candidate])=>pathname===candidate||pathname.startsWith(candidate.endsWith(".html")?candidate:candidate+"/"));
-  if(direct)return {prefix:direct[0],kind:"direct",targetPath:pathname,entryPath:direct[0],suffix:pathname.slice(direct[0].length),moduleId:direct[1]};
-    return null;\n  }
-  const suffix = pathname.slice(prefix.length);\n  const moduleId = MODULE_ID_BY_PREFIX[prefix] ?? null;
-  if (suffix === "/api" || suffix.startsWith("/api/")) {
-    return { prefix, kind: "api", targetPath: "/api" + suffix.slice(4), entryPath: STATIC_MODULE_ALIASES[prefix], suffix, moduleId };
-  }
-  if (prefix === "/digital") {
-    if (!suffix || suffix === "/") {
-      return { prefix, kind: "entry", targetPath: STATIC_MODULE_ALIASES[prefix], entryPath: STATIC_MODULE_ALIASES[prefix], suffix, moduleId };
-    }
-    return { prefix, kind: "file", targetPath: suffix, entryPath: STATIC_MODULE_ALIASES[prefix], suffix, moduleId };
-  }
-  const moduleId = prefix.slice("/digital/".length);
-  const entryPath = "/digital/" + moduleId + "/index.html";
-  if (!suffix || suffix === "/") {
-    const mappedEntry = ["business-eshops", "merchant-portal"].includes(moduleId) ? STATIC_MODULE_ALIASES[prefix] : entryPath;
-    return { prefix, kind: "entry", targetPath: mappedEntry, entryPath: mappedEntry, suffix, moduleId };
-  }
-  return { prefix, kind: "file", targetPath: "/digital/" + moduleId + suffix, entryPath, suffix, moduleId };
+ if(typeof pathname!=="string")return null;
+ const prefix=PREFIXES.find(candidate=>pathname===candidate||pathname.startsWith(candidate+"/"));
+ if(!prefix){
+  const direct=DIRECT_MODULE_PREFIXES.find(([candidate])=>pathname===candidate||pathname.startsWith(candidate.endsWith(".html")?candidate:candidate+"/"));
+  if(direct)return {prefix:direct[0],kind:pathname===direct[0]?"entry":"file",targetPath:pathname,entryPath:direct[0],suffix:pathname.slice(direct[0].length),moduleId:direct[1]};
+  return null;
+ }
+ const suffix=pathname.slice(prefix.length),moduleId=MODULE_ID_BY_PREFIX[prefix]??null;
+ if(suffix==="/api"||suffix.startsWith("/api/"))return {prefix,kind:"api",targetPath:"/api"+suffix.slice(4),entryPath:STATIC_MODULE_ALIASES[prefix],suffix,moduleId};
+ if(prefix==="/digital"){
+  if(!suffix||suffix==="/")return {prefix,kind:"entry",targetPath:STATIC_MODULE_ALIASES[prefix],entryPath:STATIC_MODULE_ALIASES[prefix],suffix,moduleId};
+  return {prefix,kind:"file",targetPath:suffix,entryPath:STATIC_MODULE_ALIASES[prefix],suffix,moduleId};
+ }
+ const aliasName=prefix.slice("/digital/".length),entryPath="/digital/"+aliasName+"/index.html";
+ if(!suffix||suffix==="/"){
+  const mappedEntry=["business-eshops","merchant-portal"].includes(aliasName)?STATIC_MODULE_ALIASES[prefix]:entryPath;
+  return {prefix,kind:"entry",targetPath:mappedEntry,entryPath:mappedEntry,suffix,moduleId};
+ }
+ return {prefix,kind:"file",targetPath:"/digital/"+aliasName+suffix,entryPath,suffix,moduleId};
 }
