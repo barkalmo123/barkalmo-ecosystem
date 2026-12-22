@@ -69,7 +69,7 @@ export function createPostgresAnalyticsFactLoader({pool}={}){
      const groupAt=source.sql.toLowerCase().indexOf(" group by ");if(groupAt<0)throw new Error("Analytics source query is missing a grouping clause.");
      const separator=source.sql.toLowerCase().includes(" where ")?" and ":" where ";
      let datePredicate=separator+source.timeColumn+" >= coalesce($1::timestamptz, '-infinity'::timestamptz) and "+source.timeColumn+" <= coalesce($2::timestamptz, 'infinity'::timestamptz)";
-     const upperTo=typeof to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
+     const upperTo=typeof to==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
      const params=[from,upperTo];
      if(source.departmentColumn&&Array.isArray(departmentIds)){datePredicate+=" and "+source.departmentColumn+" = any($3::text[])";params.push(departmentIds);}
      const sql=source.sql.slice(0,groupAt)+datePredicate+source.sql.slice(groupAt);
