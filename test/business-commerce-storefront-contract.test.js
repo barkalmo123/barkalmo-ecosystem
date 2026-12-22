@@ -48,3 +48,19 @@ test("external merchant images and websites are protocol-validated", () => {
   assert.match(script, /\["https:","http:"\]/);
   assert.match(script, /u\.protocol==="https:"/);
 });
+
+test("merchant store builder provides customer-style discovery preview without changing catalogue ownership", async () => {
+  const builder = await readFile(new URL("../store-builder.html", import.meta.url), "utf8");
+  const builderScript = await readFile(new URL("../src/commerce/store-builder-live.js", import.meta.url), "utf8");
+  for (const id of ["previewSearch", "previewCategory", "previewSort", "previewStock", "previewCategoryChips", "previewResultCount", "previewBag"]) {
+    assert.match(builder, new RegExp('id="' + id + '"'), "missing builder preview control: " + id);
+  }
+  assert.match(builderScript, /function renderProducts\(/);
+  assert.match(builderScript, /availableQuantity\?\?p\.stockQuantity/);
+  assert.match(builderScript, /Preview only: basket interaction is not an order/);
+  assert.match(builderScript, /\/v1\/merchant\/stores/);
+  assert.match(builderScript, /\/design/);
+  assert.match(builderScript, /changeReason/);
+  assert.match(builder, /id="changeReason"/);
+  assert.equal((builder.match(/id="changeReason"/g) || []).length, 1, "design reason control must have a unique ID");
+});
