@@ -26,7 +26,7 @@ export function createPostgresAccessRepository({pool,clock=()=>new Date().toISOS
  }
 
  async function resolveModuleScope({accountId}={}){
-  const q=await pool.query("select coalesce(array_agg(distinct rms.module_id) filter(where rms.module_id is not null),array[]::text[]) as module_ids from access_private.role_assignments a join access_private.roles r on r.id=a.role_id left join access_private.role_module_scopes rms on rms.role_id=r.id where a.account_id=$1 and a.revoked_at is null and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and (ei.active=false or ia.status<>'active'))",[accountId]);
+  const q=await pool.query("select coalesce(array_agg(distinct rms.module_id) filter(where rms.module_id is not null),array[]::text[]) as module_ids from access_private.role_assignments a join access_private.roles r on r.id=a.role_id left join access_private.role_module_scopes rms on rms.role_id=r.id left join access_private.analytics_module_catalog am on am.module_id=rms.module_id and am.active=true where a.account_id=$1 and a.revoked_at is null and not exists (select 1 from identity_private.external_identities ei join identity_private.accounts ia on ia.id=ei.account_id where ei.provider='supabase-auth' and ei.provider_subject=$1 and (ei.active=false or ia.status<>'active'))",[accountId]);
   return {moduleIds:q.rows?.[0]?.module_ids||[]};
  }
  async function getAnalyticsModules(moduleIds){
