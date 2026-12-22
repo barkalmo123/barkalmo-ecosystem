@@ -72,6 +72,7 @@ export default defineConfig({
         "admin-permissions.html",
         "admin-ecosystem-intelligence.html",
         "admin-module-availability.html",
+        "module-maintenance.html",
         "admin-products.html",
         "admin-organization.html",
         "admin-employees.html",
