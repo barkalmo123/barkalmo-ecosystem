@@ -105,3 +105,7 @@ Apply the migrations in timestamp order before deployment:
 - `20261222130000_module_availability_control.sql`
 
 The availability table is seeded to `public` for every active module at migration time. No migrations have been applied to the live Supabase project, and no deployment has been performed.
+
+## Employee workspace entry
+
+The general employee workspace now displays an Ecosystem Intelligence tile only when the trusted account resolver confirms the explicit `analytics:ecosystem:read` grant. The employee's role name or department membership alone is insufficient. The same module/department scopes are enforced by the report and export services, and upload/review controls remain separately permission-gated. Superadmins continue to enter the central Control Centre.
