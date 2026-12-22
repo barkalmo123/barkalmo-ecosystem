@@ -1,6 +1,7 @@
 import {normalizeAnalyticsFact} from "./analytics-contract.js";
 
 const ALL_MODULES=Object.freeze(["business-commerce","academy","barkalmo-ai","code-studio","cinema-studio","community","barkalmo-connect","careers","investor-platform","lms-school","professional-services","hybrid-cyber","ride","website-builder","finance","hr"]);
+const POSTGRES_MODULES=Object.freeze(ALL_MODULES.filter(id=>id!=="barkalmo-connect"&&id!=="hr"));
 
 function inclusiveUpperBound(value){
  if(typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value))return new Date(value+"T23:59:59.999Z").toISOString();
@@ -27,6 +28,10 @@ export function createPostgresAnalyticsFactLoader({pool,externalLoaders={}}={}){
     }
     continue;
    }
+   if(!POSTGRES_MODULES.includes(moduleId)){
+    coverage.push({moduleId,status:"unavailable",reason:moduleId==="hr"?"SOURCE_ISOLATED_HR_DATABASE":"SOURCE_ADAPTER_NOT_CONFIGURED",sourceCount:0,observationCount:0});
+    continue;
+   }
    try{
     const result=await pool.query(
      "select module_id,source_id,metric_key,observed_at,value,currency,department_id from analytics_private.read_module_analytics($1::text[],$2::timestamptz,$3::timestamptz,$4::text[])",
@@ -51,4 +56,4 @@ export function createPostgresAnalyticsFactLoader({pool,externalLoaders={}}={}){
   return facts;
  };
 }
-export const POSTGRES_ANALYTICS_SOURCE_MODULES=Object.freeze(ALL_MODULES.filter(id=>id!=="barkalmo-connect"));
+export const POSTGRES_ANALYTICS_SOURCE_MODULES=Object.freeze(POSTGRES_MODULES);
