@@ -8,6 +8,7 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
  async function context(accountId,action,filters={}){
   const actor=await resolveActor({accountId});
   const requested=filters.moduleIds??(actor.isSuperAdmin?null:actor.scope.moduleIds);
+  if(!actor.isSuperAdmin&&(!Array.isArray(actor.scope.moduleIds)||actor.scope.moduleIds.length===0))fail("MODULE_SCOPE_DENIED","At least one module must be explicitly assigned for analytics access.");
   if(!actor.isSuperAdmin&&(!Array.isArray(actor.scope.departmentIds)||actor.scope.departmentIds.length===0))fail("DEPARTMENT_SCOPE_DENIED","A trusted department assignment is required for analytics access.");
   if(!actor.isSuperAdmin&&requested.some(id=>!actor.scope.moduleIds.includes(id)))fail("MODULE_SCOPE_DENIED","Requested modules exceed the assigned analytics scope.");
   evaluateEcosystemAnalyticsAccess({actor,action});
