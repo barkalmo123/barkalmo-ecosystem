@@ -5,7 +5,7 @@ const actorId="11111111-1111-4111-8111-111111111111",targetId="22222222-2222-422
 const rootCaps=["admin:permissions:manage","admin:permissions:global","admin:permissions:supermanage","hr:employees:read","team:collaboration:use"];
 function fixture({caps=rootCaps,scope={allDepartments:true,departmentIds:[]},moduleScope={moduleIds:[]},targetExists=true,assignment={id:assignmentId,account_id:targetId,role_id:roleId,role_key:"department-reader",scope:"department",department_id:"dept-1",capabilities:["hr:employees:read"]},rootCount=2}={}){
  const calls=[];const role={id:roleId,key:"department-reader",name:"Department Reader",description:"",scope:"department",departmentId:"dept-1",systemManaged:false,version:1,capabilities:["hr:employees:read"]};
- const repository={listRoles:async()=>[role],listAssignments:async()=>[],getCapabilities:async keys=>keys.map(capability_key=>({capability_key,assignable:true})),getAnalyticsModules:async ids=>ids.map(module_id=>({module_id})),transaction:async fn=>fn({
+ const repository={listRoles:async()=>[role],listAssignments:async()=>[],getCapabilities:async keys=>keys.map(capability_key=>({capability_key,assignable:true})),getAnalyticsModules:async ids=>ids.filter(module_id=>["business-commerce","academy"].includes(module_id)).map(module_id=>({module_id})),transaction:async fn=>fn({
   createRole:async({role:r})=>(calls.push(["createRole",r]),{...r,id:roleId,version:1,systemManaged:false}),
   updateRole:async()=>role,getRole:async()=>role,
   appendAudit:async e=>calls.push(["audit",e]),
