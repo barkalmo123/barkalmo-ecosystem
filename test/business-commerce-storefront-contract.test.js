@@ -64,3 +64,17 @@ test("merchant store builder provides customer-style discovery preview without c
   assert.match(builder, /id="changeReason"/);
   assert.equal((builder.match(/id="changeReason"/g) || []).length, 1, "design reason control must have a unique ID");
 });
+
+
+test("merchant branding controls are persisted and rendered on the published shop",async()=>{
+ const [builder,builderScript,publicScript,api]=await Promise.all([
+  readFile(new URL("../store-builder.html",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/store-builder-live.js",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/public-storefront.js",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/merchant-commerce-http.js",import.meta.url),"utf8")
+ ]);
+ for(const id of ["storeLogoUrl","heroImageUrl","announcement"])assert.match(builder,new RegExp('id="'+id+'"'));
+ assert.match(builderScript,/storeLogoUrl:.*heroImageUrl:.*announcement:/s);
+ assert.match(api,/content\.storeLogoUrl/);assert.match(api,/content\.heroImageUrl/);assert.match(api,/content\.announcement/);
+ assert.match(publicScript,/renderStoreBranding/);assert.match(publicScript,/storeAnnouncement/);
+});
