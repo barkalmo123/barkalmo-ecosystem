@@ -2,7 +2,7 @@ import {ecosystemDispatcherMap} from "../gateway/ecosystem-routes.js";
 const MODULE_BY_DISPATCHER=Object.freeze({
  commerce:"business-commerce",commercePayments:"business-commerce",merchantCommerce:"business-commerce",merchantFulfilment:"business-commerce",merchantOnboarding:"business-commerce",merchantPaymentSettings:"business-commerce",commerceCatalogueAdmin:"business-commerce",commerceMerchantPaymentReview:"business-commerce",
  academy:"academy",academyAssessments:"academy",academyBilling:"academy",academyEnrollmentOperations:"academy",academyFiles:"academy",academyOperations:"academy",academySchedules:"academy",
- aiAdmin:"barkalmo-ai",aiArtifacts:"barkalmo-ai",aiChat:"barkalmo-ai",aiConversations:"barkalmo-ai",aiSubscriptions:"barkalmo-ai",codeStudioRuntime:"barkalmo-ai",
+ aiAdmin:"barkalmo-ai",aiArtifacts:"barkalmo-ai",aiChat:"barkalmo-ai",aiConversations:"barkalmo-ai",aiSubscriptions:"barkalmo-ai",codeStudioRuntime:"code-studio",
  careers:"careers",cinemaStudio:"cinema-studio",communityCentral:"community",connectWorkspaceAdmin:"barkalmo-connect",
  companyDisbursements:"finance",companyFinance:"finance",companyPayoutCallback:"finance",
  hrDepartmentManager:"hr",hrDomainOperations:"hr",hrEmployeeExit:"hr",hrEmployeeOnboarding:"hr",hrEmployeeOperations:"hr",hrPayrollVisibility:"hr",hrWorkforcePlanning:"hr",
