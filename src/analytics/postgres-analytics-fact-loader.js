@@ -50,6 +50,19 @@ const definitions=Object.freeze({
  "website-builder":[
   {sourceId:"website-projects",metricKey:"projects.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from builder.website_projects group by 1"}
  ],
+ "code-studio":[
+  {sourceId:"code-studio-projects",metricKey:"projects.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from public.studio_projects group by 1"},
+  {sourceId:"code-studio-projects",metricKey:"projects.last_updated",timeColumn:"updated_at",sql:"select date_trunc('day',updated_at) observed_at,count(*)::numeric value,null::text currency from public.studio_projects group by 1"}
+ ],
+ community:[
+  {sourceId:"community-members",metricKey:"members.registered",timeColumn:"to_timestamp(created_at / 1000.0)",sql:"select date_trunc('day',to_timestamp(created_at / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.users group by 1"},
+  {sourceId:"community-messages",metricKey:"messages.group_created",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.messages group by 1"},
+  {sourceId:"community-direct-messages",metricKey:"messages.direct_created",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.dm_messages group by 1"},
+  {sourceId:"community-announcements",metricKey:"announcements.created",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.announcements group by 1"},
+  {sourceId:"community-files",metricKey:"files.uploaded",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.files where ts is not null group by 1"},
+  {sourceId:"community-logins",metricKey:"sessions.login_successful",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(*)::numeric value,null::text currency from community.login_events where success=true group by 1"},
+  {sourceId:"community-logins",metricKey:"members.active_daily",timeColumn:"to_timestamp(ts / 1000.0)",sql:"select date_trunc('day',to_timestamp(ts / 1000.0)) observed_at,count(distinct user_id)::numeric value,null::text currency from community.login_events where success=true and user_id is not null group by 1"}
+ ],
  "cinema-studio":[
   {sourceId:"cinema-jobs",metricKey:"generation.jobs",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from public.cinema_generation_jobs group by 1"}
  ]
