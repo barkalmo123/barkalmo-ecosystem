@@ -18,7 +18,7 @@ create table if not exists billing_private.connect_creator_payment_requests (
  subscription_token_iv text,
  subscription_token_auth_tag text,
  checkout_url text,
- status text not null check(status in ('initialized','paid','failed','review','approved','processing','settled','rejected')),
+ status text not null check(status in ('initialized','paid','failed','review','approved','processing','settled','rejected','cancelled')),
  metadata jsonb not null default '{}'::jsonb,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
