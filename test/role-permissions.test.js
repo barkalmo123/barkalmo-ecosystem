@@ -7,7 +7,7 @@ function fixture({caps=rootCaps,scope={allDepartments:true,departmentIds:[]},mod
  const calls=[];const role={id:roleId,key:"department-reader",name:"Department Reader",description:"",scope:"department",departmentId:"dept-1",systemManaged:false,version:1,capabilities:["hr:employees:read"]};
  const repository={listRoles:async()=>[role],listAssignments:async()=>[],getCapabilities:async keys=>keys.map(capability_key=>({capability_key,assignable:true})),getAnalyticsModules:async ids=>ids.filter(module_id=>["business-commerce","academy"].includes(module_id)).map(module_id=>({module_id})),transaction:async fn=>fn({
   createRole:async({role:r})=>(calls.push(["createRole",r]),{...r,id:roleId,version:1,systemManaged:false}),
-  updateRole:async()=>role,getRole:async()=>role,
+  updateRole:async({role:updated})=>({...role,capabilities:updated.capabilities,moduleIds:updated.moduleIds,version:2}),getRole:async()=>role,
   appendAudit:async e=>calls.push(["audit",e]),
   assignRole:async e=>(calls.push(["assign",e]),{id:assignmentId,...e}),
   getAssignment:async()=>assignment,
@@ -33,3 +33,5 @@ test("analytics roles without module scopes are rejected",async()=>{const {servi
 test("analytics roles cannot reference inactive or unknown modules",async()=>{const {service}=fixture();await assert.rejects(service.createRole({actor:{accountId:actorId},role:{key:"analytics-reader",name:"Analytics Reader",scope:"department",departmentId:"dept-1",capabilities:["analytics:ecosystem:read"],moduleIds:["unknown-module"]},reason:why}),{code:"INVALID_MODULE_SCOPE"});});
 
 test("delegated analytics role cannot expand beyond the grantor's assigned modules",async()=>{const {service}=fixture({caps:["admin:permissions:manage","analytics:ecosystem:read"],scope:{allDepartments:false,departmentIds:["dept-1"]},moduleScope:{moduleIds:["business-commerce"]}});await assert.rejects(service.createRole({actor:{accountId:actorId},role:{key:"analytics-reviewer",name:"Analytics Reviewer",scope:"department",departmentId:"dept-1",capabilities:["analytics:ecosystem:read"],moduleIds:["academy"]},reason:why}),{code:"FORBIDDEN"});});
+
+test("analytics module scope changes are captured in the role update audit",async()=>{const {service,calls}=fixture();const updated=await service.updateRole({actor:{accountId:actorId},roleId,version:1,role:{name:"Department Reader",description:"",capabilities:["analytics:ecosystem:read"],moduleIds:["academy"]},reason:why});assert.deepEqual(updated.moduleIds,["academy"]);const audit=calls.find(x=>x[0]==="audit");assert.deepEqual(audit[1].metadata.moduleIds,{before:[],after:["academy"]});});
