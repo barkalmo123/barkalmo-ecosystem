@@ -144,3 +144,22 @@ test("customer order history displays readable payment, fulfilment and event lab
  assert.match(page,/\/v1\/customer\/notifications/);assert.match(page,/\/v1\/customer\/notifications\/read-all/);assert.match(page,/\/v1\/customer\/orders/);assert.match(page,/\/events/);
  assert.match(page,/Mark read/);assert.match(page,/View order/);assert.match(page,/unreadCount/);
 });
+
+
+test("merchant order history presents readable payment and transition labels while preserving transactional customer notifications",async()=>{
+ const [merchant,api]=await Promise.all([
+  readFile(new URL("../src/commerce/merchant-workspace-live.js",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/merchant-commerce-http.js",import.meta.url),"utf8")
+ ]);
+ assert.match(merchant,/function paymentLabel\(/);
+ assert.match(merchant,/function merchantEventLabel\(/);
+ assert.match(merchant,/paymentLabel\(order\.paymentStatus\)/);
+ assert.match(merchant,/merchantEventLabel\(event\)/);
+ assert.match(api,/begin/);
+ assert.match(api,/commerce:fulfilment:/);
+ assert.match(api,/commerce\.notification_outbox/);
+ assert.match(api,/commerce\.customer_notifications/);
+ assert.match(api,/on conflict\(event_key\) do nothing/);
+ assert.match(api,/order-fulfilment-updated/);
+ assert.match(api,/merchant_memberships/);
+});
