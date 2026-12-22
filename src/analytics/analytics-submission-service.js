@@ -101,7 +101,7 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
    const canReview=actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:review");
    const sql="select * from analytics_private.analysis_submissions where ($1::boolean or module_id=any($2::text[])) and ($3::text is null or module_id=$3) and ($4::text is null or status=$4) and ($5::boolean or uploader_account_id=$6) and ($7::boolean or department_id=any($8::text[])) order by created_at desc limit 200";
    const q=await pool.query(sql,[actor.isSuperAdmin,modules||[],moduleId,status,canReview,accountId,actor.isSuperAdmin,actor.scope.departmentIds||[]]);
-   return {submissions:(q.rows||[]).map(rowShape),canReview,canUpload:actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:upload"),moduleIds:modules,departmentIds:actor.isSuperAdmin?null:actor.scope.departmentIds};
+   return {submissions:(q.rows||[]).map(rowShape),canReview,canUpload:(actor.isSuperAdmin||actor.capabilities.includes("analytics:analysis:upload"))&&Boolean(storage&&scanner),moduleIds:modules,departmentIds:actor.isSuperAdmin?null:actor.scope.departmentIds};
   },
   async downloadSubmission({accountId,submissionId}={}){
    const row=await getRow(submissionId);
