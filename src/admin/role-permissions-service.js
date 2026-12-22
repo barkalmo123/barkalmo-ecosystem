@@ -33,8 +33,8 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
   if(!actor||!UUID.test(actor.accountId||""))fail("AUTH_REQUIRED","A verified account identity is required.");
   const [access,scope,moduleScope]=await Promise.all([resolveAccess({accountId:actor.accountId}),resolveDepartmentScope({accountId:actor.accountId}),resolveModuleScope({accountId:actor.accountId})]);
   if(!access||!Array.isArray(access.capabilities)||!access.capabilities.includes("admin:permissions:manage"))fail("FORBIDDEN","Role-management permission is required.");
-  if(!scope||typeof scope.allDepartments!=="boolean"||!Array.isArray(scope.departmentIds))fail("SCOPE_UNAVAILABLE","Trusted department scope is unavailable.");
-  return {actorId:actor.accountId,capabilities:access.capabilities,scope};
+  if(!scope||typeof scope.allDepartments!=="boolean"||!Array.isArray(scope.departmentIds)||!moduleScope||!Array.isArray(moduleScope.moduleIds))fail("SCOPE_UNAVAILABLE","Trusted department or analytics module scope is unavailable.");
+  return {actorId:actor.accountId,capabilities:access.capabilities,scope,moduleScope};
  }
  async function validateCatalog(caps,moduleIds=[]){
   const rows=await repository.getCapabilities(caps),byKey=new Map(rows.map(x=>[x.capability_key,x]));
