@@ -80,7 +80,7 @@ test("Business Commerce is the single catalogue and directory entry for shops an
  const commerce=config.modules.filter(item=>["business-eshops","merchant-portal","business-commerce"].includes(item.id));
  assert.deepEqual(commerce.map(item=>item.id),["business-commerce"]);
  assert.equal(commerce[0].path,"/digital/business-commerce/");
- assert.equal(resolveStaticModulePath("/digital/business-commerce/")?.targetPath,"/business-commerce.html");
+ assert.equal(resolveStaticModulePath("/digital/business-commerce/")?.targetPath,"/digital/business-commerce/index.html");
  assert.equal(resolveStaticModulePath("/digital/business-eshops/")?.targetPath,"/business-eshops.html");
  assert.equal(resolveStaticModulePath("/digital/merchant-portal/")?.targetPath,"/merchant-workspace.html");
  const directory=await read("../public/digital/index.html");
