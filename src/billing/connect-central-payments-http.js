@@ -1,4 +1,4 @@
-import {createHmac,createHash,timingSafeEqual} from "node:crypto";
+import {createHmac,createHash,timingSafeEqual,createCipheriv,createDecipheriv,randomBytes} from "node:crypto";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
 const text=v=>typeof v==="string"&&v.trim().length>0;
@@ -6,6 +6,9 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 function bearer(req,secret){const got=req.headers.get("x-barkalmo-service-authorization")||"";if(!text(secret)||!got.startsWith("Bearer "))return false;const a=Buffer.from(got.slice(7)),b=Buffer.from(secret);return a.length===b.length&&timingSafeEqual(a,b);}
 function parse(req){try{const b=JSON.parse(new TextDecoder().decode(req.body));return b&&typeof b==="object"&&!Array.isArray(b)?b:null;}catch{return null;}}
 function fail(status,code,message){return reply(status,{error:{code,message}});}
+function encryptionKey(env){const value=env.BARKALMO_PAYMENT_CREDENTIALS_ENCRYPTION_KEY;if(typeof value!=="string"||!/^[a-f0-9]{64}$/i.test(value))throw new Error("Central payment encryption key is not configured.");return Buffer.from(value,"hex");}
+function sealToken(value,env){const iv=randomBytes(12),cipher=createCipheriv("aes-256-gcm",encryptionKey(env),iv),data=Buffer.concat([cipher.update(value,"utf8"),cipher.final()]);return {ciphertext:data.toString("base64"),iv:iv.toString("base64"),tag:cipher.getAuthTag().toString("base64")};}
+function openToken(row,env){const decipher=createDecipheriv("aes-256-gcm",encryptionKey(env),Buffer.from(row.subscription_token_iv,"base64"));decipher.setAuthTag(Buffer.from(row.subscription_token_auth_tag,"base64"));return Buffer.concat([decipher.update(Buffer.from(row.subscription_token_ciphertext,"base64")),decipher.final()]).toString("utf8");}
 export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetchImpl=fetch,resolveCentralPaystackAccount}={}){
  if(!pool?.query||typeof fetchImpl!=="function"||typeof resolveCentralPaystackAccount!=="function")throw new TypeError("Connect payments require the central database, Paystack resolver and fetch.");
  return async function dispatch(route,req){
