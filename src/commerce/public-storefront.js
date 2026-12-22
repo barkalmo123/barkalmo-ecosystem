@@ -14,6 +14,13 @@ const available=p=>p.trackInventory?Math.max(0,Number(p.availableQuantity??p.sto
 let store=null,products=[],cart=new Map(),wishlist=new Set(),activeCategory="all",activeProduct=null;
 
 function notice(message){const node=$("detailReviews");if(node)node.textContent=message;}
+function renderStoreBranding(){
+ const content=store?.content||{},logoUrl=safeImage(content.storeLogoUrl),heroUrl=safeImage(content.heroImageUrl);
+ const brand=document.querySelector(".nav .logo");if(brand){brand.replaceChildren();if(logoUrl){const img=el("img","");img.src=logoUrl;img.alt=(store?.name||"Shop")+" logo";img.style.cssText="width:34px;height:34px;object-fit:contain;vertical-align:middle;margin-right:8px";brand.append(img);}brand.append(document.createTextNode(store?.name||"barkalmo"));const dot=el("span","");dot.textContent=".";brand.append(dot);}
+ const hero=document.querySelector(".hero-art");if(hero&&heroUrl){hero.style.backgroundImage=`linear-gradient(#17132622,#17132622),url("${heroUrl}")`;hero.style.backgroundSize="cover";hero.style.backgroundPosition="center";hero.replaceChildren();}
+ let banner=$("storeAnnouncement");if(!banner){banner=el("div","notice");banner.id="storeAnnouncement";const main=document.querySelector("main.shell");const heroSection=main?.querySelector(".hero");if(main&&heroSection)main.insertBefore(banner,heroSection);}
+ banner.textContent=content.announcement||"";banner.hidden=!content.announcement;
+}
 function setTheme(){document.body.classList.remove("theme-orange","theme-lilac","theme-dark","theme-warm");const value=["orange","lilac","dark","warm"].includes(store?.themeId)?store.themeId:"orange";document.body.classList.add("theme-"+value);}
 function imageNode(url,alt,container){const src=safeImage(url);if(!src){container.textContent="📦";return;}const img=el("img","");img.src=src;img.alt=alt||"Product image";img.loading="lazy";img.decoding="async";img.referrerPolicy="no-referrer";img.addEventListener("error",()=>{container.replaceChildren(el("span","","📦"));},{once:true});container.append(img);}
 function renderBusinessProfile(){
@@ -132,7 +139,7 @@ async function load(){
   $("shopCurrency")&&($("shopCurrency").textContent=store.currency||"KES");$("shopCountry")&&($("shopCountry").textContent=store.countryCode||"");
   $("shopCta").textContent=content.cta||"Shop now";$("shopCta").href="#productSection";$("shopStats").replaceChildren(el("span","",store.currency||"KES"),el("span","",store.countryCode||""),el("span","",products.length+" published products"));
   document.title=(seo.title||store.name)+" | Barkalmo Shop";const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=seo.description||content.intro||"Shop products from "+store.name;
-  $("year").textContent=String(new Date().getFullYear());setTheme();renderBusinessProfile();renderCategories();renderProducts();renderCart();
+  $("year").textContent=String(new Date().getFullYear());setTheme();renderStoreBranding();renderBusinessProfile();renderCategories();renderProducts();renderCart();
  }catch(error){$("shopName").textContent="Shop unavailable";$("shopDescription").textContent=error.message||"The shop is temporarily unavailable.";$("products").replaceChildren(el("div","empty","This merchant shop is not available yet."));}
 }
 $("productSearch").addEventListener("input",()=>{ $("search").value=$("productSearch").value;renderProducts();});
