@@ -27,11 +27,11 @@ function roleInput(value,actorCaps,scope){
  if(!actorCaps.includes("admin:permissions:supermanage")&&caps.some(x=>!actorCaps.includes(x)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
  return {key,name:name.trim(),description:description.trim(),scope:roleScope,departmentId:roleScope==="department"?departmentId:null,capabilities:caps,moduleIds};
 }
-export function createRolePermissionsService({repository,resolveAccess,resolveDepartmentScope,verifyTargetAccount}={}){
- if(!repository||typeof repository.transaction!=="function"||typeof repository.listRoles!=="function"||typeof repository.listAssignments!=="function"||typeof repository.getCapabilities!=="function"||typeof resolveAccess!=="function"||typeof resolveDepartmentScope!=="function"||typeof verifyTargetAccount!=="function")throw new TypeError("Role repository and trusted access/account resolvers are required.");
+export function createRolePermissionsService({repository,resolveAccess,resolveDepartmentScope,resolveModuleScope,verifyTargetAccount}={}){
+ if(!repository||typeof repository.transaction!=="function"||typeof repository.listRoles!=="function"||typeof repository.listAssignments!=="function"||typeof repository.getCapabilities!=="function"||typeof resolveAccess!=="function"||typeof resolveDepartmentScope!=="function"||typeof resolveModuleScope!=="function"||typeof verifyTargetAccount!=="function")throw new TypeError("Role repository and trusted access/account resolvers are required.");
  async function context(actor){
   if(!actor||!UUID.test(actor.accountId||""))fail("AUTH_REQUIRED","A verified account identity is required.");
-  const [access,scope]=await Promise.all([resolveAccess({accountId:actor.accountId}),resolveDepartmentScope({accountId:actor.accountId})]);
+  const [access,scope,moduleScope]=await Promise.all([resolveAccess({accountId:actor.accountId}),resolveDepartmentScope({accountId:actor.accountId}),resolveModuleScope({accountId:actor.accountId})]);
   if(!access||!Array.isArray(access.capabilities)||!access.capabilities.includes("admin:permissions:manage"))fail("FORBIDDEN","Role-management permission is required.");
   if(!scope||typeof scope.allDepartments!=="boolean"||!Array.isArray(scope.departmentIds))fail("SCOPE_UNAVAILABLE","Trusted department scope is unavailable.");
   return {actorId:actor.accountId,capabilities:access.capabilities,scope};
