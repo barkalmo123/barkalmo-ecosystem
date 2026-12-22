@@ -28,6 +28,7 @@ insert into access_private.analytics_module_catalog(module_id,label) values
  ('business-commerce','Business eShop & Merchant Portal'),
  ('academy','Barkalmo Academy'),
  ('barkalmo-ai','Barkalmo AI'),
+ ('code-studio','Code Studio'),
  ('cinema-studio','Cinema Studio'),
  ('community','Community Hub'),
  ('barkalmo-connect','Barkalmo Connect'),
