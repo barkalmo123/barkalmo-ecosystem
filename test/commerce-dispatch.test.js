@@ -79,3 +79,18 @@ test("customer return request is restricted to owned completed paid orders and p
  assert.deepEqual(calls[2].values,["item-1","order-1","tenant-1"]);
  assert.match(calls[3].sql,/status not in \('rejected','closed'\)/);
 });
+
+
+test("customer refund history is restricted to the signed-in order owner",async()=>{
+ let sql,values;
+ const pool={query:async(q,v)=>{sql=q;values=v;return {rows:[{refundId:"refund-1",refundAmountMinor:2500,currency:"KES",reason:"Item returned",refundedAt:"2026-12-20T10:00:00Z",recordedAt:"2026-12-20T10:05:00Z"}]};},connect:()=>({})};
+ const dispatch=createCommerceDispatcher({pool});
+ const response=await dispatch({id:"customer-commerce-api",productId:"business-eshops"},{method:"GET",pathname:"/v1/customer/orders/order-1/refunds",search:"",identity:{subject:"customer-42"},requestId:"request-123456"});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.data.items[0].refundId,"refund-1");
+ assert.deepEqual(values,["order-1","customer-42"]);
+ assert.match(sql,/where r\.order_id=\$1/);
+ assert.match(sql,/o\.customer_account_id=\$2/);
+ assert.match(sql,/o\.tenant_id=r\.tenant_id/);
+});
