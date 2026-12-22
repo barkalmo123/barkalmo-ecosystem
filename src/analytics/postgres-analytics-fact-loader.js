@@ -7,45 +7,45 @@ const factRows=(rows,{moduleId,sourceId,metricKey,aggregation="sum",quality="ver
 const ALL_MODULES=Object.freeze(["business-commerce","academy","barkalmo-ai","cinema-studio","community","barkalmo-connect","careers","investor-platform","lms-school","professional-services","hybrid-cyber","ride","website-builder","finance","hr"]);
 const definitions=Object.freeze({
  "business-commerce":[
-  {sourceId:"commerce-orders",metricKey:"orders.count",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from commerce.orders group by 1"},
-  {sourceId:"commerce-orders",metricKey:"sales.total_minor",sql:"select date_trunc('day',created_at) observed_at,sum(total_minor)::numeric value,currency from commerce.orders where payment_status='paid' group by 1,currency"}
+  {sourceId:"commerce-orders",metricKey:"orders.count",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from commerce.orders group by 1"},
+  {sourceId:"commerce-orders",metricKey:"sales.total_minor",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,sum(total_minor)::numeric value,currency from commerce.orders where payment_status='paid' group by 1,currency"}
  ],
  academy:[
-  {sourceId:"academy-enrollments",metricKey:"enrollments.count",sql:"select date_trunc('day',enrolled_at) observed_at,count(*)::numeric value,null::text currency from academy_private.enrollments group by 1"},
-  {sourceId:"academy-billing",metricKey:"payments.paid_amount",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from academy_private.billing_payments where status='paid' and paid_at is not null group by 1,currency"}
+  {sourceId:"academy-enrollments",metricKey:"enrollments.count",timeColumn:"enrolled_at",sql:"select date_trunc('day',enrolled_at) observed_at,count(*)::numeric value,null::text currency from academy_private.enrollments group by 1"},
+  {sourceId:"academy-billing",metricKey:"payments.paid_amount",timeColumn:"paid_at",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from academy_private.billing_payments where status='paid' and paid_at is not null group by 1,currency"}
  ],
  "barkalmo-ai":[
-  {sourceId:"ai-usage",metricKey:"usage.units",sql:"select date_trunc('day',occurred_at) observed_at,sum(units)::numeric value,null::text currency from ai_billing_private.usage_events where product_id='barkalmo-ai' group by 1"}
+  {sourceId:"ai-usage",metricKey:"usage.units",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(units)::numeric value,null::text currency from ai_billing_private.usage_events where product_id='barkalmo-ai' group by 1"}
  ],
  careers:[
-  {sourceId:"careers-applications",metricKey:"applications.submitted",sql:"select date_trunc('day',submitted_at) observed_at,count(*)::numeric value,null::text currency from careers_private.applications where submitted_at is not null group by 1"}
+  {sourceId:"careers-applications",metricKey:"applications.submitted",timeColumn:"submitted_at",sql:"select date_trunc('day',submitted_at) observed_at,count(*)::numeric value,null::text currency from careers_private.applications where submitted_at is not null group by 1"}
  ],
  "professional-services":[
-  {sourceId:"professional-service-requests",metricKey:"requests.created",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from professional_services_private.service_requests group by 1"}
+  {sourceId:"professional-service-requests",metricKey:"requests.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from professional_services_private.service_requests group by 1"}
  ],
  "hybrid-cyber":[
   {sourceId:"cyber-requests",metricKey:"requests.created",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from cyber_private.service_requests group by 1"},
   {sourceId:"cyber-payments",metricKey:"payments.paid_amount",sql:"select date_trunc('day',paid_at) observed_at,sum(amount)::numeric value,currency from cyber_private.service_payments where status='paid' and paid_at is not null group by 1,currency"}
  ],
  ride:[
-  {sourceId:"ride-requests",metricKey:"rides.requested",sql:"select date_trunc('day',requested_at) observed_at,count(*)::numeric value,null::text currency from ride_private.ride_requests group by 1"},
-  {sourceId:"ride-completions",metricKey:"rides.completed_amount",sql:"select date_trunc('day',completed_at) observed_at,sum(fare_amount)::numeric value,currency from ride_private.ride_requests where status='completed' and completed_at is not null group by 1,currency"}
+  {sourceId:"ride-requests",metricKey:"rides.requested",timeColumn:"requested_at",sql:"select date_trunc('day',requested_at) observed_at,count(*)::numeric value,null::text currency from ride_private.ride_requests group by 1"},
+  {sourceId:"ride-completions",metricKey:"rides.completed_amount",timeColumn:"completed_at",sql:"select date_trunc('day',completed_at) observed_at,sum(fare_amount)::numeric value,currency from ride_private.ride_requests where status='completed' and completed_at is not null group by 1,currency"}
  ],
  "investor-platform":[
-  {sourceId:"investor-contributions",metricKey:"contributions.verified_minor",sql:"select date_trunc('day',verified_at) observed_at,sum(principal_minor)::numeric value,currency from investor_platform_private.investor_investments where verification_status='verified' and verified_at is not null group by 1,currency"},
-  {sourceId:"investor-loans",metricKey:"loans.originated_minor",sql:"select date_trunc('day',opened_at) observed_at,sum(original_principal_minor)::numeric value,currency from investor_platform_private.investor_loans where opened_at is not null group by 1,currency"},
-  {sourceId:"investor-earnings",metricKey:"earnings.distributable_minor",sql:"select date_trunc('day',posted_at) observed_at,sum(distributable_minor)::numeric value,currency from investor_platform_private.investor_earnings_batches where status='posted' and posted_at is not null group by 1,currency"}
+  {sourceId:"investor-contributions",metricKey:"contributions.verified_minor",timeColumn:"verified_at",sql:"select date_trunc('day',verified_at) observed_at,sum(principal_minor)::numeric value,currency from investor_platform_private.investor_investments where verification_status='verified' and verified_at is not null group by 1,currency"},
+  {sourceId:"investor-loans",metricKey:"loans.originated_minor",timeColumn:"opened_at",sql:"select date_trunc('day',opened_at) observed_at,sum(original_principal_minor)::numeric value,currency from investor_platform_private.investor_loans where opened_at is not null group by 1,currency"},
+  {sourceId:"investor-earnings",metricKey:"earnings.distributable_minor",timeColumn:"posted_at",sql:"select date_trunc('day',posted_at) observed_at,sum(distributable_minor)::numeric value,currency from investor_platform_private.investor_earnings_batches where status='posted' and posted_at is not null group by 1,currency"}
  ],
  "website-builder":[
-  {sourceId:"website-projects",metricKey:"projects.created",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from builder.website_projects group by 1"}
+  {sourceId:"website-projects",metricKey:"projects.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from builder.website_projects group by 1"}
  ],
  "cinema-studio":[
-  {sourceId:"cinema-jobs",metricKey:"generation.jobs",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from public.cinema_generation_jobs group by 1"}
+  {sourceId:"cinema-jobs",metricKey:"generation.jobs",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from public.cinema_generation_jobs group by 1"}
  ]
 });
 export function createPostgresAnalyticsFactLoader({pool}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL query pool is required.");
- return async function loadAnalyticsFacts({moduleIds=null}={}){
+ return async function loadAnalyticsFacts({moduleIds=null,from=null,to=null}={}){
   const requested=moduleIds===null?ALL_MODULES:moduleIds;
   if(!Array.isArray(requested))throw Object.assign(new Error("Module scope must be an array."),{code:"INVALID_MODULE_SCOPE"});
   const facts=[],coverage=[];
@@ -55,7 +55,12 @@ export function createPostgresAnalyticsFactLoader({pool}={}){
    let observations=0;
    try{
     for(const source of sources){
-     const result=await pool.query(source.sql);
+     const groupAt=source.sql.toLowerCase().indexOf(" group by ");if(groupAt<0)throw new Error("Analytics source query is missing a grouping clause.");
+     const separator=source.sql.toLowerCase().includes(" where ")?" and ":" where ";
+     const datePredicate=separator+source.timeColumn+" >= coalesce($1::timestamptz, '-infinity'::timestamptz) and "+source.timeColumn+" <= coalesce($2::timestamptz, 'infinity'::timestamptz)";
+     const sql=source.sql.slice(0,groupAt)+datePredicate+source.sql.slice(groupAt);
+     const upperTo=typeof to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
+     const result=await pool.query(sql,[from,upperTo]);
      const rows=factRows(result.rows||[],{moduleId,sourceId:source.sourceId,metricKey:source.metricKey});
      facts.push(...rows);observations+=rows.length;
     }
