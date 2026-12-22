@@ -14,7 +14,7 @@ This folder is an isolated, **non-production research prototype** for investigat
 
 ## Environment
 
-Python 3.11 is recommended. Create an isolated environment and install the pinned-compatible dependencies listed in `requirements.txt`. Install a PyTorch build appropriate for the existing machine; do not use a paid cloud accelerator.
+Python 3.11 is recommended. Create an isolated environment and install the compatible dependencies listed in `requirements.txt`. Install a PyTorch build appropriate for the existing machine; do not use a paid cloud accelerator.
 
 ## Dataset contract
 
@@ -26,16 +26,18 @@ The CSV manifest must be created only after privacy approval and informed consen
 - `subject_id`: random pseudonymous identifier, never a name, email, phone, account ID, or national ID.
 - `consent`: literal `true` for every row.
 - `split`: one of `train`, `validation`, or `test`.
-- `aligned_face_crop`: literal `true` only after the crop has been reviewed and aligned to the model's required 112x112 input. The loader rejects other sizes; it does not detect or align faces.
+- `aligned_face_crop`: literal `true` only after the crop has been reviewed and aligned to the model's required 112x112 input. The loader rejects other sizes.
 - Every identity must occur in exactly one split. The split is by person, not by image.
-- Images must be RGB-readable, exactly 112x112, and contain one consented participant's already aligned face crop under an approved collection protocol. The repository does not yet implement face detection or landmark-based alignment.
+- Images must be RGB-readable, exactly 112x112, and contain one consented participant's face crop under an approved collection protocol.
+
+The repository now includes `face_engine/alignment.py`, a geometric five-landmark affine alignment helper. It accepts landmark coordinates in this order: left eye, right eye, nose tip, left mouth corner, right mouth corner. It does **not** detect faces or landmarks, validate where coordinates came from, or establish liveness. A separately reviewed detector/landmark provider is still absent; do not claim a camera-to-crop pipeline exists.
 
 The loader checks manifest structure and split leakage. It cannot verify that consent is genuine; that remains a governance responsibility. Keep the manifest and dataset in restricted storage.
 
 ## Research workflow
 
 1. Obtain documented privacy/legal approval and participant consent before collection.
-2. Prepare and independently review the dataset manifest.
+2. Prepare and independently review the dataset manifest and landmark source.
 3. Run the unit tests: `pytest -q`.
 4. Train a small embedding network from random initialization:
    `python train.py --manifest /secure/dataset/manifest.csv --data-root /secure/dataset --output ./artifacts/face-engine.pt`
@@ -48,7 +50,7 @@ Training requires enough distinct consenting identities and images. The loader p
 
 ## What is deliberately missing
 
-There is no camera UI, enrollment flow, biometric template database, trained or validated liveness/PAD model, PAD dataset pipeline, threshold approval, server endpoint, OIDC issuer, Supabase configuration, production key management, or deployment. The PAD CNN is an untrained scaffold only. Those must be designed and independently validated separately. The model's embedding similarity is a research signal only, never a login decision.
+There is no camera UI, face/landmark detector, enrollment flow, biometric template database, trained or validated liveness/PAD model, PAD dataset pipeline, threshold approval, server endpoint, OIDC issuer, Supabase configuration, production key management, or deployment. The PAD CNN is an untrained scaffold only. Those must be designed and independently validated separately. The model's embedding similarity is a research signal only, never a login decision.
 
 ## Research acceptance metrics
 
