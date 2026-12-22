@@ -102,6 +102,17 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";}
  const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
+ const analyticsActorResolver=createTrustedAnalyticsActorResolver({
+  resolveAccess:access.resolveAccess,
+  resolveDepartmentScope:access.resolveDepartmentScope,
+  resolveModuleScope:access.resolveModuleScope
+ });
+ const analyticsService=createEcosystemAnalyticsService({
+  resolveActor:analyticsActorResolver,
+  loadFacts:createPostgresAnalyticsFactLoader({pool})
+ });
+ const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService});
+
  const aiBillingHealth=createAiBillingOperationalHealth({pool});
  const dashboardService=createOperationalDashboardService({
   authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),
@@ -286,5 +297,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-connect-delegated","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,adminRolePermissions,adminDashboard,connectWorkspaceAdmin,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-connect-delegated","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,adminRolePermissions,adminDashboard,connectWorkspaceAdmin,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration,ecosystemAnalytics})});
 }
