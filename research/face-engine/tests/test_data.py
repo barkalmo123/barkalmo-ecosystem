@@ -35,7 +35,7 @@ def test_manifest_rejects_missing_consent(tmp_path):
 
 def test_manifest_rejects_identity_leakage(tmp_path):
     manifest, root = _write_manifest(tmp_path, [
-        ["sample.png", "pseudonym-a", "true", "train"],
+        ["sample.png", "pseudonym-a", "true", "train", "true"],
         ["sample.png", "pseudonym-a", "true", "test", "true"],
     ])
     with pytest.raises(ValueError, match="identity leakage"):
