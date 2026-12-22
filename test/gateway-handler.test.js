@@ -105,3 +105,6 @@ test("route-specific upload body limits override the smaller gateway default", a
   assert.equal(calls.dispatch, 1);
   assert.equal(calls.context.body.byteLength, 8);
 });
+
+test("module availability denial returns maintenance details before product dispatch",async()=>{const {handler,calls}=setup({moduleAvailability:async()=>({allowed:false,moduleId:"academy",mode:"off",message:"Temporarily unavailable",returnAt:"2026-12-22T12:00:00Z",countdownMs:60000})});const response=await handler(new Request("https://api.example/v1/academy",{headers:{authorization:"Bearer valid"}}));assert.equal(response.status,503);assert.equal(response.headers.get("x-barkalmo-module-mode"),"off");assert.equal(response.headers.get("x-barkalmo-maintenance-url"),"/module-maintenance.html?module=academy&returnAt=2026-12-22T12%3A00%3A00Z");assert.equal(calls.dispatch,0);});
+test("module availability policy failure is fail-closed",async()=>{const {handler,calls}=setup({moduleAvailability:async()=>{throw new Error("database unavailable");}});const response=await handler(new Request("https://api.example/v1/careers"));assert.equal(response.status,503);assert.equal((await response.json()).error.code,"MODULE_AVAILABILITY_UNAVAILABLE");assert.equal(calls.dispatch,0);});
