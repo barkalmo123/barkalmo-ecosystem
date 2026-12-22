@@ -8,7 +8,7 @@ import torch
 from torch.utils.data import Dataset
 from torchvision.transforms import Compose, Resize, ToTensor, Normalize
 
-REQUIRED_COLUMNS = {"image_path", "subject_id", "consent", "split"}
+REQUIRED_COLUMNS = {"image_path", "subject_id", "consent", "split", "aligned_face_crop"}
 VALID_SPLITS = {"train", "validation", "test"}
 
 
@@ -23,6 +23,8 @@ def load_manifest(manifest_path: str | Path, data_root: str | Path) -> pd.DataFr
         raise ValueError("manifest contains no images")
     if (frame["consent"].str.lower() != "true").any():
         raise ValueError("every image row must have explicit consent=true")
+    if (frame["aligned_face_crop"].str.lower() != "true").any():
+        raise ValueError("every image must be an explicitly verified aligned_face_crop=true")
     if (frame["subject_id"].str.strip() == "").any():
         raise ValueError("subject_id must be a non-empty pseudonymous identifier")
     if not set(frame["split"]).issubset(VALID_SPLITS):
@@ -44,6 +46,8 @@ def load_manifest(manifest_path: str | Path, data_root: str | Path) -> pd.DataFr
             raise ValueError(f"image file does not exist: {raw}")
         try:
             with Image.open(candidate) as image:
+                if image.size != (112, 112):
+                    raise ValueError("aligned face crops must be exactly 112x112 pixels")
                 image.verify()
             with Image.open(candidate) as image:
                 image.convert("RGB").load()
