@@ -15,18 +15,18 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
  async function factsFor(ctx){
   const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds});
   if(!Array.isArray(facts))fail("SOURCE_UNAVAILABLE","Analytics source adapter returned invalid data.");
-  return facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId));
+  return {facts:facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId)),coverage:Array.isArray(facts.coverage)?facts.coverage:[]};
  }
  return Object.freeze({
   async getReport({accountId,filters={},projectionPeriods=3}={}){
-   const ctx=await context(accountId,"read",filters),facts=await factsFor(ctx);
-   const report=buildAnalyticsReport({facts,filters:scopedFilters(filters,ctx.moduleIds),projectionPeriods});
-   return Object.freeze({...report,generatedAt:clock(),accessScope:{moduleCount:ctx.moduleIds?.length??null,departmentCount:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds.length}});
+   const ctx=await context(accountId,"read",filters),loaded=await factsFor(ctx);
+   const report=buildAnalyticsReport({facts:loaded.facts,filters:scopedFilters(filters,ctx.moduleIds),projectionPeriods});
+   return Object.freeze({...report,generatedAt:clock(),coverage:loaded.coverage,accessScope:{moduleCount:ctx.moduleIds?.length??null,departmentCount:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds.length}});
   },
   async exportReport({accountId,filters={},format="csv"}={}){
-   const ctx=await context(accountId,"export",filters),facts=await factsFor(ctx);
-   const report=buildAnalyticsReport({facts,filters:scopedFilters(filters,ctx.moduleIds)});
-   return buildAnalyticsExport(report,{format});
+   const ctx=await context(accountId,"export",filters),loaded=await factsFor(ctx);
+   const report=buildAnalyticsReport({facts:loaded.facts,filters:scopedFilters(filters,ctx.moduleIds)});
+   return buildAnalyticsExport({...report,coverage:loaded.coverage},{format});
   }
  });
 }
