@@ -37,6 +37,16 @@ const definitions=Object.freeze({
   {sourceId:"investor-loans",metricKey:"loans.originated_minor",timeColumn:"opened_at",sql:"select date_trunc('day',opened_at) observed_at,sum(original_principal_minor)::numeric value,currency from investor_platform_private.investor_loans where opened_at is not null group by 1,currency"},
   {sourceId:"investor-earnings",metricKey:"earnings.distributable_minor",timeColumn:"posted_at",sql:"select date_trunc('day',posted_at) observed_at,sum(distributable_minor)::numeric value,currency from investor_platform_private.investor_earnings_batches where status='posted' and posted_at is not null group by 1,currency"}
  ],
+ "finance":[
+  {sourceId:"company-ledger",metricKey:"finance.cashflow_minor",timeColumn:"occurred_at",sql:"select date_trunc('day',occurred_at) observed_at,sum(amount_minor)::numeric value,currency,department_id as dimension_value,'department_id'::text dimension_key,case when entry_type='income' then 'finance.income_minor' else 'finance.outflow_minor' end as metric_key from finance.company_entries where status='paid' and entry_type in ('income','expense','supplier_invoice','expense_claim') group by 1,currency,department_id,entry_type"}
+ ],
+ hr:[
+  {sourceId:"hr-employees",metricKey:"employees.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency,department_id::text dimension_value,'department_id'::text dimension_key from hr_private.employees group by 1,department_id"}
+ ],
+ "lms-school":[
+  {sourceId:"lms-schools",metricKey:"schools.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from lms_school_private.schools group by 1"},
+  {sourceId:"lms-schools",metricKey:"schools.activated",timeColumn:"activated_at",sql:"select date_trunc('day',activated_at) observed_at,count(*)::numeric value,null::text currency from lms_school_private.schools where status='active' and activated_at is not null group by 1"}
+ ],
  "website-builder":[
   {sourceId:"website-projects",metricKey:"projects.created",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from builder.website_projects group by 1"}
  ],
@@ -62,7 +72,7 @@ export function createPostgresAnalyticsFactLoader({pool}={}){
      const sql=source.sql.slice(0,groupAt)+datePredicate+source.sql.slice(groupAt);
      const upperTo=typeof to==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(to)?new Date(to+"T23:59:59.999Z").toISOString():to;
      const result=await pool.query(sql,[from,upperTo]);
-     const rows=factRows(result.rows||[],{moduleId,sourceId:source.sourceId,metricKey:source.metricKey});
+     const rows=factRows(result.rows||[],{moduleId,sourceId:source.sourceId,metricKey:source.metricKey,aggregation:source.aggregation??"sum"});
      facts.push(...rows);observations+=rows.length;
     }
     coverage.push({moduleId,status:observations?"available":"available_no_observations",sourceCount:sources.length,observationCount:observations});
