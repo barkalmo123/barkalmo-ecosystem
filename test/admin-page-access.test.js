@@ -12,6 +12,8 @@ test("central Control Centre document is restricted to super-admin with dashboar
 
 test("delegated admin documents require their own registered capability",()=>{
  assert.deepEqual(adminPageCapabilities("/admin-employees.html"),["hr:employees:read"]);
+ assert.deepEqual(adminPageCapabilities("/admin-module-availability.html"),["admin:module-availability:manage"]);
+ assert.deepEqual(adminPageCapabilities("/digital/admin-module-availability.html"),["admin:module-availability:manage"]);
  assert.equal(canAccessAdminPage("/admin-employees.html",{roles:[{key:"hr-manager"}],capabilities:["hr:employees:read"]}),true);
  assert.equal(canAccessAdminPage("/admin-employees.html",{roles:[{key:"customer"}],capabilities:["commerce:customer:workspace"]}),false);
 });
