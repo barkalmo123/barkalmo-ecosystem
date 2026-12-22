@@ -3,6 +3,7 @@ const METRIC_KEY=/^[a-z][a-z0-9_.-]{1,99}$/;
 const CURRENCY=/^[A-Z]{3}$/;
 const MODES=new Set(["public","preview","admin_only","off"]);
 const QUALITY=new Set(["verified","estimated","incomplete","unavailable"]);
+const AGGREGATIONS=new Set(["sum","last","average","min","max"]);
 const PERIODS=new Set(["day","month","year"]);
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
 const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value);
@@ -23,13 +24,15 @@ export function normalizeAnalyticsFact(input){
  const currency=input.currency??null;
  if(currency!==null&&(typeof currency!=="string"||!CURRENCY.test(currency)))fail("INVALID_CURRENCY","Currency must be an ISO 4217 code.");
  const quality=QUALITY.has(input.quality)?input.quality:"incomplete";
+ const aggregation=input.aggregation;
+ if(!AGGREGATIONS.has(aggregation))fail("INVALID_AGGREGATION","Each metric must declare sum, last, average, min or max aggregation.");
  const dimensions={};
  if(record(input.dimensions))for(const [key,value] of Object.entries(input.dimensions)){
   if(!/^[a-z][a-z0-9_]{0,39}$/.test(key)||!(typeof value==="string"||typeof value==="number"||typeof value==="boolean"))continue;
   if(typeof value==="string"&&value.length>100)continue;
   dimensions[key]=value;
  }
- return Object.freeze({moduleId:input.moduleId,sourceId:input.sourceId,metricKey:input.metricKey,value:input.value,currency,observedAt:observedAt.toISOString(),quality,dimensions:Object.freeze(dimensions),recordCount:integer(input.recordCount)?input.recordCount:null});
+ return Object.freeze({moduleId:input.moduleId,sourceId:input.sourceId,metricKey:input.metricKey,value:input.value,currency,observedAt:observedAt.toISOString(),quality,aggregation,dimensions:Object.freeze(dimensions),recordCount:integer(input.recordCount)?input.recordCount:null});
 }
 export function normalizeAnalyticsFilters(input={}){
  if(!record(input))fail("INVALID_FILTERS","Filters must be an object.");
@@ -64,14 +67,20 @@ export function buildAnalyticsReport({facts=[],filters={},projectionPeriods=3}={
  const selected=facts.map(normalizeAnalyticsFact).filter(x=>matches(x,normalizeAnalyticsFilters(filters)));
  const f=normalizeAnalyticsFilters(filters),buckets=new Map(),modules=new Map(),quality={verified:0,estimated:0,incomplete:0,unavailable:0};
  for(const fact of selected){
-  const key=fact.moduleId+"|"+fact.metricKey+"|"+(fact.currency??"")+"|"+bucketKey(fact.observedAt,f.period);
-  const current=buckets.get(key)??{moduleId:fact.moduleId,metricKey:fact.metricKey,currency:fact.currency,period:bucketKey(fact.observedAt,f.period),value:0,observations:0,quality:new Set()};
-  current.value+=fact.value;current.observations++;current.quality.add(fact.quality);buckets.set(key,current);
+  const key=fact.moduleId+"|"+fact.metricKey+"|"+(fact.currency??"")+"|"+fact.aggregation+"|"+bucketKey(fact.observedAt,f.period);
+  const current=buckets.get(key)??{moduleId:fact.moduleId,metricKey:fact.metricKey,currency:fact.currency,aggregation:fact.aggregation,period:bucketKey(fact.observedAt,f.period),value:fact.value,observations:0,quality:new Set(),latestAt:null,sum:0};
+  current.sum+=fact.value;current.observations++;
+  if(fact.aggregation==="last"&&(!current.latestAt||fact.observedAt>current.latestAt)){current.value=fact.value;current.latestAt=fact.observedAt;}
+  else if(fact.aggregation==="sum")current.value=current.sum;
+  else if(fact.aggregation==="average")current.value=current.sum/current.observations;
+  else if(fact.aggregation==="min")current.value=Math.min(current.value,fact.value);
+  else if(fact.aggregation==="max")current.value=Math.max(current.value,fact.value);
+  current.quality.add(fact.quality);buckets.set(key,current);
   const mod=modules.get(fact.moduleId)??{moduleId:fact.moduleId,observations:0,metrics:new Set(),latestAt:null};
   mod.observations++;mod.metrics.add(fact.metricKey);if(!mod.latestAt||fact.observedAt>mod.latestAt)mod.latestAt=fact.observedAt;modules.set(fact.moduleId,mod);quality[fact.quality]++;
  }
  const series=[...buckets.values()].map(x=>({...x,quality:[...x.quality].sort()})).sort((a,b)=>a.period.localeCompare(b.period)||a.moduleId.localeCompare(b.moduleId)||a.metricKey.localeCompare(b.metricKey));
- const grouped=new Map();for(const point of series){const key=point.moduleId+"|"+point.metricKey+"|"+(point.currency??"");const list=grouped.get(key)??[];list.push(point);grouped.set(key,list);}
+ const grouped=new Map();for(const point of series){const key=point.moduleId+"|"+point.metricKey+"|"+(point.currency??"")+"|"+point.aggregation;const list=grouped.get(key)??[];list.push(point);grouped.set(key,list);}
  const projections=[...grouped.entries()].map(([key,points])=>({key,...project(points.map(p=>({value:p.value})),projectionPeriods)}));
  const moduleSummaries=[...modules.values()].map(x=>({...x,metrics:[...x.metrics].sort()})).sort((a,b)=>a.moduleId.localeCompare(b.moduleId));
  return Object.freeze({generatedAt:new Date().toISOString(),filters:f,summary:{factCount:selected.length,moduleCount:moduleSummaries.length,seriesCount:series.length,quality},modules:moduleSummaries,series,projections,integrity:{allFactsNormalized:true,personalDataIncluded:false,sourceAttributionRequired:true}});
@@ -91,4 +100,5 @@ export function evaluateModuleAvailability({mode="public",actor={authenticated:f
  return Object.freeze({allowed,experience,reason,maintenancePage:!allowed,returnAt:reopen?.toISOString()??null,countdownMs:countdown,authenticated:isAuthenticated,superAdmin:isAdmin});
 }
 export const ANALYTICS_PERIODS=Object.freeze([...PERIODS]);
+export const ANALYTICS_AGGREGATIONS=Object.freeze([...AGGREGATIONS]);
 export const MODULE_AVAILABILITY_MODES=Object.freeze([...MODES]);
