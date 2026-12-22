@@ -3,7 +3,8 @@ import {createApiClient} from "../api/client.js";
 import {mountBarkalmoSignOut} from "../auth/signout.js";
 mountBarkalmoSignOut();
 const $=id=>document.getElementById(id);
-const defaultApiBase=window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin;
+const previewHosts=new Set(["barkalmo-ecosystem-preview.onrender.com","barkalmo-business-commerce-preview.onrender.com"]);
+const defaultApiBase=previewHosts.has(window.location.hostname.toLowerCase())?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin;
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||defaultApiBase,getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 function node(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=String(value);return n;}
 function card(item,type){
