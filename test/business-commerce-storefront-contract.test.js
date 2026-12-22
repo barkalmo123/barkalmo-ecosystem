@@ -108,3 +108,15 @@ test("customer marketplace and merchant workspace share server-verified Business
  assert.match(nav,/merchant\.hidden=true/);
  assert.match(nav,/data-merchant-link/);
 });
+
+
+test("customer checkout basket respects available stock, including active reservations",async()=>{
+ const checkout=await readFile(new URL("../customer-checkout.html",import.meta.url),"utf8");
+ assert.match(checkout,/function availableStock\(p\)/);
+ assert.match(checkout,/p\.availableQuantity\?\?p\.stockQuantity\?\?p\.stockOnHand/);
+ assert.match(checkout,/function canAdd\(p\)/);
+ assert.match(checkout,/plus\.disabled=!canAdd\(p\)/);
+ assert.match(checkout,/Math\.min\(item\.quantity,stock===null\?99:stock\)/);
+ assert.match(checkout,/Only .*unit\(s\) are currently available/);
+ assert.match(checkout,/\/v1\/checkout\/orders/);
+});
