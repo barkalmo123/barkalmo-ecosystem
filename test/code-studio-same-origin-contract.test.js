@@ -9,7 +9,8 @@ test("Code Studio is served from the first-party Ecosystem directory", () => {
     kind: "entry",
     targetPath: "/digital/code-studio/index.html",
     entryPath: "/digital/code-studio/index.html",
-    suffix: "/"
+    suffix: "/",
+    moduleId: "code-studio"
   });
   const assets = resolveStaticModulePath("/digital/code-studio/assets/index.js");
   assert.equal(assets.kind, "file");
