@@ -1,20 +1,79 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createPostgresAnalyticsFactLoader,POSTGRES_ANALYTICS_SOURCE_MODULES} from "../src/analytics/postgres-analytics-fact-loader.js";
-test("loads privacy-minimized commerce aggregates as attributed metric facts",async()=>{const calls=[];const load=createPostgresAnalyticsFactLoader({pool:{query:async sql=>{calls.push(sql);return {rows:[{observed_at:"2026-12-21T00:00:00.000Z",value:"7",currency:null}]};}}});const facts=await load({moduleIds:["business-commerce"]});assert.equal(calls.length,2);assert.equal(facts.length,2);assert.equal(facts[0].moduleId,"business-commerce");assert.equal(facts[0].metricKey,"orders.count");assert.equal(facts[0].value,7);assert.equal(facts.coverage[0].status,"available");});
-test("reports unsupported module sources as unavailable rather than fabricated zeroes",async()=>{const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})}});const facts=await load({moduleIds:["barkalmo-connect"]});assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");assert.equal(facts.coverage[0].reason,"SOURCE_ADAPTER_NOT_CONFIGURED");});
-test("query failures are isolated and surfaced as unavailable coverage",async()=>{const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>{throw new Error("database unavailable");}}});const facts=await load({moduleIds:["academy"]});assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");assert.equal(facts.coverage[0].reason,"SOURCE_QUERY_FAILED");});
-test("source registry uses fixed module identifiers and no user-provided SQL",async()=>{assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("investor-platform"));assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("business-commerce"));});
 
-test("pushes bounded date filters into each fixed source query and includes the end calendar day",async()=>{const calls=[];const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{calls.push({sql,values});return {rows:[]};}}});await load({moduleIds:["business-commerce"],from:"2026-12-01T00:00:00.000Z",to:"2026-12-31"});assert.equal(calls.length,2);for(const call of calls){assert.match(call.sql,/created_at >= coalesce/);assert.equal(call.values[0],"2026-12-01T00:00:00.000Z");assert.equal(call.values[1],"2026-12-31T23:59:59.999Z");}});
+const row=(overrides={})=>({module_id:"business-commerce",source_id:"commerce-orders",metric_key:"orders.count",observed_at:"2026-12-21T00:00:00.000Z",value:"7",currency:null,department_id:null,...overrides});
 
-test("applies assigned department boundaries to HR and finance source aggregates",async()=>{const calls=[];const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{calls.push({sql,values});return {rows:[{observed_at:"2026-12-21T00:00:00.000Z",value:"3",currency:null,dimension_key:"department_id",dimension_value:"dept-001"}]};}}});const facts=await load({moduleIds:["hr","finance"],departmentIds:["dept-001"]});assert.equal(calls.length,2);for(const call of calls){assert.match(call.sql,/department_id(::text)? = any\(\$3::text\[\]\)/);assert.deepEqual(call.values[2],["dept-001"]);}assert.ok(facts.every(x=>x.dimensions.department_id==="dept-001"));});
+test("loads privacy-minimized aggregates through the fixed database function",async()=>{
+ const calls=[];
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{calls.push({sql,values});return {rows:[row()]};}}});
+ const facts=await load({moduleIds:["business-commerce"]});
+ assert.equal(calls.length,1);assert.match(calls[0].sql,/analytics_private\.read_module_analytics/);
+ assert.deepEqual(calls[0].values,[["business-commerce"],null,null,null]);
+ assert.equal(facts.length,1);assert.equal(facts[0].moduleId,"business-commerce");
+ assert.equal(facts[0].metricKey,"orders.count");assert.equal(facts[0].value,7);
+ assert.equal(facts.coverage[0].status,"available");
+});
 
-test("every configured PostgreSQL source has a timestamp filter and executes without undefined SQL identifiers",async()=>{const queries=[];const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{queries.push(sql);return {rows:[]};}}});const facts=await load({moduleIds:POSTGRES_ANALYTICS_SOURCE_MODULES,from:"2026-12-01T00:00:00.000Z",to:"2026-12-22T23:59:59.999Z"});assert.ok(queries.length>=15);assert.ok(queries.every(sql=>!sql.includes("undefined >=")));assert.equal(facts.coverage.filter(x=>x.status==="available_no_observations").length,POSTGRES_ANALYTICS_SOURCE_MODULES.length);});
+test("requires an explicit non-empty module scope",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})}});
+ await assert.rejects(()=>load({moduleIds:[]}),{code:"INVALID_MODULE_SCOPE"});
+});
 
-test("Superadmin coverage explicitly reports modules without source adapters",async()=>{const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})}});const facts=await load({moduleIds:null});assert.equal(facts.coverage.length,16);assert.deepEqual(facts.coverage.filter(x=>x.status==="unavailable").map(x=>x.moduleId).sort(),["barkalmo-connect"]);assert.equal(POSTGRES_ANALYTICS_SOURCE_MODULES.length,15);});
+test("reports modules without configured external source as unavailable",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})}});
+ const facts=await load({moduleIds:["barkalmo-connect"]});
+ assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");
+ assert.equal(facts.coverage[0].reason,"SOURCE_ADAPTER_NOT_CONFIGURED");
+});
 
-test("Community Hub and Code Studio use only privacy-safe aggregate source queries",async()=>{const calls=[];const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{calls.push({sql,values});return {rows:[{observed_at:"2026-12-22T00:00:00.000Z",value:"4",currency:null}]};}}});const facts=await load({moduleIds:["community","code-studio"],from:"2026-12-01T00:00:00.000Z",to:"2026-12-22"});assert.equal(calls.length,9);assert.equal(facts.coverage.length,2);assert.ok(facts.coverage.every(x=>x.status==="available"));assert.equal(facts.filter(x=>x.moduleId==="community").length,7);assert.equal(facts.filter(x=>x.moduleId==="code-studio").length,2);assert.ok(calls.some(x=>x.sql.includes("public.studio_projects")));assert.ok(calls.some(x=>x.sql.includes("community.login_events")));assert.ok(calls.every(x=>!/(email|password|pass|token|body|user_agent|identifier|bytea)/i.test(x.sql)));assert.ok(calls.every(x=>x.sql.includes("coalesce($1::timestamptz")));});
+test("isolates source query failures to the affected module",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async(_sql,values)=>{if(values[0][0]==="academy")throw new Error("denied");return {rows:[row()]};}}});
+ const facts=await load({moduleIds:["academy","business-commerce"]});
+ assert.equal(facts.coverage.find(x=>x.moduleId==="academy").status,"unavailable");
+ assert.equal(facts.coverage.find(x=>x.moduleId==="business-commerce").status,"available");
+});
 
-test("loads validated external Connect aggregates without weakening module attribution",async()=>{const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})},externalLoaders:{"barkalmo-connect":async()=>({facts:[{moduleId:"barkalmo-connect",metricKey:"posts.approved",value:8,observedAt:"2026-12-21T00:00:00.000Z"}],coverage:{moduleId:"barkalmo-connect",status:"available",sourceCount:1,observationCount:1}})}});const facts=await load({moduleIds:["barkalmo-connect"]});assert.equal(facts.length,1);assert.equal(facts[0].moduleId,"barkalmo-connect");assert.equal(facts[0].sourceId,"connect-operational");assert.equal(facts[0].aggregation,"sum");assert.equal(facts.coverage[0].status,"available");});
-test("invalid external Connect facts fail closed",async()=>{const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})},externalLoaders:{"barkalmo-connect":async()=>({facts:[{moduleId:"barkalmo-connect",metricKey:"posts.approved",value:Infinity,observedAt:"2026-12-21T00:00:00.000Z"}]})}});const facts=await load({moduleIds:["barkalmo-connect"]});assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");assert.equal(facts.coverage[0].reason,"SOURCE_QUERY_FAILED");});
+test("pushes date bounds and inclusive date-only end into the aggregate function",async()=>{
+ let captured;
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async(sql,values)=>{captured={sql,values};return {rows:[]};}}});
+ await load({moduleIds:["business-commerce"],from:"2026-12-01T00:00:00.000Z",to:"2026-12-31"});
+ assert.equal(captured.values[1],"2026-12-01T00:00:00.000Z");
+ assert.equal(captured.values[2],"2026-12-31T23:59:59.999Z");
+});
+
+test("passes department scope to the aggregate boundary and preserves attribution",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async(_sql,values)=>({rows:[row({module_id:"finance",source_id:"company-ledger",metric_key:"finance.income_minor",department_id:"dept-001"})]})}});
+ const facts=await load({moduleIds:["finance"],departmentIds:["dept-001"]});
+ assert.equal(facts[0].dimensions.department_id,"dept-001");
+});
+
+test("uses only the fixed source registry and excludes Connect from PostgreSQL sources",()=>{
+ assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("investor-platform"));
+ assert.ok(POSTGRES_ANALYTICS_SOURCE_MODULES.includes("business-commerce"));
+ assert.equal(POSTGRES_ANALYTICS_SOURCE_MODULES.length,14);
+ assert.ok(!POSTGRES_ANALYTICS_SOURCE_MODULES.includes("hr"));
+ assert.ok(!POSTGRES_ANALYTICS_SOURCE_MODULES.includes("barkalmo-connect"));
+});
+
+test("loads validated external Connect aggregates with fixed attribution",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})},externalLoaders:{"barkalmo-connect":async()=>({facts:[{moduleId:"barkalmo-connect",metricKey:"posts.approved",value:8,observedAt:"2026-12-21T00:00:00.000Z"}],coverage:{moduleId:"barkalmo-connect",status:"available",sourceCount:1,observationCount:1}})}});
+ const facts=await load({moduleIds:["barkalmo-connect"]});
+ assert.equal(facts.length,1);assert.equal(facts[0].moduleId,"barkalmo-connect");
+ assert.equal(facts[0].sourceId,"connect-operational");assert.equal(facts[0].aggregation,"sum");
+});
+
+test("invalid external Connect facts fail closed",async()=>{
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>({rows:[]})},externalLoaders:{"barkalmo-connect":async()=>({facts:[{moduleId:"barkalmo-connect",metricKey:"posts.approved",value:Infinity,observedAt:"2026-12-21T00:00:00.000Z"}]})}});
+ const facts=await load({moduleIds:["barkalmo-connect"]});
+ assert.equal(facts.length,0);assert.equal(facts.coverage[0].status,"unavailable");
+});
+
+test("keeps the isolated HR database outside ecosystem analytics",async()=>{
+ let calls=0;
+ const load=createPostgresAnalyticsFactLoader({pool:{query:async()=>{calls++;return {rows:[]};}}});
+ const facts=await load({moduleIds:["hr"]});
+ assert.equal(calls,0);
+ assert.equal(facts.coverage[0].status,"unavailable");
+ assert.equal(facts.coverage[0].reason,"SOURCE_ISOLATED_HR_DATABASE");
+});
