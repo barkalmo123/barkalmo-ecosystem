@@ -5,23 +5,23 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const ROLE_KEY=/^[a-z][a-z0-9-]{2,39}$/;
 const DEPT=/^[A-Za-z0-9][A-Za-z0-9._:-]{1,99}$/;
 const hash=v=>createHash("sha256").update(v).digest("hex");
-const RESERVED=new Set(["super-admin"]);
+const RESERVED=new Set(["super-admin"]);\nconst ANALYTICS_CAPABILITIES=new Set(["analytics:ecosystem:read","analytics:ecosystem:analyze","analytics:reports:export","analytics:analysis:upload","analytics:analysis:review","analytics:access:manage"]);\nconst MODULE_ID=/^[a-z0-9][a-z0-9-]{1,79}$/;
 function reason(v){if(!text(v)||v.trim().length<8||v.trim().length>500)fail("INVALID_REASON","Provide a meaningful reason between 8 and 500 characters.");return hash(v.trim());}
 function roleInput(value,actorCaps,scope){
  if(!value||typeof value!=="object"||Array.isArray(value))fail("INVALID_ROLE","Role details are required.");
- const key=value.key,name=value.name,description=value.description??"",roleScope=value.scope,departmentId=value.departmentId??null,caps=value.capabilities;
+ const key=value.key,name=value.name,description=value.description??"",roleScope=value.scope,departmentId=value.departmentId??null,caps=value.capabilities,moduleIds=value.moduleIds??[];
  if(!text(key)||!ROLE_KEY.test(key)||RESERVED.has(key)||!text(name)||name.trim().length>80||typeof description!=="string"||description.length>500)fail("INVALID_ROLE","Role key, name or description is invalid.");
  if(!["global","department"].includes(roleScope))fail("INVALID_ROLE","Role scope must be global or department.");
  if(roleScope==="global"&&!actorCaps.includes("admin:permissions:global"))fail("FORBIDDEN","Only a global access administrator can create global roles.");
  if(roleScope==="department"&&(!text(departmentId)||!DEPT.test(departmentId)))fail("INVALID_ROLE","A valid department ID is required.");
  if(roleScope==="department"&&!scope.allDepartments&&!scope.departmentIds.includes(departmentId))fail("FORBIDDEN","You cannot manage roles outside your department scope.");
  if(roleScope==="global"&&departmentId!==null)fail("INVALID_ROLE","Global roles cannot have a department ID.");
- if(!Array.isArray(caps)||caps.length===0||caps.length>100||caps.some(x=>typeof x!=="string")||new Set(caps).size!==caps.length)fail("INVALID_CAPABILITIES","Select one or more unique capabilities.");
+ if(!Array.isArray(caps)||caps.length===0||caps.length>100||caps.some(x=>typeof x!=="string")||new Set(caps).size!==caps.length)fail("INVALID_CAPABILITIES","Select one or more unique capabilities.");\n if(!Array.isArray(moduleIds)||moduleIds.some(x=>typeof x!=="string"||!MODULE_ID.test(x))||new Set(moduleIds).size!==moduleIds.length)fail("INVALID_MODULE_SCOPE","Analytics module scope is invalid.");\n if(caps.some(x=>ANALYTICS_CAPABILITIES.has(x))&&moduleIds.length===0)fail("INVALID_MODULE_SCOPE","Analytics roles must be assigned at least one module.");
  if(caps.includes("admin:permissions:supermanage")||caps.includes("admin:permissions:global"))fail("FORBIDDEN","Root and global access-control capabilities cannot be delegated.");
  if(caps.includes("finance:disbursements:authorize")&&(roleScope!=="global"||!actorCaps.includes("admin:permissions:supermanage")))fail("FORBIDDEN","Final company payment authorization can only be delegated by a root administrator to a global role.");
  if(caps.includes("admin:permissions:manage")&&!actorCaps.includes("admin:permissions:supermanage"))fail("FORBIDDEN","Only the root administrator can delegate role-management authority.");
  if(!actorCaps.includes("admin:permissions:supermanage")&&caps.some(x=>!actorCaps.includes(x)))fail("FORBIDDEN","You cannot grant capabilities that you do not hold.");
- return {key,name:name.trim(),description:description.trim(),scope:roleScope,departmentId:roleScope==="department"?departmentId:null,capabilities:caps};
+ return {key,name:name.trim(),description:description.trim(),scope:roleScope,departmentId:roleScope==="department"?departmentId:null,capabilities:caps,moduleIds};
 }
 export function createRolePermissionsService({repository,resolveAccess,resolveDepartmentScope,verifyTargetAccount}={}){
  if(!repository||typeof repository.transaction!=="function"||typeof repository.listRoles!=="function"||typeof repository.listAssignments!=="function"||typeof repository.getCapabilities!=="function"||typeof resolveAccess!=="function"||typeof resolveDepartmentScope!=="function"||typeof verifyTargetAccount!=="function")throw new TypeError("Role repository and trusted access/account resolvers are required.");
@@ -50,7 +50,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
   },
   async createRole({actor,role,reason:why}={}){
    const ctx=await context(actor),reasonHash=reason(why),input=roleInput(role,ctx.capabilities,ctx.scope);
-   await validateCatalog(input.capabilities);
+   await validateCatalog(input.capabilities,input.moduleIds);
    return repository.transaction(async tx=>{
     const created=await tx.createRole({role:{...input,createdBy:ctx.actorId}});
     await tx.appendAudit({actorId:ctx.actorId,targetId:created.id,departmentId:input.departmentId,action:"access.role.created",reasonHash,metadata:{roleId:created.id,roleKey:created.key,scope:created.scope,capabilityCount:created.capabilities.length}});
