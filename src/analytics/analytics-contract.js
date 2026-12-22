@@ -10,6 +10,7 @@ const record=value=>value!==null&&typeof value==="object"&&!Array.isArray(value)
 const date=value=>{const parsed=new Date(value);return Number.isFinite(parsed.getTime())?parsed:null;};
 const finite=value=>typeof value==="number"&&Number.isFinite(value);
 const integer=value=>Number.isSafeInteger(value)&&value>=0;
+const PRIVATE_DIMENSION=/(^|_)(name|email|phone|mobile|address|national_id|identity|password|token|secret|credential|customer_id|user_id|account_number)(_|$)/i;
 
 /** Privacy-minimized metric facts only. Never submit names, emails, phone numbers,
  * message contents, payment credentials or raw customer records. */
@@ -28,7 +29,7 @@ export function normalizeAnalyticsFact(input){
  if(!AGGREGATIONS.has(aggregation))fail("INVALID_AGGREGATION","Each metric must declare sum, last, average, min or max aggregation.");
  const dimensions={};
  if(record(input.dimensions))for(const [key,value] of Object.entries(input.dimensions)){
-  if(!/^[a-z][a-z0-9_]{0,39}$/.test(key)||!(typeof value==="string"||typeof value==="number"||typeof value==="boolean"))continue;
+  if(!/^[a-z][a-z0-9_]{0,39}$/.test(key)||PRIVATE_DIMENSION.test(key)||!(typeof value==="string"||typeof value==="number"||typeof value==="boolean"))continue;
   if(typeof value==="string"&&value.length>100)continue;
   dimensions[key]=value;
  }
@@ -37,12 +38,14 @@ export function normalizeAnalyticsFact(input){
 export function normalizeAnalyticsFilters(input={}){
  if(!record(input))fail("INVALID_FILTERS","Filters must be an object.");
  const from=input.from?date(input.from):null,to=input.to?date(input.to):null;
+ if(to&&typeof input.to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(input.to))to.setUTCHours(23,59,59,999);
  if(input.from&&!from||input.to&&!to)fail("INVALID_DATE_RANGE","Date filters must be valid dates.");
  if(from&&to&&from>to)fail("INVALID_DATE_RANGE","The start date must not be after the end date.");
  const period=input.period??"day";
  if(!PERIODS.has(period))fail("INVALID_PERIOD","Period must be day, month, or year.");
+ if(input.moduleIds!==undefined&&!Array.isArray(input.moduleIds))fail("INVALID_MODULES","Module filters must be an array.");
  const moduleIds=input.moduleIds===undefined?null:[...new Set(input.moduleIds)];
- if(moduleIds!==null&&(!Array.isArray(input.moduleIds)||moduleIds.some(id=>typeof id!=="string"||!MODULE_ID.test(id))))fail("INVALID_MODULES","Module filters are invalid.");
+ if(moduleIds!==null&&(moduleIds.some(id=>typeof id!=="string"||!MODULE_ID.test(id))))fail("INVALID_MODULES","Module filters are invalid.");
  const query=typeof input.query==="string"?input.query.trim().slice(0,120):"";
  const dimensions=record(input.dimensions)?Object.freeze({...input.dimensions}):Object.freeze({});
  return Object.freeze({from:from?.toISOString()??null,to:to?.toISOString()??null,period,moduleIds,query,dimensions});
@@ -70,7 +73,7 @@ export function buildAnalyticsReport({facts=[],filters={},projectionPeriods=3}={
   const key=fact.moduleId+"|"+fact.metricKey+"|"+(fact.currency??"")+"|"+fact.aggregation+"|"+bucketKey(fact.observedAt,f.period);
   const current=buckets.get(key)??{moduleId:fact.moduleId,metricKey:fact.metricKey,currency:fact.currency,aggregation:fact.aggregation,period:bucketKey(fact.observedAt,f.period),value:fact.value,observations:0,quality:new Set(),latestAt:null,sum:0};
   current.sum+=fact.value;current.observations++;
-  if(fact.aggregation==="last"&&(!current.latestAt||fact.observedAt>current.latestAt)){current.value=fact.value;current.latestAt=fact.observedAt;}
+  if(fact.aggregation==="last"&&(!current.latestAt||fact.observedAt>=current.latestAt)){current.value=fact.value;current.latestAt=fact.observedAt;}
   else if(fact.aggregation==="sum")current.value=current.sum;
   else if(fact.aggregation==="average")current.value=current.sum/current.observations;
   else if(fact.aggregation==="min")current.value=Math.min(current.value,fact.value);
