@@ -1,3 +1,4 @@
+import {normalizeAnalyticsFact} from "./analytics-contract.js";
 const DAY="date_trunc('day', %s)";
 const factRows=(rows,{moduleId,sourceId,metricKey,aggregation="sum",quality="verified"})=>rows.map(row=>({
  moduleId,sourceId,metricKey:row.metric_key||metricKey,value:Number(row.value),currency:row.currency||null,
@@ -67,13 +68,26 @@ const definitions=Object.freeze({
   {sourceId:"cinema-jobs",metricKey:"generation.jobs",timeColumn:"created_at",sql:"select date_trunc('day',created_at) observed_at,count(*)::numeric value,null::text currency from public.cinema_generation_jobs group by 1"}
  ]
 });
-export function createPostgresAnalyticsFactLoader({pool}={}){
+export function createPostgresAnalyticsFactLoader({pool,externalLoaders={}}={}){
  if(!pool||typeof pool.query!=="function")throw new TypeError("A PostgreSQL query pool is required.");
  return async function loadAnalyticsFacts({moduleIds=null,from=null,to=null,departmentIds=null}={}){
   const requested=moduleIds===null?ALL_MODULES:moduleIds;
   if(!Array.isArray(requested))throw Object.assign(new Error("Module scope must be an array."),{code:"INVALID_MODULE_SCOPE"});
   const facts=[],coverage=[];
   for(const moduleId of requested){
+   const externalLoader=externalLoaders?.[moduleId];
+   if(typeof externalLoader==="function"){
+    try{
+     const remote=await externalLoader({from,to});
+     if(!remote||!Array.isArray(remote.facts))throw new Error("External analytics source returned an invalid payload.");
+     const normalized=remote.facts.map(fact=>normalizeAnalyticsFact({...fact,moduleId,sourceId:"connect-operational",currency:null,quality:"verified",aggregation:"sum",dimensions:{}}));
+     facts.push(...normalized);
+     coverage.push(remote.coverage??{moduleId,status:normalized.length?"available":"available_no_observations",sourceCount:1,observationCount:normalized.length});
+    }catch{
+     coverage.push({moduleId,status:"unavailable",reason:"SOURCE_QUERY_FAILED",sourceCount:1,observationCount:0});
+    }
+    continue;
+   }
    const sources=definitions[moduleId];
    if(!sources){coverage.push({moduleId,status:"unavailable",reason:"SOURCE_ADAPTER_NOT_CONFIGURED",sourceCount:0,observationCount:0});continue;}
    let observations=0;
