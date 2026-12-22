@@ -64,15 +64,15 @@ export function createProductSsoService({pool,authenticate,env=process.env,now=(
     const profile=await pool.query(`select lower(coalesce(u.email,a.email)) as email,
       coalesce(u.raw_user_meta_data->>'display_name',u.raw_user_meta_data->>'full_name',a.display_name,'') as display_name,
       coalesce(bool_or(r.role_key='super-admin') filter(where ra.revoked_at is null),false) as is_super_admin,
-      coalesce(jsonb_agg(distinct jsonb_build_object('key',r.role_key,'name',r.name)) filter(where ra.revoked_at is null and r.role_key is not null and (r.role_key='super-admin' or exists(select 1 from access_private.role_capabilities rc2 where rc2.role_id=r.id and rc2.capability_key like 'connect:%'))),'[]'::jsonb) as roles,
-      coalesce(array_agg(distinct rc.capability_key) filter(where ra.revoked_at is null and rc.capability_key like 'connect:%'),array[]::text[]) as capabilities
+      coalesce(jsonb_agg(distinct jsonb_build_object('key',r.role_key,'name',r.name)) filter(where $2::text='connect' and ra.revoked_at is null and r.role_key is not null and (r.role_key='super-admin' or exists(select 1 from access_private.role_capabilities rc2 where rc2.role_id=r.id and rc2.capability_key like 'connect:%'))),'[]'::jsonb) as roles,
+      coalesce(array_agg(distinct rc.capability_key) filter(where $2::text='connect' and ra.revoked_at is null and rc.capability_key like 'connect:%'),array[]::text[]) as capabilities
       from auth.users u
       join identity_private.accounts a on a.id=u.id::text
       left join access_private.role_assignments ra on ra.account_id=a.id
       left join access_private.roles r on r.id=ra.role_id
       left join access_private.role_capabilities rc on rc.role_id=r.id
       where u.id=$1::uuid and a.status='active'
-      group by u.id,a.email,a.display_name`,[accountId]);
+      group by u.id,a.email,a.display_name`,[accountId,clientId]);
     const email=String(profile.rows?.[0]?.email||"").trim().toLowerCase();
     if(profile.rowCount!==1||!email)throw Object.assign(new Error("The verified account profile is unavailable."),{status:401,code:"ACCOUNT_PROFILE_UNAVAILABLE"});
     return Object.freeze({
