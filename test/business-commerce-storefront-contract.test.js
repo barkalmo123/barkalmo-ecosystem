@@ -135,3 +135,12 @@ test("merchant order actions and customer tracking share the supported fulfilmen
  assert.match(checkout,/\["Dispatched",\["dispatched","completed"\]\.includes\(fulfilment\)/);
  assert.match(checkout,/paymentLabel\(order\.paymentStatus\)/);
 });
+
+
+test("customer order history displays readable payment, fulfilment and event labels with notifications",async()=>{
+ const page=await readFile(new URL("../customer-orders.html",import.meta.url),"utf8");
+ assert.match(page,/function paymentLabel\(/);assert.match(page,/function fulfilmentLabel\(/);assert.match(page,/function eventLabel\(/);
+ for(const label of ["Awaiting payment","Payment verification pending","Order received","Ready for collection","Dispatched","Completed","Partially refunded","Refunded"])assert.ok(page.includes(label),"missing customer-facing label: "+label);
+ assert.match(page,/\/v1\/customer\/notifications/);assert.match(page,/\/v1\/customer\/notifications\/read-all/);assert.match(page,/\/v1\/customer\/orders/);assert.match(page,/\/events/);
+ assert.match(page,/Mark read/);assert.match(page,/View order/);assert.match(page,/unreadCount/);
+});
