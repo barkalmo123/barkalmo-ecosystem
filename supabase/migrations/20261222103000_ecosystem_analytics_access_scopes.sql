@@ -6,7 +6,7 @@ insert into access_private.capability_catalog(capability_key,label,category,assi
  ('analytics:reports:export','Export ecosystem analytics reports','analytics',true),
  ('analytics:analysis:upload','Upload revised analytics for review','analytics',true),
  ('analytics:analysis:review','Review and approve submitted analyses','analytics',true),
- ('analytics:access:manage','Manage assigned analytics access scopes','analytics',true)
+ ('analytics:access:manage','Manage assigned analytics access scopes','analytics',false)
 on conflict(capability_key) do update set label=excluded.label,category=excluded.category,assignable=excluded.assignable;
 
 insert into access_private.role_capabilities(role_id,capability_key)
