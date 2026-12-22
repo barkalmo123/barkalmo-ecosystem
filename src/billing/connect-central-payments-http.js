@@ -99,7 +99,7 @@ export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetch
     return reply(200,{received:true,subscriptionLinked:true});
    }
    const reference=event?.data?.reference;if(event?.event!=="charge.success"||!text(reference))return reply(200,{received:true,ignored:true});
-   const payment=await pool.query("select * from billing_private.connect_creator_payment_requests where provider_reference=$1 and request_type='subscription'",[reference]);
+   const payment=await pool.query("select * from billing_private.connect_creator_payment_requests where (provider_reference=$1 or provider_subscription_code=$2) and request_type=$3 order by created_at desc limit 1",[reference,event.data?.subscription?.subscription_code||"","subscription"]);
    if(!payment.rowCount)return reply(200,{received:true,ignored:true});
    const row=payment.rows[0],account=await resolveCentralPaystackAccount({currency:row.currency,accountId:row.provider_account_id});
    const signature=req.headers.get("x-paystack-signature")||"",expected=createHmac("sha512",account.credentials.secretKey).update(raw).digest("hex"),a=Buffer.from(signature),z=Buffer.from(expected);
