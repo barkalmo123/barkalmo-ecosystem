@@ -20,7 +20,7 @@ export function createTrustedAnalyticsActorResolver({resolveAccess,resolveDepart
    accountId,
    isSuperAdmin:roleKeys.has("super-admin")&&access.capabilities.includes("admin:dashboard:read"),
    capabilities:Object.freeze(capabilities),
-   scope:Object.freeze({moduleIds:Object.freeze([...moduleScope.moduleIds]),departmentIds:Object.freeze([...departmentScope.departmentIds])})
+   scope:Object.freeze({moduleIds:Object.freeze([...moduleScope.moduleIds]),departmentIds:Object.freeze(departmentScope.allDepartments?["*"]:[...departmentScope.departmentIds])})
   });
  };
 }
