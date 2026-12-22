@@ -15,7 +15,7 @@ export function evaluateEcosystemAnalyticsAccess({actor,action,moduleId=null,dep
  if(!allowed)fail("FORBIDDEN","This analytics action has not been assigned to this account.");
  if(!actor.isSuperAdmin){
   if(moduleId&& !actor.scope.moduleIds.includes(moduleId))fail("MODULE_SCOPE_DENIED","This module is outside the assigned analytics scope.");
-  if(departmentId&& !actor.scope.departmentIds.includes(departmentId))fail("DEPARTMENT_SCOPE_DENIED","This department is outside the assigned analytics scope.");
+  if(departmentId&&!actor.scope.departmentIds.includes("*")&&!actor.scope.departmentIds.includes(departmentId))fail("DEPARTMENT_SCOPE_DENIED","This department is outside the assigned analytics scope.");
  }
  return Object.freeze({allowed:true,action,superAdmin:actor.isSuperAdmin,scope:actor.isSuperAdmin?{allModules:true,allDepartments:true}:{moduleIds:Object.freeze([...actor.scope.moduleIds]),departmentIds:Object.freeze([...actor.scope.departmentIds])}});
 }
