@@ -92,15 +92,14 @@ export function evaluateModuleAvailability({mode="public",actor={authenticated:f
  if(!MODES.has(mode))fail("INVALID_MODULE_MODE","Unsupported module availability mode.");
  const current=date(now),reopen=returnAt===null?null:date(returnAt);
  if(!current||returnAt!==null&&!reopen)fail("INVALID_RETURN_TIME","now and returnAt must be valid timestamps.");
- if(reopen&&reopen<=current)fail("INVALID_RETURN_TIME","returnAt must be in the future.");
  const isAdmin=actor?.isSuperAdmin===true,isAuthenticated=actor?.authenticated===true;
  let allowed=false,experience="unavailable",reason="MODULE_OFF";
  if(mode==="public"){allowed=true;experience="full";reason="PUBLIC";}
- else if(mode==="preview"){allowed=true;experience="preview";reason="PREVIEW_ONLY";}
+ else if(mode==="preview"){allowed=true;experience=isAdmin?"full":"preview";reason=isAdmin?"ADMIN_PREVIEW":"PREVIEW_ONLY";}
  else if(mode==="admin_only"&&isAdmin){allowed=true;experience="full";reason="ADMIN_ONLY";}
  else if(mode==="admin_only")reason="ADMIN_ONLY";
  const countdown=(!allowed&&reopen)?Math.max(0,reopen.getTime()-current.getTime()):null;
- return Object.freeze({allowed,experience,reason,maintenancePage:!allowed,returnAt:reopen?.toISOString()??null,countdownMs:countdown,authenticated:isAuthenticated,superAdmin:isAdmin});
+ return Object.freeze({allowed,experience,reason,maintenancePage:!allowed,returnAt:reopen?.toISOString()??null,countdownMs:countdown,returnTimeReached:countdown===0,authenticated:isAuthenticated,superAdmin:isAdmin});
 }
 export const ANALYTICS_PERIODS=Object.freeze([...PERIODS]);
 export const ANALYTICS_AGGREGATIONS=Object.freeze([...AGGREGATIONS]);
