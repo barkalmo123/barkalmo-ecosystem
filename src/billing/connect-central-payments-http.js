@@ -85,6 +85,19 @@ export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetch
    if(req.method!=="POST"||req.pathname!=="/webhooks/paystack/connect-creators")return fail(404,"ROUTE_NOT_FOUND","Route not found.");
    const raw=req.rawBody instanceof Uint8Array?Buffer.from(req.rawBody):req.body instanceof Uint8Array?Buffer.from(req.body):Buffer.alloc(0);
    let event;try{event=JSON.parse(raw.toString("utf8"));}catch{return fail(400,"INVALID_WEBHOOK","Webhook payload is invalid.");}
+   if(event?.event==="subscription.create"){
+    const planCode=event.data?.plan?.plan_code||event.data?.plan_code,email=event.data?.customer?.email;
+    if(!text(planCode)||!text(email))return reply(200,{received:true,ignored:true});
+    const linked=await pool.query("select p.* from billing_private.connect_creator_payment_requests p join auth.users u on u.id=p.subscriber_subject where p.request_type=$1 and p.provider_plan_code=$2 and lower(u.email)=lower($3) and p.status in ($4,$5) order by p.created_at desc limit 1",["subscription",planCode,email,"initialized","paid"]);
+    if(!linked.rowCount)return reply(200,{received:true,ignored:true});
+    const row=linked.rows[0],account=await resolveCentralPaystackAccount({currency:row.currency,accountId:row.provider_account_id});
+    const signature=req.headers.get("x-paystack-signature")||"",expected=createHmac("sha512",account.credentials.secretKey).update(raw).digest("hex"),a=Buffer.from(signature),z=Buffer.from(expected);
+    if(a.length!==z.length||!timingSafeEqual(a,z))return fail(401,"INVALID_WEBHOOK_SIGNATURE","Paystack signature is invalid.");
+    const code=event.data?.subscription_code,token=event.data?.email_token;if(!text(code)||!text(token))return fail(422,"SUBSCRIPTION_TOKEN_MISSING","Paystack subscription event did not include its cancellation token.");
+    const sealed=sealToken(token,env);
+    await pool.query("update billing_private.connect_creator_payment_requests set provider_subscription_code=$2,subscription_token_ciphertext=$3,subscription_token_iv=$4,subscription_token_auth_tag=$5,updated_at=now() where id=$1",[row.id,code,sealed.ciphertext,sealed.iv,sealed.tag]);
+    return reply(200,{received:true,subscriptionLinked:true});
+   }
    const reference=event?.data?.reference;if(event?.event!=="charge.success"||!text(reference))return reply(200,{received:true,ignored:true});
    const payment=await pool.query("select * from billing_private.connect_creator_payment_requests where provider_reference=$1 and request_type='subscription'",[reference]);
    if(!payment.rowCount)return reply(200,{received:true,ignored:true});
