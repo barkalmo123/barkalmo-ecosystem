@@ -68,3 +68,5 @@ test("Cinema Studio resolves as a first-party ecosystem module", () => {
 });
 
 test("direct legacy module entry paths also carry their central module identity",()=>{assert.equal(resolveStaticModulePath("/academy.html").moduleId,"academy");assert.equal(resolveStaticModulePath("/merchant-workspace.html").moduleId,"business-commerce");assert.equal(resolveStaticModulePath("/finance-dashboard.html").moduleId,"finance");assert.equal(resolveStaticModulePath("/admin-dashboard.html"),null);});
+
+test("Barkalmo Connect public paths are governed by its own module policy",()=>{assert.equal(resolveStaticModulePath("/digital/connect/").moduleId,"barkalmo-connect");assert.equal(resolveStaticModulePath("/connect/").moduleId,"barkalmo-connect");});
