@@ -10,7 +10,8 @@
   <div class="field"><label for="from">From date</label><input id="from" type="date"></div>
   <div class="field"><label for="to">To date</label><input id="to" type="date"></div>
   <div class="field"><label for="period">Aggregation</label><select id="period"><option value="day">Daily</option><option value="month">Monthly</option><option value="year">Yearly</option></select></div>
-  <div class="field"><label for="module">Module</label><select id="module"><option value="">All assigned modules</option></select></div><div class="field"><label for="metric">Chart metric (same unit)</label><select id="metric"><option value="">Select a metric</option></select></div>
+  <div class="field"><label for="module">Module</label><select id="module"><option value="">All assigned modules</option></select></div><div class="field"><label for="search">Search metrics & sources</label><input id="search" type="search" maxlength="120" placeholder="Metric, source or dimension"></div>
+  <div class="field"><label for="metric">Chart metric (same unit)</label><select id="metric"><option value="">Select a metric</option></select></div>
   <div class="field"><label for="refresh-rate">Auto refresh</label><select id="refresh-rate"><option value="0">Off</option><option value="30">Every 30 seconds</option><option value="60" selected>Every minute</option><option value="300">Every 5 minutes</option></select></div>
   <div class="actions"><button id="refresh" type="button">Refresh report</button><button id="csv" class="secondary" type="button">Export CSV</button><button id="json" class="secondary" type="button">Export JSON</button><button id="print" class="secondary" type="button">Print</button></div>
  </section>
