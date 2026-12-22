@@ -11,7 +11,9 @@ Connect uses Central Ecosystem APIs for verified identity email resolution and c
 - `BARKALMO_CONNECT_CREATOR_WEBHOOK_SECRET`: high-entropy secret shared with Connect's `CONNECT_CREATOR_PAYMENT_WEBHOOK_SECRET`.
 
 ## Connect payment behavior
-- Subscription checkout uses the verified Central Account email and the verified default central Paystack account for the selected currency.
+- Subscription checkout creates or reuses a central Paystack plan for the creator, amount, currency and billing interval (yearly is mapped to Paystack's annual interval), then initializes checkout with that plan and the verified Central Account email.
+- Paystack `subscription.create` events store the cancellation token encrypted with the central payment-credentials key; Connect cancellation calls Paystack's subscription-disable endpoint through this central service.
+- Recurring `charge.success` events are verified against the original central payment account and reconciled idempotently into the Connect creator ledger.
 - Paystack success webhooks are signature-checked and independently verified before a signed event is sent to Connect.
 - Creator payout requests enter a central review queue. No money is transferred until a verified payout beneficiary and a finance approval/settlement adapter are available. This is an intentional safety gate.
 - The Connect creator ledger remains the accounting source for creator-facing balances; the central ledger stores payment-provider references and reconciliation state.
