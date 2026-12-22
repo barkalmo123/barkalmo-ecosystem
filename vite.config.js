@@ -116,6 +116,7 @@ export default defineConfig({
         "merchant-finance-operations.html",
         "finance-dashboard.html",
         "customer-checkout.html",
+        "customer-orders.html",
         "ride-booking.html",
         "driver-portal.html",
         "admin-ride-drivers.html",
