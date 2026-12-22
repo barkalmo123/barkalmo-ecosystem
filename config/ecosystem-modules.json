@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "navigationModel": "single-portal",
-  "description": "One Barkalmo portal for public discovery and role-authorized workspaces. Product data and databases remain independently owned.",
+  "description": "One Barkalmo portal for public discovery and role-authorized workspaces. Related customer and merchant experiences share one module identity while product data and databases remain independently owned.",
   "modules": [
     {
       "id": "hybrid-cyber",
@@ -240,32 +240,21 @@
       "workspacePath": "/digital/cinema-studio/"
     },
     {
-      "id": "business-eshops",
-      "name": "Business E-shops",
+      "id": "business-commerce",
+      "name": "Business Commerce",
       "group": "Commerce",
-      "description": "Public merchant storefronts, product discovery, customer checkout and order journeys.",
+      "description": "One unified commerce module combining public merchant storefront discovery and customer shopping with role-authorized merchant operations. Customers browse products, manage baskets and orders; approved merchants manage storefronts, catalogues, inventory, fulfilment, returns and settlement records through the same module. Merchant approval, payment verification, tenant isolation and audited financial operations remain enforced.",
       "status": "live",
-      "path": "/digital/business-eshops/",
-      "publicPath": "/services/business-eshops/",
+      "path": "/digital/business-commerce/",
+      "publicPath": "/services/business-commerce/",
       "keywords": [
-        "online shops Kenya",
-        "business ecommerce storefronts"
+        "online shopping Kenya",
+        "business e-commerce",
+        "merchant storefronts",
+        "merchant management portal",
+        "online marketplace"
       ],
-      "workspacePath": "/digital/business-eshops/"
-    },
-    {
-      "id": "merchant-portal",
-      "name": "Merchant Business Portal",
-      "group": "Commerce",
-      "description": "Approved merchants manage stores, products, inventory, orders, financial records and settlements.",
-      "status": "live",
-      "path": "/digital/merchant-portal/",
-      "publicPath": "/services/merchant-portal/",
-      "keywords": [
-        "merchant portal",
-        "business ecommerce dashboard"
-      ],
-      "workspacePath": "/digital/merchant-portal/"
+      "workspacePath": "/digital/business-commerce/"
     },
     {
       "id": "digital-marketing",

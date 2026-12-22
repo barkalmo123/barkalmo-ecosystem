@@ -97,11 +97,18 @@ export async function packageFirstPartyModules({
     }
     const info = await stat(sourcePath);
     if (info.isDirectory()) {
-      await cp(sourcePath, destination, { recursive: true, force: true });
+      // Some module routes are already emitted at their final destination.
+      // Copying a directory onto itself throws ERR_FS_CP_EINVAL in Node.
+      if (resolve(sourcePath) !== resolve(destination)) {
+        await cp(sourcePath, destination, { recursive: true, force: true });
+      }
     } else {
       const sourceDirectory = dirname(sourcePath);
       if (relativeEntry.includes("/") && sourceDirectory !== distRoot && existsSync(sourceDirectory)) {
-        await cp(sourceDirectory, destination, { recursive: true, force: true });
+        // Avoid the same self-copy for a file already inside its module directory.
+        if (resolve(sourceDirectory) !== resolve(destination)) {
+          await cp(sourceDirectory, destination, { recursive: true, force: true });
+        }
       } else {
         await copyFile(sourcePath, join(destination, "index.html"));
       }

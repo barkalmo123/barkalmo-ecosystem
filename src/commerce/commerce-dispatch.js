@@ -179,6 +179,11 @@ export function createCommerceDispatcher({pool,env=process.env}={}){
       await client.query("commit");began=false;return reply(201,{data:{returnRequest:created.rows[0],message:"Return request submitted. The merchant must approve it before the item is sent back."}});
      }catch(error){if(began){try{await client.query("rollback");}catch{}}throw error;}finally{client.release();}
     }
+    const customerRefunds=/^\/v1\/customer\/orders\/([A-Za-z0-9._:-]{3,128})\/refunds$/.exec(request.pathname);
+    if(customerRefunds&&request.method==="GET"){
+     const q=await pool.query(`select r.refund_id as "refundId",r.refund_amount_minor as "refundAmountMinor",r.currency,r.reason,r.refunded_at as "refundedAt",r.created_at as "recordedAt" from commerce.order_refunds r where r.order_id=$1 and exists(select 1 from commerce.orders o where o.order_id=r.order_id and o.tenant_id=r.tenant_id and o.customer_account_id=$2) order by r.refunded_at desc,r.created_at desc limit 100`,[customerRefunds[1],actor]);
+     return reply(200,{data:{items:q.rows}});
+    }
     const orderEvents=/^\/v1\/customer\/orders\/([A-Za-z0-9._:-]{3,128})\/events$/.exec(request.pathname);
     if(orderEvents&&request.method==="GET"){
      const q=await pool.query(`select e.event_id as "eventId",e.event_type as "eventType",e.old_status as "oldStatus",e.new_status as "newStatus",e.customer_note as "customerNote",e.created_at as "createdAt" from commerce.order_status_events e where e.order_id=$1 and exists(select 1 from commerce.orders o where o.order_id=e.order_id and o.tenant_id=e.tenant_id and o.customer_account_id=$2) order by e.created_at asc,e.event_id asc`,[orderEvents[1],actor]);

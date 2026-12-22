@@ -73,3 +73,18 @@ test("service module landing pages exist in the public build source", async () =
   assert.ok(html.includes('href="/service-request.html?service='+id+'"'),id+" service request route");
  }
 });
+
+
+test("Business Commerce is the single catalogue and directory entry for shops and merchants", async () => {
+ const config=JSON.parse(await read("../config/ecosystem-modules.json"));
+ const commerce=config.modules.filter(item=>["business-eshops","merchant-portal","business-commerce"].includes(item.id));
+ assert.deepEqual(commerce.map(item=>item.id),["business-commerce"]);
+ assert.equal(commerce[0].path,"/digital/business-commerce/");
+ assert.equal(resolveStaticModulePath("/digital/business-commerce/")?.targetPath,"/digital/business-commerce/index.html");
+ assert.equal(resolveStaticModulePath("/digital/business-eshops/")?.targetPath,"/business-eshops.html");
+ assert.equal(resolveStaticModulePath("/digital/merchant-portal/")?.targetPath,"/merchant-workspace.html");
+ const directory=await read("../public/digital/index.html");
+ assert.ok(directory.includes("/digital/business-commerce/"));
+ assert.ok(!directory.includes("/digital/business-eshops/"));
+ assert.ok(!directory.includes("/digital/merchant-portal/"));
+});

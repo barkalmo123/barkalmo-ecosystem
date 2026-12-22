@@ -14,6 +14,7 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/portfolio-builder": "/portfolio-builder.html",
   "/digital/creative-studio": "/studio.html",
   "/digital/cinema-studio": "/cinema-studio/index.html",
+  "/digital/business-commerce": "/digital/business-commerce/index.html",
   "/digital/business-eshops": "/business-eshops.html",
   "/digital/merchant-portal": "/merchant-workspace.html",
   "/digital/hr-workspace": "/hr-workspace.html",
@@ -58,7 +59,8 @@ export function resolveStaticModulePath(pathname) {
   const moduleId = prefix.slice("/digital/".length);
   const entryPath = "/digital/" + moduleId + "/index.html";
   if (!suffix || suffix === "/") {
-    return { prefix, kind: "entry", targetPath: entryPath, entryPath, suffix };
+    const mappedEntry = ["business-eshops", "merchant-portal"].includes(moduleId) ? STATIC_MODULE_ALIASES[prefix] : entryPath;
+    return { prefix, kind: "entry", targetPath: mappedEntry, entryPath: mappedEntry, suffix };
   }
   return { prefix, kind: "file", targetPath: "/digital/" + moduleId + suffix, entryPath, suffix };
 }
