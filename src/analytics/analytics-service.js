@@ -22,7 +22,7 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
   async getReport({accountId,filters={},projectionPeriods=3}={}){
    const ctx=await context(accountId,"read",filters),loaded=await factsFor(ctx);
    const report=buildAnalyticsReport({facts:loaded.facts,filters:scopedFilters(filters,ctx.moduleIds),projectionPeriods});
-   return Object.freeze({...report,generatedAt:clock(),coverage:loaded.coverage,accessScope:{moduleCount:ctx.moduleIds?.length??null,departmentCount:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds.length}});
+   return Object.freeze({...report,generatedAt:clock(),coverage:loaded.coverage,accessScope:{moduleCount:ctx.moduleIds?.length??null,moduleIds:ctx.actor.isSuperAdmin?null:[...ctx.actor.scope.moduleIds],departmentCount:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds.length}});
   },
   async exportReport({accountId,filters={},format="csv"}={}){
    const ctx=await context(accountId,"export",filters),loaded=await factsFor(ctx);
