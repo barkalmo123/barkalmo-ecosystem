@@ -89,7 +89,10 @@ export function createGatewayHandler({
       }
       if (availability && !availability.allowed) {
         record({ outcome: "denied", routeId: route.id, moduleId: availability.moduleId, reason: availability.reason || "module_unavailable" });
-        const maintenanceUrl = "/module-maintenance.html?module=" + encodeURIComponent(availability.moduleId) + (availability.returnAt ? "&returnAt=" + encodeURIComponent(availability.returnAt) : "");
+        const originalUrl = new URL(request.url);
+        const maintenanceQuery = new URLSearchParams({ module: availability.moduleId, returnTo: originalUrl.pathname + originalUrl.search });
+        if (availability.returnAt) maintenanceQuery.set("returnAt", availability.returnAt);
+        const maintenanceUrl = "/digital/module-maintenance.html?" + maintenanceQuery.toString();
         return json(503, "MODULE_UNAVAILABLE", availability.message || "This module is temporarily unavailable.", requestId, {
           "x-barkalmo-module-mode": availability.mode || "off",
           "x-barkalmo-return-at": availability.returnAt || "",
