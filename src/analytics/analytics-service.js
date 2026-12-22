@@ -13,19 +13,19 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
   evaluateEcosystemAnalyticsAccess({actor,action});
   return {actor,moduleIds:requested};
  }
- async function factsFor(ctx){
-  const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds});
+ async function factsFor(ctx,filters={}){
+  const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds,from:filters.from??null,to:filters.to??null});
   if(!Array.isArray(facts))fail("SOURCE_UNAVAILABLE","Analytics source adapter returned invalid data.");
   return {facts:facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId)),coverage:Array.isArray(facts.coverage)?facts.coverage:[]};
  }
  return Object.freeze({
   async getReport({accountId,filters={},projectionPeriods=3}={}){
-   const ctx=await context(accountId,"read",filters),loaded=await factsFor(ctx);
+   const ctx=await context(accountId,"read",filters),loaded=await factsFor(ctx,filters);
    const report=buildAnalyticsReport({facts:loaded.facts,filters:scopedFilters(filters,ctx.moduleIds),projectionPeriods});
    return Object.freeze({...report,generatedAt:clock(),coverage:loaded.coverage,accessScope:{moduleCount:ctx.moduleIds?.length??null,moduleIds:ctx.actor.isSuperAdmin?null:[...ctx.actor.scope.moduleIds],departmentCount:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds.length}});
   },
   async exportReport({accountId,filters={},format="csv"}={}){
-   const ctx=await context(accountId,"export",filters),loaded=await factsFor(ctx);
+   const ctx=await context(accountId,"export",filters),loaded=await factsFor(ctx,filters);
    const report=buildAnalyticsReport({facts:loaded.facts,filters:scopedFilters(filters,ctx.moduleIds)});
    return buildAnalyticsExport({...report,coverage:loaded.coverage},{format});
   }
