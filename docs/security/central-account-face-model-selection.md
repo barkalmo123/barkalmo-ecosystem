@@ -17,6 +17,27 @@ The first-pass review found the following:
 | Faceplugin Open-Source Face Liveness Detection SDK | Repository declares MIT-0 and includes a downloadable MobileNetV2 `.hdf5` weight file; claims CPU-only single-image spoof classification | The project has only one commit and four stars in the reviewed snapshot, gives no training-data provenance or independent PAD certification, and evaluates a single still image rather than a randomized multi-frame server challenge. Treat as an unverified research candidate only; not acceptable as the sole liveness gate. |
 | Google MediaPipe Face Landmarker / Face Mesh | Official model cards and source identify Apache-2.0 models; useful for face localization, landmarks, blendshapes, and camera UX | It is not an identity-recognition embedding model. Google model-card scope explicitly excludes surveillance/identity recognition. It may support non-authentication camera guidance, but cannot establish identity or liveness on its own. |
 
+## Barkalmo-owned model: preferred research path
+
+A model can be implemented and trained in Python without buying a pretrained commercial model. This avoids inheriting an unknown third-party weight licence only if Barkalmo trains the weights itself from data it has the documented right to use. Python, PyTorch, NumPy, OpenCV, and ONNX Runtime are available as open-source tools; their individual licences and pinned versions must still be recorded. This does **not** make the project automatically free to operate: training requires suitable compute, storage, engineering time, and a sufficiently large, representative, consented dataset. No training job should be started on Render production or paid cloud compute under the zero-spend requirement.
+
+### Proposed staged research implementation
+
+1. **Data governance first.** Obtain explicit, informed, revocable biometric consent from each volunteer; explain purpose, retention, deletion, access, cross-border processing, and fallback sign-in. Do not scrape social media, public photos, staff/customer records, or other people's images. Keep a data-subject register and documented deletion process. Do not begin collection until a privacy/legal review approves the protocol.
+2. **Build a data pipeline, not a login feature.** Use a segregated, access-controlled research dataset. Store original captures only for the approved training period, encrypted at rest and in transit, with least-privilege access and audit logs. Split train/validation/test by person so images of the same person never leak across splits. Remove data on consent withdrawal and propagate deletion to derived artifacts where technically and legally required.
+3. **Train recognition from scratch.** Prototype a compact CNN in Python/PyTorch using a documented metric-learning objective (for example, an ArcFace-style angular-margin loss implemented from the paper, not downloaded pretrained weights). Train only on the consented dataset. Export a pinned ONNX artifact after validation. Keep the model and dataset separate from production accounts.
+4. **Treat liveness as a separate model and security problem.** Train/evaluate a separate presentation-attack detector using consented bona fide and attack samples across print, display replay, video replay, masks and camera injection. Randomized challenge actions can raise attack difficulty but do not prove liveness by themselves. A face-embedding model must never be treated as a liveness detector.
+5. **Evaluate before any authentication integration.** Use identity-disjoint holdout participants and unseen devices/lighting. Report false-accept rate, false-reject rate, ROC/DET, APCER/BPCER by attack species, subgroup/device performance, confidence intervals, latency and failure-to-acquire. Set thresholds from a documented threat model; do not tune on the final test set. Obtain independent security testing before production consideration.
+6. **Only then consider a sandbox pilot.** Run inference server-side behind the existing provider interface, with no raw images or embeddings in logs, no client-supplied match score, encrypted templates, revocation, rate limits, replay-resistant challenges and step-up authentication for sensitive actions. Preserve password and recovery flows. Production stays disabled until security, privacy, capacity and end-to-end gates pass.
+
+### Hard stop conditions
+
+- No consented and sufficiently representative training dataset: do not train or claim identity recognition works.
+- No separately validated liveness/PAD: do not permit face-only sign-in.
+- No verified spare compute/storage on existing infrastructure: do not train or deploy there; do not upgrade or incur charges.
+- No measured performance and independent attack testing: keep the feature as research only.
+- Do not describe a prototype, demo, or high training accuracy as production-grade identity verification.
+
 ## Zero-additional-cost rule
 
 The feature must not introduce paid APIs, per-scan fees, commercial model licences, paid SDKs, paid monitoring, hosting/database tier upgrades, or unexpected usage charges. Only exact artifacts whose licences and provenance permit the intended commercial use at no charge may be considered. A free code licence does not automatically grant rights to pretrained weights or their training data. Use existing infrastructure only if measured spare capacity is sufficient; otherwise keep the feature disabled and report the constraint.
