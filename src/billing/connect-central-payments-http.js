@@ -37,7 +37,7 @@ export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetch
    let plan=await pool.query("select provider_plan_code from billing_private.connect_creator_subscription_plans where creator_subject=$1::uuid and amount_minor=$2 and currency=$3 and billing_interval=$4 and provider_account_id=$5",[b.creatorSubject,b.amountMinor,b.currency,b.billingInterval,account.accountId]);
    let planCode=plan.rows?.[0]?.provider_plan_code;
    if(!planCode){
-    const planResponse=await fetchImpl("https://api.paystack.co/plan",{method:"POST",headers:{Authorization:"Bearer "+account.credentials.secretKey,"Content-Type":"application/json"},body:JSON.stringify({name:"Barkalmo Connect creator "+b.billingInterval+" membership",amount:b.amountMinor,interval:b.billingInterval,currency:b.currency}),signal:AbortSignal.timeout(12000)});
+    const planResponse=await fetchImpl("https://api.paystack.co/plan",{method:"POST",headers:{Authorization:"Bearer "+account.credentials.secretKey,"Content-Type":"application/json"},body:JSON.stringify({name:"Barkalmo Connect creator "+b.billingInterval+" membership",amount:b.amountMinor,interval:b.billingInterval==="yearly"?"annually":b.billingInterval,currency:b.currency}),signal:AbortSignal.timeout(12000)});
     const planData=await planResponse.json().catch(()=>({}));
     if(!planResponse.ok||planData.status!==true||!text(planData.data?.plan_code))return fail(502,"SUBSCRIPTION_PLAN_FAILED","Central Paystack could not create the recurring subscription plan.");
     planCode=planData.data.plan_code;
