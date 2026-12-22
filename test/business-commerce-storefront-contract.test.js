@@ -78,3 +78,16 @@ test("merchant branding controls are persisted and rendered on the published sho
  assert.match(api,/content\.storeLogoUrl/);assert.match(api,/content\.heroImageUrl/);assert.match(api,/content\.announcement/);
  assert.match(publicScript,/renderStoreBranding/);assert.match(publicScript,/storeAnnouncement/);
 });
+
+
+test("Business Commerce entry routes merchants using server-verified access",async()=>{
+ const [html,script]=await Promise.all([
+  readFile(new URL("../digital/business-commerce/index.html",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/business-commerce-entry.js",import.meta.url),"utf8")
+ ]);
+ for(const id of ["accountLink","customerWorkspace","merchantWorkspace","merchantApply","workspaceStatus"])assert.match(html,new RegExp('id="'+id+'"'));
+ assert.match(html,/business-commerce-entry\.js/);
+ assert.match(script,/getAccessToken/);assert.match(script,/\/v1\/merchant\/stores/);
+ assert.match(script,/merchantWorkspace.*hidden=true/s);assert.match(script,/merchantWorkspace.*hidden=false/s);
+ assert.match(script,/account\.html\?mode=signin/);assert.match(script,/merchant-onboarding\.html/);
+});
