@@ -52,7 +52,7 @@ def test_manifest_rejects_path_traversal(tmp_path):
 
 def test_manifest_rejects_corrupt_image_during_preflight(tmp_path):
     manifest, root = _write_manifest(tmp_path, [
-        ["sample.png", "pseudonym-a", "true", "train"],
+        ["sample.png", "pseudonym-a", "true", "train", "true"],
     ])
     (root / "sample.png").write_bytes(b"not an image")
     with pytest.raises(ValueError, match="not a readable RGB image"):
