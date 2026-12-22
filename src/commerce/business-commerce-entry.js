@@ -1,7 +1,8 @@
 import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 const $=id=>document.getElementById(id);
-const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
+const defaultApiBase=window.location.hostname==="barkalmo-ecosystem-preview.onrender.com"?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin;
+const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||defaultApiBase,getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const signInUrl="/account.html?mode=signin&returnTo="+encodeURIComponent("/digital/business-commerce/");
 function status(message){const node=$("workspaceStatus");if(node)node.textContent=message;}
 function showApplicant(message){$("merchantWorkspace").hidden=true;$("merchantApply").hidden=false;status(message);}
