@@ -8,7 +8,7 @@ This folder is an isolated, **non-production research prototype** for investigat
 - Training starts only with a separately approved, consented dataset and local compute the operator already has permission to use.
 - Do not scrape social media, public photos, staff/customer records, or images of people who have not explicitly consented.
 - Keep research data outside the repository. Never commit images, biometric templates, model weights, subject identities, or secrets.
-- This prototype is not liveness detection. It cannot stop photo, screen replay, mask, video, virtual-camera, or camera-injection attacks.
+- The separate PAD CNN in face_engine/liveness.py is only a randomly initialized research scaffold; it is not trained or validated and cannot stop photo, screen replay, mask, video, virtual-camera, or camera-injection attacks. See PAD-RESEARCH-PROTOCOL.md.
 - Do not run training on production Render services or provision paid compute/storage.
 - Do not connect this prototype to login, issue sessions, or make account decisions.
 
@@ -43,11 +43,11 @@ The loader checks manifest structure and split leakage. It cannot verify that co
 6. Export only after evaluation:
    `python export_onnx.py --checkpoint ./artifacts/face-engine.pt --output ./artifacts/face-engine.onnx`
 
-Training requires enough distinct consenting identities and images. The scripts fail closed on missing consent, malformed manifests, split leakage, and invalid images. Small datasets can overfit badly; a successful training run is not evidence of secure identity verification.
+Training requires enough distinct consenting identities and images. The loader preflights image decoding and fails closed on missing consent, malformed manifests, split leakage, unsafe paths, and unreadable images. Small datasets can overfit badly; a successful training run is not evidence of secure identity verification.
 
 ## What is deliberately missing
 
-There is no camera UI, enrollment flow, biometric template database, liveness/PAD model, threshold approval, server endpoint, OIDC issuer, Supabase configuration, production key management, or deployment. Those must be designed and independently validated separately. The model's embedding similarity is a research signal only, never a login decision.
+There is no camera UI, enrollment flow, biometric template database, trained or validated liveness/PAD model, PAD dataset pipeline, threshold approval, server endpoint, OIDC issuer, Supabase configuration, production key management, or deployment. The PAD CNN is an untrained scaffold only. Those must be designed and independently validated separately. The model's embedding similarity is a research signal only, never a login decision.
 
 ## Research acceptance metrics
 
