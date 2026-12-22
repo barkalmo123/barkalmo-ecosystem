@@ -87,3 +87,5 @@ test("delegated administrators receive only their own capability-authorized admi
  const result=await service.getHome({actor:{accountId}});
  assert.deepEqual(result.administratorDirectory.map(item=>item.id),["customer-care"]);
 });
+
+test("an employee sees Ecosystem Intelligence in their workspace only with an explicit analytics read grant",async()=>{const assigned=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"employee",name:"Employee"}],capabilities:["analytics:ecosystem:read"]})});const result=await assigned.getHome({actor:{accountId}});assert.deepEqual(result.workspaces.map(x=>x.id),["ecosystem-analytics"]);assert.equal(result.landingHref,"/admin-ecosystem-intelligence.html");assert.ok(result.workspaces[0].description.includes("explicitly assigned"));const unassigned=createWorkspaceHomeService({resolveAccess:async()=>({roles:[{key:"employee",name:"Employee"}],capabilities:[]})});const denied=await unassigned.getHome({actor:{accountId}});assert.deepEqual(denied.workspaces,[]);});
