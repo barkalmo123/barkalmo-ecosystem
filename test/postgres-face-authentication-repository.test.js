@@ -20,7 +20,7 @@ test("Postgres repository encrypts nonce/template and consumes challenges atomic
   if(sql.includes("insert into identity_private.face_auth_challenges")){row={id:p[0],purpose:p[1],accountId:p[2],nonceEnvelope:p[3],createdAt:p[5],expiresAt:p[4]};return {rows:[],rowCount:1};}
   if(sql.includes("update identity_private.face_auth_challenges")){
    if(!row||row.id!==p[0]||row.purpose!==p[1]||row.accountId!==p[2]||row.consumedAt||Date.parse(row.expiresAt)<=Date.parse(p[3]))return {rows:[],rowCount:0};
-   row.consumedAt=p[3];return {rows:[{id:row.id,purpose:row.purpose,accountId:row.accountId,nonce_envelope:row.nonceEnvelope,createdAt:row.createdAt,expiresAt:row.expiresAt}],rowCount:1};
+   row.consumedAt=p[3];return {rows:[{id:row.id,purpose:row.purpose,account_id:row.accountId,nonce_envelope:row.nonceEnvelope,created_at:row.createdAt,expires_at:row.expiresAt}],rowCount:1};
   }
   if(sql.includes("insert into identity_private.face_auth_credentials")){credentialCount++;return {rows:[],rowCount:1};}
   if(sql.includes("select exists(select 1 from identity_private.face_auth_credentials"))return {rows:[{active:credentialCount>0}],rowCount:1};
