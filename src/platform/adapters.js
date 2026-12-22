@@ -87,6 +87,8 @@ import {createCinemaStorageRuntime} from "../cinema-studio/cinema-storage-runtim
 import {createCinemaGenerationWorker} from "../cinema-studio/cinema-generation-worker.js";
 import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-moderator.js";
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
+import {createConnectAnalyticsSource} from "../analytics/connect-analytics-source.js";
+import {createPostgresAnalyticsFactLoader} from "../analytics/postgres-analytics-fact-loader.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
@@ -109,7 +111,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  });
  const analyticsService=createEcosystemAnalyticsService({
   resolveActor:analyticsActorResolver,
-  loadFacts:createPostgresAnalyticsFactLoader({pool})
+  loadFacts:createPostgresAnalyticsFactLoader({pool,externalLoaders:{"barkalmo-connect":createConnectAnalyticsSource({fetchImpl,env})}})
  });
  const analyticsSubmissionService=createAnalyticsSubmissionService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,resolveActor:analyticsActorResolver,fetchImpl});
  const moduleAvailabilityService=createModuleAvailabilityService({pool,resolveAccess});
