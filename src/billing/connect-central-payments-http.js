@@ -44,6 +44,21 @@ export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetch
    await pool.query("update billing_private.connect_creator_payment_requests set provider_reference=$2,checkout_url=$3,updated_at=now() where id=$1",[reservation.rows[0].id,data.data.reference,data.data.authorization_url]);
    return reply(201,{checkoutUrl:data.data.authorization_url,reference:data.data.reference,status:"initialized"});
   }
+  if(id==="connect-creator-subscription-cancel"){
+   if(req.method!=="POST"||req.pathname!=="/v1/connect/creator-subscriptions/cancel")return fail(404,"ROUTE_NOT_FOUND","Route not found.");
+   if(!bearer(req,env.BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN))return fail(401,"UNAUTHORIZED","Connect payment service authentication failed.");
+   const b=parse(req);if(!b||Object.keys(b).some(k=>!["subscriptionId","subscriberSubject","providerReference"].includes(k))||!UUID.test(String(b.subscriptionId||""))||!UUID.test(String(b.subscriberSubject||"")))return fail(400,"INVALID_CANCELLATION","Subscription cancellation details are invalid.");
+   const q=await pool.query("select * from billing_private.connect_creator_payment_requests where request_type=$3 and connect_request_id=$1::uuid and subscriber_subject=$2::uuid order by created_at desc limit 1",[b.subscriptionId,b.subscriberSubject,"subscription"]);
+   if(!q.rowCount)return fail(404,"SUBSCRIPTION_NOT_FOUND","Central subscription record was not found.");
+   const row=q.rows[0];if(row.status==="cancelled")return reply(200,{cancelled:true,status:"cancelled"});
+   if(!row.provider_subscription_code||!row.subscription_token_ciphertext)return fail(409,"SUBSCRIPTION_NOT_READY","Paystack has not supplied the secure recurring cancellation token yet.");
+   const account=await resolveCentralPaystackAccount({currency:row.currency,accountId:row.provider_account_id});let emailToken;
+   try{emailToken=openToken(row,env);}catch{return fail(503,"SUBSCRIPTION_TOKEN_UNAVAILABLE","The encrypted Paystack cancellation token could not be opened.");}
+   const response=await fetchImpl("https://api.paystack.co/subscription/disable",{method:"POST",headers:{Authorization:"Bearer "+account.credentials.secretKey,"Content-Type":"application/json"},body:JSON.stringify({code:row.provider_subscription_code,token:emailToken}),signal:AbortSignal.timeout(12000)});
+   const data=await response.json().catch(()=>({}));if(!response.ok||data.status!==true)return fail(502,"SUBSCRIPTION_CANCELLATION_FAILED","Paystack did not confirm subscription cancellation.");
+   await pool.query("update billing_private.connect_creator_payment_requests set status=$2,updated_at=now() where id=$1",[row.id,"cancelled"]);
+   return reply(200,{cancelled:true,status:"cancelled"});
+  }
   if(id==="connect-creator-payout-request"){
    if(req.method!=="POST"||req.pathname!=="/v1/connect/creator-payouts")return fail(404,"ROUTE_NOT_FOUND","Route not found.");
    if(!bearer(req,env.BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN))return fail(401,"UNAUTHORIZED","Connect payment service authentication failed.");
