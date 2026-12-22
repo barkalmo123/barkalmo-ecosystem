@@ -134,6 +134,7 @@ export function createGatewayHandler({
     }
 
     const headers = new Headers(request.headers);
+    if (["connect-creator-checkout","connect-creator-payout-request","connect-account-email-resolve"].includes(route.id)) { const serviceAuthorization = request.headers.get("authorization"); if (serviceAuthorization) headers.set("x-barkalmo-service-authorization", serviceAuthorization); }
     headers.delete("authorization");
     headers.delete("cookie");
     headers.set("x-request-id", requestId);
