@@ -20,11 +20,10 @@ def select_pairs(labels: list[int], max_pairs: int, seed: int = 42):
     if not genuine or not impostor:
         raise ValueError("test set must provide both genuine and impostor pairs")
     rng = random.Random(seed)
-    per_class = max(1, max_pairs // 2)
-    if len(genuine) > per_class:
-        genuine = rng.sample(genuine, per_class)
-    if len(impostor) > per_class:
-        impostor = rng.sample(impostor, per_class)
+    # Cap both classes to the smaller available class so the returned set is balanced.
+    per_class = min(max_pairs // 2, len(genuine), len(impostor))
+    genuine = rng.sample(genuine, per_class) if len(genuine) > per_class else genuine
+    impostor = rng.sample(impostor, per_class) if len(impostor) > per_class else impostor
     pairs = [(i, j, True) for i, j in genuine] + [(i, j, False) for i, j in impostor]
     rng.shuffle(pairs)
     return pairs
