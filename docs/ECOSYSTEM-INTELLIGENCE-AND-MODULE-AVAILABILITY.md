@@ -78,3 +78,15 @@ Before deploying this branch, apply `supabase/migrations/20261222103000_ecosyste
 The module readers and dashboard are wired in code but remain unverified against a deployed runtime. No live deployment or database mutation has been performed.
 
 Additional first-stage readers now cover Company Finance paid ledger aggregates, HR employee creation counts by department, and LMS School creation/activation counts. HR and Finance source queries enforce assigned department IDs in SQL; non-Superadmin requests cannot use those department-scoped facts outside their assignments. Date bounds are also pushed into the source queries, including an inclusive end-of-day boundary for date-only filters. Barkalmo AI committed and adjusted usage are reported as separate metrics.
+
+## Revised-analysis submission and review
+
+The reporting workspace now has a separate revised-analysis submission workflow. It accepts CSV, XLSX, JSON and PDF files up to 8 MiB. Upload initialization creates a short-lived presigned PUT URL into the private `analytics-submissions/` object prefix. Finalization verifies object size and content type, checks file signatures/content where applicable, calculates SHA-256, and submits the bytes to the configured Bouncer malware scanner. Files that fail validation or scanning are quarantined and removed from object storage; clean files enter `pending_review`.
+
+Submission metadata, scan results, review decisions and download events are recorded in the private `analytics_private.analysis_submissions` and append-only `analysis_submission_events` tables. Upload, review and module/department scopes are checked server-side. The uploader cannot review their own submission. Only an independent reviewer with the review capability can approve or reject a clean pending submission. Approved uploads remain separate from live analytics facts; approval does not silently overwrite source data.
+
+The submission workflow reuses the existing private S3-compatible bucket and Bouncer scanner when configured. The upload controls are hidden when the required storage/scanner services are unavailable. Apply both analytics migrations in timestamp order before deploying this branch:
+- `20261222103000_ecosystem_analytics_access_scopes.sql`
+- `20261222120000_analytics_analysis_submissions.sql`
+
+Neither migration has been applied to the live database, and no deployment has been performed.
