@@ -209,3 +209,21 @@ test("customer refund history is order-owner scoped and shown separately from me
  assert.match(page,/does not independently confirm payment-provider settlement/);
  assert.match(page,/Return: .*returnLabel/);
 });
+
+
+test("merchant workspace uses the ecosystem API on both supported preview hosts and builder avoids the suspended preview",async()=>{
+ const [workspace,builderHtml,builderScript,publicScript]=await Promise.all([
+  readFile(new URL("../src/commerce/merchant-workspace-live.js",import.meta.url),"utf8"),
+  readFile(new URL("../store-builder.html",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/store-builder-live.js",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/public-storefront.js",import.meta.url),"utf8")
+ ]);
+ assert.match(workspace,/barkalmo-ecosystem-preview\.onrender\.com/);
+ assert.match(workspace,/barkalmo-business-commerce-preview\.onrender\.com/);
+ assert.match(workspace,/https:\/\/barkalmo-ecosystem-api\.onrender\.com/);
+ assert.match(publicScript,/barkalmo-business-commerce-preview\.onrender\.com/);
+ assert.doesNotMatch(builderHtml,/id="previewOnRender"/);
+ assert.doesNotMatch(builderScript,/barkalmo-ecosystem-preview\.onrender\.com/);
+ assert.match(builderHtml,/id="openPublicStore"/);
+ assert.match(builderScript,/open\.href=store\.publicUrl/);
+});
