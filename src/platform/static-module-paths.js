@@ -8,6 +8,8 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/investor-platform": "/digital/investor-platform/index.html",
   "/digital/lms-school": "/lms-school/index.html",
   "/digital/community": "/community/index.html",
+  "/digital/connect": "/connect/index.html",
+  "/digital/barkalmo-connect": "/connect/index.html",
   "/digital/ai": "/ai-assistant/",
   "/digital/website-builder": "/builder.html",
   "/digital/ecommerce-builder": "/store-builder.html",
@@ -40,10 +42,10 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/professional-services": "/services/professional-services/index.html"
 });
 const MODULE_ID_BY_PREFIX = Object.freeze({
- "/digital/hybrid-cyber":"hybrid-cyber","/digital/academy":"academy","/digital/code-studio":"code-studio","/digital/careers":"careers","/digital/ordering":"business-commerce","/digital/investor-platform":"investor-platform","/digital/lms-school":"lms-school","/digital/community":"community","/digital/ai":"barkalmo-ai","/digital/website-builder":"website-builder","/digital/ecommerce-builder":"website-builder","/digital/portfolio-builder":"website-builder","/digital/cinema-studio":"cinema-studio","/digital/business-commerce":"business-commerce","/digital/business-eshops":"business-commerce","/digital/merchant-portal":"business-commerce","/digital/hr-workspace":"hr","/digital/payroll":"hr","/digital/company-finance":"finance","/digital/employee-self-service":"hr","/digital/cybersecurity":"hybrid-cyber","/digital/professional-services":"professional-services","/digital/web-development":"website-builder"
+ "/digital/hybrid-cyber":"hybrid-cyber","/digital/academy":"academy","/digital/code-studio":"code-studio","/digital/careers":"careers","/digital/ordering":"business-commerce","/digital/investor-platform":"investor-platform","/digital/lms-school":"lms-school","/digital/community":"community","/digital/connect":"barkalmo-connect","/digital/barkalmo-connect":"barkalmo-connect","/digital/ai":"barkalmo-ai","/digital/website-builder":"website-builder","/digital/ecommerce-builder":"website-builder","/digital/portfolio-builder":"website-builder","/digital/cinema-studio":"cinema-studio","/digital/business-commerce":"business-commerce","/digital/business-eshops":"business-commerce","/digital/merchant-portal":"business-commerce","/digital/hr-workspace":"hr","/digital/payroll":"hr","/digital/company-finance":"finance","/digital/employee-self-service":"hr","/digital/cybersecurity":"hybrid-cyber","/digital/professional-services":"professional-services","/digital/web-development":"website-builder"
 });
 const DIRECT_MODULE_PREFIXES = Object.freeze([
- ["/academy.html","academy"],["/hybrid-cyber.html","hybrid-cyber"],["/careers","careers"],["/ordering","business-commerce"],["/lms-school","lms-school"],["/community","community"],["/ai-assistant","barkalmo-ai"],["/builder.html","website-builder"],["/cinema-studio","cinema-studio"],["/business-eshops.html","business-commerce"],["/merchant-workspace.html","business-commerce"],["/hr-workspace.html","hr"],["/finance-dashboard.html","finance"],["/employee-dashboard.html","hr"],["/services/cybersecurity","hybrid-cyber"],["/services/professional-services","professional-services"]
+ ["/academy.html","academy"],["/hybrid-cyber.html","hybrid-cyber"],["/careers","careers"],["/ordering","business-commerce"],["/lms-school","lms-school"],["/community","community"],["/connect","barkalmo-connect"],["/ai-assistant","barkalmo-ai"],["/builder.html","website-builder"],["/cinema-studio","cinema-studio"],["/business-eshops.html","business-commerce"],["/merchant-workspace.html","business-commerce"],["/hr-workspace.html","hr"],["/finance-dashboard.html","finance"],["/employee-dashboard.html","hr"],["/services/cybersecurity","hybrid-cyber"],["/services/professional-services","professional-services"]
 ]);
 const PREFIXES = Object.keys(STATIC_MODULE_ALIASES).sort((a,b)=>b.length-a.length);
 export function resolveStaticModulePath(pathname) {
