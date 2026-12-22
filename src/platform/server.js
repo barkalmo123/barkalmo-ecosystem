@@ -167,7 +167,7 @@ try {
  const service=createAuditSecurityService({repository,verifyProducer,resolveAccess:adapters.resolveAccess,resolveDepartmentScope:adapters.resolveDepartmentScope});
  const dispatchers={...(adapters.dispatchers||{}),auditSecurity:createAuditSecurityDispatch({service})};
  const dispatcherCoverage=getEcosystemDispatcherCoverage(dispatchers);
- const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
+ const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit,moduleAvailabilityService:adapters.moduleAvailability});
  const publishedWebsite=createPublishedWebsiteHandler({pool,domain:process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke"});
  const modulePathProxy=createModulePathProxy({env:process.env});
  const authorizeAdminDocument=async(req,pathname)=>{
