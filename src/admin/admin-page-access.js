@@ -6,6 +6,7 @@ for(const item of ADMIN_MODULES){
  const values=capabilitiesByPath.get(item.href)||[];
  if(!values.includes(item.permission))values.push(item.permission);
  capabilitiesByPath.set(item.href,values);
+ if(item.href.startsWith("/digital/"))capabilitiesByPath.set(item.href.slice("/digital".length),values);
 }
 capabilitiesByPath.set("/admin-dashboard.html",["admin:dashboard:read"]);
 
