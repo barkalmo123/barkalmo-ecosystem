@@ -147,7 +147,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  });
  const adminDashboard=createOperationalDashboardDispatch({dashboardService});
  const connectWorkspaceAdmin=createConnectWorkspaceAdminDispatch({fetchImpl,env});
- const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
+ const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveModuleScope:access.resolveModuleScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
  const workspaceHome=createWorkspaceHomeDispatch({service:createWorkspaceHomeService({resolveAccess:access.resolveAccess,resolveModuleScope:access.resolveModuleScope,resolveDepartmentScope:access.resolveDepartmentScope})});
  const resolveProducerSecret=async({producerId,keyVersion})=>{if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;};
