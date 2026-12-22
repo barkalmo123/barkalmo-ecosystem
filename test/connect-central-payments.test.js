@@ -7,7 +7,7 @@ const enc=x=>new TextEncoder().encode(JSON.stringify(x));
 const request=(pathname,body,authorization="Bearer test-service",headers={})=>({method:"POST",pathname,body:enc(body),rawBody:enc(body),headers:new Headers({"x-barkalmo-service-authorization":authorization,...headers})});
 function setup({rows=[],env={BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_ACCOUNT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_PUBLIC_URL:"https://barkalmo-connect.onrender.com"},fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/session",reference:"BKC-test-ref"}}),{status:200}),account={accountId:"11111111-1111-4111-8111-111111111111",credentials:{secretKey:"sk_test_fake"}}}={}){
  const calls=[];
- const pool={async query(sql,values=[]){calls.push({sql,values});if(sql.includes("from auth.users"))return {rowCount:1,rows:[{email:"verified@example.com"}]};if(sql.includes("where idempotency_key"))return {rowCount:0,rows:[]};return {rowCount:1,rows:[]};}};
+ const pool={async query(sql,values=[]){calls.push({sql,values});if(sql.includes("from auth.users"))return {rowCount:1,rows:[{email:"verified@example.com"}]};if(sql.includes("where idempotency_key"))return {rowCount:0,rows:[]};if(sql.includes("insert into billing_private.connect_creator_payment_requests")&&sql.includes("returning id"))return {rowCount:1,rows:[{id:"55555555-5555-4555-8555-555555555555"}]};return {rowCount:1,rows:[]};}};
  const dispatch=createConnectCentralPaymentsDispatch({pool,env,fetchImpl,resolveCentralPaystackAccount:async()=>account});
  return {dispatch,calls};
 }
