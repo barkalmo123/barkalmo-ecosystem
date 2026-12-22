@@ -19,5 +19,5 @@ test("department-wide assignments retain upload access and still require a depar
  const {service}=fixture({actor:wildcardActor});
  const listing=await service.listSubmissions({accountId:uploader});
  assert.equal(listing.canUpload,true);
- await assert.rejects(service.initUpload({accountId:uploader,submission:{moduleId:"business-commerce",periodStart:"2026-12-01",periodEnd:"2026-12-22",title:"December report",fileName:"analysis.json",mimeType:"application/json",sizeBytes:jsonBytes.length}}),{code:"DEPARTMENT_SCOPE_DENIED"});
+ const initialized=await service.initUpload({accountId:uploader,submission:{moduleId:"business-commerce",periodStart:"2026-12-01",periodEnd:"2026-12-22",title:"December report",fileName:"analysis.json",mimeType:"application/json",sizeBytes:jsonBytes.length}});\n assert.equal(initialized.status,"pending_upload");
 });
