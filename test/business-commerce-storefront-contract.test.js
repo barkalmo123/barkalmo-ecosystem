@@ -45,6 +45,6 @@ test("wishlist remains authenticated and customer-owned", () => {
 });
 
 test("external merchant images and websites are protocol-validated", () => {
-  assert.match(script, /\["https:", "http:"\]/);
+  assert.match(script, /\["https:","http:"\]/);
   assert.match(script, /u\.protocol==="https:"/);
 });
