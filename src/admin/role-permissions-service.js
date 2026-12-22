@@ -55,6 +55,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
   },
   async createRole({actor,role,reason:why}={}){
    const ctx=await context(actor),reasonHash=reason(why),input=roleInput(role,ctx.capabilities,ctx.scope);
+   if(!ctx.capabilities.includes("admin:permissions:supermanage")&&input.moduleIds.some(id=>!ctx.moduleScope.moduleIds.includes(id)))fail("FORBIDDEN","You cannot grant analytics access to modules outside your own assigned scope.");
    await validateCatalog(input.capabilities,input.moduleIds);
    return repository.transaction(async tx=>{
     const created=await tx.createRole({role:{...input,createdBy:ctx.actorId}});
@@ -70,6 +71,7 @@ export function createRolePermissionsService({repository,resolveAccess,resolveDe
     if(existing.systemManaged)fail("SYSTEM_ROLE_PROTECTED","System-managed roles cannot be edited.");
     assertRoleScope(existing,ctx);
     const input=roleInput({...role,key:existing.key,scope:existing.scope,departmentId:existing.departmentId,moduleIds:role.moduleIds??existing.moduleIds??[]},ctx.capabilities,ctx.scope);
+    if(!ctx.capabilities.includes("admin:permissions:supermanage")&&input.moduleIds.some(id=>!ctx.moduleScope.moduleIds.includes(id)))fail("FORBIDDEN","You cannot grant analytics access to modules outside your own assigned scope.");
     await validateCatalog(input.capabilities,input.moduleIds);
     const updated=await tx.updateRole({roleId,version,role:input,updatedBy:ctx.actorId});
     await tx.appendAudit({actorId:ctx.actorId,targetId:roleId,departmentId:existing.departmentId,action:"access.role.updated",reasonHash,metadata:{roleId,roleKey:existing.key,version:updated.version,capabilityCount:updated.capabilities.length}});
