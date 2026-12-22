@@ -1,4 +1,4 @@
-import {buildAnalyticsReport} from "./analytics-contract.js";
+import {buildAnalyticsReport,normalizeAnalyticsFilters} from "./analytics-contract.js";
 import {buildAnalyticsExport} from "./analytics-export.js";
 import {evaluateEcosystemAnalyticsAccess} from "./analytics-access.js";
 const fail=(code,message)=>{throw Object.assign(new Error(message),{code});};
@@ -14,7 +14,8 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
   return {actor,moduleIds:requested};
  }
  async function factsFor(ctx,filters={}){
-  const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds,from:filters.from??null,to:filters.to??null});
+  const normalized=normalizeAnalyticsFilters(filters);
+  const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds,from:normalized.from,to:normalized.to});
   if(!Array.isArray(facts))fail("SOURCE_UNAVAILABLE","Analytics source adapter returned invalid data.");
   return {facts:facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId)),coverage:Array.isArray(facts.coverage)?facts.coverage:[]};
  }
