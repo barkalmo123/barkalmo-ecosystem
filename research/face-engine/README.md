@@ -1,0 +1,54 @@
+# Barkalmo Face Engine — research only
+
+This folder is an isolated, **non-production research prototype** for investigating a Barkalmo-owned face embedding model. It is not connected to Central Account, does not enroll people, and must not be used to authenticate users.
+
+## Safety and cost boundaries
+
+- No pretrained face weights or downloaded face datasets are used.
+- Training starts only with a separately approved, consented dataset and local compute the operator already has permission to use.
+- Do not scrape social media, public photos, staff/customer records, or images of people who have not explicitly consented.
+- Keep research data outside the repository. Never commit images, biometric templates, model weights, subject identities, or secrets.
+- This prototype is not liveness detection. It cannot stop photo, screen replay, mask, video, virtual-camera, or camera-injection attacks.
+- Do not run training on production Render services or provision paid compute/storage.
+- Do not connect this prototype to login, issue sessions, or make account decisions.
+
+## Environment
+
+Python 3.11 is recommended. Create an isolated environment and install the pinned-compatible dependencies listed in `requirements.txt`. Install a PyTorch build appropriate for the existing machine; do not use a paid cloud accelerator.
+
+## Dataset contract
+
+The CSV manifest must be created only after privacy approval and informed consent. Required columns:
+
+`image_path,subject_id,consent,split`
+
+- `image_path`: relative path beneath the dataset root; absolute paths and path traversal are rejected.
+- `subject_id`: random pseudonymous identifier, never a name, email, phone, account ID, or national ID.
+- `consent`: literal `true` for every row.
+- `split`: one of `train`, `validation`, or `test`.
+- Every identity must occur in exactly one split. The split is by person, not by image.
+- Images must be RGB-readable and contain one consented participant under an approved collection protocol.
+
+The loader checks manifest structure and split leakage. It cannot verify that consent is genuine; that remains a governance responsibility. Keep the manifest and dataset in restricted storage.
+
+## Research workflow
+
+1. Obtain documented privacy/legal approval and participant consent before collection.
+2. Prepare and independently review the dataset manifest.
+3. Run the unit tests: `pytest -q`.
+4. Train a small embedding network from random initialization:
+   `python train.py --manifest /secure/dataset/manifest.csv --data-root /secure/dataset --output ./artifacts/face-engine.pt`
+5. Evaluate only on identity-disjoint holdout identities:
+   `python evaluate.py --manifest /secure/dataset/manifest.csv --data-root /secure/dataset --checkpoint ./artifacts/face-engine.pt`
+6. Export only after evaluation:
+   `python export_onnx.py --checkpoint ./artifacts/face-engine.pt --output ./artifacts/face-engine.onnx`
+
+Training requires enough distinct consenting identities and images. The scripts fail closed on missing consent, malformed manifests, split leakage, and invalid images. Small datasets can overfit badly; a successful training run is not evidence of secure identity verification.
+
+## What is deliberately missing
+
+There is no camera UI, enrollment flow, biometric template database, liveness/PAD model, threshold approval, server endpoint, OIDC issuer, Supabase configuration, production key management, or deployment. Those must be designed and independently validated separately. The model's embedding similarity is a research signal only, never a login decision.
+
+## Research acceptance metrics
+
+Record identity-disjoint ROC/DET curves, false-accept and false-reject rates at predeclared thresholds, confidence intervals, failure-to-acquire, device/lighting variation, subgroup performance, latency, and model/data hashes. Liveness must be evaluated separately using bona fide and attack presentations with APCER/BPCER by attack type. Do not tune thresholds on the final test set. Independent attack testing and privacy review are required before any pilot is considered.
