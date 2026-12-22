@@ -194,11 +194,13 @@ try {
   }catch{return false;}
  };
  const resolveRequestIdentity=async(req)=>{
-  const bearer=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+  const authorization=String(req.headers.authorization||"");
+  const bearer=authorization.toLowerCase().startsWith("bearer ")?authorization.slice(7).trim():"";
   const cookie=String(req.headers.cookie||"").split(";").map(part=>part.trim()).find(part=>part.startsWith("barkalmo_admin_session="));
-  const token=bearer?.[1]||(cookie?decodeURIComponent(cookie.slice("barkalmo_admin_session=".length)):"");
+  let cookieToken="";try{cookieToken=cookie?decodeURIComponent(cookie.slice("barkalmo_admin_session=".length)):"";}catch{}
+  const token=bearer||cookieToken;
   if(!token)return null;
-  try{const identity=await adapters.authenticate(token,{audience:"barkalmo-api"});return identity&&typeof identity.subject==="string"?identity:null;}catch{return null;}
+  try{const identity=await adapters.authenticate(token);return identity&&typeof identity.subject==="string"?identity:null;}catch{return null;}
  };
  const checkModuleAvailability=async(req,moduleId)=>{
   const identity=await resolveRequestIdentity(req);
