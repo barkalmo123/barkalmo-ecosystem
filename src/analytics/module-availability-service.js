@@ -23,10 +23,13 @@ export function createModuleAvailabilityService({pool,resolveAccess,idFactory=ra
    if(maintenanceMessage.length<3||maintenanceMessage.length>500)fail("INVALID_MESSAGE","Enter a maintenance message between 3 and 500 characters.");
    if(!Number.isInteger(expectedVersion)||expectedVersion<1)fail("INVALID_VERSION","Refresh the module policy before saving.");
    return transaction(async client=>{
+    const prior=await client.query("select mode,return_at,maintenance_message,version from analytics_private.module_availability where module_id=$1 for update",[moduleId]);
+    if(!prior.rowCount)fail("MODULE_NOT_FOUND","The module is not registered for availability control.");
+    if(prior.rows[0].version!==expectedVersion)fail("POLICY_CONFLICT","The module availability policy changed. Refresh and try again.");
     const q=await client.query("update analytics_private.module_availability set mode=$2,return_at=$3,maintenance_message=$4,updated_by=$5,version=version+1,updated_at=$6 where module_id=$1 and version=$7 returning *",[moduleId,mode,reopen,maintenanceMessage,accountId,now,expectedVersion]);
     if(!q.rowCount)fail("POLICY_CONFLICT","The module availability policy changed. Refresh and try again.");
-    const updated=q.rows[0];
-    await client.query("insert into analytics_private.module_availability_events(id,module_id,actor_account_id,previous_mode,new_mode,previous_return_at,new_return_at,previous_message,new_message,version) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",[idFactory(),moduleId,accountId,q.rows[0].previous_mode??mode,mode,null,reopen,"",maintenanceMessage,updated.version]);
+    const updated=q.rows[0],previous=prior.rows[0];
+    await client.query("insert into analytics_private.module_availability_events(id,module_id,actor_account_id,previous_mode,new_mode,previous_return_at,new_return_at,previous_message,new_message,version) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",[idFactory(),moduleId,accountId,previous.mode,mode,previous.return_at,reopen,previous.maintenance_message,maintenanceMessage,updated.version]);
     return {moduleId:updated.module_id,mode:updated.mode,returnAt:updated.return_at,message:updated.maintenance_message,updatedAt:updated.updated_at,updatedBy:updated.updated_by,version:updated.version};
    });
   }
