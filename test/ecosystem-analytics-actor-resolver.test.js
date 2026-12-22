@@ -12,3 +12,5 @@ test("department membership without explicit analytics grants does not grant ana
 test("recognizes superadmin only from trusted role and dashboard capability",async()=>{const resolve=createTrustedAnalyticsActorResolver(deps({resolveAccess:async()=>({capabilities:["admin:dashboard:read"],roles:[{key:"super-admin"}]})}));assert.equal((await resolve({accountId:"admin-001"})).isSuperAdmin,true);});
 test("fails closed if module scope cannot be resolved",async()=>{const resolve=createTrustedAnalyticsActorResolver(deps({resolveModuleScope:async()=>null}));await assert.rejects(()=>resolve({accountId:"staff-001"}),{code:"ACCESS_CONTEXT_UNAVAILABLE"});});
 test("requires verified account identity",async()=>{const resolve=createTrustedAnalyticsActorResolver(deps());await assert.rejects(()=>resolve({}),{code:"AUTH_REQUIRED"});});
+
+test("represents trusted global department scope explicitly",async()=>{const resolve=createTrustedAnalyticsActorResolver(deps({resolveDepartmentScope:async()=>({allDepartments:true,departmentIds:[]})}));const actor=await resolve({accountId:"staff-global"});assert.deepEqual(actor.scope.departmentIds,["*"]);});
