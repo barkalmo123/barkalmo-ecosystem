@@ -38,7 +38,7 @@ export function normalizeAnalyticsFact(input){
 export function normalizeAnalyticsFilters(input={}){
  if(!record(input))fail("INVALID_FILTERS","Filters must be an object.");
  const from=input.from?date(input.from):null,to=input.to?date(input.to):null;
- if(to&&typeof input.to==="string"&&/^\\d{4}-\\d{2}-\\d{2}$/.test(input.to))to.setUTCHours(23,59,59,999);
+ if(to&&typeof input.to==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(input.to))to.setUTCHours(23,59,59,999);
  if(input.from&&!from||input.to&&!to)fail("INVALID_DATE_RANGE","Date filters must be valid dates.");
  if(from&&to&&from>to)fail("INVALID_DATE_RANGE","The start date must not be after the end date.");
  const period=input.period??"day";
