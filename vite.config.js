@@ -109,6 +109,7 @@ export default defineConfig({
         "store-builder.html",
         "portfolio-builder.html",
         "business-eshops.html",
+        "business-commerce.html",
         "storefront.html",
         "merchant-onboarding.html",
         "merchant-workspace.html",
