@@ -27,7 +27,7 @@ export function createAnalyticsSubmissionService({pool,storage,scanner,resolveAc
   if(!MODULE.test(moduleId))fail("INVALID_MODULE","A valid analytics module is required.");
   const actor=await resolveActor({accountId});
   evaluateEcosystemAnalyticsAccess({actor,action,moduleId,departmentId});
-  if(!actor.isSuperAdmin&&(!departmentId||(!actor.scope.departmentIds.includes("*")&&!actor.scope.departmentIds.includes(departmentId))))fail("DEPARTMENT_SCOPE_DENIED","This submission must belong to one of your assigned departments.");
+  if(!actor.isSuperAdmin&&!actor.scope.departmentIds.includes("*")&&(!departmentId||!actor.scope.departmentIds.includes(departmentId)))fail("DEPARTMENT_SCOPE_DENIED","This submission must belong to one of your assigned departments.");
   return actor;
  }
  async function tx(work){const client=await pool.connect();try{await client.query("BEGIN");const result=await work(client);await client.query("COMMIT");return result;}catch(error){await client.query("ROLLBACK").catch(()=>{});throw error;}finally{client.release?.();}}
