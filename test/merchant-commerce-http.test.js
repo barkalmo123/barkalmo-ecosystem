@@ -231,3 +231,26 @@ test("merchant fulfilment change requires a meaningful audit reason",async()=>{
  assert.equal(out.error.code,"CHANGE_REASON_REQUIRED");
  assert.ok(!statements.includes("begin"));
 });
+
+
+test("merchant can save storefront logo, hero image and announcement as audited content",async()=>{
+ const statements=[];
+ const content={headline:"Everyday goods",intro:"Quality goods for homes",cta:"Shop now",storeLogoUrl:"https://cdn.example.test/logo.png",heroImageUrl:"https://cdn.example.test/hero.webp",announcement:"Free delivery over KES 3,000"};
+ const client={query:async(sql,values)=>{statements.push({sql,values});if(sql.includes("select s.storefront_id"))return {rows:[{storefront_id:"store-123",tenant_id:"tenant-123",name:"Old Shop",theme_id:"lilac",content:{},seo:{},status:"draft"}]};if(sql.includes("update commerce.storefronts set name="))return {rows:[{storefrontId:"store-123",slug:"my-shop",name:"My Shop",themeId:"warm",content:JSON.parse(values[3]),seo:{},status:"draft"}]};return {rows:[]};},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/stores/store-123/design",{name:"My Shop",themeId:"warm",...content,reason:"Refresh visual identity and promotional message"}));
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(result.data.storefront.content.storeLogoUrl,content.storeLogoUrl);
+ assert.equal(result.data.storefront.content.heroImageUrl,content.heroImageUrl);
+ assert.equal(result.data.storefront.content.announcement,content.announcement);
+ assert.ok(statements.some(x=>x.sql.includes("storefront-design-updated")));
+});
+
+test("merchant storefront branding rejects non-HTTPS image URLs",async()=>{
+ const client={query:async(sql)=>sql.includes("select s.storefront_id")?{rows:[{storefront_id:"store-123",tenant_id:"tenant-123",name:"Old Shop",theme_id:"lilac",content:{},seo:{},status:"draft"}]}:{rows:[]},release(){}};
+ const dispatch=createMerchantCommerceDispatch({pool:{query:async()=>({rows:[]}),connect:async()=>client}});
+ const response=await dispatch(route,request("PATCH","/v1/merchant/stores/store-123/design",{heroImageUrl:"javascript:alert(1)",reason:"Add promotional image safely"}));
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).error.code,"INVALID_BRAND_IMAGE_URL");
+});
