@@ -1,0 +1,60 @@
+name: Connect central integration
+on:
+  pull_request:
+    paths:
+      - 'src/billing/connect-central-payments-http.js'
+      - 'src/gateway/connect-central-payment-routes.js'
+      - 'src/gateway/ecosystem-routes.js'
+      - 'src/gateway/handler.js'
+      - 'src/platform/adapters.js'
+      - 'supabase/migrations/20261222190000_connect_creator_central_payments.sql'
+      - 'test/connect-central-payments.test.js'
+      - '.github/workflows/connect-central-integration.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/billing/connect-central-payments-http.js'
+      - 'src/gateway/connect-central-payment-routes.js'
+      - 'src/gateway/ecosystem-routes.js'
+      - 'src/gateway/handler.js'
+      - 'src/platform/adapters.js'
+      - 'supabase/migrations/20261222190000_connect_creator_central_payments.sql'
+      - 'test/connect-central-payments.test.js'
+      - '.github/workflows/connect-central-integration.yml'
+permissions:
+  contents: read
+jobs:
+  connect-central:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: barkalmo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d barkalmo_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/barkalmo_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Test Connect central payment and identity contracts
+        run: node --test --test-reporter=spec test/connect-central-payments.test.js
+      - name: Apply central Connect payment migration
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "create role anon; create role authenticated; create role service_role;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "create schema billing_private;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261222190000_connect_creator_central_payments.sql
+      - name: Build central ecosystem
+        run: npm run build
