@@ -4,7 +4,7 @@ import { resolveStaticModulePath } from "../src/platform/static-module-paths.js"
 
 test("digital directory root resolves to its own landing page", () => {
   assert.deepEqual(resolveStaticModulePath("/digital"), {
-    prefix: "/digital", kind: "entry", targetPath: "/digital/index.html", entryPath: "/digital/index.html", suffix: ""
+    prefix: "/digital", kind: "entry", targetPath: "/digital/index.html", entryPath: "/digital/index.html", suffix: "", moduleId: null
   });
 });
 
@@ -13,18 +13,21 @@ test("native module entry resolves to its existing page", () => {
   assert.equal(route.prefix, "/digital/academy");
   assert.equal(route.kind, "entry");
   assert.equal(route.targetPath, "/digital/academy/index.html");
+  assert.equal(route.moduleId,"academy");
 });
 
 test("native module assets map back to the built static asset directory", () => {
   const route = resolveStaticModulePath("/digital/academy/assets/app.js");
   assert.equal(route.kind, "file");
   assert.equal(route.targetPath, "/digital/academy/assets/app.js");
+  assert.equal(route.moduleId,"academy");
 });
 
 test("native module API requests are mapped to the central platform API", () => {
   const route = resolveStaticModulePath("/digital/hr-workspace/api/hr/departments");
   assert.equal(route.kind, "api");
   assert.equal(route.targetPath, "/api/hr/departments");
+  assert.equal(route.moduleId,"hr");
 });
 
 test("native module nested page requests retain the module prefix for fallback handling", () => {
@@ -32,6 +35,7 @@ test("native module nested page requests retain the module prefix for fallback h
   assert.equal(route.kind, "file");
   assert.equal(route.prefix, "/digital/website-builder");
   assert.equal(route.targetPath, "/digital/website-builder/projects");
+  assert.equal(route.moduleId,"website-builder");
 });
 
 test("LMS School and Community portals resolve to isolated packaged directories", () => {
@@ -62,3 +66,5 @@ test("Cinema Studio resolves as a first-party ecosystem module", () => {
   assert.equal(api.kind, "api");
   assert.equal(api.targetPath, "/api/v1/cinema/projects");
 });
+
+test("direct legacy module entry paths also carry their central module identity",()=>{assert.equal(resolveStaticModulePath("/academy.html").moduleId,"academy");assert.equal(resolveStaticModulePath("/merchant-workspace.html").moduleId,"business-commerce");assert.equal(resolveStaticModulePath("/finance-dashboard.html").moduleId,"finance");assert.equal(resolveStaticModulePath("/admin-dashboard.html"),null);});
