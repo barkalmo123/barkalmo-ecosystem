@@ -2,8 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const html = await readFile(new URL("../storefront.html", import.meta.url), "utf8");
-const script = await readFile(new URL("../src/commerce/public-storefront.js", import.meta.url), "utf8");
+const [html, styles, script] = await Promise.all([
+  readFile(new URL("../storefront.html", import.meta.url), "utf8"),
+  readFile(new URL("../src/commerce/storefront.css", import.meta.url), "utf8"),
+  readFile(new URL("../src/commerce/public-storefront.js", import.meta.url), "utf8")
+]);
 
 test("unified merchant storefront exposes advanced responsive shopping controls", () => {
   for (const id of ["search", "productSearch", "sort", "stockFilter", "categoryFilters", "products", "openCart", "drawer", "checkout", "productDialog", "detailReviews", "businessInfo"]) {
