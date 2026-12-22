@@ -189,3 +189,18 @@ test("first-party module packaging safely handles a route already emitted at its
  assert.match(packaging,/resolve\(sourcePath\) !== resolve\(destination\)/);
  assert.match(packaging,/resolve\(sourceDirectory\) !== resolve\(destination\)/);
 });
+
+
+test("customer refund history is order-owner scoped and shown separately from merchant refund tools",async()=>{
+ const [api,page]=await Promise.all([
+  readFile(new URL("../src/commerce/commerce-dispatch.js",import.meta.url),"utf8"),
+  readFile(new URL("../customer-orders.html",import.meta.url),"utf8")
+ ]);
+ assert.match(api,/\/v1\/customer\/orders\/\(\[A-Za-z0-9\._:-\]\{3,128\}\)\/refunds/);
+ assert.match(api,/o\.customer_account_id=\$2/);
+ assert.match(api,/r\.refund_amount_minor as "refundAmountMinor"/);
+ assert.match(page,/\/v1\/customer\/orders\/.*\/refunds/);
+ assert.match(page,/Refund history/);
+ assert.match(page,/does not independently confirm payment-provider settlement/);
+ assert.match(page,/Return: .*returnLabel/);
+});
