@@ -5,14 +5,14 @@ import {ecosystemRoutes,validateEcosystemRoutes,ecosystemDispatcherMap} from "..
 import {createGatewayHandler} from "../src/gateway/handler.js";
 const enc=x=>new TextEncoder().encode(JSON.stringify(x));
 const request=(pathname,body,authorization="Bearer test-service",headers={})=>({method:"POST",pathname,body:enc(body),rawBody:enc(body),headers:new Headers({"x-barkalmo-service-authorization":authorization,...headers})});
-function setup({rows=[],env={BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_ACCOUNT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_PUBLIC_URL:"https://barkalmo-connect.onrender.com"},fetchImpl=async()=>new Response(JSON.stringify({status:true,data:{authorization_url:"https://checkout.paystack.com/session",reference:"BKC-test-ref"}}),{status:200}),account={accountId:"11111111-1111-4111-8111-111111111111",credentials:{secretKey:"sk_test_fake"}}}={}){
+function setup({rows=[],env={BARKALMO_CONNECT_PAYMENT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_ACCOUNT_SERVICE_TOKEN:"test-service",BARKALMO_CONNECT_PUBLIC_URL:"https://barkalmo-connect.onrender.com"},fetchImpl=async(url)=>new Response(JSON.stringify(String(url).endsWith("/plan")?{status:true,data:{plan_code:"PLN_test"}}:{status:true,data:{authorization_url:"https://checkout.paystack.com/session",reference:"BKC-test-ref"}}),{status:200}),account={accountId:"11111111-1111-4111-8111-111111111111",credentials:{secretKey:"sk_test_fake"}}}={}){
  const calls=[];
  const pool={async query(sql,values=[]){calls.push({sql,values});if(sql.includes("from auth.users"))return {rowCount:1,rows:[{email:"verified@example.com"}]};if(sql.includes("where idempotency_key"))return {rowCount:0,rows:[]};if(sql.includes("insert into billing_private.connect_creator_payment_requests")&&sql.includes("returning id"))return {rowCount:1,rows:[{id:"55555555-5555-4555-8555-555555555555"}]};return {rowCount:1,rows:[]};}};
  const dispatch=createConnectCentralPaymentsDispatch({pool,env,fetchImpl,resolveCentralPaystackAccount:async()=>account});
  return {dispatch,calls};
 }
 test("Connect internal routes are registered and dispatched",()=>{
- const ids=["connect-creator-checkout","connect-creator-payout-request","connect-creator-paystack-webhook","connect-account-email-resolve"];
+ const ids=["connect-creator-checkout","connect-creator-subscription-cancel","connect-creator-payout-request","connect-creator-paystack-webhook","connect-account-email-resolve"];
  for(const id of ids){assert.ok(ecosystemRoutes.some(x=>x.id===id));assert.equal(ecosystemDispatcherMap[id],"connectCentralPayments");}
  assert.deepEqual(validateEcosystemRoutes(),[]);
 });
