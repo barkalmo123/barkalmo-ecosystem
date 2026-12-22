@@ -51,7 +51,7 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
-async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false){
+async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false,readOnlyAdmin=null,checkModuleAvailability=null){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
  try{pathname=decodeURIComponent(new URL(req.url||"/","http://localhost").pathname);}
@@ -59,6 +59,18 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  if(pathname.startsWith("/api/")||pathname==="/api"||pathname.startsWith("/auth/")||pathname.startsWith("/health/")||pathname.startsWith("/webhooks/"))return false;
  const moduleRoute=staticModuleRoute||resolveStaticModulePath(pathname);
  if(moduleRoute?.kind==="api")return false;
+ let modulePreview=false;
+ if(moduleRoute?.moduleId&&typeof checkModuleAvailability==="function"){
+  let state;
+  try{state=await checkModuleAvailability(req,moduleRoute.moduleId);}catch{state={allowed:false,mode:"off",returnAt:null};}
+  if(state&&!state.allowed){
+   const query=new URLSearchParams({module:moduleRoute.moduleId,returnTo:req.url||"/digital/"});
+   if(state.returnAt)query.set("returnAt",state.returnAt);
+   if(state.mode)query.set("mode",state.mode);
+   res.writeHead(302,{"location":"/digital/module-maintenance.html?"+query.toString(),"cache-control":"no-store"});res.end();return true;
+  }
+  if(state?.experience==="preview"){modulePreview=true;res.setHeader("x-barkalmo-module-mode","preview");}
+ }
  if(moduleRoute)pathname=moduleRoute.targetPath;
  if(isProtectedAdminDocument(pathname)&&!(await authorizeAdminDocument(req,pathname))){res.writeHead(404,{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"});res.end("Not found");return true;}
  let filePath=resolve(staticRoot,pathname.replace(/^\/+/, ""));
@@ -77,6 +89,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
  const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
+ if(modulePreview&&extension===".html"){const banner="<div role=\"status\" style=\"position:sticky;top:0;z-index:99999;padding:9px 14px;text-align:center;background:#fff4d8;color:#694b12;font:600 13px system-ui;border-bottom:1px solid #e7d39a\">Preview mode — read-only. Some actions are disabled.</div>";let html=body.toString("utf8");html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,match=>match+banner):banner+html;body=Buffer.from(html);}
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
  if(req.method==="HEAD"){res.end();return true;}
@@ -167,7 +180,7 @@ try {
  const service=createAuditSecurityService({repository,verifyProducer,resolveAccess:adapters.resolveAccess,resolveDepartmentScope:adapters.resolveDepartmentScope});
  const dispatchers={...(adapters.dispatchers||{}),auditSecurity:createAuditSecurityDispatch({service})};
  const dispatcherCoverage=getEcosystemDispatcherCoverage(dispatchers);
- const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit});
+ const gateway=createEcosystemGateway({authenticate:adapters.authenticate,authorize:adapters.authorize,rateLimit:adapters.rateLimit,dispatchers,audit:adapters.audit,moduleAvailabilityService:adapters.moduleAvailability});
  const publishedWebsite=createPublishedWebsiteHandler({pool,domain:process.env.BARKALMO_WEBSITE_DOMAIN||"sites.barkalmo.co.ke"});
  const modulePathProxy=createModulePathProxy({env:process.env});
  const authorizeAdminDocument=async(req,pathname)=>{
@@ -181,6 +194,19 @@ try {
    const access=await adapters.resolveAccess({accountId:identity.subject});
    return canAccessAdminPage(pathname,access);
   }catch{return false;}
+ };
+ const resolveRequestIdentity=async(req)=>{
+  const authorization=String(req.headers.authorization||"");
+  const bearer=authorization.toLowerCase().startsWith("bearer ")?authorization.slice(7).trim():"";
+  const cookie=String(req.headers.cookie||"").split(";").map(part=>part.trim()).find(part=>part.startsWith("barkalmo_admin_session="));
+  let cookieToken="";try{cookieToken=cookie?decodeURIComponent(cookie.slice("barkalmo_admin_session=".length)):"";}catch{}
+  const token=bearer||cookieToken;
+  if(!token)return null;
+  try{const identity=await adapters.authenticate(token);return identity&&typeof identity.subject==="string"?identity:null;}catch{return null;}
+ };
+ const checkModuleAvailability=async(req,moduleId)=>{
+  const identity=await resolveRequestIdentity(req);
+  return adapters.moduleAvailability.getPublicState({moduleId,accountId:identity?.subject??null,method:req.method});
  };
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
@@ -227,16 +253,17 @@ try {
    }
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
    // Serve first-party module documents and packaged assets before the migration proxy.
-   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute,authorizeAdminDocument))return;
+   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute,authorizeAdminDocument,null,checkModuleAvailability))return;
    // Only explicitly registered first-party Careers API operations bypass the legacy bridge.
    // Unmigrated module endpoints continue to use their configured upstream until cutover is tested.
+   if(staticModuleRoute?.kind==="api"&&staticModuleRoute.moduleId){let state;try{state=await checkModuleAvailability(req,staticModuleRoute.moduleId);}catch{state={allowed:false,mode:"off",message:"Module availability could not be verified.",returnAt:null};}if(!state.allowed){const maintenanceUrl="/digital/module-maintenance.html?"+new URLSearchParams({module:staticModuleRoute.moduleId,returnTo:req.url||"/digital/",...(state.returnAt?{returnAt:state.returnAt}:{})}).toString();sendJson(res,503,{error:{code:"MODULE_UNAVAILABLE",message:state.message||"This module is temporarily unavailable.",maintenanceUrl}});return;}}
    const centralModuleApiRoute=isCentralModuleApiRoute(staticModuleRoute,req.method);
    if(!centralModuleApiRoute && modulePathProxy.handleRequest(req,res))return;
    if(staticModuleRoute?.kind==="api"){
     url.pathname=staticModuleRoute.targetPath;
     req.url=url.pathname+url.search;
    }
-   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute,authorizeAdminDocument))return;
+   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute,authorizeAdminDocument,null,checkModuleAvailability))return;
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}

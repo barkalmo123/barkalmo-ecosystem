@@ -2,6 +2,7 @@ import "./supabase-browser.js";
 
 const aliases=Object.freeze({
  "/digital/admin-control-centre":"/admin-dashboard.html",
+ "/digital/admin-module-availability.html":"/admin-module-availability.html",
  "/digital/admin-accounts":"/admin-accounts.html",
  "/digital/admin-permissions":"/admin-permissions.html",
  "/digital/admin-audit":"/admin-audit.html",

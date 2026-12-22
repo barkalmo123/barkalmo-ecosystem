@@ -87,6 +87,8 @@ import {createCinemaStorageRuntime} from "../cinema-studio/cinema-storage-runtim
 import {createCinemaGenerationWorker} from "../cinema-studio/cinema-generation-worker.js";
 import {createCinemaOutputModerator} from "../cinema-studio/cinema-output-moderator.js";
 import {createBouncerWebsiteAssetScanner} from "../builder/bouncer-website-asset-scanner.js";
+import {createConnectAnalyticsSource} from "../analytics/connect-analytics-source.js";
+import {createPostgresAnalyticsFactLoader} from "../analytics/postgres-analytics-fact-loader.js";
 
 export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fetch}={}){
  const resolveCentralPaystackAccount=createCentralPaystackAccountResolver({pool,env});
@@ -100,8 +102,21 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  if(env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY){try{companyBeneficiaryTokenSealer=createPaymentDestinationTokenSealer({key:env.BARKALMO_HR_BENEFICIARY_TOKEN_KEY});}catch{console.warn("Company disbursement beneficiary encryption unavailable; payout requests remain disabled.",{code:"BENEFICIARY_TOKEN_KEY_INVALID"});}}
 
  if(env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT){await bootstrapFirstAdministrator({pool,accountId:env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT});env.BARKALMO_BOOTSTRAP_ADMIN_SUBJECT="";}
- const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,verifyTargetAccount:access.verifyTargetAccount});
+ const roleService=createRolePermissionsService({repository:access,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveModuleScope:access.resolveModuleScope,verifyTargetAccount:access.verifyTargetAccount});
  const adminRolePermissions=createRolePermissionsDispatch({service:roleService});
+ const analyticsActorResolver=createTrustedAnalyticsActorResolver({
+  resolveAccess:access.resolveAccess,
+  resolveDepartmentScope:access.resolveDepartmentScope,
+  resolveModuleScope:access.resolveModuleScope
+ });
+ const analyticsService=createEcosystemAnalyticsService({
+  resolveActor:analyticsActorResolver,
+  loadFacts:createPostgresAnalyticsFactLoader({pool,externalLoaders:{"barkalmo-connect":createConnectAnalyticsSource({fetchImpl,env})}})
+ });
+ const analyticsSubmissionService=createAnalyticsSubmissionService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,resolveActor:analyticsActorResolver,fetchImpl});
+ const moduleAvailabilityService=createModuleAvailabilityService({pool,resolveAccess});
+ const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService,submissionsService:analyticsSubmissionService});
+
  const aiBillingHealth=createAiBillingOperationalHealth({pool});
  const dashboardService=createOperationalDashboardService({
   authorize:async({actor,permission})=>(await access.resolveAccess({accountId:actor.accountId})).capabilities.includes(permission),
@@ -134,9 +149,9 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  });
  const adminDashboard=createOperationalDashboardDispatch({dashboardService});
  const connectWorkspaceAdmin=createConnectWorkspaceAdminDispatch({fetchImpl,env});
- const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope});
+ const workspaceService=createWorkspaceBootstrapService({resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveModuleScope:access.resolveModuleScope});
  const adminWorkspace=createWorkspaceBootstrapDispatch({service:workspaceService});
- const workspaceHome=createWorkspaceHomeDispatch({service:createWorkspaceHomeService({resolveAccess:access.resolveAccess})});
+ const workspaceHome=createWorkspaceHomeDispatch({service:createWorkspaceHomeService({resolveAccess:access.resolveAccess,resolveModuleScope:access.resolveModuleScope,resolveDepartmentScope:access.resolveDepartmentScope})});
  const resolveProducerSecret=async({producerId,keyVersion})=>{if(typeof producerId!=="string"||!/^[a-z0-9][a-z0-9._-]{1,79}$/.test(producerId)||!Number.isInteger(keyVersion))return null;const suffix=producerId.toUpperCase().replace(/[^A-Z0-9]/g,"_");return env["BARKALMO_PRODUCER_SECRET__"+suffix+"__V"+keyVersion]||null;};
  const identityRepository=createPostgresAccountAdministrationRepository({pool});
  let invitationSealer=null;
@@ -286,5 +301,5 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   }else console.warn("Company Finance API disabled until reviewed finance migrations 007 and 031 are applied.");
   if(!disbursementReady)console.warn("Super Admin disbursement API disabled until reviewed finance migrations 032 and 033 are applied.");
  }catch(error){console.warn("Company Finance API disabled; schema or repository setup is incomplete.",{code:error?.code||"FINANCE_SCHEMA_UNAVAILABLE"});}
- return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-connect-delegated","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,adminRolePermissions,adminDashboard,connectWorkspaceAdmin,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration})});
+ return Object.freeze({authenticate:auth,communityAuthorization,cinemaGenerationWorker,cinemaStorageRuntime,notificationPublisher,authorize:(route,identity)=>["ai-chat","ai-connect-delegated","ai-subscription-paystack-webhook"].includes(route?.id)&&!identity?true:access.authorize(route,identity),rateLimit:access.rateLimit,resolveAccess:access.resolveAccess,resolveDepartmentScope:access.resolveDepartmentScope,resolveProducerSecret,moduleAvailability:moduleAvailabilityService,dispatchers:Object.freeze({communityCentral,cinemaStudio,...(companyFinance?{companyFinance}:{}),...(companyDisbursements?{companyDisbursements}:{}),...(companyPayoutCallback?{companyPayoutCallback}:{}),publicCompanyTeam,companySocialLinks,companyPartners,investorPlatform,adminRolePermissions,adminDashboard,connectWorkspaceAdmin,adminWorkspace,workspaceHome,aiChat,aiAdmin,aiConversations,aiArtifacts,aiSubscriptions,codeStudioRuntime,...builtInHrDispatchers,...productDispatchers,careers,commerce,commercePayments,merchantCommerce,merchantPaymentSettings,merchantOnboarding,merchantFulfilment,commerceMerchantPaymentReview,commerceCatalogueAdmin,hybridCyber,customerCare,websiteBuilder,lmsSchoolAdmin,lmsSchoolTenant,lmsSchoolBilling,professionalServices,integrationReadiness,academy,academyBilling,academyOperations,academyEnrollmentOperations,academyAssessments,academySchedules,academyFiles,servicePricing,paymentProviderSettings,rideBooking,rideDriver,adminAccountAdministration:identityAdministration,identityAdministration,ecosystemAnalytics,moduleAvailability:createModuleAvailabilityDispatch({service:moduleAvailabilityService})})});
 }
