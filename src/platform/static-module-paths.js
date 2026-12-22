@@ -14,7 +14,7 @@ export const STATIC_MODULE_ALIASES = Object.freeze({
   "/digital/portfolio-builder": "/portfolio-builder.html",
   "/digital/creative-studio": "/studio.html",
   "/digital/cinema-studio": "/cinema-studio/index.html",
-  "/digital/business-commerce": "/business-commerce.html",
+  "/digital/business-commerce": "/digital/business-commerce/index.html",
   "/digital/business-eshops": "/business-eshops.html",
   "/digital/merchant-portal": "/merchant-workspace.html",
   "/digital/hr-workspace": "/hr-workspace.html",
