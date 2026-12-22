@@ -52,3 +52,11 @@ The first code layer contains deterministic contracts and tests only. It does no
 
 ## Assigned analytics workspace permissions
 Ecosystem Intelligence is not granted to employees by default. Superadmin explicitly assigns capabilities to individual staff accounts or approved Data Analytics Team roles through the existing central roles/workspace assignment process. Department membership alone does not grant access. Capabilities are separate for read, analyze, export, upload, review and access administration; upload permission never implies review/approval permission. Each grant is scoped to approved module IDs and department IDs. Backend handlers must call the shared analytics access policy using identity, capabilities and scopes resolved from trusted server-side access records; never trust client-supplied roles, module lists or scopes. Superadmin receives cross-ecosystem access. Revocation must take effect on subsequent requests and be audit logged.
+
+## Authenticated reporting API foundation
+
+The central Control Centre navigation now includes the Ecosystem Intelligence workspace only when the account has `analytics:ecosystem:read`. Its gateway contract is authenticated and requires that capability. The report endpoint is `GET /v1/admin/analytics/report`; CSV/JSON downloads use `GET /v1/admin/analytics/export`. Export authorization is checked separately from read authorization.
+
+The analytics service resolves the actor from trusted account, role, department and module-scope adapters. It never accepts capabilities or scope from request parameters. Non-Superadmin report and export requests are restricted to the actor's assigned modules and departments; facts without the assigned department dimension are excluded. Superadmin scope is global. The source loader is injected so each module can provide approved, privacy-minimized facts; absent or malformed adapters fail closed rather than presenting fabricated zeroes.
+
+The gateway route and dispatcher mapping, HTTP handler, service, and focused tests are included in this PR. Production activation still requires wiring the `ecosystemAnalytics` dispatcher into the application's existing dispatcher composition and supplying trusted module-scope and real module fact-loader adapters. Until that wiring is complete, the workspace is a foundation and not a live production analytics feed.
