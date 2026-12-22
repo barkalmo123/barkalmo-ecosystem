@@ -182,6 +182,17 @@ try {
    return canAccessAdminPage(pathname,access);
   }catch{return false;}
  };
+ const resolveRequestIdentity=async(req)=>{
+  const bearer=/^Bearer (\\S+)$/i.exec(String(req.headers.authorization||""));
+  const cookie=String(req.headers.cookie||"").split(";").map(part=>part.trim()).find(part=>part.startsWith("barkalmo_admin_session="));
+  const token=bearer?.[1]||(cookie?decodeURIComponent(cookie.slice("barkalmo_admin_session=".length)):"");
+  if(!token)return null;
+  try{const identity=await adapters.authenticate(token,{audience:"barkalmo-api"});return identity&&typeof identity.subject==="string"?identity:null;}catch{return null;}
+ };
+ const checkModuleAvailability=async(req,moduleId)=>{
+  const identity=await resolveRequestIdentity(req);
+  return adapters.moduleAvailability.getPublicState({moduleId,accountId:identity?.subject??null,method:req.method});
+ };
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url||"/","http://localhost");
   const requestOrigin=typeof req.headers.origin==="string"?req.headers.origin:null;
@@ -227,16 +238,17 @@ try {
    }
    const staticModuleRoute=resolveStaticModulePath(url.pathname);
    // Serve first-party module documents and packaged assets before the migration proxy.
-   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute,authorizeAdminDocument))return;
+   if(staticModuleRoute && staticModuleRoute.kind!=="api" && await serveStaticFrontend(req,res,staticModuleRoute,authorizeAdminDocument,null,checkModuleAvailability))return;
    // Only explicitly registered first-party Careers API operations bypass the legacy bridge.
    // Unmigrated module endpoints continue to use their configured upstream until cutover is tested.
+   if(staticModuleRoute?.kind==="api"&&staticModuleRoute.moduleId){let state;try{state=await checkModuleAvailability(req,staticModuleRoute.moduleId);}catch{state={allowed:false,mode:"off",message:"Module availability could not be verified.",returnAt:null};}if(!state.allowed){const maintenanceUrl="/module-maintenance.html?"+new URLSearchParams({module:staticModuleRoute.moduleId,returnTo:req.url||"/digital/",...(state.returnAt?{returnAt:state.returnAt}:{})}).toString();sendJson(res,503,{error:{code:"MODULE_UNAVAILABLE",message:state.message||"This module is temporarily unavailable.",maintenanceUrl}});return;}}
    const centralModuleApiRoute=isCentralModuleApiRoute(staticModuleRoute,req.method);
    if(!centralModuleApiRoute && modulePathProxy.handleRequest(req,res))return;
    if(staticModuleRoute?.kind==="api"){
     url.pathname=staticModuleRoute.targetPath;
     req.url=url.pathname+url.search;
    }
-   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute,authorizeAdminDocument))return;
+   if(await serveStaticFrontend(req,res,staticModuleRoute?.kind==="api"?null:staticModuleRoute,authorizeAdminDocument,null,checkModuleAvailability))return;
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/"){res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end(JSON.stringify({service:"Barkalmo Ecosystem API",status:"online",version:"0.1.0",health:{live:"/health/live",ready:"/health/ready"},documentation:"API routes are available through their approved module endpoints."}));return;}
    if((req.method==="GET"||req.method==="HEAD")&&url.pathname==="/health/live"){res.writeHead(200,{"content-type":"application/json","cache-control":"no-store"});if(req.method==="HEAD")res.end();else res.end('{"status":"alive"}');return;}
    if(req.method==="GET"&&url.pathname==="/health/ready"){await checkDatabaseReadiness(pool);const report=buildPlatformReadiness({databaseReady:true,dispatcherCoverage});res.writeHead(report.ready?200:503,{"content-type":"application/json","cache-control":"no-store"});res.end(JSON.stringify(report));return;}
