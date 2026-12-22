@@ -56,6 +56,7 @@ export function createFaceAuthenticationBroker({
     [repository, "consumeChallenge", "Face repository"],
     [repository, "storeCredential", "Face repository"],
     [repository, "revokeCredential", "Face repository"],
+    [repository, "hasActiveCredential", "Face repository"],
     [recognitionProvider, "enroll", "Recognition provider"],
     [recognitionProvider, "match", "Recognition provider"],
     [sessionIssuer, "issueOneTimeCode", "Central session issuer"]
