@@ -17,7 +17,7 @@ export function createPostgresFaceAuthenticationRepository({pool,sealer,clock=()
    if(!validId(challengeId))return null;
    const q=await query(pool,"update identity_private.face_auth_challenges set consumed_at=$4 where challenge_id=$1::uuid and purpose=$2 and account_id is not distinct from $3 and consumed_at is null and expires_at>$4 returning challenge_id::text as id,purpose,account_id as \"accountId\",nonce_envelope,created_at as \"createdAt\",expires_at as \"expiresAt\"",[challengeId,purpose,accountId,now]);
    const r=q.rows?.[0];if(!r)return null;
-   return Object.freeze({id:r.id,purpose:r.purpose,accountId:r.accountId,nonce:sealer.open(r.nonce_envelope,{context:CHALLENGE_CONTEXT}),createdAt:r.createdAt,expiresAt:r.expiresAt});
+   return Object.freeze({id:r.id,purpose:r.purpose,accountId:r.account_id,nonce:sealer.open(r.nonce_envelope,{context:CHALLENGE_CONTEXT}),createdAt:r.created_at,expiresAt:r.expires_at});
   },
   async storeCredential({accountId,templateRef,providerId="configured-recognition-provider",enrolledAt=clock(),consentedAt=enrolledAt,consentVersion}={}) {
    if(!validAccount(accountId)||typeof templateRef!=="string"||!templateRef||templateRef.length>512||typeof consentVersion!=="string"||!consentVersion)fail("INVALID_FACE_CREDENTIAL","Invalid face credential.");
