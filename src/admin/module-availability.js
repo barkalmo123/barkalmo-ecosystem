@@ -5,7 +5,7 @@ mountBarkalmoSignOut();
 const API_BASE=(import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com").replace(/\/$/,"");
 const api=createApiClient({baseUrl:API_BASE,getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 const $=id=>document.getElementById(id);
-const labels={"business-commerce":"Business eShop & Merchant Portal",academy:"Barkalmo Academy","barkalmo-ai":"Barkalmo AI","cinema-studio":"Cinema Studio",community:"Community Hub","barkalmo-connect":"Barkalmo Connect",careers:"Careers","investor-platform":"Investor Platform","lms-school":"LMS School","professional-services":"Professional Services","hybrid-cyber":"Cyber Services",ride:"Ride Services","website-builder":"Website Builder",finance:"Company Finance",hr:"Human Resources"};
+const labels={"business-commerce":"Business eShop & Merchant Portal",academy:"Barkalmo Academy","barkalmo-ai":"Barkalmo AI","code-studio":"Code Studio","cinema-studio":"Cinema Studio",community:"Community Hub","barkalmo-connect":"Barkalmo Connect",careers:"Careers","investor-platform":"Investor Platform","lms-school":"LMS School","professional-services":"Professional Services","hybrid-cyber":"Cyber Services",ride:"Ride Services","website-builder":"Website Builder",finance:"Company Finance",hr:"Human Resources"};
 const modes=["public","preview","admin_only","off"];
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;};
 function notice(message,error=false){$("notice").textContent=message;$("notice").style.background=error?"#fff0f0":"#edf4ff";$("notice").style.color=error?"#8b2525":"#244a7b";}
