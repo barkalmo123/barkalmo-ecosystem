@@ -17,7 +17,7 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
   const normalized=normalizeAnalyticsFilters(filters);
   const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds,from:normalized.from,to:normalized.to});
   if(!Array.isArray(facts))fail("SOURCE_UNAVAILABLE","Analytics source adapter returned invalid data.");
-  return {facts:facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId)),coverage:Array.isArray(facts.coverage)?facts.coverage:[]};
+  return {facts:facts.filter(f=>ctx.actor.isSuperAdmin||(ctx.actor.scope.moduleIds.includes(f.moduleId)&&(!f.dimensions?.department_id||ctx.actor.scope.departmentIds.includes(f.dimensions.department_id)))),coverage:Array.isArray(facts.coverage)?facts.coverage:[]};
  }
  return Object.freeze({
   async getReport({accountId,filters={},projectionPeriods=3}={}){
