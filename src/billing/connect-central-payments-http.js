@@ -3,7 +3,7 @@ const H={"content-type":"application/json; charset=utf-8","cache-control":"no-st
 const reply=(status,data)=>new Response(JSON.stringify(data),{status,headers:H});
 const text=v=>typeof v==="string"&&v.trim().length>0;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function bearer(req,secret){const got=req.headers.get("authorization")||"";if(!text(secret)||!got.startsWith("Bearer "))return false;const a=Buffer.from(got.slice(7)),b=Buffer.from(secret);return a.length===b.length&&timingSafeEqual(a,b);}
+function bearer(req,secret){const got=req.headers.get("x-barkalmo-service-authorization")||"";if(!text(secret)||!got.startsWith("Bearer "))return false;const a=Buffer.from(got.slice(7)),b=Buffer.from(secret);return a.length===b.length&&timingSafeEqual(a,b);}
 function parse(req){try{const b=JSON.parse(new TextDecoder().decode(req.body));return b&&typeof b==="object"&&!Array.isArray(b)?b:null;}catch{return null;}}
 function fail(status,code,message){return reply(status,{error:{code,message}});}
 export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetchImpl=fetch,resolveCentralPaystackAccount}={}){
@@ -27,16 +27,18 @@ export function createConnectCentralPaymentsDispatch({pool,env=process.env,fetch
    let allowedOrigin;try{allowedOrigin=new URL(env.BARKALMO_CONNECT_PUBLIC_URL||"https://barkalmo-connect.onrender.com").origin;}catch{return fail(503,"CONNECT_URL_NOT_CONFIGURED","Central Connect URL is not configured.");}
    if(returnOrigin!==allowedOrigin)return fail(400,"INVALID_RETURN_URL","The return URL must use the approved Connect origin.");
    const existing=await pool.query("select provider_reference,checkout_url,status from billing_private.connect_creator_payment_requests where idempotency_key=$1",[key]);
-   if(existing.rowCount){const x=existing.rows[0];if(x.checkout_url&&x.provider_reference&&["initialized","paid"].includes(x.status))return reply(200,{checkoutUrl:x.checkout_url,reference:x.provider_reference,status:x.status});return fail(409,"IDEMPOTENCY_CONFLICT","This checkout key was already used.");}
+   if(existing.rowCount){const x=existing.rows[0];if(x.checkout_url&&x.provider_reference&&["initialized","paid"].includes(x.status))return reply(200,{checkoutUrl:x.checkout_url,reference:x.provider_reference,status:x.status});return fail(409,"IDEMPOTENCY_CONFLICT","This checkout key is already being processed or was previously used.");}
    const user=await pool.query("select email from auth.users where id=$1::uuid and email_confirmed_at is not null and email is not null",[b.subscriberSubject]);
    if(!user.rows?.[0]?.email)return fail(403,"VERIFIED_EMAIL_REQUIRED","A verified Central Account email is required for checkout.");
    const account=await resolveCentralPaystackAccount({currency:b.currency});
+   const reservation=await pool.query(`insert into billing_private.connect_creator_payment_requests(request_type,module,connect_request_id,creator_subject,subscriber_subject,amount_minor,currency,billing_interval,idempotency_key,provider_account_id,status,metadata)
+    values('subscription','connect',$1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,'initialized',$9::jsonb) on conflict(idempotency_key) do nothing returning id`,[b.subscriptionId,b.creatorSubject,b.subscriberSubject,b.amountMinor,b.currency,b.billingInterval,key,account.accountId,JSON.stringify({returnUrl})]);
+   if(!reservation.rowCount)return fail(409,"IDEMPOTENCY_CONFLICT","Another checkout request already reserved this idempotency key.");
    const reference="BKC-"+b.subscriptionId.replace(/-/g,"")+"-"+createHash("sha256").update(key).digest("hex").slice(0,12);
    const response=await fetchImpl("https://api.paystack.co/transaction/initialize",{method:"POST",headers:{Authorization:"Bearer "+account.credentials.secretKey,"Content-Type":"application/json"},body:JSON.stringify({email:user.rows[0].email,amount:b.amountMinor,currency:b.currency,reference,callback_url:returnUrl,metadata:{module:"connect",subscriptionId:b.subscriptionId,creatorSubject:b.creatorSubject,subscriberSubject:b.subscriberSubject,billingInterval:b.billingInterval}}),signal:AbortSignal.timeout(12000)});
    const data=await response.json().catch(()=>({}));
-   if(!response.ok||data.status!==true||!text(data.data?.authorization_url)||!text(data.data?.reference))return fail(502,"PAYMENT_INITIALIZATION_FAILED","Central Paystack could not initialize this subscription.");
-   await pool.query(`insert into billing_private.connect_creator_payment_requests(request_type,module,connect_request_id,creator_subject,subscriber_subject,amount_minor,currency,billing_interval,idempotency_key,provider_reference,provider_account_id,checkout_url,status,metadata)
-    values('subscription','connect',$1::uuid,$2::uuid,$3::uuid,$4,$5,$6,$7,$8,$9,$10,'initialized',$11::jsonb)`,[b.subscriptionId,b.creatorSubject,b.subscriberSubject,b.amountMinor,b.currency,b.billingInterval,key,data.data.reference,account.accountId,data.data.authorization_url,JSON.stringify({returnUrl})]);
+   if(!response.ok||data.status!==true||!text(data.data?.authorization_url)||!text(data.data?.reference)){await pool.query("update billing_private.connect_creator_payment_requests set status='failed',updated_at=now() where id=$1",[reservation.rows[0].id]);return fail(502,"PAYMENT_INITIALIZATION_FAILED","Central Paystack could not initialize this subscription.");}
+   await pool.query("update billing_private.connect_creator_payment_requests set provider_reference=$2,checkout_url=$3,updated_at=now() where id=$1",[reservation.rows[0].id,data.data.reference,data.data.authorization_url]);
    return reply(201,{checkoutUrl:data.data.authorization_url,reference:data.data.reference,status:"initialized"});
   }
   if(id==="connect-creator-payout-request"){
