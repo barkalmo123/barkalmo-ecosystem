@@ -44,12 +44,18 @@ test("Academy catalogue stays in foundation until lessons, assessments and enrol
  assert.match(academy.description,/13 published course records/);
  assert.match(academy.description,/Learner enrolment remains closed/);
  assert.equal(academy.path,"/digital/academy/");
- for(const [id,path] of [["hybrid-cyber","/digital/hybrid-cyber/"],["website-builder","/digital/website-builder/"],["ecommerce-builder","/digital/ecommerce-builder/"],["business-eshops","/digital/business-eshops/"],["merchant-portal","/digital/merchant-portal/"]]){
+ for(const [id,path] of [["hybrid-cyber","/digital/hybrid-cyber/"],["website-builder","/digital/website-builder/"],["ecommerce-builder","/digital/ecommerce-builder/"],["business-commerce","/digital/business-commerce/"]]){
   const item=catalogue.modules.find(entry=>entry.id===id);
   assert.ok(item,`missing completed module: ${id}`);
   assert.equal(item.status,"live",`${id} should be published as live`);
   assert.equal(item.path,path,`${id} should expose its workspace route`);
  }
+ const commerce=catalogue.modules.filter(item=>["business-eshops","merchant-portal","business-commerce"].includes(item.id));
+ assert.deepEqual(commerce.map(item=>item.id),["business-commerce"]);
+ assert.equal(commerce[0].name,"Business Commerce");
+ assert.equal(commerce[0].status,"live");
+ assert.equal(commerce[0].publicPath,"/services/business-commerce/");
+ assert.ok(readFileSync(resolve(root,"vite.config.js"),"utf8").includes('"business-commerce.html"'));
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
  for(const page of ["academy.html","academy-operations.html","academy-enrolments.html","academy-learning.html","academy-certificate.html","academy-sessions.html","academy-billing.html","academy-finance.html","academy-billing-admin.html"]){
   assert.ok(existsSync(resolve(root,page)),`missing Academy page: ${page}`);
