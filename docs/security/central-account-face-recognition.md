@@ -2,7 +2,7 @@
 
 ## Status
 
-**Design and security gate only. Not implemented or enabled.** This document records the approved product direction before any biometric collection, database migration, provider configuration, or production deployment.
+**Partially implemented server-side contract; not connected or enabled.** The repository now contains a fail-closed broker interface and unit-test coverage for enrollment, liveness-result enforcement, single-use challenges, sign-in code issuance, and revocation. No camera UI, recognition model, liveness engine, persistence adapter, Supabase identity bridge, or production deployment is connected. No biometric data is being collected.
 
 ## Product requirement
 
