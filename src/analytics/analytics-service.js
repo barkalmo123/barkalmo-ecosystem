@@ -8,14 +8,14 @@ export function createEcosystemAnalyticsService({resolveActor,loadFacts,clock=()
  async function context(accountId,action,filters={}){
   const actor=await resolveActor({accountId});
   const requested=filters.moduleIds??(actor.isSuperAdmin?null:actor.scope.moduleIds);
-  if(!actor.isSuperAdmin&&requested.some(id=>!actor.scope.moduleIds.includes(id)))fail("MODULE_SCOPE_DENIED","Requested modules exceed the assigned analytics scope.");
+  if(!actor.isSuperAdmin&&(!Array.isArray(actor.scope.departmentIds)||actor.scope.departmentIds.length===0))fail("DEPARTMENT_SCOPE_DENIED","A trusted department assignment is required for analytics access.");\n  if(!actor.isSuperAdmin&&requested.some(id=>!actor.scope.moduleIds.includes(id)))fail("MODULE_SCOPE_DENIED","Requested modules exceed the assigned analytics scope.");
   evaluateEcosystemAnalyticsAccess({actor,action});
   return {actor,moduleIds:requested};
  }
  async function factsFor(ctx){
   const facts=await loadFacts({moduleIds:ctx.moduleIds,departmentIds:ctx.actor.isSuperAdmin?null:ctx.actor.scope.departmentIds});
   if(!Array.isArray(facts))fail("SOURCE_UNAVAILABLE","Analytics source adapter returned invalid data.");
-  return facts.filter(f=>ctx.actor.isSuperAdmin||(ctx.actor.scope.moduleIds.includes(f.moduleId)&&ctx.actor.scope.departmentIds.includes(f.dimensions?.department_id)));
+  return facts.filter(f=>ctx.actor.isSuperAdmin||ctx.actor.scope.moduleIds.includes(f.moduleId));
  }
  return Object.freeze({
   async getReport({accountId,filters={},projectionPeriods=3}={}){
