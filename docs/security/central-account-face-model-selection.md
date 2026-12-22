@@ -10,6 +10,7 @@ The first-pass review found the following:
 |---|---|---|
 | InsightFace | Maintained Python/ONNX stack; optional RGB liveness; CPU and GPU runtime paths | Its code is MIT, but its public pretrained recognition weights are restricted to non-commercial research. Commercial model licensing is separate. Do not download or bundle the default model zoo weights for Barkalmo production without a signed commercial grant. |
 | OpenCV Zoo SFace | The SFace ONNX artifact is presented under Apache-2.0 in its model directory | Training-data provenance and downstream commercial redistribution questions remain publicly unresolved in OpenCV Zoo discussions. Do not treat the repository license alone as sufficient clearance. |
+| AdaFace | Research publication and publicly available pretrained implementations provide a candidate architecture | The official project states non-commercial research use is free and commercial use requires a licence from Michigan State University. Reject under Barkalmo's zero-additional-spend rule unless an explicit no-cost commercial grant is obtained. |
 | Silent-Face-Anti-Spoofing / MiniFASNet | Apache-2.0 code/weights are reported by current model manifests and may be a low-cost passive PAD candidate | No independent ISO/IEC 30107-3 or iBeta laboratory result was found in the reviewed model record; APCER/BPCER performance is not established for Barkalmo's threat model. A permissive license is not evidence of anti-spoofing effectiveness. |
 | TinyFaceMatch / TinyLiveness | Publicly presented as MIT-licensed ONNX recognition/liveness candidates | These are newer community projects; claimed metrics and licensing must be independently reproduced and the training-data chain documented before a production decision. |
 | Intel Open Model Zoo `face-reidentification-retail-0095` (2023.0) | Apache-2.0 model/code licence; a small MobileNetV2-style 256-value face embedding model is available | The Intel model card documents the model and LFW benchmark but does not name its training dataset. Intel support has stated that the training dataset is not publicly disclosed and that it cannot provide rights clearance or attestations about training data. A third-party audit infers VGGFace2 from the 9,131-class checkpoint, but that inference is not Intel confirmation. Do not use for biometric sign-in without written rights-holder confirmation that covers the training data and commercial use of the trained weights. |
@@ -39,6 +40,7 @@ The browser camera should capture a short, randomized challenge over HTTPS, but 
 
 ## Sources reviewed
 
+- AdaFace official repository and licence statement: https://github.com/mk-minchul/AdaFace
 - InsightFace Python package licensing and liveness: https://github.com/deepinsight/insightface/blob/master/python-package/README.md
 - InsightFace commercial model licensing: https://www.insightface.ai/solutions/face-recognition-licensing
 - OpenCV Zoo SFace commercial-use / training-data clarification: https://github.com/opencv/opencv_zoo/issues/318
