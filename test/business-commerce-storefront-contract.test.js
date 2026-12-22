@@ -91,3 +91,20 @@ test("Business Commerce entry routes merchants using server-verified access",asy
  assert.match(script,/merchantWorkspace.*hidden=true/s);assert.match(script,/merchantWorkspace.*hidden=false/s);
  assert.match(script,/account\.html\?mode=signin/);assert.match(script,/merchant-onboarding\.html/);
 });
+
+
+test("customer marketplace and merchant workspace share server-verified Business Commerce navigation",async()=>{
+ const [market,workspace,nav]=await Promise.all([
+  readFile(new URL("../business-eshops.html",import.meta.url),"utf8"),
+  readFile(new URL("../merchant-workspace.html",import.meta.url),"utf8"),
+  readFile(new URL("../src/commerce/business-commerce-nav.js",import.meta.url),"utf8")
+ ]);
+ assert.match(market,/business-commerce-nav\.js/);
+ assert.match(workspace,/business-commerce-nav\.js/);
+ for(const href of ["/digital/business-commerce/","/business-eshops.html","/customer-orders.html","/merchant-workspace.html","/merchant-onboarding.html"])assert.ok(nav.includes(href),"missing shared navigation destination: "+href);
+ assert.match(nav,/\/v1\/merchant\/stores/);
+ assert.match(nav,/getAccessToken/);
+ assert.match(nav,/merchant\.hidden=false/);
+ assert.match(nav,/merchant\.hidden=true/);
+ assert.match(nav,/data-merchant-link/);
+});
