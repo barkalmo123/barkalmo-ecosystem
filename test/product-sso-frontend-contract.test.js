@@ -55,9 +55,8 @@ test("Code Studio and Careers are registered in the Account Centre product sign-
  const portal=readFileSync(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
  const sso=readFileSync(new URL("../src/auth/product-sso.js",import.meta.url),"utf8");
  assert.match(portal,/\["community-hub","lms-school","code-studio","careers","connect"\]/);
- assert.match(portal,/VITE_BARKALMO_API_URL\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
- assert.match(portal,/new URL\("\/api\/sso\/authorize",configuredApiBase\)/);
- assert.doesNotMatch(portal,/new URL\("\/api\/sso\/authorize",location\.origin\)/);
+ assert.match(portal,/const authorizeUrl="https:\/\/barkalmo-ecosystem-api\.onrender\.com\/api\/sso\/authorize"/);
+ assert.doesNotMatch(portal,/VITE_BARKALMO_API_URL|localhost|new URL\("\/api\/sso\/authorize"/);
  assert.match(sso,/"code-studio":"CODE_STUDIO"/);
  assert.match(sso,/"careers":"CAREERS"/);
 });
