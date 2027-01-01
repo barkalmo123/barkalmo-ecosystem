@@ -35,7 +35,7 @@ import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-send
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
 import { createCareersSsoSessionService } from "../careers/careers-sso-session-service.js";
-import { createModulePathProxy } from "./module-path-proxy.js";
+import { createModulePathProxy, rewriteModuleText } from "./module-path-proxy.js";
 import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 import { isProtectedAdminDocument, canAccessAdminPage } from "../admin/admin-page-access.js";
@@ -51,6 +51,9 @@ const staticMimeTypes={
  ".ico":"image/x-icon",".woff":"font/woff",".woff2":"font/woff2",".ttf":"font/ttf",".pdf":"application/pdf",
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
+function rewriteStaticModuleHtml(source,prefix="/digital"){
+ return String(source).replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)(["'])\/(?!\/)([^"']*)\2/gi,(match,start,quote,path)=>{if(path===prefix.slice(1)||path.startsWith(prefix.slice(1)+"/")||path==="services"||path.startsWith("services/")||path==="pricing"||path.startsWith("pricing/"))return match;return start+quote+prefix+"/"+path+quote;}).replace(/<head\b[^>]*>/i,head=>/<base\b/i.test(source)?head:head+'<base href="'+prefix+'/">');
+}
 async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false,readOnlyAdmin=null,checkModuleAvailability=null){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
  let pathname;
@@ -89,6 +92,8 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
  const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
+ if(moduleRoute?.prefix?.startsWith("/digital")&&extension===".html")body=Buffer.from(rewriteStaticModuleHtml(body.toString("utf8"),"/digital"));
+ if(moduleRoute?.prefix?.startsWith("/digital")&&[".css",".webmanifest"].includes(extension))body=Buffer.from(rewriteModuleText(body.toString("utf8"),staticMimeTypes[extension]||"text/plain","/digital"));
  if(modulePreview&&extension===".html"){const banner="<div role=\"status\" style=\"position:sticky;top:0;z-index:99999;padding:9px 14px;text-align:center;background:#fff4d8;color:#694b12;font:600 13px system-ui;border-bottom:1px solid #e7d39a\">Preview mode — read-only. Some actions are disabled.</div>";let html=body.toString("utf8");html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,match=>match+banner):banner+html;body=Buffer.from(html);}
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
