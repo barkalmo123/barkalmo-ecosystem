@@ -225,3 +225,9 @@ set official_service=true,official_portal_url='https://itax.kra.go.ke/'
 where service_key='online-applications' and option_key like 'kra-%';
 
 alter table cyber_private.service_request_charges add column if not exists deliverable_id uuid references cyber_private.service_request_deliverables(id) on delete restrict;
+
+-- Customer evidence is stored in a private quarantine bucket; signed uploads are short-lived.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('cyber-customer-uploads','cyber-customer-uploads',false,15728640,
+ array['application/pdf','image/jpeg','image/png','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','text/csv','text/plain'])
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
