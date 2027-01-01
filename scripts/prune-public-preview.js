@@ -1,4 +1,4 @@
-import { readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -35,6 +35,14 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
     const target = join(digitalRoot, entry);
     await rm(target, { recursive: true, force: true });
     removed.push("digital/" + entry);
+  }
+  // Static preview hosting does not run the API server route resolver. Publish
+  // explicit candidate-facing aliases so these pages work under /digital/.
+  await mkdir(digitalRoot, { recursive: true });
+  for (const page of ["account.html", "candidate-workspace.html"]) {
+    const source = join(distRoot, page);
+    if (!existsSync(source)) throw new Error("Required public preview page is missing: " + page);
+    await copyFile(source, join(digitalRoot, page));
   }
   return removed;
 }
