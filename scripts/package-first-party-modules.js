@@ -24,7 +24,7 @@ function rewriteHtmlAssetAttributes(html, prefix) {
     /(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*["'])\/(?!\/)([^"']*)(["'])/gi,
     (match, start, path, end) => {
       const cleanPath = path.split(/[?#]/, 1)[0];
-      if (cleanPath === prefix || cleanPath.startsWith(prefix + "/")) return match;
+      if (cleanPath === prefix || cleanPath.startsWith(prefix + "/") || cleanPath === "/digital" || cleanPath.startsWith("/digital/")) return match;
       return start + prefix + "/" + path + end;
     }
   );

@@ -143,3 +143,12 @@ test("module path rewriting does not double-prefix existing digital links", () =
   assert.ok(html.includes('fetch("/digital/academy/api/status")'));
   assert.ok(!html.includes("/digital/digital/"));
 });
+
+
+test("module proxy preserves absolute cross-module digital links", () => {
+  const html = rewriteModuleText('<html><head></head><a href="/digital/admin-accounts/">Admin</a><a href="/digital/academy/">Academy</a><a href="/login">Login</a></html>', "text/html", "/digital/careers");
+  assert.ok(html.includes('href="/digital/admin-accounts/"'));
+  assert.ok(html.includes('href="/digital/academy/"'));
+  assert.ok(html.includes('href="/digital/careers/login"'));
+  assert.ok(!html.includes('/digital/careers/digital/'));
+});
