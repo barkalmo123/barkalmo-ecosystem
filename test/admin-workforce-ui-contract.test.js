@@ -33,3 +33,5 @@ test("Workforce position changes require a reason and never publish a Careers va
  assert.match(source,/separate HR approval and Careers publication workflow/);
  assert.doesNotMatch(source,/publishVacancy|publish-vacancy/);
 });
+
+test("workforce screen exposes audited HR approval separately from Careers publication",()=>{const source=readFileSync(new URL("../src/admin/workforce.js",import.meta.url),"utf8");assert.match(source,/requisition-approval/);assert.match(source,/Record the HR approval reason/);assert.match(source,/Careers publication remains a separate recruiter action/);});
