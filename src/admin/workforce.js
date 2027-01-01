@@ -1,6 +1,7 @@
 import "../auth/supabase-browser.js";
 import {createApiClient} from "../api/client.js";
 import {mountBarkalmoSignOut} from "../auth/signout.js";
+import {departmentWorkforceRows} from "./workforce-model.js";
 mountBarkalmoSignOut();
 const $=id=>document.getElementById(id);
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
@@ -19,6 +20,7 @@ function render(){
  action.append(wrap);tr.append(action);rows.append(tr);
  }
  if(!positions.length){const emptyRow=el("tr");const emptyCell=el("td","No approved positions are available in your permitted department scope.","empty");emptyCell.colSpan=9;emptyRow.append(emptyCell);rows.append(emptyRow);}
+ const departmentRows=departmentWorkforceRows(positions,analysis),departmentBody=$("department-rows");departmentBody.replaceChildren();for(const d of departmentRows){const tr=el("tr");tr.append(el("td",departmentName(d.departmentId)),el("td",d.positions),el("td",d.approved),el("td",d.occupied),el("td",d.vacant),el("td",d.covered),el("td",d.uncovered),el("td",d.overCapacity));departmentBody.append(tr);}if(!departmentRows.length){const tr=el("tr"),td=el("td","No department workforce totals are available in your permitted scope.","empty");td.colSpan=8;tr.append(td);departmentBody.append(tr);}
  const handoff=$("handoff");handoff.replaceChildren();const eligible=positions.filter(p=>p.status==="active"&&(metrics.get(p.id)?.uncoveredGap||0)>0);
  if(!eligible.length)handoff.append(el("p","There are currently no active positions with uncovered approved vacancies."));
  else for(const p of eligible){const line=el("p");line.append(el("b",p.title+" ("+p.code+")"),el("span"," · "+departmentName(p.departmentId)+" · "+metrics.get(p.id).uncoveredGap+" uncovered seat(s)"));handoff.append(line);}
