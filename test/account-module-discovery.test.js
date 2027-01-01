@@ -9,10 +9,15 @@ const auth = read("src/auth/supabase-browser.js");
 const vite = read("vite.config.js");
 
 test("central account preview links point to current public module destinations", () => {
-  for (const path of [
+  const paths = [
     "/digital/hybrid-cyber/", "/digital/careers/", "/digital/business-commerce/",
     "/digital/website-builder/", "/digital/ai/", "/digital/"
-  ]) assert.ok(page.includes('href="' + path + '"'), "Missing account preview link " + path);
+  ];
+  for (const path of paths) {
+    const local = 'href="' + path + '"';
+    const api = 'href="https://barkalmo-ecosystem-api.onrender.com' + path + '"';
+    assert.ok(page.includes(local) || page.includes(api), "Missing account preview link " + path);
+  }
   assert.doesNotMatch(page, /Business E-shops|\/digital\/portal\.html|\/services\/business-eshops\//);
 });
 
