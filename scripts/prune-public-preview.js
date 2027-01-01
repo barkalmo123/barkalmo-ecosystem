@@ -21,7 +21,7 @@ async function findHtmlEntry(path) {
     if (error?.code === "ENOTDIR") return path;
     throw error;
   }
-  const html = entries.find(entry => entry.isFile() && /\\.html$/i.test(entry.name));
+  const html = entries.find(entry => entry.isFile() && /\.html$/i.test(entry.name));
   if (html) return join(path, html.name);
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
@@ -62,7 +62,11 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
     if (!existsSync(source)) throw new Error("Required public preview page is missing: " + page);
     const sourceFile = await findHtmlEntry(source);
     if (!sourceFile || !existsSync(sourceFile)) throw new Error("Required public preview page entry is missing: " + page);
-    await copyFile(sourceFile, join(digitalRoot, page));
+    const destination = join(digitalRoot, page);
+    // The module packager may already have created a same-named directory.
+    // Replace it with the actual `.html` file required by static hosting.
+    await rm(destination, { recursive: true, force: true });
+    await copyFile(sourceFile, destination);
   }
   return removed;
 }
