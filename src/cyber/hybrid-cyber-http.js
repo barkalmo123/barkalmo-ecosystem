@@ -114,7 +114,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,resolveCentralPays
    }
    if(route.id==="hybrid-cyber-public-options"&&req.method==="GET"){
     const serviceKey=clean(new URLSearchParams(req.search||"").get("service"),64);
-    const q=await pool.query("select id,service_key as \"serviceId\",option_key as \"optionKey\",name,description,fulfilment_type as \"fulfilmentType\",pricing_mode as \"pricingMode\",amount,currency,output_label as \"outputLabel\",customer_instructions as \"customerInstructions\",required_documents as \"requiredDocuments\" from cyber_private.service_options where active=true and ($1::text is null or service_key=$1) order by service_key,sort_order,name",[serviceKey]);
+    const q=await pool.query("select id,service_key as \"serviceId\",option_key as \"optionKey\",name,description,fulfilment_type as \"fulfilmentType\",pricing_mode as \"pricingMode\",amount,currency,output_label as \"outputLabel\",customer_instructions as \"customerInstructions\",required_documents as \"requiredDocuments\",questionnaire_schema as \"questionnaireSchema\" from cyber_private.service_options where active=true and ($1::text is null or service_key=$1) order by service_key,sort_order,name",[serviceKey]);
     return reply(200,{data:q.rows});
    }
    if(route.id==="hybrid-cyber-admin-options"&&req.method==="GET"){
