@@ -1,10 +1,11 @@
-import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const PRIVATE_HTML = /^(?:admin(?:-[a-z0-9-]+)?|hr-[a-z0-9-]+|finance-dashboard|employee-dashboard|merchant-finance-operations|hybrid-cyber-(?:admin|operations|care-admin|content-admin)|customer-care-admin|academy-(?:operations|enrolments|sessions|billing|finance|billing-admin)|admin-ride-(?:drivers|operations))\.html$/i;
 const PRIVATE_ROOT_ENTRIES = Object.freeze(["careers/recruiter"]);
+const PRIVATE_NOT_FOUND_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not found | Barkalmo</title></head><body><main><h1>Not found</h1><p>This page is not available in the public preview.</p><a href="/digital/">Return to Barkalmo Digital</a></main></body></html>`;
 const PRIVATE_DIGITAL_ENTRIES = Object.freeze([
   "careers/recruiter",
   "admin-control-centre", "team-operations", "admin-accounts", "admin-permissions",
@@ -34,10 +35,12 @@ async function findHtmlEntry(path) {
 export async function prunePublicPreview(distRoot = resolve("dist")) {
   if (!existsSync(distRoot)) throw new Error("Public preview build directory does not exist: " + distRoot);
   const removed = [];
+  const privateRootPages = [];
   for (const name of await readdir(distRoot)) {
     if (PRIVATE_HTML.test(name)) {
       await rm(join(distRoot, name), { recursive: true, force: true });
       removed.push(name);
+      privateRootPages.push(name);
     }
   }
   for (const entry of PRIVATE_ROOT_ENTRIES) {
@@ -53,6 +56,20 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
     const target = join(digitalRoot, entry);
     await rm(target, { recursive: true, force: true });
     removed.push("digital/" + entry);
+  }
+  // Keep explicit not-found shells at private paths so static-host fallbacks
+  // cannot reveal an administrator page when a route is requested directly.
+  for (const page of privateRootPages) {
+    await writeFile(join(distRoot, page), PRIVATE_NOT_FOUND_HTML, "utf8");
+  }
+  for (const entry of PRIVATE_DIGITAL_ENTRIES) {
+    const target = join(digitalRoot, entry);
+    if (entry.toLowerCase().endsWith(".html")) {
+      await writeFile(target, PRIVATE_NOT_FOUND_HTML, "utf8");
+    } else {
+      await mkdir(target, { recursive: true });
+      await writeFile(join(target, "index.html"), PRIVATE_NOT_FOUND_HTML, "utf8");
+    }
   }
   // Static preview hosting does not run the API server route resolver. Publish
   // explicit candidate-facing aliases so these pages work under /digital/.

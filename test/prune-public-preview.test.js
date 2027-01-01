@@ -24,9 +24,9 @@ test("public preview retains candidate pages under digital routes and prunes adm
 
     assert.equal(await readFile(join(root, "digital", "account.html"), "utf8"), "<html>account</html>");
     assert.equal(await readFile(join(root, "digital", "candidate-workspace.html"), "utf8"), "<html>candidate</html>");
-    await assert.rejects(access(join(root, "admin-accounts.html")));
-    await assert.rejects(access(join(root, "digital", "admin-accounts", "index.html")));
-    await assert.rejects(access(join(root, "digital", "careers", "recruiter", "index.html")));
+    assert.match(await readFile(join(root, "admin-accounts.html"), "utf8"), /Not found/);
+    assert.match(await readFile(join(root, "digital", "admin-accounts", "index.html"), "utf8"), /Not found/);
+    assert.match(await readFile(join(root, "digital", "careers", "recruiter", "index.html"), "utf8"), /Not found/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
