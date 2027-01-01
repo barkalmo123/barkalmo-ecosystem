@@ -9,6 +9,8 @@ test("public preview retains candidate pages under digital routes and prunes adm
   const root = await mkdtemp(join(tmpdir(), "barkalmo-preview-"));
   try {
     await mkdir(join(root, "digital", "admin-accounts"), { recursive: true });
+    await mkdir(join(root, "digital", "account.html"), { recursive: true });
+    await mkdir(join(root, "digital", "candidate-workspace.html"), { recursive: true });
     await mkdir(join(root, "digital", "careers", "recruiter"), { recursive: true });
     await mkdir(join(root, "account.html", "entry"), { recursive: true });
     await mkdir(join(root, "candidate-workspace.html"), { recursive: true });
