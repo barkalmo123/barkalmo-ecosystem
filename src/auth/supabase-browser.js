@@ -25,6 +25,7 @@ if(typeof window!=="undefined"){
  try{window.barkalmoApiBase=new URL(apiBase,window.location.origin).origin;}catch{window.barkalmoApiBase=window.location.origin;}
 }
 if(typeof window!=="undefined"&&!window.barkalmoAuth){
+ // These two public values are explicitly injected by vite.config.js; server-only credentials are never exposed here.
  const url=env.VITE_SUPABASE_URL,key=env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(typeof url==="string"&&url.startsWith("https://")&&typeof key==="string"&&key.length>10){
   const client=createClient(url,key,{auth:{storage:window.sessionStorage,storageKey:"barkalmo-auth-session",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
