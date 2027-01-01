@@ -22,6 +22,7 @@ test("Workforce Planning loads departments, positions and analysis only through 
  assert.match(source,/getAccessToken/);
  assert.match(source,/hr\/workforce\/positions\/.*requisition-suggestion/);
  assert.match(source,/No sample data is shown/i);
+ assert.match(source,/departmentWorkforceRows\(positions,analysis\)/);
  assert.doesNotMatch(source,/salaryAmount|compensationEnvelopeMinor/);
 });
 
