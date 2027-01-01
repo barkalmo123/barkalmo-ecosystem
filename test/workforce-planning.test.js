@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createWorkforcePlanning} from "../src/hr/workforce-planning.js";
-function setup({allowed=true,careers=true}={}){const positions=[];const links=[];const budgets=[];const audits=[];const repository={
+function setup({allowed=true,careers=true,careersApproval=true}={}){const positions=[];const links=[];const budgets=[];const audits=[];const repository={
  createPosition:async({position})=>{const x={...position,id:"pos"+(positions.length+1)};positions.push(x);return x;},
  getPosition:async({positionId})=>positions.find(x=>x.id===positionId)||null,
  listPositions:async()=>positions.filter(x=>x.status==="active"),
@@ -10,7 +10,7 @@ function setup({allowed=true,careers=true}={}){const positions=[];const links=[]
  createRequisitionLink:async x=>{const l={...x,id:"r1"};links.push(l);return l;},getRequisitionLink:async({idempotencyKey,positionId})=>links.find(x=>x.idempotencyKey===idempotencyKey||x.positionId===positionId)||null,
  listOpenRequisitions:async()=>links.filter(x=>x.status!=="closed")
  };
- const service=createWorkforcePlanning({repository,departmentRepository:{get:async()=>({status:"active"})},employeeRepository:{listActiveByDepartments:async()=>[]},authorization:async()=>allowed,scopeResolver:async()=>({allDepartments:true,departmentIds:[]}),audit:async e=>audits.push(e),careersAdapter:careers?{createDraft:async x=>({id:"career1",...x}),approveDraft:async()=>({status:"approved"})}:null,clock:()=>new Date("2026-01-01T00:00:00Z")});
+ const service=createWorkforcePlanning({repository,departmentRepository:{get:async()=>({status:"active"})},employeeRepository:{listActiveByDepartments:async()=>[]},authorization:async()=>allowed,scopeResolver:async()=>({allDepartments:true,departmentIds:[]}),audit:async e=>audits.push(e),careersAdapter:careers?{createDraft:async x=>({id:"career1",...x}),...(careersApproval?{approveDraft:async()=>({status:"approved"})}:{})}:null,clock:()=>new Date("2026-01-01T00:00:00Z")});
  return {service,positions,links,budgets,audits};
 }
 test("creates approved position records with validated department",async()=>{const {service}=setup();const p=await service.createPosition({actor:{accountId:"hr"},position:{code:"ENG01",title:"Engineer",departmentId:"d1",employmentType:"full_time",approvedHeadcount:2},reason:"Annual plan"});assert.equal(p.approvedHeadcount,2);});
@@ -23,4 +23,4 @@ test("bulk Careers requisitions are idempotent",async()=>{const {service,links}=
 
 test("position revisions reuse the existing open Careers requisition",async()=>{const {service,links}=setup();const p=await service.createPosition({actor:{accountId:"hr"},position:{code:"ENG01",title:"Engineer",departmentId:"d1",employmentType:"full_time",approvedHeadcount:1},reason:"Plan"});await service.suggestRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"Initial gap"});await service.updatePosition({actor:{accountId:"hr"},positionId:p.id,patch:{title:"Senior Engineer"},expectedVersion:1,reason:"Title revision"});const next=await service.suggestRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"Revised gap"});assert.equal(links.length,1);assert.equal(next.id,"r1");});
 
-test("requisition approval fails closed when Careers approval adapter is unavailable",async()=>{const {service}=setup({careers:false});const p=await service.createPosition({actor:{accountId:"hr"},position:{code:"ENG01",title:"Engineer",departmentId:"d1",employmentType:"full_time",approvedHeadcount:1},reason:"Plan"});await service.suggestRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"Capacity gap"});await assert.rejects(()=>service.approveRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"HR approval"}),{code:"CAREERS_ADAPTER_UNAVAILABLE"});});
+test("requisition approval fails closed when Careers approval adapter is unavailable",async()=>{const {service}=setup({careersApproval:false});const p=await service.createPosition({actor:{accountId:"hr"},position:{code:"ENG01",title:"Engineer",departmentId:"d1",employmentType:"full_time",approvedHeadcount:1},reason:"Plan"});await service.suggestRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"Capacity gap"});await assert.rejects(()=>service.approveRequisition({actor:{accountId:"hr"},positionId:p.id,reason:"HR approval"}),{code:"CAREERS_ADAPTER_UNAVAILABLE"});});
