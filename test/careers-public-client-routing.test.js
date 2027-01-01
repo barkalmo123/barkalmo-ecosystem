@@ -19,7 +19,7 @@ test("Careers public client uses the central Barkalmo Account Centre session",as
 test("Careers client keeps candidate, recruiter and public workflows on central APIs",async()=>{
  const app=await readFile(new URL("../products/careers/source/public/app.js",import.meta.url),"utf8");
  for(const path of [
-  "/api/jobs","/api/public/careers/updates","/api/public/careers/alerts",
+  "/digital/careers/api/jobs","/digital/careers/api/updates","/api/public/careers/alerts",
   "/api/careers/me/profile","/api/careers/me/cv/upload-url","/api/careers/me/matches",
   "/api/careers/applications","/api/careers/me/notifications","/api/careers/me/messages","/api/careers/me/certificates/verify","/api/ai/chat",
   "/api/admin/careers/applications","/api/admin/careers/messages","/api/admin/careers/certificates","/api/admin/careers/vacancies",

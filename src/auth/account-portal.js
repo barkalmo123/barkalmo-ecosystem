@@ -34,4 +34,34 @@ $("resend-code").addEventListener("click",async()=>{try{const r=await window.bar
 $("magic-form").addEventListener("submit",async e=>{e.preventDefault();const b=$("magic-submit");b.disabled=true;try{const r=await window.barkalmoAuth.sendMagicLink({email:$("magic-email").value.trim()});if(r.error)throw r.error;notice("If the account is eligible, a secure sign-in link has been sent.","success");}catch(error){notice(error.message||"Could not send sign-in link.","error");}finally{b.disabled=false;}});
 $("reset-request-form").addEventListener("submit",async e=>{e.preventDefault();try{const r=await window.barkalmoAuth.requestPasswordReset({email:$("reset-email").value.trim()});if(r.error)throw r.error;notice("If an account exists for that address, a password recovery email has been sent. Open its link to choose a new password.","success");}catch(error){notice(error.message||"Could not send recovery email.","error");}});
 $("new-password-form").addEventListener("submit",async e=>{e.preventDefault();const password=$("new-password").value;if(password!==$("new-password-confirm").value){notice("Your passwords do not match.","error");return;}try{const r=await window.barkalmoAuth.updatePassword({password});if(r.error)throw r.error;notice("Password updated. You can now sign in with your new password.","success");showPanel("signin-panel");}catch(error){notice(error.message||"Password could not be updated.","error");}});
-(async()=>{if(!window.barkalmoAuth?.isConfigured){notice("Secure authentication is not configured. Please contact the platform administrator.","error");["password-submit","magic-submit","signup-submit","verify-submit"].forEach(id=>{const el=$(id);if(el)el.disabled=true;});return;}const session=await window.barkalmoAuth.getSession();if(requested==="reset"||location.hash.includes("type=recovery")){showPanel("reset-panel");$("reset-request-form").hidden=true;$("new-password-form").hidden=false;notice("Recovery link accepted. Choose a new password.");return;}if(session.data?.session){try{await continueAfterAuthentication();}catch(error){notice(error.message||"The product sign-in could not be completed.","error");}return;}if(location.hash.includes("type=signup")){notice("Your email activation link has been accepted. Your account is verified; sign in to continue.","success");showPanel("signin-panel");return;}notice("Preview services freely, then sign in or create your free account.");})();
+(async()=>{
+ if(!window.barkalmoAuth?.isConfigured){
+  notice("Secure authentication is not configured. Please contact the platform administrator.","error");
+  ["password-submit","magic-submit","signup-submit","verify-submit"].forEach(id=>{const el=$(id);if(el)el.disabled=true;});
+  return;
+ }
+ try{
+  if(requested==="reset"||location.hash.includes("type=recovery")){
+   showPanel("reset-panel");$("reset-request-form").hidden=true;$("new-password-form").hidden=false;
+   notice("Recovery link accepted. Choose a new password.");
+   return;
+  }
+  const session=await Promise.race([
+   window.barkalmoAuth.getSession(),
+   new Promise((_,reject)=>setTimeout(()=>reject(new Error("The secure session check timed out.")),8000))
+  ]);
+  if(session?.error)throw session.error;
+  if(session?.data?.session){
+   await continueAfterAuthentication();
+   return;
+  }
+  if(location.hash.includes("type=signup")){
+   notice("Your email activation link has been accepted. Your account is verified; sign in to continue.","success");
+   showPanel("signin-panel");
+   return;
+  }
+  notice("Preview services freely, then sign in or create your free account.");
+ }catch(error){
+  notice("We could not restore an existing session. You can still sign in or create an account. "+(error?.message||""),"error");
+ }
+})();
