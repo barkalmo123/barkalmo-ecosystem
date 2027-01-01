@@ -69,3 +69,24 @@ test("Cinema Studio resolves as a first-party ecosystem module", () => {
 
 test("direct legacy module entry paths also carry their central module identity",()=>{assert.equal(resolveStaticModulePath("/academy.html").moduleId,"academy");assert.equal(resolveStaticModulePath("/merchant-workspace.html").moduleId,"business-commerce");assert.equal(resolveStaticModulePath("/finance-dashboard.html").moduleId,"finance");assert.equal(resolveStaticModulePath("/admin-dashboard.html"),null);});
 
+
+test("all foundation workforce routes retain their central module identities",()=>{
+ const expected={
+  "/digital/admin-control-centre/":"admin-control-centre",
+  "/digital/team-operations/":"team-operations",
+  "/digital/admin-accounts/":"admin-accounts",
+  "/digital/admin-permissions/":"admin-permissions",
+  "/digital/admin-audit/":"admin-audit",
+  "/digital/admin-organization/":"admin-organization",
+  "/digital/admin-employees/":"admin-employees",
+  "/digital/admin-departments/":"admin-departments",
+  "/digital/admin-employee-lifecycle/":"admin-employee-lifecycle",
+  "/digital/admin-workforce/":"admin-workforce",
+  "/digital/payroll/":"hr",
+  "/digital/company-finance/":"finance",
+  "/digital/employee-self-service/":"hr"
+ };
+ for(const [path,moduleId] of Object.entries(expected)){
+  assert.equal(resolveStaticModulePath(path)?.moduleId,moduleId,path);
+ }
+});

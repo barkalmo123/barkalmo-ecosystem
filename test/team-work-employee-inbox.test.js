@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createTeamWorkOperations} from "../src/hr/team-work-operations.js";
 import {createTeamWorkDispatch} from "../src/hr/team-work-http.js";
+import {employeeOperationsRoutes} from "../src/gateway/employee-operations-routes.js";
+import {matchGatewayRoute,validateGatewayRoutes} from "../src/gateway/route-policy.js";
 
 test("employee inbox resolves the signed-in employee and returns only assigned work",async()=>{
  const calls=[];
@@ -20,3 +22,5 @@ test("employee inbox HTTP endpoint returns authenticated assigned work only",asy
  assert.equal(response.status,200);
  assert.deepEqual((await response.json()).data.workItems.map(x=>x.id),["w1"]);
 });
+
+test("gateway route includes the employee my-work-items endpoint as well as the team work queue",()=>{assert.deepEqual(validateGatewayRoutes(employeeOperationsRoutes),[]);assert.equal(matchGatewayRoute(employeeOperationsRoutes,"/v1/hr/team/my-work-items","GET")?.id,"hr-team-work-item");assert.equal(matchGatewayRoute(employeeOperationsRoutes,"/v1/hr/team/work-items","GET")?.id,"hr-team-work-item");});

@@ -4,6 +4,12 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   base: "/",
+  // Expose only the public Supabase project URL and publishable key to the browser.
+  // Never add SUPABASE_SERVICE_ROLE_KEY or other server credentials here.
+  define: {
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || ""),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || "")
+  },
   plugins: [
     {
       name: "barkalmo-lms-school-public-assets",
@@ -111,6 +117,7 @@ export default defineConfig({
         "academy-billing-admin.html",
         "store-builder.html",
         "portfolio-builder.html",
+        "published-site.html",
         "business-eshops.html",
         "digital/business-commerce/index.html",
         "storefront.html",
