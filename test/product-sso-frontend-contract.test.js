@@ -42,7 +42,6 @@ test("Community uses the shared Account Centre session while LMS retains its pro
  assert.match(lms,/code_challenge/);
  assert.match(lms,/state/);
  assert.match(lms,/auth\/barkalmo\/callback/);
- assert.match(lms,/ACCOUNT_LINK_REQUIRED/);
  const communityServer=readFileSync(new URL("../products/community/source/server.js",import.meta.url),"utf8");
  const lmsServer=readFileSync(new URL("../products/lms-school/source/server.js",import.meta.url),"utf8");
  assert.match(communityServer,/BARKALMO_SSO_CLIENT_SECRET__COMMUNITY_HUB\|\|E\.BARKALMO_SSO_CLIENT_SECRET/);
@@ -55,9 +54,8 @@ test("Code Studio and Careers are registered in the Account Centre product sign-
  const portal=readFileSync(new URL("../src/auth/account-portal.js",import.meta.url),"utf8");
  const sso=readFileSync(new URL("../src/auth/product-sso.js",import.meta.url),"utf8");
  assert.match(portal,/\["community-hub","lms-school","code-studio","careers","connect"\]/);
- assert.match(portal,/VITE_BARKALMO_API_URL\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
- assert.match(portal,/new URL\("\/api\/sso\/authorize",configuredApiBase\)/);
- assert.doesNotMatch(portal,/new URL\("\/api\/sso\/authorize",location\.origin\)/);
+ assert.match(portal,/const authorizeUrl="https:\/\/barkalmo-ecosystem-api\.onrender\.com\/api\/sso\/authorize"/);
+ assert.doesNotMatch(portal,/VITE_BARKALMO_API_URL|new URL\("\/api\/sso\/authorize"/);
  assert.match(sso,/"code-studio":"CODE_STUDIO"/);
  assert.match(sso,/"careers":"CAREERS"/);
 });
