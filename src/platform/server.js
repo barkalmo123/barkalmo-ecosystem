@@ -35,7 +35,7 @@ import { createWhatsAppCommerceSender } from "../commerce/whatsapp-commerce-send
 import { createPublishedWebsiteHandler } from "../builder/published-website-handler.js";
 import { createProductSsoService } from "../auth/product-sso.js";
 import { createCareersSsoSessionService } from "../careers/careers-sso-session-service.js";
-import { createModulePathProxy } from "./module-path-proxy.js";
+import { createModulePathProxy, rewriteModuleText } from "./module-path-proxy.js";
 import { isCentralModuleApiRoute } from "./central-module-api-paths.js";
 import { resolveStaticModulePath } from "./static-module-paths.js";
 import { isProtectedAdminDocument, canAccessAdminPage } from "../admin/admin-page-access.js";
@@ -89,6 +89,7 @@ async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdmin
  const contentType=staticMimeTypes[extension]||"application/octet-stream";
  const immutable=/\/(assets|static)\//.test(pathname)||/\/(assets|static)\//.test(moduleRoute?.suffix||"");
  let body=await readFile(filePath);
+ if(moduleRoute?.prefix==="/digital"&&[".html",".css",".js",".mjs",".webmanifest"].includes(extension))body=Buffer.from(rewriteModuleText(body.toString("utf8"),staticMimeTypes[extension]||"text/plain","/digital"));
  if(modulePreview&&extension===".html"){const banner="<div role=\"status\" style=\"position:sticky;top:0;z-index:99999;padding:9px 14px;text-align:center;background:#fff4d8;color:#694b12;font:600 13px system-ui;border-bottom:1px solid #e7d39a\">Preview mode — read-only. Some actions are disabled.</div>";let html=body.toString("utf8");html=/<body[^>]*>/i.test(html)?html.replace(/<body[^>]*>/i,match=>match+banner):banner+html;body=Buffer.from(html);}
  const headers={"content-type":contentType,"content-length":String(body.length),"x-content-type-options":"nosniff","cache-control":extension===".html"?"no-cache":immutable?"public, max-age=31536000, immutable":"public, max-age=300"};
  res.writeHead(200,headers);
