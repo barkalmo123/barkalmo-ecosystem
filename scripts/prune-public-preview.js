@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -42,8 +42,8 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
   for (const page of ["account.html", "candidate-workspace.html"]) {
     const source = join(distRoot, page);
     if (!existsSync(source)) throw new Error("Required public preview page is missing: " + page);
-    const sourceInfo = await stat(source);
-    const sourceFile = sourceInfo.isDirectory() ? join(source, "index.html") : source;
+    const nestedEntry = join(source, "index.html");
+    const sourceFile = existsSync(nestedEntry) ? nestedEntry : source;
     if (!existsSync(sourceFile)) throw new Error("Required public preview page entry is missing: " + page);
     await copyFile(sourceFile, join(digitalRoot, page));
   }
