@@ -1,14 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 const routes = readFileSync(new URL("../src/platform/static-module-paths.js", import.meta.url), "utf8");
-const publicPage = new URL("../public/services/hybrid-cyber/index.html", import.meta.url);
+const page = readFileSync(new URL("../hybrid-cyber.html", import.meta.url), "utf8");
+const app = readFileSync(new URL("../src/cyber/hybrid-cyber.js", import.meta.url), "utf8");
+const cors = readFileSync(new URL("../src/platform/cors.js", import.meta.url), "utf8");
 
-test("Hybrid Cyber digital workspace resolves to the live customer request page", () => {
-  assert.match(routes, /"\/digital\/hybrid-cyber":\s*"\/services\/hybrid-cyber\/index\.html"/);
-  assert.ok(existsSync(publicPage), "Hybrid Cyber customer request page must exist");
-  const html = readFileSync(publicPage, "utf8");
-  assert.match(html, /Request a service/i);
-  assert.match(html, /account\.html/);
+test("Hybrid Cyber digital workspace resolves to its interactive module entry", () => {
+  assert.match(routes, /"\/digital\/hybrid-cyber":\s*"\/hybrid-cyber\.html"/);
+  assert.match(page, /id="hybrid-cyber"/);
+  assert.match(page, /src="\/src\/cyber\/hybrid-cyber\.js"/);
+});
+
+test("Hybrid Cyber app uses the central API and loads its service catalogue", () => {
+  assert.match(app, /https:\/\/barkalmo-ecosystem-api\.onrender\.com/);
+  assert.match(app, /\/api\/public\/hybrid-cyber\/services/);
+  assert.match(app, /\/api\/hybrid-cyber\/requests/);
+  assert.match(cors, /barkalmo-ecosystem-preview\.onrender\.com/);
 });
