@@ -9,7 +9,7 @@ export function createBarkalmoAuthBridge(client,{redirectTo}={}){
   sendMagicLink:({email})=>client.auth.signInWithOtp({email,options:{emailRedirectTo:redirectTo,shouldCreateUser:false}}),
   verifyEmailCode:({email,token})=>client.auth.verifyOtp({email,token,type:"signup"}),
   resendConfirmation:({email})=>client.auth.resend({type:"signup",email,options:{emailRedirectTo:redirectTo}}),
-  requestPasswordReset:({email})=>client.auth.resetPasswordForEmail(email,{redirectTo:new URL("/account.html?mode=reset",window.location.origin).href}),
+  requestPasswordReset:({email})=>client.auth.resetPasswordForEmail(email,{redirectTo:new URL((window.location.pathname.startsWith("/digital/")?"/digital":"")+"/account.html?mode=reset",window.location.origin).href}),
   updatePassword:({password})=>client.auth.updateUser({password}),
   signOut:()=>client.auth.signOut(),
   getUser:()=>client.auth.getUser(),
@@ -29,7 +29,8 @@ if(typeof window!=="undefined"&&!window.barkalmoAuth){
  const url=env.VITE_SUPABASE_URL,key=env.VITE_SUPABASE_PUBLISHABLE_KEY;
  if(typeof url==="string"&&url.startsWith("https://")&&typeof key==="string"&&key.length>10){
   const client=createClient(url,key,{auth:{storage:window.sessionStorage,storageKey:"barkalmo-auth-session",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}});
-  const callback=new URL("/login.html",window.location.origin);
+  const appPrefix=window.location.pathname.startsWith("/digital/")?"/digital":"";
+  const callback=new URL(appPrefix+"/login.html",window.location.origin);
   const returnTo=new URLSearchParams(window.location.search).get("returnTo");
   if(returnTo&&returnTo.startsWith("/")&&!returnTo.startsWith("//")&&!returnTo.includes("\\"))callback.searchParams.set("returnTo",returnTo);
   window.barkalmoSupabase=client;
