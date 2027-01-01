@@ -57,10 +57,11 @@ test("Code Studio imports the shared Ecosystem theme into its application bundle
   }
 });
 
-test("Ordering defaults to the Ecosystem teal and aqua accent", () => {
+test("Ordering alias uses the Ecosystem theme and redirects to unified Business Commerce", () => {
   const html = read("products/ordering/source/public/index.html");
-  assert.match(html, /ecosystem:\s*\['#087f9a',\s*'#13a7aa'\]/i);
-  assert.match(html, /accent:\s*'ecosystem'/i);
+  assert.match(html, /barkalmo-ecosystem-theme\.css/);
+  assert.match(html, /background:#087f9a/i);
+  assert.match(html, /window\.location\.replace\("\/digital\/business-commerce\/"\)/);
 });
 
 test("Careers and Money Market do not require remote Google Fonts", () => {
