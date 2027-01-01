@@ -21,6 +21,10 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
       removed.push(name);
     }
   }
+  // The Careers recruiter workspace is also emitted at the legacy root alias.
+  const legacyRecruiter = join(distRoot, "careers", "recruiter");
+  await rm(legacyRecruiter, { recursive: true, force: true });
+  removed.push("careers/recruiter");
   const digitalRoot = join(distRoot, "digital");
   for (const entry of PRIVATE_DIGITAL_ENTRIES) {
     const target = join(digitalRoot, entry);
