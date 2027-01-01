@@ -1,0 +1,38 @@
+import { readdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const PRIVATE_HTML = /^(?:admin(?:-[a-z0-9-]+)?|hr-[a-z0-9-]+|finance-dashboard|employee-dashboard|candidate-workspace|merchant-finance-operations|hybrid-cyber-(?:admin|operations|care-admin|content-admin)|customer-care-admin|academy-(?:operations|enrolments|sessions|billing|finance|billing-admin)|admin-ride-(?:drivers|operations))\.html$/i;
+const PRIVATE_DIGITAL_ENTRIES = Object.freeze([
+  "careers/recruiter",
+  "admin-control-centre", "team-operations", "admin-accounts", "admin-permissions",
+  "admin-audit", "admin-organization", "admin-employees", "admin-departments",
+  "admin-employee-lifecycle", "admin-workforce", "admin-module-availability.html",
+  "hr-workspace", "payroll", "company-finance", "employee-self-service"
+]);
+
+export async function prunePublicPreview(distRoot = resolve("dist")) {
+  if (!existsSync(distRoot)) throw new Error("Public preview build directory does not exist: " + distRoot);
+  const removed = [];
+  for (const name of await readdir(distRoot)) {
+    if (PRIVATE_HTML.test(name)) {
+      await rm(join(distRoot, name), { recursive: true, force: true });
+      removed.push(name);
+    }
+  }
+  const digitalRoot = join(distRoot, "digital");
+  for (const entry of PRIVATE_DIGITAL_ENTRIES) {
+    const target = join(digitalRoot, entry);
+    await rm(target, { recursive: true, force: true });
+    removed.push("digital/" + entry);
+  }
+  return removed;
+}
+
+const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
+if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
+  prunePublicPreview(process.argv[2] ? resolve(process.argv[2]) : resolve("dist"))
+    .then(removed => console.log("Pruned " + removed.length + " private page paths from public preview output."))
+    .catch(error => { console.error(error); process.exitCode = 1; });
+}
