@@ -36,7 +36,7 @@ function serviceIcon(id) {
   const icons = {
     "main-platform":"🏛️","hybrid-cyber":"💻","academy":"🎓","lms-school":"🏫","code-studio":"⌘",
     "community-hub":"👥","barkalmo-ai":"✦","careers":"💼","ordering":"🛒",
-    "investor-platform":"📈","data-analytics":"📊","cybersecurity":"🛡️",
+    "investor-platform":"📈","business-commerce":"🛍️","data-analytics":"📊","cybersecurity":"🛡️",
     "building-with-barkalmo":"🌐","website-builder":"🌐","barkalmo-creative-studio":"🎨",
     "creative-studio":"🎨","web-development":"🧩","ecommerce-builder":"🛍️",
     "portfolio-builder":"🗂️","business-eshops":"🏪","merchant-portal":"🧾",
@@ -45,7 +45,7 @@ function serviceIcon(id) {
   };
   return icons[id] || "◆";
 }
-const serviceModuleAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"ordering"};
+const serviceModuleAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"business-commerce","ordering":"business-commerce","business-eshops":"business-commerce","merchant-portal":"business-commerce"};
 function moduleForService(service){
   const id=serviceModuleAliases[service.id]??service.id;
   return publicModules.find(module=>module.id===id)??null;
@@ -65,7 +65,7 @@ function courseList() {
     (category.courses ?? []).map(course => ({...course, category:category.name}))
   ).filter(course => `${course.title} ${course.category} ${(course.topics ?? []).join(" ")}`.toLowerCase().includes(state.courseQuery.toLowerCase()));
 }
-const previewAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"ordering"};
+const previewAliases={"building-with-barkalmo":"website-builder","barkalmo-creative-studio":"creative-studio","customer-checkout":"business-commerce","ordering":"business-commerce","business-eshops":"business-commerce","merchant-portal":"business-commerce"};
 function previewFor(service){return publicModules.find(module=>module.id===(previewAliases[service.id]??service.id));}
 function serviceCard(service) {
   return `<article class="platform-service-card">
@@ -81,7 +81,7 @@ function courseCard(course) {
 function showService(service) {
   const dialog = document.createElement("dialog");
   dialog.className = "platform-dialog";
-  const route = service.id === "customer-checkout" ? "/customer-checkout.html" : moduleForService(service)?.workspacePath ?? previewFor(service)?.workspacePath ?? previewFor(service)?.publicPath ?? null;
+  const route = moduleForService(service)?.workspacePath ?? previewFor(service)?.workspacePath ?? previewFor(service)?.publicPath ?? null;
   dialog.innerHTML = `<div class="platform-dialog-head"><span class="platform-service-icon" aria-hidden="true">${serviceIcon(service.id)}</span><button class="platform-dialog-close" aria-label="Close">×</button></div>
   <span class="platform-eyebrow">BARKALMO SERVICE PROFILE</span><h2>${safe(service.name)}</h2><p>${safe(service.description)}</p>
   <dl><div><dt>Readiness</dt><dd>${safe(statusLabel(moduleForService(service)?.status ?? service.status))}</dd></div><div><dt>Integration</dt><dd>${safe((service.integrationMode ?? "Not specified").replaceAll("-"," "))}</dd></div><div><dt>Account</dt><dd>${service.requiresAuthentication ? "Required" : "May be optional"}</dd></div></dl>
@@ -97,7 +97,7 @@ function render() {
   const visible = services();
   const courseItems = courseList();
   const allServices = getVisibleServices(registry, featureFlags);
-  const productIds = ["academy","lms-school","hybrid-cyber","code-studio","community-hub","barkalmo-ai","careers","ordering","investor-platform","building-with-barkalmo","barkalmo-creative-studio","ecommerce-builder","portfolio-builder","business-eshops","merchant-portal","data-analysis-classroom","digital-marketing","web-development","software-development","professional-services"];
+  const productIds = ["academy","lms-school","hybrid-cyber","code-studio","community-hub","barkalmo-ai","careers","business-commerce","investor-platform","building-with-barkalmo","barkalmo-creative-studio","ecommerce-builder","portfolio-builder","business-eshops","merchant-portal","data-analysis-classroom","digital-marketing","web-development","software-development","professional-services"];
   const products = productIds.map(id => allServices.find(item=>item.id===id)).filter(Boolean);
   app.innerHTML = `
   <div class="platform-shell">
@@ -124,7 +124,7 @@ function render() {
         </div>
         <div class="bk-experience-banner"><div><span>ONE ECOSYSTEM. MANY WAYS TO GROW.</span><h3>Your next big thing can start right here.</h3></div><a href="#explore-ecosystem">Find your starting point <b>↗</b></a><div class="bk-banner-spark" aria-hidden="true">✳</div></div>
       </section>
-      <section class="platform-showcase platform-home-explore" id="explore-ecosystem"><div class="platform-showcase-head"><div><span class="platform-section-kicker">DISCOVER BARKALMO</span><h2>Explore what Barkalmo can do.</h2></div><span>Browse every customer-facing product, tool and service in one directory. <a href="/digital/">Open the full module directory ↗</a></span></div><div class="bk-orbit-stage"><div class="bk-orbit-glow"></div><div class="bk-orbit-ring"></div><div class="bk-orbit-track" style="--orbit-count:${publicModules.length}">${publicModules.map((m,i)=>`<a class="bk-orbit-card" style="--orbit-index:${i};--orbit-angle:${(i*360/publicModules.length)}deg;--orbit-counter-angle:${(-i*360/publicModules.length)}deg" href="${safe(moduleHref(workspacePathFor(m)))}" aria-label="Explore ${safe(m.name)}"><span class="bk-orbit-card-icon">${safe(serviceIcon(m.id))}</span><b>${safe(m.name)}</b></a>`).join("")}</div><div class="bk-orbit-center"><span class="bk-orbit-word" id="bk-orbit-word" aria-label="Barkalmo"></span><small>LEARN · INNOVATE · CREATE</small></div></div></section>    </main>
+      <section class="platform-showcase platform-home-explore" id="explore-ecosystem"><div class="platform-showcase-head"><div><span class="platform-section-kicker">DISCOVER BARKALMO</span><h2>Explore what Barkalmo can do.</h2></div><span>Browse every customer-facing product, tool and service in one directory. <a href="/digital/">Open the full module directory ↗</a></span></div><div class="bk-orbit-stage"><div class="bk-orbit-glow"></div><div class="bk-orbit-ring"></div><div class="bk-orbit-track" style="--orbit-count:${publicModules.length}">${publicModules.map((m,i)=>`<a class="bk-orbit-card" data-status="${safe(m.status)}" style="--orbit-index:${i};--orbit-angle:${(i*360/publicModules.length)}deg;--orbit-counter-angle:${(-i*360/publicModules.length)}deg" href="${safe(moduleHref(workspacePathFor(m)))}" aria-label="Explore ${safe(m.name)} · ${safe(statusLabel(m.status))}"><span class="bk-orbit-card-icon">${safe(serviceIcon(m.id))}</span><b>${safe(m.name)}</b></a>`).join("")}</div><div class="bk-orbit-center"><span class="bk-orbit-word" id="bk-orbit-word" aria-label="Barkalmo"></span><small>LEARN · INNOVATE · CREATE</small></div></div></section>    </main>
     <footer class="platform-footer platform-home-footer bk-footer" id="contact">
       <div class="bk-footer-main"><div class="bk-footer-brand"><a class="platform-brand" href="/"><span class="platform-brand-mark"><img src="/barkalmo-digital-logo.svg" alt="Barkalmo"></span><span>barkalmo<span>.</span></span></a><p>Learn. Innovate. Build.<br>Digital possibilities for people, businesses and communities.</p><a class="bk-footer-contact-link" href="/customer-care.html">Talk to Customer Care <b>↗</b></a></div>
       <div class="bk-footer-column"><b>EXPLORE</b><a href="#explore-ecosystem">Our ecosystem</a><a href="/digital/academy/">Academy</a><a href="/digital/careers/">Careers</a><a href="/digital/">All modules</a></div>
