@@ -5,11 +5,13 @@ mountBarkalmoSignOut();
 const $=id=>document.getElementById(id);
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
 let employees=[],departments=[],positions=[];
+let catalogAvailability={departments:false,positions:false};
+let employeeDirectoryAvailable=false;
 const transitions={onboarding:["active"],active:["on_leave"],on_leave:["active"],resigned:[],terminated:[],retired:[]};
 function node(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(className)n.className=className;return n;}
 function option(value,label){const o=document.createElement("option");o.value=value;o.textContent=label;return o;}
 function message(text,error=false){$("notice").textContent=text;$("notice").classList.toggle("error",error);}
-function updateKpis(){const total=employees.length,active=employees.filter(x=>x.status==="active").length,onboarding=employees.filter(x=>x.status==="onboarding").length,withManager=employees.filter(x=>x.managerEmployeeId).length;$("total").textContent=total;$("active").textContent=active;$("onboarding").textContent=onboarding;$("coverage").textContent=total?Math.round(withManager/total*100)+"%":"—";}
+function updateKpis(){if(!employeeDirectoryAvailable){for(const id of ["total","active","onboarding","coverage"])$(id).textContent="Unavailable";return;}const total=employees.length,active=employees.filter(x=>x.status==="active").length,onboarding=employees.filter(x=>x.status==="onboarding").length,withManager=employees.filter(x=>x.managerEmployeeId).length;$("total").textContent=total;$("active").textContent=active;$("onboarding").textContent=onboarding;$("coverage").textContent=total?Math.round(withManager/total*100)+"%":"—";}
 function fillDepartmentSelect(select,selected=""){select.replaceChildren(option("","Select department"));for(const d of departments.filter(x=>x.status==="active"))select.append(option(d.id,d.name+" ("+d.code+")"));if(selected)select.value=selected;}
 function fillPositionSelect(select,departmentId,selected=""){select.replaceChildren(option("","Choose an approved job title"));const matches=positions.filter(p=>p.status==="active"&&p.departmentId===departmentId);for(const p of matches)select.append(option(p.id,p.title+" ("+p.code+")"));if(selected)select.value=selected;select.disabled=!departmentId||!matches.length;}
 function render(){
@@ -53,10 +55,19 @@ function render(){
  const tree=$("tree");tree.replaceChildren();for(const e of employees){const card=node("article",undefined,"person"),manager=employees.find(x=>x.id===e.managerEmployeeId);card.append(node("b",e.displayName),node("span",e.jobTitle),node("p",(departments.find(d=>d.id===e.departmentId)?.name||e.departmentId)+" · reports to "+(manager?.displayName||"Not assigned"),"muted"));tree.append(card);}if(!employees.length)tree.append(node("p","No reporting relationships are available yet.","muted"));
 }
 async function refresh(){
- const [employeeData,departmentData,positionData]=await Promise.all([api.request("/v1/hr/employees?limit=100"),api.request("/v1/hr/departments"),api.request("/v1/hr/workforce/positions")]);
- employees=employeeData?.data?.employees||[];departments=departmentData?.data?.departments||[];positions=positionData?.data?.positions||[];
- const filter=$("dept");const selected=filter.value;filter.replaceChildren(option("all","All departments"));for(const d of departments)filter.append(option(d.id,d.name));filter.value=departments.some(d=>d.id===selected)?selected:"all";
- fillDepartmentSelect($("new-department"));fillPositionSelect($("new-position"),$("new-department").value);render();
+ const results=await Promise.allSettled([api.request("/v1/hr/employees?limit=100"),api.request("/v1/hr/departments"),api.request("/v1/hr/workforce/positions")]);
+ const [employeeResult,departmentResult,positionResult]=results;
+ employeeDirectoryAvailable=employeeResult.status==="fulfilled"&&Array.isArray(employeeResult.value?.data?.employees);
+ catalogAvailability={departments:departmentResult.status==="fulfilled"&&Array.isArray(departmentResult.value?.data?.departments),positions:positionResult.status==="fulfilled"&&Array.isArray(positionResult.value?.data?.positions)};
+ if(!employeeDirectoryAvailable){employees=[];updateKpis();throw employeeResult.status==="rejected"?employeeResult.reason:new Error("Employee records are unavailable or the HR response is invalid.");}
+ employees=employeeResult.value.data.employees;
+ departments=catalogAvailability.departments?departmentResult.value.data.departments:[];
+ positions=catalogAvailability.positions?positionResult.value.data.positions:[];
+ const filter=$("dept");const selected=filter.value;filter.replaceChildren(option("all","All departments"));for(const d of departments)filter.append(option(d.id,d.name));filter.value=departments.some(d=>d.id===selected)?selected:"all";filter.disabled=!catalogAvailability.departments;
+ fillDepartmentSelect($("new-department"));fillPositionSelect($("new-position"),$("new-department").value);
+ const createButton=$("create-employee").querySelector("button[type=submit]");if(createButton)createButton.disabled=!catalogAvailability.departments||!catalogAvailability.positions;
+ render();
+ if(!catalogAvailability.departments||!catalogAvailability.positions)message("Employee directory loaded (up to 100 records). "+(!catalogAvailability.departments?"Department catalogue unavailable. ":"")+(!catalogAvailability.positions?"Approved-position catalogue unavailable. ":"")+"Creation and transfers are restricted until catalogues recover.",true);
 }
 async function start(){
  $("connection").textContent="Connecting securely…";
