@@ -143,7 +143,7 @@ export function createHybridCyberDispatch({pool,resolveAccess,resolveCentralPays
     const service=await pool.query("select s.service_key,s.delivery_modes from cyber_private.service_catalogue s where s.service_key=$1 and s.active=true",[b.serviceId]);
     if(!service.rowCount||!service.rows[0].delivery_modes.includes(b.deliveryMode))return fail(400,"SERVICE_UNAVAILABLE","That service or delivery mode is not currently available.");
     if(!text(b.optionId))return fail(400,"SERVICE_OPTION_REQUIRED","Choose the specific service you need, such as KRA, eCitizen, NTSA or HELB.");
-    const option=await pool.query("select id,service_key,fulfilment_type,pricing_mode,amount,currency,name from cyber_private.service_options where id=$1 and service_key=$2 and active=true",[b.optionId,b.serviceId]);
+    const option=await pool.query("select id,service_key,fulfilment_type,pricing_mode,amount,currency,name,questionnaire_schema from cyber_private.service_options where id=$1 and service_key=$2 and active=true",[b.optionId,b.serviceId]);
     if(!option.rowCount)return fail(400,"SERVICE_OPTION_UNAVAILABLE","That specific service option is unavailable.");
     const chosen=option.rows[0];
     const charge=chosen.pricing_mode==="fixed"?Number(chosen.amount):0;
