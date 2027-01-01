@@ -98,3 +98,23 @@ test("Cyber payment initialization uses the central account and stores its accou
  assert.match(insert.sql,/provider_account_id/);assert.ok(insert.values.includes("central-account-2"));
  assert.equal((await r.json()).data.accountName,"Barkalmo Main");
 });
+
+test("Cyber upload finalization scans private Supabase bytes with the shared Bouncer runtime",async()=>{
+ const uploadId="7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",updates=[],scanned=[],fetches=[];
+ const pool={query:async(sql,values=[])=>{
+  if(sql.includes("from cyber_private.service_request_uploads u join cyber_private.service_requests r"))return {rowCount:1,rows:[{id:uploadId,request_id:"request-1",storage_key:"requests/request-1/document.pdf",scan_status:"pending",mime_type:"application/pdf",size_bytes:3,customer_account_id:"acct-1",guest_token_hash:null}]};
+  if(sql.startsWith("update cyber_private.service_request_uploads")){updates.push(values);return {rowCount:1,rows:[]};}
+  return {rowCount:0,rows:[]};
+ }};
+ const d=createHybridCyberDispatch({pool,resolveAccess:async()=>({capabilities:[]}),env:{SUPABASE_URL:"https://storage.example.test",SUPABASE_SERVICE_ROLE_KEY:"service-role"},scanner:{scan:async input=>{scanned.push(input);return {clean:true,reason:"clean"};}},fetchImpl:async(url,options)=>{fetches.push({url,method:options.method});if(options.method==="HEAD")return {ok:true};if(options.method==="GET")return {ok:true,arrayBuffer:async()=>Uint8Array.from([1,2,3]).buffer};throw new Error("Unexpected storage request");}});
+ const r=await d({id:"hybrid-cyber-customer-create"},req({subject:"acct-1"},"POST","/api/hybrid-cyber/requests",{uploadFinalize:true,uploadId}));
+ assert.equal(r.status,200);assert.equal((await r.json()).data.scanStatus,"clean");
+ assert.equal(scanned.length,1);assert.equal(scanned[0].objectKey,"requests/request-1/document.pdf");assert.equal(scanned[0].contentType,"application/pdf");assert.equal(scanned[0].sizeBytes,3);assert.deepEqual([...scanned[0].bytes],[1,2,3]);
+ assert.deepEqual(updates,[[uploadId,"clean"]]);assert.deepEqual(fetches.map(x=>x.method),["HEAD","GET"]);
+});
+
+test("Cyber customer uploads reject files larger than the shared Bouncer scanner limit",async()=>{
+ const d=createHybridCyberDispatch({pool:fixture(),resolveAccess:async()=>({capabilities:[]}),env:{SUPABASE_URL:"https://storage.example.test",SUPABASE_SERVICE_ROLE_KEY:"service-role"}});
+ const r=await d({id:"hybrid-cyber-customer-create"},req({subject:"acct-1"},"POST","/api/hybrid-cyber/requests",{uploadInit:true,requestId:"7d0a1d90-3c44-4f36-8b5a-21a26f38f0b1",file:{name:"large.pdf",type:"application/pdf",size:8388609}}));
+ assert.equal(r.status,400);assert.equal((await r.json()).error.code,"INVALID_UPLOAD");
+});
