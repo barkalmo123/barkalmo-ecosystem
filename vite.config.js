@@ -117,6 +117,7 @@ export default defineConfig({
         "academy-billing-admin.html",
         "store-builder.html",
         "portfolio-builder.html",
+        "published-site.html",
         "business-eshops.html",
         "digital/business-commerce/index.html",
         "storefront.html",
