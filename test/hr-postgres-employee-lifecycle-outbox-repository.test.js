@@ -17,7 +17,7 @@ test("lifecycle outbox inserts idempotently into the dedicated HR schema",async(
 });
 
 test("lifecycle outbox rejects invalid pools",()=>{
- assert.throws(()=>createPostgresEmployeeLifecycleOutboxRepository({pool:{}}),/dedicated HR PostgreSQL pool/);
+ assert.throws(()=>createPostgresEmployeeLifecycleOutboxRepository({pool:{}}),/Dedicated HR PostgreSQL pool/);
 });
 
 test("delivery state updates use optimistic version checks",async()=>{
