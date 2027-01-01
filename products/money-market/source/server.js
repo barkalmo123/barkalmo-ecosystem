@@ -12,6 +12,7 @@ import { createClient } from "@supabase/supabase-js";
 const E = process.env;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sb = createClient(E.SUPABASE_URL, E.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const INVESTOR_ACTIVITY_ENABLED = E.INVESTOR_ACTIVITY_ENABLED === "true"; // closed by default; explicitly enable only after compliance and operational acceptance
 const PLANS = { Silver: 1000, Diamond: 1500, Gold: 2000, Pro: 3000 };
 const ORIGIN = (E.SITE_ORIGIN || "http://localhost:3000").replace(/\/$/, "");
 const app = express();
@@ -106,10 +107,14 @@ function rule(i, lim, idx, pend) {
 app.post("/api/paystack/webhook", express.raw({ type: "application/json" }), async (req, res) => {
   const sig = crypto.createHmac("sha512", E.PAYSTACK_SECRET_KEY).update(req.body).digest("hex");
   if (sig !== req.headers["x-paystack-signature"]) return res.sendStatus(401);
-  res.sendStatus(200);
   const ev = JSON.parse(req.body);
-  if (ev.event !== "charge.success") return;
+  if (ev.event !== "charge.success") return res.sendStatus(200);
   const { reference, amount, metadata } = ev.data, plan = metadata?.plan, uid = metadata?.user_id;
+  if (!INVESTOR_ACTIVITY_ENABLED) {
+    await audit(uid || "paystack-webhook", `verified payment ${reference} received while investor activity is paused; manual reconciliation required`);
+    return res.sendStatus(200);
+  }
+  res.sendStatus(200);
   if (!PLANS[plan] || amount !== PLANS[plan] * 100) return audit(uid, `paystack mismatch ${reference}`);
   const { fund_index } = await settings(["fund_index"]);
   const { data: prior } = await sb.from("investments").select("id").eq("user_id", uid).limit(1);
@@ -129,7 +134,7 @@ app.get("/health/db", async (_, res) => {              // open this URL to test 
 /* ---------- public ---------- */
 app.get("/api/public", async (_, res) => {
   const s = await settings(["brand", "rates", "fund_index", "withdraw_limits", "content"]);
-  res.set("Cache-Control", "public, max-age=30").json({ brand: s.brand, rates: s.rates, idx: s.fund_index.idx, limits: s.withdraw_limits, plans: PLANS, content: s.content || {} });
+  res.set("Cache-Control", "no-store").json({ activityEnabled: INVESTOR_ACTIVITY_ENABLED, brand: s.brand, rates: s.rates, idx: s.fund_index.idx, limits: s.withdraw_limits, plans: INVESTOR_ACTIVITY_ENABLED ? PLANS : {}, content: s.content || {} });
 });
 app.post("/api/contact", rateLimit({ windowMs: 6e5, max: 5 }), async (req, res) => {
   const { name, email, body } = req.body;
@@ -140,6 +145,7 @@ app.post("/api/contact", rateLimit({ windowMs: 6e5, max: 5 }), async (req, res) 
 
 /* ---------- register / login (3 strikes lock) ---------- */
 app.post("/api/register", rateLimit({ windowMs: 36e5, max: 10 }), async (req, res) => {
+  if (!INVESTOR_ACTIVITY_ENABLED) return res.status(503).json({ error: "investor_activity_paused" });
   const { first_name, last_name, email, phone: ph, username, id_number, password, ref } = req.body;
   if (!(first_name && last_name && /.+@.+\..+/.test(email) && ph && username && id_number && password?.length >= 8)) return res.status(400).json({ error: "invalid" });
   const { data: r } = ref ? await sb.from("users").select("id").eq("ref_code", clean(ref).toUpperCase()).maybeSingle() : { data: null };
@@ -207,6 +213,7 @@ app.get("/api/me/summary", auth("user"), async (req, res) => {
   res.json({ investments, withdrawals: wd, referrals: refs, rewards: rew.reduce((a, r) => a + r.amount * 0.01, 0), idx });
 });
 app.post("/api/checkout", auth("user"), async (req, res) => {
+  if (!INVESTOR_ACTIVITY_ENABLED) return res.status(503).json({ error: "investor_activity_paused" });
   const plan = req.body.plan;
   if (!PLANS[plan]) return res.status(400).json({ error: "bad_plan" });
   if (req.user.status !== "approved") return res.status(403).json({ error: "not_approved" });
