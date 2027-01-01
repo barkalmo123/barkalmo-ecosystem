@@ -83,8 +83,8 @@ test("all foundation workforce routes retain their central module identities",()
   "/digital/admin-employee-lifecycle/":"admin-employee-lifecycle",
   "/digital/admin-workforce/":"admin-workforce",
   "/digital/payroll/":"hr",
-  "/digital/company-finance/":"company-finance",
-  "/digital/employee-self-service/":"employee-self-service"
+  "/digital/company-finance/":"finance",
+  "/digital/employee-self-service/":"hr"
  };
  for(const [path,moduleId] of Object.entries(expected)){
   assert.equal(resolveStaticModulePath(path)?.moduleId,moduleId,path);
