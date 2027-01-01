@@ -30,6 +30,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run platform integration tests
         run: npm run test:platform
+      - name: Verify Community Hub source and central sign-in contract
+        run: npm --prefix products/community/source run check
       - name: Run complete test suite
         if: always()
         run: npm test
