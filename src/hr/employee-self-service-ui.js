@@ -1,4 +1,5 @@
 import "../auth/supabase-browser.js";
+import {summarizeSelfServiceServices} from "./employee-self-service-service-status.js";
 import {createApiClient} from "../api/client.js";
 import {mountBarkalmoSignOut} from "../auth/signout.js";
 mountBarkalmoSignOut();
@@ -23,6 +24,11 @@ async function start(){
   api.request("/v1/hr/team/my-work-items"),
   api.request("/v1/hr/domain/self/workplace-requests")
  ]);
+ const serviceStatus=summarizeSelfServiceServices(results);
+ const statusPanel=el("div",undefined,"service-status");
+ statusPanel.setAttribute("role","status");
+ const failed=serviceStatus.filter(x=>!x.available);
+ if(failed.length){statusPanel.append(el("strong",failed.length+" HR service"+(failed.length===1?" is":"s are")+" currently unavailable:"));for(const item of failed)statusPanel.append(el("p",item.label+" — "+item.message,"muted"));$(".preview")?.append(statusPanel);}
  const value=i=>results[i]?.status==="fulfilled"?results[i].value:{data:{rows:[]}};
  const attendance=value(0),payslips=value(1),assets=value(2),leaveBalance=value(3),dailyPayments=value(4),myWork=value(5),workplaceRequests=value(6);
  const dash=home.data?.dashboard||{},record=home.data?.record||{},employee=record.employee||dash.employee||{};
