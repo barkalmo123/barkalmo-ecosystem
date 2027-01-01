@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
+const page = read("account.html");
+const portal = read("src/auth/account-portal.js");
+const auth = read("src/auth/supabase-browser.js");
+
+test("central account preview links point to current public module destinations", () => {
+  for (const path of [
+    "/digital/hybrid-cyber/", "/digital/careers/", "/digital/business-commerce/",
+    "/digital/website-builder/", "/digital/ai/", "/digital/"
+  ]) assert.ok(page.includes('href="' + path + '"'), "Missing account preview link " + path);
+  assert.doesNotMatch(page, /Business E-shops|\/digital\/portal\.html|\/services\/business-eshops\//);
+});
+
+test("central account page loads the configured Supabase auth bridge", () => {
+  assert.match(page, /src="\/src\/auth\/account-portal\.js"/);
+  assert.match(portal, /import "\.\/supabase-browser\.js"/);
+  assert.match(portal, /signInWithPassword/);
+  assert.match(portal, /signUp/);
+  assert.match(portal, /continueAfterAuthentication/);
+  assert.match(auth, /VITE_SUPABASE_URL/);
+  assert.match(auth, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+});
+
+test("central account supports Careers return and product sign-in", () => {
+  assert.match(portal, /"careers"/);
+  assert.match(portal, /returnTo/);
+  assert.match(portal, /\/api\/sso\/authorize/);
+});
