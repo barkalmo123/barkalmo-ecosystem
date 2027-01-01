@@ -39,8 +39,10 @@ test("Careers candidate and recruiter actions remain on the central recruitment 
 test("Ordering and Money Market browser clients use relative Ecosystem API paths", () => {
   const ordering = read("products/ordering/source/public/index.html");
   const money = read("products/money-market/source/public/js/app.js");
-  assert.match(ordering, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\u002fdigital\u002fordering'\)\s*\?\s*'\u002fdigital\u002fordering\u002fapi'\s*:\s*'\u002fapi'/);
-  assert.match(ordering, /fetch\(API_ROOT\s*\+\s*p/);
+  assert.match(ordering, /<base href="\/digital\/">/);
+  assert.match(ordering, /href="\/digital\/business-commerce\/"/);
+  assert.match(ordering, /window\.location\.replace\("\/digital\/business-commerce\/"\)/);
+  assert.doesNotMatch(ordering, /API_ROOT/);
   assert.match(money, /API_ROOT\s*=\s*location\.pathname\.startsWith\('\u002fdigital\u002finvestor-platform'\)\s*\?\s*'\u002fdigital\u002finvestor-platform\u002fapi'\s*:\s*'\u002fapi'/);
   assert.match(money, /fetch\(API_ROOT\s*\+\s*p/);
   assert.doesNotMatch(ordering + money, /https:\/\/(?:barkalmo[^/]*\.onrender\.com|money-market[^/]*\.onrender\.com)/i);
