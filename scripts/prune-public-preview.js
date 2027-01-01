@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const PRIVATE_HTML = /^(?:admin(?:-[a-z0-9-]+)?|hr-[a-z0-9-]+|finance-dashboard|employee-dashboard|candidate-workspace|merchant-finance-operations|hybrid-cyber-(?:admin|operations|care-admin|content-admin)|customer-care-admin|academy-(?:operations|enrolments|sessions|billing|finance|billing-admin)|admin-ride-(?:drivers|operations))\.html$/i;
+const PRIVATE_ROOT_ENTRIES = Object.freeze(["careers/recruiter"]);
 const PRIVATE_DIGITAL_ENTRIES = Object.freeze([
   "careers/recruiter",
   "admin-control-centre", "team-operations", "admin-accounts", "admin-permissions",
@@ -20,6 +21,10 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
       await rm(join(distRoot, name), { recursive: true, force: true });
       removed.push(name);
     }
+  }
+  for (const entry of PRIVATE_ROOT_ENTRIES) {
+    await rm(join(distRoot, entry), { recursive: true, force: true });
+    removed.push(entry);
   }
   const digitalRoot = join(distRoot, "digital");
   for (const entry of PRIVATE_DIGITAL_ENTRIES) {
