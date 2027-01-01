@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 let activeFileId=null,activeExtraction=null;
 async function api(path,options={}){
  const token=await auth?.getAccessToken?.();if(!token)throw new Error("Sign in to use Careers.");
- const response=await fetch(path,{...options,headers:{authorization:"Bearer "+token,"content-type":"application/json",...(options.headers||{})},cache:"no-store"});
+ const response=await fetch(new URL(path,window.barkalmoApiBase||"https://barkalmo-ecosystem-api.onrender.com"),{...options,headers:{authorization:"Bearer "+token,"content-type":"application/json",...(options.headers||{})},cache:"no-store"});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||data.error?.code||"Careers request failed.");return data.data;
 }
 function addPanel(){
