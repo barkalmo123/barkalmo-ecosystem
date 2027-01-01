@@ -13,6 +13,24 @@ const PRIVATE_DIGITAL_ENTRIES = Object.freeze([
   "hr-workspace", "payroll", "company-finance", "employee-self-service"
 ]);
 
+async function findHtmlEntry(path) {
+  let entries;
+  try {
+    entries = await readdir(path, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOTDIR") return path;
+    throw error;
+  }
+  const html = entries.find(entry => entry.isFile() && /\\.html$/i.test(entry.name));
+  if (html) return join(path, html.name);
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const nested = await findHtmlEntry(join(path, entry.name));
+    if (nested) return nested;
+  }
+  return null;
+}
+
 export async function prunePublicPreview(distRoot = resolve("dist")) {
   if (!existsSync(distRoot)) throw new Error("Public preview build directory does not exist: " + distRoot);
   const removed = [];
@@ -42,9 +60,8 @@ export async function prunePublicPreview(distRoot = resolve("dist")) {
   for (const page of ["account.html", "candidate-workspace.html"]) {
     const source = join(distRoot, page);
     if (!existsSync(source)) throw new Error("Required public preview page is missing: " + page);
-    const nestedEntry = join(source, "index.html");
-    const sourceFile = existsSync(nestedEntry) ? nestedEntry : source;
-    if (!existsSync(sourceFile)) throw new Error("Required public preview page entry is missing: " + page);
+    const sourceFile = await findHtmlEntry(source);
+    if (!sourceFile || !existsSync(sourceFile)) throw new Error("Required public preview page entry is missing: " + page);
     await copyFile(sourceFile, join(digitalRoot, page));
   }
   return removed;
