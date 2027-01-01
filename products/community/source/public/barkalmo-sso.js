@@ -1,7 +1,7 @@
 (() => {
   const button = document.getElementById("barkalmo-sso");
   const message = document.getElementById("amsg");
-  const accountCentre = document.querySelector('meta[name="barkalmo-account-centre"]')?.content || "/account.html";
+  const accountCentre = document.querySelector('meta[name="barkalmo-account-centre"]')?.content || "/digital/account.html";
   const sessionKey = "barkalmo-auth-session";
 
   function storedSession() {
