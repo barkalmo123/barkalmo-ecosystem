@@ -90,3 +90,14 @@ test("all foundation workforce routes retain their central module identities",()
   assert.equal(resolveStaticModulePath(path)?.moduleId,moduleId,path);
  }
 });
+
+
+test("public account and authenticated candidate workspace have canonical digital aliases", () => {
+  const account = resolveStaticModulePath("/digital/account.html");
+  assert.equal(account.kind, "entry");
+  assert.equal(account.targetPath, "/account.html");
+  const candidate = resolveStaticModulePath("/digital/candidate-workspace.html");
+  assert.equal(candidate.kind, "entry");
+  assert.equal(candidate.targetPath, "/candidate-workspace.html");
+  assert.equal(candidate.moduleId, "careers");
+});
