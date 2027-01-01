@@ -122,7 +122,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
   loadFacts:createPostgresAnalyticsFactLoader({pool,externalLoaders:{"barkalmo-connect":createConnectAnalyticsSource({fetchImpl,env})}})
  });
  const analyticsSubmissionService=createAnalyticsSubmissionService({pool,storage:websiteAssetRuntime?.storage,scanner:websiteAssetRuntime?.scanner,resolveActor:analyticsActorResolver,fetchImpl});
- const moduleAvailabilityService=createModuleAvailabilityService({pool,resolveAccess});
+ const moduleAvailabilityService=createModuleAvailabilityService({pool,resolveAccess:access.resolveAccess});
  const ecosystemAnalytics=createEcosystemAnalyticsDispatch({service:analyticsService,submissionsService:analyticsSubmissionService});
 
  const aiBillingHealth=createAiBillingOperationalHealth({pool});
