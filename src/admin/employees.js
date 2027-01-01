@@ -38,7 +38,8 @@ function render(){
   const fillManagers=()=>{targetManager.replaceChildren(option("","No reporting manager"));for(const candidate of employees.filter(x=>x.id!==e.id&&x.status==="active"&&x.departmentId===target.value))targetManager.append(option(candidate.id,candidate.displayName+" · "+candidate.jobTitle));if(e.managerEmployeeId&&employees.some(x=>x.id===e.managerEmployeeId&&x.departmentId===target.value))targetManager.value=e.managerEmployeeId;};
   fillManagers();target.addEventListener("change",()=>{fillPositionSelect(targetPosition,target.value);fillManagers();});
   transferReason.placeholder="Reason for transfer";transferReason.required=true;move.type="submit";
-  move.disabled=!catalogAvailability.departments||!catalogAvailability.positions;\n  transferForm.append(target,targetPosition,targetManager,transferReason,move);
+  move.disabled=!catalogAvailability.departments||!catalogAvailability.positions;
+  transferForm.append(target,targetPosition,targetManager,transferReason,move);
   transferForm.addEventListener("submit",async ev=>{ev.preventDefault();if(!target.value||!targetPosition.value)return;move.disabled=true;try{await api.request("/v1/hr/employees/"+encodeURIComponent(e.id)+"/department",{method:"PATCH",body:{departmentId:target.value,positionId:targetPosition.value,managerEmployeeId:targetManager.value||null,reason:transferReason.value,expectedVersion:e.version}});await refresh();message("Department, approved position and reporting manager updated with an audit record.");}catch(err){message(err.message||"Could not transfer employee.",true);}finally{move.disabled=false;}});
   const accountStatus=node("p",e.accountId?"Login account linked":"No login account linked","muted");
   if(!e.accountId){
