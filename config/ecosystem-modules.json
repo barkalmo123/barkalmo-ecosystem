@@ -142,11 +142,7 @@
       "description": "Legacy route retained only for backward compatibility. Customers are directed to the unified Business Commerce module.",
       "status": "retired",
       "path": "/digital/ordering/",
-      "publicPath": "/services/ordering/",
-      "keywords": [
-        "online ordering platform",
-        "order tracking"
-      ],
+      "keywords": [],
       "workspacePath": "/digital/ordering/",
       "private": true
     },
