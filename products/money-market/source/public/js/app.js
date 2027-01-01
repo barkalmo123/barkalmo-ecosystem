@@ -21,14 +21,14 @@ function chrome(){const b=S.pub?.brand||{name:"Money Market",logo:"",social:{}},
  $("#lg").innerHTML=(b.logo?`<img src="${esc(b.logo)}" alt="${esc(b.name)} logo">`:`<span class="coin">M</span>`)+`<span>${esc(b.name)}</span>`;
  $("#fbrand").textContent=b.name;
  if(b.logo){let l=document.querySelector("link[rel=icon]");if(!l){l=document.createElement("link");l.rel="icon";document.head.appendChild(l)}l.href=b.logo}
- $("#nav").innerHTML=`<a href="/rates" data-link>Rates</a><a href="/help" data-link>Help</a><a href="/about" data-link>About</a><a href="/contact" data-link>Contact</a>`+(u?`<a href="/portal" data-link>My portal</a><button data-act="logout">Log out</button>`:`<a href="/login" data-link>Log in</a><a class="btn sm" style="margin-left:16px;color:#fff" href="/register" data-link>Register</a>`);
+ $("#nav").innerHTML=`<a href="/rates" data-link>Rates</a><a href="/help" data-link>Help</a><a href="/about" data-link>About</a><a href="/contact" data-link>Contact</a>`+(u?`<a href="/portal" data-link>My portal</a><button data-act="logout">Log out</button>`:`<a href="/login" data-link>Log in</a><a class="btn sm" style="margin-left:16px;color:#fff" href="/login" data-link>Log in</a>`);
  const rates=S.pub?.rates||{KES:1};$("#cur").innerHTML=Object.keys(rates).map(c=>`<option ${c===S.cur?"selected":""}>${c}</option>`).join("");
  $("#soc").innerHTML=Object.entries(b.social||{}).map(([k,v])=>`<a href="${v?esc(v):"/contact"}" ${v?'target="_blank" rel="noopener"':"data-link"}>${k==="x"?"X":k[0].toUpperCase()+k.slice(1)}</a>`).join("");
  const t=Object.entries(rates).map(([c,r])=>`<span>1 KES = ${Number(r).toLocaleString(undefined,{maximumFractionDigits:4})} ${c}</span>`).join("");$("#tk").innerHTML=t+t;$("#y").textContent=new Date().getFullYear()}
 function reveal(){const els=document.querySelectorAll(".rv:not(.in)");if(!("IntersectionObserver"in window)){els.forEach(e=>e.classList.add("in"));return}
  const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");o.unobserve(e.target)}}),{threshold:.1});els.forEach(e=>o.observe(e))}
 const show=h=>{app.innerHTML=`<div id="mg"></div>`+h;reveal();scrollTo(0,0)};
-const TITLES={"/":"Money Market – Invest in licensed money market funds in Kenya","/rates":"Rates by region – Money Market","/help":"Help center – Money Market","/about":"About us – Money Market","/contact":"Contact us – Money Market","/terms":"Terms and conditions – Money Market","/login":"Log in – Money Market","/register":"Create account – Money Market","/forgot":"Reset password – Money Market"};
+const TITLES={"/":"Investor Platform | Barkalmo","/rates":"Rates by region – Money Market","/help":"Help center – Money Market","/about":"About us – Money Market","/contact":"Contact us – Money Market","/terms":"Terms and conditions – Money Market","/login":"Log in – Money Market","/register":"Create account – Money Market","/forgot":"Reset password – Money Market"};
 
 /* ---------- public pages ---------- */
 const plans=()=>S.pub?.plans&&Object.keys(S.pub.plans).length?S.pub.plans:{Silver:1000,Diamond:1500,Gold:2000,Pro:3000},lims=()=>S.pub?.limits||{},activityOpen=()=>S.pub?.activityEnabled===true;
