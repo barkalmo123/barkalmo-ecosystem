@@ -38,7 +38,7 @@ test("custom domain registration requires explicit confirmation and verified pay
     projectId: "site-1",
     hostname: "example.com",
     termYears: 1,
-    quote: { quoteId: "quote-1", hostname: "example.com", termYears: 1, amountMinor: 1200, currency: "KES", expiresAt: "2027-01-01T00:00:00.000Z" },
+    quote: { quoteId: "quote-1", hostname: "example.com", termYears: 1, amountMinor: 1200, currency: "KES", expiresAt: "2030-01-01T00:00:00.000Z" },
     verifyPayment: async () => ({ status: "verified", quoteId: "quote-1", amountMinor: 1200, currency: "KES", reference: "pay-1" }),
     registrar: { registerDomain: async () => ({ status: "registered", providerReference: "reg-1" }) },
     recordPendingRegistration: async () => ({ id: "domain-record-1" })
