@@ -10,9 +10,9 @@ test("public preview retains candidate pages under digital routes and prunes adm
   try {
     await mkdir(join(root, "digital", "admin-accounts"), { recursive: true });
     await mkdir(join(root, "digital", "careers", "recruiter"), { recursive: true });
-    await mkdir(join(root, "account.html"), { recursive: true });
+    await mkdir(join(root, "account.html", "entry"), { recursive: true });
     await mkdir(join(root, "candidate-workspace.html"), { recursive: true });
-    await writeFile(join(root, "account.html", "index.html"), "<html>account</html>");
+    await writeFile(join(root, "account.html", "entry", "account.html"), "<html>account</html>");
     await writeFile(join(root, "candidate-workspace.html", "index.html"), "<html>candidate</html>");
     await writeFile(join(root, "admin-accounts.html"), "<html>private admin</html>");
     await writeFile(join(root, "digital", "admin-accounts", "index.html"), "<html>private admin</html>");
