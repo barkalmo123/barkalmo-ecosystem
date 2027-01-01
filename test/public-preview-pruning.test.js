@@ -9,12 +9,12 @@ test("public preview pruning removes private admin and HR HTML and aliases only"
   const root = await mkdtemp(join(tmpdir(), "barkalmo-preview-"));
   try {
     await mkdir(join(root, "digital", "admin-control-centre"), { recursive: true });
-    await mkdir(join(root, "careers", "recruiter"), { recursive: true });
+    await mkdir(join(root, "digital", "careers", "recruiter"), { recursive: true });
     await mkdir(join(root, "digital", "cinema-studio"), { recursive: true });
     await writeFile(join(root, "admin-dashboard.html"), "private");
     await writeFile(join(root, "hr-workspace.html"), "private");
     await writeFile(join(root, "digital", "admin-control-centre", "index.html"), "private");
-    await writeFile(join(root, "careers", "recruiter", "index.html"), "private");
+    await writeFile(join(root, "digital", "careers", "recruiter", "index.html"), "private");
     await writeFile(join(root, "digital", "cinema-studio", "index.html"), "public");
     await writeFile(join(root, "index.html"), "public");
     const removed = await prunePublicPreview(root);
@@ -23,7 +23,7 @@ test("public preview pruning removes private admin and HR HTML and aliases only"
     assert.ok(removed.includes("digital/careers/recruiter"));
     await assert.rejects(readFile(join(root, "admin-dashboard.html")));
     await assert.rejects(readFile(join(root, "digital", "admin-control-centre", "index.html")));
-    await assert.rejects(readFile(join(root, "careers", "recruiter", "index.html")));
+    await assert.rejects(readFile(join(root, "digital", "careers", "recruiter", "index.html")));
     assert.equal(await readFile(join(root, "digital", "cinema-studio", "index.html"), "utf8"), "public");
     assert.equal(await readFile(join(root, "index.html"), "utf8"), "public");
   } finally {
