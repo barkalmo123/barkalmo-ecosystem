@@ -52,7 +52,7 @@ const staticMimeTypes={
  ".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"
 };
 function rewriteStaticModuleHtml(source,prefix="/digital"){
- return String(source).replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)(["'])\/(?!\/)([^"']*)\2/gi,(match,start,quote,path)=>{if(path===prefix.slice(1)||path.startsWith(prefix.slice(1)+"/"))return match;return start+quote+prefix+"/"+path+quote;}).replace(/<head\b[^>]*>/i,head=>/<base\b/i.test(source)?head:head+'<base href="'+prefix+'/">');
+ return String(source).replace(/(\b(?:href|src|action|poster|data-[\w-]+)\s*=\s*)(["'])\/(?!\/)([^"']*)\2/gi,(match,start,quote,path)=>{if(path===prefix.slice(1)||path.startsWith(prefix.slice(1)+"/")||path==="services"||path.startsWith("services/")||path==="pricing"||path.startsWith("pricing/"))return match;return start+quote+prefix+"/"+path+quote;}).replace(/<head\b[^>]*>/i,head=>/<base\b/i.test(source)?head:head+'<base href="'+prefix+'/">');
 }
 async function serveStaticFrontend(req,res,staticModuleRoute=null,authorizeAdminDocument=async()=>false,readOnlyAdmin=null,checkModuleAvailability=null){
  if(req.method!=="GET"&&req.method!=="HEAD")return false;
