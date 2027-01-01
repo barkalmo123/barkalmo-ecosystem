@@ -171,7 +171,7 @@ set questionnaire_schema='[
  {"key":"applicant_type","label":"Applicant / customer type","type":"select","required":true,"options":["Individual","Business / organisation","Parent or guardian","Employer / authorised representative"]},
  {"key":"deadline","label":"When do you need this completed?","type":"date","required":false},
  {"key":"output_preference","label":"Preferred result","type":"select","required":true,"options":["PDF document","Digital certificate / confirmation","Completed online application","Report / analysis","Advice / assistance","Other"]}
-]::jsonb
+]'::jsonb
 where questionnaire_schema='[]'::jsonb;
 
 update cyber_private.service_options
