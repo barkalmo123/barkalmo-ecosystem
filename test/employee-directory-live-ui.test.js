@@ -15,7 +15,7 @@ test("employee directory remains backed by authenticated HR API",()=>{
 
 test("catalogue failures do not discard a successful employee directory response",()=>{
  assert.match(js,/Promise\.allSettled/);
- assert.match(js,/employeeResult\.status!=="fulfilled"/);
+ assert.match(js,/employeeDirectoryAvailable=employeeResult\.status==="fulfilled"/);
  assert.match(js,/catalogAvailability\.departments/);
  assert.match(js,/catalogAvailability\.positions/);
  assert.match(js,/Employee directory loaded/);
