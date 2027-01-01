@@ -1,6 +1,12 @@
 -- Unified Hybrid Cyber order lifecycle: configurable intake, assignment, staged charges and locked deliverables.
 -- This migration is intentionally additive. It does not set prices or claim official portal requirements.
 
+alter table cyber_private.service_requests
+  add column if not exists intake_answers jsonb not null default '{}'::jsonb;
+alter table cyber_private.service_requests
+  add constraint cyber_service_requests_intake_answers_object
+  check (jsonb_typeof(intake_answers) = 'object');
+
 alter table cyber_private.service_options
   add column if not exists questionnaire_schema jsonb not null default '[]'::jsonb,
   add column if not exists start_payment_required boolean not null default true,
