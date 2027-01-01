@@ -17,6 +17,8 @@ test("public preview pruning removes private admin and HR HTML and aliases only"
     await writeFile(join(root, "digital", "careers", "recruiter", "index.html"), "private");
     await writeFile(join(root, "digital", "cinema-studio", "index.html"), "public");
     await writeFile(join(root, "index.html"), "public");
+    await writeFile(join(root, "account.html"), "account");
+    await writeFile(join(root, "candidate-workspace.html"), "candidate");
     const removed = await prunePublicPreview(root);
     assert.ok(removed.includes("admin-dashboard.html"));
     assert.ok(removed.includes("hr-workspace.html"));
@@ -26,6 +28,8 @@ test("public preview pruning removes private admin and HR HTML and aliases only"
     await assert.rejects(readFile(join(root, "digital", "careers", "recruiter", "index.html")));
     assert.equal(await readFile(join(root, "digital", "cinema-studio", "index.html"), "utf8"), "public");
     assert.equal(await readFile(join(root, "index.html"), "utf8"), "public");
+    assert.equal(await readFile(join(root, "digital", "account.html"), "utf8"), "account");
+    assert.equal(await readFile(join(root, "digital", "candidate-workspace.html"), "utf8"), "candidate");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
