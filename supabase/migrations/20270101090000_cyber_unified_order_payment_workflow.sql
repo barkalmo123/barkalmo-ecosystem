@@ -141,3 +141,85 @@ comment on table cyber_private.service_request_deliverables is
   'Private customer outputs and official submission evidence; never expose storage keys before unlock.';
 comment on table cyber_private.service_request_uploads is
   'Private customer upload metadata; uploaded bytes are stored in a private bucket and must pass scanning.';
+
+
+-- Stage-specific provider payments and admin-configurable fulfilment controls.
+alter table cyber_private.service_options
+  add column if not exists official_service boolean not null default false,
+  add column if not exists official_portal_url text,
+  add column if not exists start_payment_required boolean not null default true,
+  add column if not exists unlock_payment_required boolean not null default false;
+alter table cyber_private.service_payments
+  add column if not exists charge_id uuid references cyber_private.service_request_charges(id) on delete restrict;
+create index if not exists cyber_service_payments_charge_idx
+  on cyber_private.service_payments(charge_id) where charge_id is not null;
+
+do $$ begin
+  if not exists(select 1 from pg_constraint where conname='cyber_service_requests_intake_answers_object') then
+    alter table cyber_private.service_requests add constraint cyber_service_requests_intake_answers_object check (jsonb_typeof(intake_answers)='object');
+  end if;
+  if not exists(select 1 from pg_constraint where conname='cyber_service_options_questionnaire_array') then
+    alter table cyber_private.service_options add constraint cyber_service_options_questionnaire_array check (jsonb_typeof(questionnaire_schema)='array');
+  end if;
+end $$;
+
+-- Generic intake applies to every Cyber service area; official workflows get their own
+-- additional questions and verified first-party portal destinations.
+update cyber_private.service_options
+set questionnaire_schema='[
+ {"key":"service_goal","label":"What exactly should be completed?","type":"textarea","required":true,"placeholder":"Describe the result you need."},
+ {"key":"applicant_type","label":"Applicant / customer type","type":"select","required":true,"options":["Individual","Business / organisation","Parent or guardian","Employer / authorised representative"]},
+ {"key":"deadline","label":"When do you need this completed?","type":"date","required":false},
+ {"key":"output_preference","label":"Preferred result","type":"select","required":true,"options":["PDF document","Digital certificate / confirmation","Completed online application","Report / analysis","Advice / assistance","Other"]}
+]::jsonb
+where questionnaire_schema='[]'::jsonb;
+
+update cyber_private.service_options
+set official_service=true,official_portal_url='https://itax.kra.go.ke/',start_payment_required=true,
+    customer_instructions='Barkalmo service charges are quoted separately from any KRA statutory tax, penalty or filing amount. Prepare your KRA PIN and the records relevant to the selected tax service. You must personally complete any password, OTP, declaration or final confirmation step. Never send passwords or OTPs to Barkalmo.',
+    required_documents=case
+      when option_key in ('kra','kra-pin-registration','kra-business-pin') then '["National ID or business registration details as applicable","Active email address and phone number","KRA PIN if already registered","Business registration details for entity applications"]'::jsonb
+      when option_key in ('kra-nil-returns') then '["KRA PIN","Relevant tax obligation and return period","Records supporting nil income for the period"]'::jsonb
+      when option_key in ('kra-employment-returns') then '["KRA PIN","P9 or employment income details","Withholding tax certificates where applicable"]'::jsonb
+      when option_key in ('kra-business-returns','kra-turnover-tax','kra-monthly-rental-income') then '["KRA PIN","Relevant tax period","Income, sales, expense or rental records applicable to the selected return"]'::jsonb
+      when option_key='kra-tax-compliance-certificate' then '["KRA PIN","Tax filing and payment status information","Any relevant KRA notices"]'::jsonb
+      else required_documents end
+where service_key='online-applications' and (option_key like 'kra%' or option_key='etims-invoice-setup');
+
+update cyber_private.service_options
+set official_service=true,official_portal_url='https://afyayangu.go.ke/',start_payment_required=true,
+    customer_instructions='Prepare your National ID or other accepted identity details and a phone number you control. SHA may require you to verify using an OTP or complete steps yourself. Barkalmo staff will guide you but will not collect your password, PIN or OTP. Official eligibility and document requirements are determined by SHA.',
+    required_documents=case
+      when option_key='sha-dependants' then '["Member identity details","Each dependant’s identity and relationship details as requested by SHA","Supporting documents required by the current SHA portal"]'::jsonb
+      when option_key='sha-details-correction' then '["Member identity details","Correct details to be updated","Supporting evidence for the requested correction"]'::jsonb
+      else '["National ID or accepted identity document details","Phone number registered to the applicant","Email address if requested by the official portal"]'::jsonb end,
+    questionnaire_schema='[
+      {"key":"sha_member_status","label":"Are you already registered with SHA?","type":"select","required":true,"options":["Not registered","Registered","Not sure"]},
+      {"key":"sha_request_type","label":"What SHA help do you need?","type":"select","required":true,"options":["New registration","Check / retrieve membership details","Add or update dependant","Correct personal details","Contribution / premium guidance","Other"]},
+      {"key":"sha_applicant_id","label":"Applicant ID number (enter only if necessary for this request)","type":"text","required":false},
+      {"key":"sha_customer_confirmation","label":"Can you personally receive and enter any verification code?","type":"select","required":true,"options":["Yes","No - contact me to arrange assisted verification"]}
+    ]'::jsonb
+where service_key='online-applications' and option_key like 'sha-%';
+
+update cyber_private.service_options
+set official_service=true,official_portal_url='https://selfservice.nssf.or.ke/member-self-service/',start_payment_required=true,
+    customer_instructions='NSSF services may require an online pre-registration, printed application notification and in-person certification at an NSSF branch, depending on the selected service. Prepare the relevant identity and membership information. Customer must personally enter credentials and verification codes. Any statutory NSSF payment is separate and should be paid through NSSF official channels.',
+    required_documents=case
+      when option_key='nssf-statement' then '["NSSF membership number if known","Identity details requested by NSSF","Access to the registered email or phone for official verification"]'::jsonb
+      else '["National ID details","NSSF membership number if already registered","Active phone number and email address","Employer details if applicable"]'::jsonb end,
+    questionnaire_schema='[
+      {"key":"nssf_member_status","label":"NSSF membership status","type":"select","required":true,"options":["New member","Existing member","Employer","Not sure"]},
+      {"key":"nssf_task","label":"What NSSF service is required?","type":"select","required":true,"options":["Member registration","Member self-service activation","Contribution statement","Employer registration","Update / recover account details","Other"]},
+      {"key":"nssf_member_number","label":"NSSF membership number (if known)","type":"text","required":false},
+      {"key":"nssf_customer_step","label":"Can you complete any OTP, password or branch verification yourself?","type":"select","required":true,"options":["Yes","I need guidance"]}
+    ]'::jsonb
+where service_key='online-applications' and option_key like 'nssf-%';
+
+-- Do not charge statutory fees through Barkalmo unless the administrator has explicitly
+-- configured a separate approved payment flow. These URLs point to official services.
+update cyber_private.service_options
+set official_service=true,official_portal_url='https://selfservice.nssf.or.ke/member-self-service/'
+where service_key='online-applications' and option_key in ('nssf-registration','nssf-statement');
+update cyber_private.service_options
+set official_service=true,official_portal_url='https://itax.kra.go.ke/'
+where service_key='online-applications' and option_key like 'kra-%';
