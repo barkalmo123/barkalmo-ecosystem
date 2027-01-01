@@ -239,7 +239,7 @@ export async function createPlatformAdapters({pool,env=process.env,fetchImpl=fet
  const merchantFulfilment=createMerchantFulfilmentDispatch({pool});
  const commerceMerchantPaymentReview=createMerchantPaymentReviewDispatch({pool});
  const commerceCatalogueAdmin=createCommerceCatalogueAdminDispatch({pool});
- const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess,resolveCentralPaystackAccount,recordDepartmentServicePayment:builtInHrAdapter.services?.recordDepartmentServicePayment});
+ const hybridCyber=createHybridCyberDispatch({pool,resolveAccess:access.resolveAccess,resolveCentralPaystackAccount,recordDepartmentServicePayment:builtInHrAdapter.services?.recordDepartmentServicePayment,scanner:websiteAssetRuntime?.scanner||null});
  const customerCare=createCustomerCareDispatch({pool,resolveAccess:access.resolveAccess});
  const websiteBuilder=createWebsiteBuilderDispatch({pool,assetService:websiteAssetRuntime?.service});
  const lmsSchoolAdmin=createLmsSchoolAdminDispatch({env,fetchImpl,pool});
