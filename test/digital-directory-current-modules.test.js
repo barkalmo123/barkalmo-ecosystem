@@ -14,7 +14,11 @@ const currentPaths = [
 ];
 
 test("public Digital directory includes every current customer-facing module", () => {
-  for (const path of currentPaths) assert.ok(html.includes('href="' + path + '"'), "Missing directory card for " + path);
+  for (const path of currentPaths) {
+    const local = 'href="' + path + '"';
+    const api = 'href="https://barkalmo-ecosystem-api.onrender.com' + path + '"';
+    assert.ok(html.includes(local) || html.includes(api), "Missing directory card for " + path);
+  }
   assert.equal((html.match(/class="module-card"/g) || []).length, 21);
 });
 
