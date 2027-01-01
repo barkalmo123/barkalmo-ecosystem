@@ -47,6 +47,7 @@ const state = {
   currentPageId: null,
   projectId: null,
   currentVersion: null,
+  authenticated: false,
   cloudProjects: [],
   notice: "Choose a template, edit its code and preview your changes."
 };
@@ -142,7 +143,7 @@ function render() {
       <header class="builder-topbar">
         <a class="builder-brand" href="/"><span class="builder-mark">b</span><span>barkalmo<span>.</span></span></a>
         <div class="builder-project"><span class="builder-status-dot"></span><input id="project-name" aria-label="Website project name" value="${escapeHtml(state.projectName)}"></div>
-        <div class="builder-actions"><span class="builder-local-note">Account cloud + local recovery</span><button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export multi-page site</button></div>
+        <div class="builder-actions"><span class="builder-local-note">${state.authenticated ? "Account cloud + local recovery" : "Guest preview · local recovery"}</span>${state.authenticated ? "" : '<a class="builder-button secondary" href="/account.html?mode=signin&amp;returnTo=%2Fdigital%2Fwebsite-builder%2F">Sign in to sync</a>'}<button id="save-draft" class="builder-button secondary">Save draft</button><button id="export-site" class="builder-button primary">Export multi-page site</button></div>
       </header>
       <main class="builder-layout">
         <aside class="builder-sidebar">
@@ -167,7 +168,7 @@ function render() {
         <section class="builder-workspace">
           <section class="publish-panel" aria-labelledby="publish-title">
             <div><span class="publish-kicker">GO LIVE</span><strong id="publish-title">Publish your website</strong><p>Reserve a free Barkalmo website address and publish the latest saved version.</p></div>
-            <div class="publish-controls"><label for="site-slug">Your website address</label><div class="publish-domain-input"><input id="site-slug" maxlength="48" pattern="[a-z0-9-]+" placeholder="your-business"><span>.sites.barkalmo.co.ke</span></div><button id="publish-site" class="builder-button primary" type="button">Publish website</button></div>
+            <div class="publish-controls"><label for="site-slug">Your website address</label><div class="publish-domain-input"><input id="site-slug" maxlength="48" pattern="[a-z0-9-]+" placeholder="your-business"><span>.sites.barkalmo.co.ke</span></div><button id="publish-site" class="builder-button primary" type="button" ${state.authenticated ? "" : "disabled"}>Publish website</button></div>
             <p id="publish-status" class="publish-status" role="status">Publishing requires a saved cloud project. Your site will be public after DNS and hosting are connected.</p>
           </section>
           <div class="page-manager" aria-label="Website pages"><div class="page-tabs">${state.pages.map(page => `<button type="button" data-page-id="${escapeHtml(page.id)}" class="page-tab ${page.id===state.currentPageId?"active":""}">${escapeHtml(page.name)}</button>`).join("")}</div><div class="page-actions"><button id="add-page" type="button">＋ Add page</button><button id="rename-page" type="button">Rename</button><button id="delete-page" type="button" ${state.pages.length<=1?"disabled":""}>Delete</button></div></div>
@@ -321,6 +322,8 @@ async function saveDraft() {
 }
 
 async function publishWebsite() {
+  const token = await window.barkalmoAuth?.getAccessToken?.().catch?.(() => null);
+  if (!token) { state.authenticated = false; state.notice = "Sign in to your Barkalmo account to publish. Your guest draft remains saved in this browser."; render(); return; }
   if (!state.projectId || !state.currentVersion) { state.notice = "Save this website to your account cloud before publishing."; render(); return; }
   const input = root.querySelector("#site-slug");
   const button = root.querySelector("#publish-site");
@@ -396,42 +399,40 @@ function restoreDraft() {
   }
 }
 
-function redirectToBuilderSignIn() {
-  const returnTo = window.location.pathname + window.location.search + window.location.hash;
-  const loginUrl = new URL("/account.html", window.location.origin);
-  loginUrl.searchParams.set("mode", "signin");
-  loginUrl.searchParams.set("returnTo", returnTo);
-  window.location.replace(loginUrl.href);
-}
-
 async function startAuthenticatedBuilder() {
   const auth = window.barkalmoAuth;
-  if (!auth?.isConfigured) {
-    redirectToBuilderSignIn();
-    return;
-  }
+  let accessToken = null;
   try {
-    const session = await auth.getSession?.();
-    const accessToken = session?.data?.session?.access_token || await auth.getAccessToken?.();
-    if (!accessToken) {
-      redirectToBuilderSignIn();
-      return;
+    if (auth?.isConfigured) {
+      const session = await auth.getSession?.();
+      accessToken = session?.data?.session?.access_token || await auth.getAccessToken?.();
     }
-  } catch {
-    redirectToBuilderSignIn();
-    return;
-  }
-
+  } catch {}
+  state.authenticated = Boolean(accessToken);
   restoreDraft();
   if (!state.pages.length) {
     state.pages=[{id:crypto.randomUUID(),name:"Home",path:"index",html:state.html,content:{...state.content}}];
     state.currentPageId=state.pages[0].id;
   }
+  if (state.authenticated) {
+    state.notice = "Your account workspace is ready. Save drafts to sync them to your Barkalmo account.";
+  } else {
+    state.notice = "Guest preview is ready. Edit, preview, export and save drafts in this browser. Sign in to sync cloud projects or publish.";
+  }
   render();
-  loadCloudProjects();
-
-  auth.onAuthStateChange?.((_event, session) => {
-    if (!session?.access_token) redirectToBuilderSignIn();
+  if (state.authenticated) loadCloudProjects();
+  auth?.onAuthStateChange?.((_event, session) => {
+    state.authenticated = Boolean(session?.access_token);
+    if (state.authenticated) {
+      state.notice = "Signed in. Your Barkalmo cloud projects are available.";
+      loadCloudProjects();
+    } else {
+      state.cloudProjects = [];
+      state.projectId = null;
+      state.currentVersion = null;
+      state.notice = "You are in guest preview. Local drafts remain in this browser; sign in to sync or publish.";
+      render();
+    }
   });
 }
 
