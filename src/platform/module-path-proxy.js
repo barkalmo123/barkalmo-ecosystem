@@ -52,7 +52,7 @@ export function resolveModuleTarget(pathname, search = "", env = process.env) {
 function isAlreadyModulePrefixed(path, prefix) {
   const cleanPath = String(path || "").split(/[?#]/, 1)[0];
   const cleanPrefix = String(prefix || "").replace(/^\/+|\/+$/g, "");
-  return cleanPath === cleanPrefix || cleanPath.startsWith(cleanPrefix + "/");
+  return cleanPath === "digital" || cleanPath.startsWith("digital/") || cleanPath === cleanPrefix || cleanPath.startsWith(cleanPrefix + "/");
 }
 
 export function rewriteModuleText(body, contentType, prefix) {
