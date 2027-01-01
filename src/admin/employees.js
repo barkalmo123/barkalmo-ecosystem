@@ -4,7 +4,7 @@ import {mountBarkalmoSignOut} from "../auth/signout.js";
 mountBarkalmoSignOut();
 const $=id=>document.getElementById(id);
 const api=createApiClient({baseUrl:import.meta.env.VITE_BARKALMO_API_BASE_URL||"https://barkalmo-ecosystem-api.onrender.com",getAccessToken:()=>window.barkalmoAuth?.getAccessToken?.()});
-let employees=[],departments=[],positions=[];
+let employees=[],departments=[],positions=[];\nlet catalogAvailability={departments:false,positions:false};
 const transitions={onboarding:["active"],active:["on_leave"],on_leave:["active"],resigned:[],terminated:[],retired:[]};
 function node(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);if(className)n.className=className;return n;}
 function option(value,label){const o=document.createElement("option");o.value=value;o.textContent=label;return o;}
