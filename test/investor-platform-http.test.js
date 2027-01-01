@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createInvestorPlatformDispatch} from "../src/investor-platform/investor-platform-http.js";
+process.env.BARKALMO_INVESTOR_ACTIVITY_ENABLED = "true"; // exercise the enabled workflow; closed-mode behavior has dedicated gate tests
+const {createInvestorPlatformDispatch} = await import("../src/investor-platform/investor-platform-http.js");
 const id="11111111-1111-4111-8111-111111111111";
 function harness({rows=[],capabilities=["admin:products:manage"],roles=null,publishNotification=null}={}){const calls=[];const pool={query:async(sql,params=[])=>{calls.push({sql,params});return {rows,rowCount:rows.length};}};return {dispatch:createInvestorPlatformDispatch({pool,resolveAccess:async()=>({capabilities,roles:roles??(capabilities.includes("admin:products:manage")?[{key:"super-admin"}]:[])}),publishNotification}),calls};}
 const req=(route,method="GET",body=null,identity={subject:"acct-1"})=>({identity,method,body:body===null?null:new TextEncoder().encode(JSON.stringify(body)),pathname:"/api/investor",requestId:"request-12345678"});
