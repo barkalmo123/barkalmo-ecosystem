@@ -63,7 +63,7 @@ function renderUpdates(){
 }
 async function loadPublic(){
  try{
-  const results=await Promise.all([api("/api/jobs",{auth:false}),api("/api/public/careers/updates",{auth:false})]);
+  const results=await Promise.all([api("/digital/careers/api/jobs",{auth:false}),api("/digital/careers/api/updates",{auth:false})]);
   const jobData=results[0];state.jobs=Array.isArray(jobData)?jobData:(jobData.jobs||jobData.data||[]);state.updates=results[1]||[];
   const departments=[...new Set(state.jobs.map(x=>x.department).filter(Boolean))].sort();
   const types=[...new Set(state.jobs.map(x=>x.employment_type).filter(Boolean))].sort();

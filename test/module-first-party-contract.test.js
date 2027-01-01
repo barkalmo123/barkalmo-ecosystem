@@ -17,8 +17,8 @@ test("Careers browser uses the central Barkalmo account and central APIs", () =>
   assert.match(app, /returnTo","\/digital\/careers\//);
   assert.match(app, /barkalmo-auth-session/);
   assert.match(app, /api\("\/api\/careers\/me\/workspace"/);
-  assert.match(app, /api\("\/api\/jobs"/);
-  assert.match(app, /api\("\/api\/public\/careers\/updates"/);
+  assert.match(app, /api\("\/digital\/careers\/api\/jobs"/);
+  assert.match(app, /api\("\/digital\/careers\/api\/updates"/);
   assert.match(app, /window\.barkalmoApiBase\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
   assert.match(app, /fetch\(new URL\(path,apiBase\)/);
   assert.doesNotMatch(app, /signInWithPassword|signUp\(|createClient\(/);
