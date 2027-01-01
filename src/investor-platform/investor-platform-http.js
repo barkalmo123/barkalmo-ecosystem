@@ -14,12 +14,14 @@ const reply=(status,payload)=>new Response(JSON.stringify(payload),{status,heade
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v),str=v=>typeof v==="string"?v.trim():"";
 async function body(bytes){if(!(bytes instanceof Uint8Array)||!bytes.length)throw new Error("JSON body required");let v;try{v=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new Error("Invalid JSON");}if(!obj(v))throw new Error("JSON object required");return v;}
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const INVESTOR_ACTIVITY_ENABLED=process.env.BARKALMO_INVESTOR_ACTIVITY_ENABLED==="true";
+const INVESTOR_ACTIVITY_BLOCKED_ACTIONS=new Set(["investor-public-opportunities:GET","investor-applications:POST","investor-issuer-opportunities:POST","investor-loan-requests:POST","investor-loan-offers:PATCH","investor-loan-agreements:PATCH","investor-contribution-evidence:POST","investor-admin-loan-offers:POST","investor-admin-loan-agreements:POST"]);
 const opportunityFields='o.id,o.issuer_id as "issuerId",i.legal_name as "issuerName",o.title,o.summary,o.opportunity_type as "opportunityType",o.country_code as "countryCode",o.currency,o.risk_level as "riskLevel",o.risk_disclosure as "riskDisclosure",o.eligibility_summary as "eligibilitySummary",o.status,o.published_at as "publishedAt",o.closes_at as "closesAt"';
 export function createInvestorPlatformDispatch({pool,resolveAccess,publishNotification}={}){
  if(!pool?.query||typeof resolveAccess!=="function")throw new TypeError("Central database and access resolver are required.");
  const audit=async(actor,event,entityType,entityId,requestId)=>pool.query("insert into investor_platform_private.investor_platform_audit_events(actor_account_id,event_type,entity_type,entity_id,request_id) values($1,$2,$3,$4,$5)",[actor,event,entityType,entityId,requestId||null]);
  const notify=async(payload)=>{if(typeof publishNotification==="function"){try{await publishNotification(payload);}catch{}}};
- return async(route,request)=>{const actor=request.identity?.subject;if(route.id!=="investor-public-opportunities"&&!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
+ return async(route,request)=>{const actor=request.identity?.subject;if(!INVESTOR_ACTIVITY_ENABLED&&INVESTOR_ACTIVITY_BLOCKED_ACTIONS.has(route.id+":"+String(request.method||"").toUpperCase()))return reply(503,{error:{code:"INVESTOR_ACTIVITY_PAUSED",message:"Public investor applications, contributions and new loan activity are temporarily disabled pending compliance and operational acceptance.",requestId:request.requestId}});if(route.id!=="investor-public-opportunities"&&!actor)return reply(401,{error:{code:"AUTHENTICATION_REQUIRED",requestId:request.requestId}});
  try{
   const agreementResponse=await dispatchInvestorLoanAgreement({route,request,pool,actor,resolveAccess,notify,audit});
   if(agreementResponse)return agreementResponse;
