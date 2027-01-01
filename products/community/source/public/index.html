@@ -1096,7 +1096,7 @@ function renderDmConversations() {
   const rows = dmConversations.filter(user => !term || ((user.display_name || '') + ' ' + (user.username || '') + ' ' + (user.last_message || '')).toLowerCase().includes(term));
   box.replaceChildren(...(rows.length ? rows.map(user => el('div', { className:'g', onclick: () => openDirectChat(user) },
     el('span', {}, el('strong', {}, user.display_name || user.username), el('small', {}, String(user.last_message || 'Private conversation').slice(0, 90))),
-    el('small', {}, user.last_ts ? when(user.last_ts) : '')) : [el('div', { className:'chat-empty-state' }, 'No private conversations yet. Use the envelope to start one with a group member.')]));
+    el('small', {}, user.last_ts ? when(user.last_ts) : ''))) : [el('div', { className:'chat-empty-state' }, 'No private conversations yet. Use the envelope to start one with a group member.')]));
 }
 async function loadGroupMessages(groupId) {
   const rows = await api('/api/groups/' + groupId + '/messages');
