@@ -47,13 +47,13 @@ test("Academy catalogue stays in foundation until lessons, assessments and enrol
  for(const [id,path] of [["hybrid-cyber","/digital/hybrid-cyber/"],["website-builder","/digital/website-builder/"],["ecommerce-builder","/digital/ecommerce-builder/"],["business-commerce","/digital/business-commerce/"]]){
   const item=catalogue.modules.find(entry=>entry.id===id);
   assert.ok(item,`missing completed module: ${id}`);
-  assert.equal(item.status,"live",`${id} should be published as live`);
+  assert.equal(item.status,"connected",`${id} should be listed as connected pending end-to-end release verification`);
   assert.equal(item.path,path,`${id} should expose its workspace route`);
  }
  const commerce=catalogue.modules.filter(item=>["business-eshops","merchant-portal","business-commerce"].includes(item.id));
  assert.deepEqual(commerce.map(item=>item.id),["business-commerce"]);
  assert.equal(commerce[0].name,"Business Commerce");
- assert.equal(commerce[0].status,"live");
+ assert.equal(commerce[0].status,"connected");
  assert.equal(commerce[0].publicPath,"/services/business-commerce/");
  assert.ok(readFileSync(resolve(root,"vite.config.js"),"utf8").includes('"digital/business-commerce/index.html"'));
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
@@ -66,7 +66,7 @@ test("Academy catalogue stays in foundation until lessons, assessments and enrol
 test("Careers is published with candidate and recruiter workspaces in the production build",()=>{
  const careers=catalogue.modules.find(item=>item.id==="careers");
  assert.ok(careers);
- assert.equal(careers.status,"live");
+ assert.equal(careers.status,"connected");
  assert.equal(careers.path,"/digital/careers/");
  const vite=readFileSync(resolve(root,"vite.config.js"),"utf8");
  for(const page of ["candidate-workspace.html","careers/index.html","careers/recruiter/index.html"]){
