@@ -223,3 +223,5 @@ where service_key='online-applications' and option_key in ('nssf-registration','
 update cyber_private.service_options
 set official_service=true,official_portal_url='https://itax.kra.go.ke/'
 where service_key='online-applications' and option_key like 'kra-%';
+
+alter table cyber_private.service_request_charges add column if not exists deliverable_id uuid references cyber_private.service_request_deliverables(id) on delete restrict;
