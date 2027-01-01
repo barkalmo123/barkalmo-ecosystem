@@ -33,4 +33,4 @@ $('matches').addEventListener('click',async e=>{const button=e.target.closest('[
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 window.addEventListener('barkalmo-careers-profile-updated',e=>{const saved=e.detail;if(!saved?.profile)return;version=saved.version;workspace={...workspace,profile:saved.profile,profileVersion:saved.version};fillForm(saved.profile);renderProfile(saved.profile);$('save-state').textContent='Saved';dirty=false;});
 load();
-</script><script type="module" src="/src/careers/candidate-cv-ui.js"></script></body></html>
+</script><script type="module" src="/digital/src/careers/candidate-cv-ui.js"></script></body></html>
