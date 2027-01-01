@@ -11,7 +11,7 @@ $("back-signin").addEventListener("click",()=>{showPanel("signin-panel");notice(
 const params=new URLSearchParams(location.search),requested=params.get("mode");
 if(requested==="create")selectTab("create");
 if(requested==="reset"){showPanel("reset-panel");$("reset-request-form").hidden=true;$("new-password-form").hidden=false;}
-const safeReturn=()=>{const value=params.get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:"/workspace.html";};
+const safeReturn=()=>{const value=params.get("returnTo");return value&&value.startsWith("/")&&!value.startsWith("//")&&!value.includes("\\")?value:(location.pathname.startsWith("/digital/")?"/digital/workspace.html":"/workspace.html");};
 const productSsoRequested=["client_id","redirect_uri","state","code_challenge"].some(key=>params.has(key));
 async function continueAfterAuthentication(){
  if(!productSsoRequested){location.replace(safeReturn());return;}

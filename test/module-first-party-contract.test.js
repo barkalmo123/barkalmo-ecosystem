@@ -19,7 +19,9 @@ test("Careers browser uses the central Barkalmo account and central APIs", () =>
   assert.match(app, /api\("\/api\/careers\/me\/workspace"/);
   assert.match(app, /api\("\/api\/jobs"/);
   assert.match(app, /api\("\/api\/public\/careers\/updates"/);
-  assert.doesNotMatch(app, /signInWithPassword|signUp\(|createClient\(|https:\/\/[^\s"' ]+/);
+  assert.match(app, /window\.barkalmoApiBase\|\|"https:\/\/barkalmo-ecosystem-api\.onrender\.com"/);
+  assert.match(app, /fetch\(new URL\(path,apiBase\)/);
+  assert.doesNotMatch(app, /signInWithPassword|signUp\(|createClient\(/);
 });
 
 test("Careers candidate and recruiter actions remain on the central recruitment API", () => {

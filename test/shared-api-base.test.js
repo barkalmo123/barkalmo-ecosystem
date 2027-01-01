@@ -6,11 +6,9 @@ const bridge = await readFile(new URL("../src/auth/supabase-browser.js", import.
 const community = await readFile(new URL("../products/community/source/public/index.html", import.meta.url), "utf8");
 const sso = await readFile(new URL("../products/community/source/public/barkalmo-sso.js", import.meta.url), "utf8");
 
-test("shared auth bridge routes static previews to the existing ecosystem API and custom domains to their own origin", () => {
-  assert.match(bridge, /barkalmo-ecosystem-preview\.onrender\.com/);
-  assert.match(bridge, /barkalmo-ecosystem-preview-edge\.onrender\.com/);
+test("shared auth bridge routes deployed sites to the central ecosystem API and preserves local development", () => {
   assert.match(bridge, /https:\/\/barkalmo-ecosystem-api\.onrender\.com/);
-  assert.match(bridge, /window\.location\.origin/);
+  assert.match(bridge, /localHosts/);
   assert.match(bridge, /window\.barkalmoApiBase/);
 });
 

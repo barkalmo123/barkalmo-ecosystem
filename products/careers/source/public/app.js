@@ -13,7 +13,7 @@ async function api(path,options={}){
  if(options.auth!==false){if(!token)throw new Error("Sign in with your Barkalmo account to continue.");headers.authorization="Bearer "+token;}
  let body;
  if(options.body!==undefined){headers["content-type"]="application/json";body=JSON.stringify(options.body);}
- const response=await fetch(path,{method:options.method||"GET",headers,body,cache:"no-store"});
+ const apiBase=window.barkalmoApiBase||"https://barkalmo-ecosystem-api.onrender.com";const response=await fetch(new URL(path,apiBase),{method:options.method||"GET",headers,body,cache:"no-store"});
  const payload=await response.json().catch(()=>({}));
  if(response.status===401&&options.auth!==false){sessionStorage.setItem("careers-return-tab",state.tab||"overview");sessionStorage.setItem("careers-open-workspace","1");beginLogin("signin");throw new Error("Your central Barkalmo session is being refreshed.");}
  if(!response.ok)throw new Error(payload.error?.message||payload.error?.code||"Careers request failed ("+response.status+").");
