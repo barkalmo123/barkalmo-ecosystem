@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const page = read("account.html");
 const portal = read("src/auth/account-portal.js");
 const auth = read("src/auth/supabase-browser.js");
+const vite = read("vite.config.js");
 
 test("central account preview links point to current public module destinations", () => {
   for (const path of [
@@ -23,10 +24,12 @@ test("central account page loads the configured Supabase auth bridge", () => {
   assert.match(portal, /continueAfterAuthentication/);
   assert.match(auth, /VITE_SUPABASE_URL/);
   assert.match(auth, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  for (const entry of ["account.html", "login.html", "workspace.html", "candidate-workspace.html"]) assert.ok(vite.includes('"' + entry + '"'), "Missing Vite page entry " + entry);
 });
 
 test("central account supports Careers return and product sign-in", () => {
   assert.match(portal, /"careers"/);
   assert.match(portal, /returnTo/);
   assert.match(portal, /\/api\/sso\/authorize/);
+  assert.match(portal, /Preview services freely, then sign in or create your free account/);
 });
