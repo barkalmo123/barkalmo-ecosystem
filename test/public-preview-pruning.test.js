@@ -23,9 +23,9 @@ test("public preview pruning removes private admin and HR HTML and aliases only"
     assert.ok(removed.includes("admin-dashboard.html"));
     assert.ok(removed.includes("hr-workspace.html"));
     assert.ok(removed.includes("digital/careers/recruiter"));
-    await assert.rejects(readFile(join(root, "admin-dashboard.html")));
-    await assert.rejects(readFile(join(root, "digital", "admin-control-centre", "index.html")));
-    await assert.rejects(readFile(join(root, "digital", "careers", "recruiter", "index.html")));
+    assert.match(await readFile(join(root, "admin-dashboard.html"), "utf8"), /Not found/);
+    assert.match(await readFile(join(root, "digital", "admin-control-centre", "index.html"), "utf8"), /Not found/);
+    assert.match(await readFile(join(root, "digital", "careers", "recruiter", "index.html"), "utf8"), /Not found/);
     assert.equal(await readFile(join(root, "digital", "cinema-studio", "index.html"), "utf8"), "public");
     assert.equal(await readFile(join(root, "index.html"), "utf8"), "public");
     assert.equal(await readFile(join(root, "digital", "account.html"), "utf8"), "account");
