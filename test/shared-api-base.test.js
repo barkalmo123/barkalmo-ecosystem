@@ -16,5 +16,6 @@ test("shared auth bridge routes static previews to the existing ecosystem API an
 
 test("Community reads, writes and profile linking use the shared API base", () => {
   assert.match(community, /new URL\(centralPath, window\.barkalmoApiBase \|\| location\.origin\)/);
-  assert.match(sso, /new URL\(path, window\.barkalmoApiBase \|\| location\.origin\)/);
+  assert.match(sso, /const apiBase = window\.barkalmoApiBase \|\| location\.origin/);
+  assert.match(sso, /new URL\(path, apiBase\)/);
 });
