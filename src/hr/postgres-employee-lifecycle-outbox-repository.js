@@ -2,6 +2,7 @@
  * Durable employee lifecycle outbox repository.
  * Must receive the dedicated HR PostgreSQL pool, never the ecosystem pool.
  */
+import {randomUUID} from "node:crypto";
 const parse = value => typeof value === "string" ? JSON.parse(value) : value;
 const mapRow = row => row ? Object.freeze({
  id: row.id,
@@ -27,7 +28,7 @@ const mapRow = row => row ? Object.freeze({
 
 export function createPostgresEmployeeLifecycleOutboxRepository({pool,idFactory}={}) {
  if (!pool || typeof pool.query !== "function") throw new TypeError("Dedicated HR PostgreSQL pool is required.");
- const makeId = idFactory || (() => { throw new TypeError("A UUID idFactory is required."); });
+ const makeId = idFactory || randomUUID;
  return Object.freeze({
   async createIfAbsent({event}) {
    const q = await pool.query(`insert into hr_private.employee_lifecycle_outbox
