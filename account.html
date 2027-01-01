@@ -20,7 +20,7 @@
   const prefix = window.location.pathname.startsWith("/digital/") ? "/digital" : "";
   const home = currentHost === apiHost
     ? "https://barkalmo-ecosystem-preview.onrender.com/"
-    : new URL(prefix + (prefix ? "/digital/" : "/"), window.location.origin).href;
+    : new URL(prefix ? "/digital/" : "/", window.location.origin).href;
   link.href = home;
 })();
 </script></section></main><script type="module" src="/src/auth/account-portal.js"></script></body></html>
