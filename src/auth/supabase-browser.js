@@ -20,8 +20,8 @@ export function createBarkalmoAuthBridge(client,{redirectTo}={}){
 const env=import.meta.env||{};
 if(typeof window!=="undefined"){
  const configuredApiBase=String(env.VITE_BARKALMO_API_URL||document.querySelector('meta[name="barkalmo-api-base"]')?.content||"").trim();
- const previewHosts=new Set(["barkalmo-ecosystem-preview.onrender.com","barkalmo-ecosystem-preview-edge.onrender.com"]);
- const apiBase=configuredApiBase|| (previewHosts.has(window.location.hostname)?"https://barkalmo-ecosystem-api.onrender.com":window.location.origin);
+ const localHosts=new Set(["localhost","127.0.0.1"]);
+ const apiBase=configuredApiBase||(localHosts.has(window.location.hostname)?window.location.origin:"https://barkalmo-ecosystem-api.onrender.com");
  try{window.barkalmoApiBase=new URL(apiBase,window.location.origin).origin;}catch{window.barkalmoApiBase=window.location.origin;}
 }
 if(typeof window!=="undefined"&&!window.barkalmoAuth){
