@@ -7,8 +7,8 @@
       "id": "hybrid-cyber",
       "name": "Hybrid Cyber Services",
       "group": "Cyber & ICT",
-      "description": "Remote and physical cyber-centre requests, technical support, job tracking and customer service.",
-      "status": "live",
+      "description": "Customer-facing cyber-centre and ICT service entry point for online or in-person support requests. Full request assignment, fulfilment and customer tracking are under release verification.",
+      "status": "connected",
       "publicPath": "/services/hybrid-cyber/",
       "keywords": [
         "cyber cafe",
@@ -124,8 +124,8 @@
       "id": "careers",
       "name": "Careers & Recruitment",
       "group": "Business",
-      "description": "Published vacancies, candidate-owned profiles, private malware-scanned CVs, explainable matching, applications, interviews, offers and HR onboarding handoff.",
-      "status": "live",
+      "description": "Customer-facing recruitment catalogue and candidate workspace with profile, CV, applications and recruitment tracking. Central account access and recruiter workflows require final end-to-end release verification.",
+      "status": "connected",
       "path": "/digital/careers/",
       "publicPath": "/services/careers/",
       "keywords": [
@@ -139,22 +139,23 @@
       "id": "ordering",
       "name": "Ordering & Fulfilment",
       "group": "Commerce",
-      "description": "Customer checkout, order ownership, payment verification, inventory reservations, receipts and fulfilment foundations connected to central commerce and administrator workflows. Final provider and delivery acceptance remains.",
-      "status": "foundation",
+      "description": "Legacy route retained only for backward compatibility. Customers are directed to the unified Business Commerce module.",
+      "status": "retired",
       "path": "/digital/ordering/",
       "publicPath": "/services/ordering/",
       "keywords": [
         "online ordering platform",
         "order tracking"
       ],
-      "workspacePath": "/digital/ordering/"
+      "workspacePath": "/digital/ordering/",
+      "private": true
     },
     {
       "id": "investor-platform",
       "name": "Investor Platform",
       "group": "Business",
-      "description": "First-party investor and issuer workspaces, opportunity review, disclosures and controlled applications.",
-      "status": "in-progress",
+      "description": "Existing account access and servicing only. New public investment applications, contributions, deposits and loan activity are paused pending compliance, verified funds, disclosures and operational controls.",
+      "status": "maintenance",
       "publicPath": "/services/investor-platform/",
       "keywords": [
         "business investment opportunities",
@@ -167,8 +168,8 @@
       "id": "website-builder",
       "name": "Website Builder",
       "group": "Create & Build",
-      "description": "Build websites with templates, visual editing, custom code, previews and publishing foundations.",
-      "status": "live",
+      "description": "Guest workspace supports template editing, live preview, browser-local drafts and multi-page export. Account cloud sync and hosted publishing require sign-in and remain under release verification.",
+      "status": "connected",
       "path": "/digital/website-builder/",
       "publicPath": "/services/website-builder/",
       "keywords": [
@@ -182,8 +183,8 @@
       "id": "ecommerce-builder",
       "name": "E-commerce Store Builder",
       "group": "Create & Build",
-      "description": "Create online stores with product catalogues, cart, checkout and order management foundations.",
-      "status": "live",
+      "description": "Storefront design and preview workspace. Account-owned publishing, checkout and full order management require further end-to-end release verification.",
+      "status": "connected",
       "path": "/digital/ecommerce-builder/",
       "publicPath": "/services/ecommerce-builder/",
       "keywords": [
@@ -243,8 +244,8 @@
       "id": "business-commerce",
       "name": "Business Commerce",
       "group": "Commerce",
-      "description": "One unified commerce module combining public merchant storefront discovery and customer shopping with role-authorized merchant operations. Customers browse products, manage baskets and orders; approved merchants manage storefronts, catalogues, inventory, fulfilment, returns and settlement records through the same module. Merchant approval, payment verification, tenant isolation and audited financial operations remain enforced.",
-      "status": "live",
+      "description": "Unified customer marketplace and merchant workspace for storefront discovery, shopping, catalogues, stock and order operations. Merchant approval, payment verification, tenant isolation and audited settlement flows remain under end-to-end release verification.",
+      "status": "connected",
       "path": "/digital/business-commerce/",
       "publicPath": "/services/business-commerce/",
       "keywords": [
