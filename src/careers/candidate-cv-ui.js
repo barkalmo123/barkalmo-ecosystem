@@ -1,4 +1,4 @@
-import "/digital/src/auth/supabase-browser.js";
+import "/src/auth/supabase-browser.js";
 const auth=window.barkalmoAuth;
 const $=id=>document.getElementById(id);
 let activeFileId=null,activeExtraction=null;
