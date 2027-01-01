@@ -64,7 +64,7 @@ export function resolveStaticModulePath(pathname) {
  }
  const aliasName=prefix.slice("/digital/".length),entryPath="/digital/"+aliasName+"/index.html";
  if(!suffix||suffix==="/"){
-  const mappedEntry=["business-eshops","merchant-portal"].includes(aliasName)?STATIC_MODULE_ALIASES[prefix]:entryPath;
+  const mappedEntry=["business-eshops","merchant-portal","account.html","candidate-workspace.html"].includes(aliasName)?STATIC_MODULE_ALIASES[prefix]:entryPath;
   return {prefix,kind:"entry",targetPath:mappedEntry,entryPath:mappedEntry,suffix,moduleId};
  }
  return {prefix,kind:"file",targetPath:"/digital/"+aliasName+suffix,entryPath,suffix,moduleId};
