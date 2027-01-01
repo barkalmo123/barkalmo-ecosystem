@@ -1,9 +1,9 @@
-import { readdir, rm, mkdir, writeFile } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const PRIVATE_HTML = /^(?:admin(?:-[a-z0-9-]+)?|hr-[a-z0-9-]+|finance-dashboard|employee-dashboard|candidate-workspace|merchant-finance-operations|hybrid-cyber-(?:admin|operations|care-admin|content-admin)|customer-care-admin|academy-(?:operations|enrolments|sessions|billing|finance|billing-admin)|admin-ride-(?:drivers|operations))\\.html$/i;
+const PRIVATE_HTML = /^(?:admin(?:-[a-z0-9-]+)?|hr-[a-z0-9-]+|finance-dashboard|employee-dashboard|candidate-workspace|merchant-finance-operations|hybrid-cyber-(?:admin|operations|care-admin|content-admin)|customer-care-admin|academy-(?:operations|enrolments|sessions|billing|finance|billing-admin)|admin-ride-(?:drivers|operations))\.html$/i;
 const PRIVATE_DIGITAL_ENTRIES = Object.freeze([
   "admin-control-centre", "team-operations", "admin-accounts", "admin-permissions",
   "admin-audit", "admin-organization", "admin-employees", "admin-departments",
